@@ -16,7 +16,7 @@
 {{#if panel.lede}}<p class="fwmb-lede">{{panel.lede}}</p>{{/if}}
 {{!-- The action notice (S0 step 6): a state of this map that needs action, in every one of its tools --}}
 {{#if panel.notice}}
-<div class="fwmb-notice fwmb-panel-notice" role="status">
+<div class="{{#if panel.notice.offer}}fwmb-offer{{else}}fwmb-notice{{/if}} fwmb-panel-notice" role="{{#if panel.notice.offer}}note{{else}}status{{/if}}">
     <span class="fwmb-notice-title"><span class="fwmb-icon fwmb-icon--{{panel.notice.icon}}" aria-hidden="true"></span>{{panel.notice.title}}</span>
     {{#each panel.notice.lines}}<span>{{this}}</span>{{/each}}
     <div class="fwmb-notice-actions">

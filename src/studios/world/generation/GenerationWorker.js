@@ -22,6 +22,7 @@ import { resultTransfer } from "../generator/GeneratorInput.js";
 import { buildTravelGraph, travelGraphTransfer } from "../travel/TravelGraph.js";
 import { runInfill } from "../generator/Infill.js";
 import { landCapacity, landCapacityTransfer } from "../generator/LandCapacity.js";
+import { LayerJobs } from "../layers/LayerJobs.js";
 import { pause, serveTasks } from "../../../kernel/workers/WorkerHost.js";
 
 /** One band's rows, newly allocated: `width` values per row. */
@@ -105,6 +106,17 @@ function capacity(payload) {
     return { value: result, transfer: landCapacityTransfer(result) };
 }
 
-const TASKS = { detailRows, topographyRows, surfaceTextureRows, climateRows, paintRows, buildMesh, generate, travelGraph, infill, capacity };
+/** The surface digest's saved record and its hash (see LayerJobs.digest). */
+async function digest(input) {
+    return { value: await LayerJobs.digest(input) };
+}
+
+/** The Geology map made from a digest (see LayerJobs.geology). */
+function geology(input) {
+    const result = LayerJobs.geology(input);
+    return { value: result, transfer: [result.raster.buffer] };
+}
+
+const TASKS = { detailRows, topographyRows, surfaceTextureRows, climateRows, paintRows, buildMesh, generate, travelGraph, infill, capacity, digest, geology };
 
 serveTasks(TASKS);

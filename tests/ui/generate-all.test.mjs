@@ -52,30 +52,41 @@ const render = async (path, context) => {
 };
 const map = (id, type, state) => ({ id, type, name: id, state });
 
-test("maps run surface first, then underground, aerial and settlement maps, each type in the order given", () => {
-    assert.deepEqual(MAP_ORDER, ["surface", "underground", "aerial", "settlement"]);
-    const ordered = GenerateAll.order([map("town", "settlement"), map("sky", "aerial"), map("deeps", "underground"), map("mines", "underground"), map("land", "surface"), map("odd", "unknown")]);
-    assert.deepEqual(ordered.map((each) => each.id), ["land", "deeps", "mines", "sky", "town", "odd"]);
+test("maps are brought up to date Geology map first, then the surface, underground, aerial and settlement maps, each type in the order given (Layers 1)", () => {
+    assert.deepEqual(MAP_ORDER, ["geology", "surface", "underground", "aerial", "settlement"]);
+    const ordered = GenerateAll.order([map("town", "settlement"), map("sky", "aerial"), map("deeps", "underground"), map("mines", "underground"), map("land", "surface"), map("rock", "geology"), map("odd", "unknown")]);
+    assert.deepEqual(ordered.map((each) => each.id), ["rock", "land", "deeps", "mines", "sky", "town", "odd"]);
 });
 
-test("Generate all runs what needs a run, leaves what is up to date, and leaves held regional worlds out", async () => {
-    const plan = GenerateAll.plan({ maps: [map("deeps", "underground", "stale"), map("land", "surface", "noRun"), map("sky", "aerial", "current")], held: ["Westmarch"] });
-    assert.deepEqual(plan.run.map((each) => each.id), ["land", "deeps"]);
+test("Generate all runs what needs doing, lists what could be generated apart and unticked, leaves what is up to date, and leaves held regional worlds out", async () => {
+    const plan = GenerateAll.plan({ maps: [map("deeps", "underground", "stale"), map("land", "surface", "noRun"), map("sky", "aerial", "current"), map("rock", "geology", "stale")], held: ["Westmarch"] });
+    assert.deepEqual(plan.run.map((each) => each.id), ["rock", "deeps"], "what needs doing, in order");
+    assert.deepEqual(plan.could.map((each) => each.id), ["land"], "a map with no run is a choice, not counted");
     assert.deepEqual(plan.current.map((each) => each.id), ["sky"]);
     assert.deepEqual(plan.held, ["Westmarch"]);
     const box = await render("world/dialogs/generate-all.hbs", GenerateAll.context(plan));
-    assert.deepEqual([...box.querySelectorAll(".fwmb-steps li")].map((item) => item.textContent.trim()), ["land · GenerateAllNoRun", "deeps · GenerateAllStale"]);
+    assert.deepEqual([...box.querySelectorAll(".fwmb-steps li")].map((item) => item.textContent.trim()), ["rock · GenerateAllGeologyStale", "deeps · GenerateAllStale"]);
+    const could = [...box.querySelectorAll('.fwmb-generate-could input[name="generateAlso"]')];
+    assert.deepEqual(could.map((input) => [input.value, input.checked]), [["land", false]], "listed apart, its box unticked");
     assert.match(box.textContent, /GenerateAllUpToDate sky/);
     assert.match(box.textContent, /GenerateAllHeld Westmarch/);
     assert.ok(box.querySelector('.fwmb-start input[name="saveWhenDone"]'), "Save world when it finishes, at the footer's start");
+    // Only maps that could be generated: unticked still, and nothing out of date
+    const onlyCould = await render("world/dialogs/generate-all.hbs", GenerateAll.context(GenerateAll.plan({ maps: [map("land", "surface", "noRun")] })));
+    assert.match(onlyCould.textContent, /GenerateAllNothingNeeded/);
+    assert.equal(onlyCould.querySelector('input[name="generateAlso"]').checked, false, "unticked even when it is the only thing that could be generated");
     const none = await render("world/dialogs/generate-all.hbs", GenerateAll.context(GenerateAll.plan({ maps: [map("land", "surface", "current")] })));
     assert.match(none.textContent, /GenerateAllNothing/);
     assert.equal(none.querySelector('[name="saveWhenDone"]'), null);
 });
 
-test("the open world's Surface map as Generate all sees it, and the Run button's count", () => {
+test("the open world's maps as Generate all sees them, and the Run button counts only what needs doing (Layers 1)", () => {
     assert.equal(GenerateAll.mapsOf({ modelRun: null })[0].state, "noRun");
-    assert.equal(GenerateAll.buttonLabel({ modelRun: null }), "GenerateAllCount 1");
+    assert.equal(GenerateAll.buttonLabel({ modelRun: null }), "GenerateAll", "a map with no run is not counted");
+    const withGeology = GenerateAll.mapsOf({ modelRun: null, geology: { exists: true, stale: true } });
+    assert.deepEqual(withGeology.map((each) => [each.id, each.state]), [["geology", "stale"], ["surface", "noRun"]]);
+    assert.equal(GenerateAll.buttonLabel({ modelRun: null, geology: { exists: true, stale: true } }), "GenerateAllCount 1");
+    assert.equal(GenerateAll.mapsOf({ modelRun: null, geology: { exists: true, stale: false } })[0].state, "current");
 });
 
 test("the guard: at once when nothing it reads needs a run, else the kept answer or the question", () => {

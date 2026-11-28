@@ -59,19 +59,23 @@ test("every map tool with a panel has a lede, about a sentence long, in en.json 
     }
 });
 
-test("Next follows the stages' order, ends at the last tool, and gives its reason", () => {
-    // An optional stage's tools are outside the order of work
-    const order = STAGES.filter((stage) => !stage.optional).flatMap((stage) => stage.tools);
-    for (const [index, tool] of order.entries()) {
-        const next = NEXT[tool];
-        if (index === order.length - 1) {
-            assert.equal(next, null, `${tool}, the last tool, has no Next`);
-            continue;
+test("Next follows each map's stages' order, ends at its last tool, and gives its reason", () => {
+    const inOrder = new Set();
+    for (const mapType of WORLD_DEFINITION.mapTypes) {
+        // An optional stage's tools are outside the order of work
+        const order = STAGES.filter((stage) => !stage.optional).flatMap((stage) => stage.tools.filter((id) => TOOLS[id].mapTypes.includes(mapType)));
+        for (const [index, tool] of order.entries()) {
+            inOrder.add(tool);
+            const next = NEXT[tool];
+            if (index === order.length - 1) {
+                assert.equal(next, null, `${tool}, the last tool on the ${mapType} map, has no Next`);
+                continue;
+            }
+            assert.equal(next?.tool, order[index + 1], `${tool} leads to ${order[index + 1]} on the ${mapType} map`);
+            assert.ok(STRINGS[next.reason], `${next.reason} is in en.json`);
         }
-        assert.equal(next?.tool, order[index + 1], `${tool} leads to ${order[index + 1]}`);
-        assert.ok(STRINGS[next.reason], `${next.reason} is in en.json`);
     }
-    for (const tool of Object.keys(TOOLS).filter((id) => !order.includes(id))) {
+    for (const tool of Object.keys(TOOLS).filter((id) => !inOrder.has(id))) {
         assert.equal(NEXT[tool], null, `${tool}, outside the stages, has no Next`);
     }
 });

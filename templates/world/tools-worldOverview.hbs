@@ -7,30 +7,44 @@
     off with why when the Surface map cannot be cut from; a held regional world says what it was
     cut from, why it is Out of date, and offers Cut again…. Parts a later track builds are drawn in
     their places, disabled: Add a map (Layers 1). Its settlement maps are a table (L-surface, board
-    L4). Bringing the world up to date (step 4b, board L4b): a notice at the head of the In group,
-    only when something needs a run, listing what Generate all would run in its order (a box
-    scrolling past five names) with Generate all…; Generate again on each of the world's own Out of
-    date rows (off, with why, while that map's export draws: L-surface step 5). See WorldOverview.
+    L4). Bringing the world up to date (step 4b, board L4b): a notice at the head of the In
+    group, only when something needs doing, listing what Generate all would bring up to date in its
+    order (a box scrolling past five names) with Generate all…; under it, a quiet "Could be done" box
+    when something could be done that nothing requires (a first run, settlement maps for pins), never
+    counted, with a plain Peoples and realms button; Generate again on each of the world's own Out of
+    date rows (off, with why, while that map's export draws: L-surface step 5). Its maps' cards: the
+    Surface map's, and the Geology map's once made. See WorldOverview.
 --}}
 <div class="fwmb-overview">
     <section class="fwmb-world-group" aria-labelledby="fwmb-overview-in">
         <div class="fwmb-world-group-head"><span class="fwmb-icon fwmb-icon--public" aria-hidden="true"></span><div><b id="fwmb-overview-in">{{overview.inTitle}}</b><span class="fwmb-hint">{{localize "FILRODENSWMB.UI.OverviewInHint"}}</span></div></div>
         {{#if overview.update}}
         <div class="fwmb-notice fwmb-overview-update" role="status">
-            <span class="fwmb-notice-title"><span class="fwmb-icon fwmb-icon--sync" aria-hidden="true"></span>{{overview.update.title}}</span>
+            <span class="fwmb-notice-title"><span class="fwmb-icon fwmb-icon--warning-mark" aria-hidden="true"></span>{{overview.update.title}}</span>
             <ol class="fwmb-overview-update-list" aria-label="{{localize 'FILRODENSWMB.UI.OverviewUpdateList'}}">{{#each overview.update.maps}}<li><b>{{this.name}}</b> · {{this.line}}</li>{{/each}}</ol>
             <div class="fwmb-notice-actions"><button type="button" class="fwmb-btn fwmb-btn--primary" data-action="generateAll" data-tooltip="{{localize 'FILRODENSWMB.UI.GenerateAllHint'}}"><span class="fwmb-icon fwmb-icon--run" aria-hidden="true"></span>{{overview.update.label}}</button></div>
+        </div>
+        {{/if}}
+        {{#if overview.could}}
+        <div class="fwmb-offer fwmb-overview-could" role="note">
+            <span class="fwmb-icon fwmb-icon--info" aria-hidden="true"></span>
+            <div class="fwmb-flex-1">
+                <b>{{localize "FILRODENSWMB.UI.CouldBeDone"}}</b>
+                <span>{{overview.could.text}}</span>
+                <div class="fwmb-offer-actions"><button type="button" class="fwmb-btn" data-action="goToMapTool" data-tool="generate"><span class="fwmb-icon fwmb-icon--generate" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.ToolGenerate"}}</button></div>
+            </div>
         </div>
         {{/if}}
         <div class="fwmb-overview-group">
             <div class="fwmb-section-title">{{localize "FILRODENSWMB.UI.OverviewMaps"}} <span class="fwmb-badge fwmb-badge--count">{{overview.maps.length}}</span></div>
             <div class="fwmb-cards fwmb-overview-cards">
                 {{#each overview.maps}}
-                <button type="button" class="fwmb-card" data-action="selectMapCard" aria-current="{{#if this.selected}}true{{else}}false{{/if}}" aria-label="{{this.name}}">
-                    <span class="fwmb-card-thumb">{{#if this.thumbnail}}<img src="{{this.thumbnail}}" alt="">{{else}}<span class="fwmb-card-thumb-icon"><span class="fwmb-icon fwmb-icon--landscape" aria-hidden="true"></span></span>{{/if}}</span>
+                <button type="button" class="fwmb-card" data-action="selectMapCard" data-map="{{this.id}}" aria-current="{{#if this.selected}}true{{else}}false{{/if}}" aria-label="{{this.name}}">
+                    <span class="fwmb-card-thumb">{{#if this.thumbnail}}<img src="{{this.thumbnail}}" alt="">{{else}}<span class="fwmb-card-thumb-icon"><span class="fwmb-icon fwmb-icon--{{this.icon}}" aria-hidden="true"></span></span>{{/if}}</span>
                     <span class="fwmb-card-body">
-                        <span class="fwmb-card-title"><span class="fwmb-icon fwmb-icon--landscape" aria-hidden="true"></span>{{this.name}}</span>
+                        <span class="fwmb-card-title"><span class="fwmb-icon fwmb-icon--{{this.icon}}" aria-hidden="true"></span>{{this.name}}</span>
                         <span class="fwmb-card-meta fwmb-card-line">{{this.meta}}</span>
+                        {{#if this.could}}<span class="fwmb-card-meta fwmb-could">{{this.could}}</span>{{/if}}
                         {{#if this.marks.length}}<span class="fwmb-card-meta">{{#each this.marks}}<span class="fwmb-state-mark fwmb-state-mark--{{this.kind}}"{{#if this.tooltip}} data-tooltip="{{this.tooltip}}"{{/if}}><span class="fwmb-icon fwmb-icon--{{this.icon}}" aria-hidden="true"></span>{{this.label}}</span>{{/each}}</span>{{/if}}
                     </span>
                 </button>

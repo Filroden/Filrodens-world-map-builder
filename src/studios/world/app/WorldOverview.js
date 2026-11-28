@@ -36,6 +36,8 @@ export class WorldOverview {
         const node = world ? WorldsPanel.find(app, world.id) : null;
         const inspected = Inspector.inspected(app);
         const surfaceCard = { ...WorldOverview.surface(app), selected: inspected.worldMap === "surface" };
+        const geology = WorldOverview.geology(app);
+        const geologyCard = geology ? { ...geology, selected: inspected.worldMap === "geology" } : null;
 
         const regional = (node?.children ?? []).map((child) => ({
             id: child.id,
@@ -56,7 +58,7 @@ export class WorldOverview {
             relatedHint: i18n.format("FILRODENSWMB.UI.OverviewCutFromHint", { name }),
             line: WorldOverview.line(app, dirtyGroups),
             // A world with no maps yet offers to make its Surface map (board N3)
-            maps: app.surfaceMade === false ? [] : [surfaceCard],
+            maps: app.surfaceMade === false ? [] : [surfaceCard, geologyCard].filter(Boolean),
             // Made in the tab holding a world open view only (WL)
             makeOff: app.viewOnly ? (app.cutOff?.() ?? null) : null,
             regional,
@@ -68,6 +70,8 @@ export class WorldOverview {
             settlements: SettlementMaps.overview(app),
             // What Generate all would run, at the head of the In group when anything needs a run (step 4b; board L4b)
             update: GenerateAll.overview(app),
+            // What could be done that nothing requires: a quiet box under it, never counted
+            could: GenerateAll.couldBeDone(app),
             settlementsHere: SettlementMaps.available(app),
         };
     }
@@ -82,16 +86,52 @@ export class WorldOverview {
         const map = app.world?.maps?.find((each) => each.type === "surface") ?? null;
         const state = MapMarks.state(app);
         const saved = Date.parse(map?.savedAt ?? "");
+        const could = MapMarks.couldBeDone(state, { held: !!app.world?.held });
         return {
+            id: "surface",
+            icon: "landscape",
+            go: "showMap",
             name: i18n.localize("FILRODENSWMB.UI.LayerSurfaceFull"),
             thumbnail: (!app.isDirty && map?.thumbnail) || WorldOverview.#drawnThumbnail(app) || map?.thumbnail || null,
-            meta: i18n.localize(!state.hasRun ? "FILRODENSWMB.UI.OverviewNoRun" : state.runEdited ? "FILRODENSWMB.UI.OverviewRunEdited" : "FILRODENSWMB.UI.OverviewRun"),
+            meta: i18n.localize(!state.hasRun ? "FILRODENSWMB.UI.OverviewShaped" : state.runEdited ? "FILRODENSWMB.UI.OverviewRunEdited" : "FILRODENSWMB.UI.OverviewRun"),
+            // What could be done, said quietly below (never a mark)
+            could: could ? i18n.localize(could) : null,
             saved: [
                 Number.isFinite(saved) ? WorldsPanel.savedLabel(saved) : i18n.localize("FILRODENSWMB.UI.OverviewNotSaved"),
                 map?.revision ? i18n.format("FILRODENSWMB.UI.WorldMapRevision", { revision: map.revision }) : null,
             ].filter(Boolean).join(" · "),
-            // Its marks (MapMarks): No run is the line above, so not a mark here
-            marks: MapMarks.named(MapMarks.of(state, { noRun: false })),
+            // Its marks (MapMarks): what needs doing only
+            marks: MapMarks.named(MapMarks.of(state)),
+        };
+    }
+
+    /**
+     * The open world's Geology map as its card and the inspector show it, once made: when it was
+     * made from the surface, its marks (Out of date), when it was saved with its revision, and, out
+     * of date, Refresh from surface… (off in view only).
+     */
+    static geology(app) {
+        const geology = app.geology;
+        if (!geology?.exists) return null;
+        const { i18n } = platform;
+        const map = app.world?.maps?.find((each) => each.type === "geology") ?? null;
+        const saved = Date.parse(map?.savedAt ?? "");
+        const madeAt = Date.parse(geology.file?.madeAt ?? "");
+        const summary = geology.summary;
+        return {
+            id: "geology",
+            icon: "strata",
+            go: "showGeology",
+            name: i18n.localize("FILRODENSWMB.UI.LayerGeologyFull"),
+            thumbnail: null,
+            meta: Number.isFinite(madeAt) ? i18n.format("FILRODENSWMB.UI.OverviewGeologyMade", { when: WorldsPanel.savedLabel(madeAt) }) : i18n.localize("FILRODENSWMB.UI.OverviewGeologyMadeNow"),
+            detail: summary ? i18n.format("FILRODENSWMB.UI.OverviewGeologyHolds", { deposits: summary.deposits.toLocaleString(i18n.lang) }) : null,
+            saved: [
+                Number.isFinite(saved) ? WorldsPanel.savedLabel(saved) : i18n.localize("FILRODENSWMB.UI.OverviewNotSaved"),
+                map?.revision ? i18n.format("FILRODENSWMB.UI.WorldMapRevision", { revision: map.revision }) : null,
+            ].filter(Boolean).join(" · "),
+            marks: MapMarks.named(MapMarks.of({ geologyStale: geology.stale })),
+            refresh: geology.stale ? { off: app.viewOnly ? i18n.localize("FILRODENSWMB.UI.GeologyRefreshViewOnly") : null } : null,
         };
     }
 
@@ -161,17 +201,24 @@ export class WorldOverview {
 }
 
 /**
- * One of the open world's maps in the inspector, chosen from its card in the world overview (S0:
- * the Surface map): whether it has been populated, its marks, when it was saved, and Go to the map.
+ * One of the open world's maps in the inspector, chosen from its card in the world overview (its
+ * Surface map or its Geology map): what it is, its marks, when it was saved, Refresh from
+ * surface… on an out-of-date Geology map, and Go to the map.
  */
 export const WorldMapCard = Object.freeze({
     id: "worldMap",
     template: "modules/filrodens-world-map-builder/templates/world/parts/inspector-world-map.hbs",
-    find: (app, ref) => (ref.id === "surface" && app.inWorld ? WorldOverview.surface(app) : null),
+    find: (app, ref) => {
+        if (!app.inWorld) return null;
+        if (ref.id === "surface") return WorldOverview.surface(app);
+        return ref.id === "geology" ? WorldOverview.geology(app) : null;
+    },
     header: (app, map) => ({ title: map.name, subtitle: app.world?.name || platform.i18n.localize("FILRODENSWMB.UI.OverviewUnsaved"), swatch: null }),
     context: (_app, map) => ({ map }),
     apply: () => false,
     actions: {
         showMap: (app) => app.showMap(),
+        showGeology: (app) => app.showGeology(),
+        refreshGeology: (app) => app.refreshGeology(),
     },
 });

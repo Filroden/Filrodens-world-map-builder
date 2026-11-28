@@ -112,10 +112,10 @@ test("the world's rail drawn: its tools open as the world's, Generate all acts, 
     assert.equal(box.querySelector('[data-action="generateAll"]').dataset.tool, "worldGenerateAll");
     assert.deepEqual([...box.querySelectorAll('.fwmb-rail-btn[aria-disabled="true"]')], [], "nothing drawn for later");
     // With no Surface map it can cut from, Cut regional world… is off with why (MapStudio's cutOff)
-    const cutOff = railStages.map((stage) => ({ ...stage, tools: stage.tools.map((tool) => (tool.id === "worldCut" ? { ...tool, disabled: true, tooltip: "NeedsSurfaceMap" } : tool)) }));
+    const cutOff = railStages.map((stage) => ({ ...stage, tools: stage.tools.map((tool) => (tool.id === "worldCut" ? { ...tool, disabled: true, tooltip: "SurfaceMapNotMade" } : tool)) }));
     const offBox = await render("shell/toolbar.hbs", { railWorld: true, railStages: cutOff, railOccasional: [], activeTool: "worldOverview" });
     const off = [...offBox.querySelectorAll('.fwmb-rail-btn[aria-disabled="true"]')];
-    assert.deepEqual(off.map((button) => [button.getAttribute("aria-label"), button.dataset.tooltip, button.dataset.action ?? null]), [["CutRegionalWorld", "NeedsSurfaceMap", null]]);
+    assert.deepEqual(off.map((button) => [button.getAttribute("aria-label"), button.dataset.tooltip, button.dataset.action ?? null]), [["CutRegionalWorld", "SurfaceMapNotMade", null]]);
 });
 
 test("a group captured and put back: each editor's state, the biome colours included", () => {
@@ -265,9 +265,9 @@ test("the overview's two groups: what is in the world, and the regional worlds c
     assert.equal(box.querySelectorAll('.fwmb-overview [aria-disabled="true"]').length, 1, "Add a map waits for its step");
     assert.equal(box.querySelector('.fwmb-overview [data-action="openWorldTool"][data-tool="worldCut"]').querySelector(".fwmb-card-title").textContent, "CutRegionalWorld", "Cut regional world… opens the crop");
     // Off, with why, when the Surface map cannot be cut from
-    const off = await render("world/tools-worldOverview.hbs", { overview: { ...overview, cutOff: "NeedsSurfaceMap" } });
+    const off = await render("world/tools-worldOverview.hbs", { overview: { ...overview, cutOff: "SurfaceMapNotMade" } });
     const cut = [...off.querySelectorAll(".fwmb-world-group--related .fwmb-card--add")][0];
-    assert.deepEqual([cut.getAttribute("aria-disabled"), cut.dataset.tooltip, cut.dataset.action ?? null], ["true", "NeedsSurfaceMap", null]);
+    assert.deepEqual([cut.getAttribute("aria-disabled"), cut.dataset.tooltip, cut.dataset.action ?? null], ["true", "SurfaceMapNotMade", null]);
     assert.match(box.textContent, /OverviewSettlementsLater/);
     assert.equal(box.querySelector(".fwmb-overview-side"), null, "the world's tools are its rail's");
 });
@@ -275,7 +275,8 @@ test("the overview's two groups: what is in the world, and the regional worlds c
 test("the Surface map in the inspector, from its card: its state, when saved, and Show map", async () => {
     const app = { ...studio(), inWorld: true, world: { name: "Aethoria", maps: [{ type: "surface", savedAt: new Date().toISOString(), revision: 3 }] } };
     const map = WorldMapCard.find(app, { id: "surface" });
-    assert.deepEqual([map.name, map.meta], ["LayerSurfaceFull", "OverviewNoRun"]);
+    assert.deepEqual([map.name, map.meta, map.could], ["LayerSurfaceFull", "OverviewShaped", "NoRunYet"], "no run yet: said quietly, never a mark");
+    assert.deepEqual(map.marks, []);
     assert.match(map.saved, /WorldSavedToday · WorldMapRevision 3/);
     assert.equal(WorldMapCard.header(app, map).subtitle, "Aethoria");
     assert.equal(WorldMapCard.find({ ...app, inWorld: false }, { id: "surface" }), null, "gone once a map is being worked on");

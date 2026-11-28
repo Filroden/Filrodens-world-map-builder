@@ -62,7 +62,10 @@ export class WorldMigration {
         const byMap = new Map(maps.map((map) => [map.id, map]));
         const adopted = (map) => !!map.meta?.worldId && worlds.has(map.meta.worldId);
         const worldIdOf = (map) => (adopted(map) ? map.meta.worldId : map.id);
-        const pending = maps.filter((map) => map.mapData && !adopted(map));
+        // A map made from a world's surface (a Geology map) is never a world of its own, even when
+        // its world is gone: only Surface maps, and maps saved before v5, are made into worlds
+        const surfaceOrOlder = (map) => !map.meta?.mapType || map.meta.mapType === MAP_TYPES.SURFACE;
+        const pending = maps.filter((map) => map.mapData && !adopted(map) && surfaceOrOlder(map));
         // Copies, since a saved world may take a held map's styles
         const records = new Map([...worlds].map(([id, world]) => [id, structuredClone(world)]));
         const changed = new Set();
@@ -93,7 +96,7 @@ export class WorldMigration {
         // its next save
         for (const record of records.values()) {
             for (const entry of record.maps ?? []) {
-                if (typeof entry.run === "boolean") continue;
+                if (entry.type !== MAP_TYPES.SURFACE || typeof entry.run === "boolean") continue;
                 const saved = byMap.get(entry.id);
                 if (!saved) continue;
                 entry.run = !!saved.hasModelRun || !!saved.mapData?.parentRun;

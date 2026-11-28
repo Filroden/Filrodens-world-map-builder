@@ -80,36 +80,49 @@ const render = async (overview) => {
     return box;
 };
 
-test("the notice lists what Generate all would run, in its order, with Generate all… and its count", async () => {
+test("the notice lists what needs doing, in Generate all's order, with Generate all… and its count; what could be done is a quiet box apart (Layers 1)", async () => {
     const { app } = world();
     const update = GenerateAll.overview(app);
-    assert.equal(update.title, "OverviewUpdateTitle 2");
-    assert.deepEqual(update.maps.map((map) => [map.name, map.line]), [
-        ["LayerSurfaceFull", "GenerateAllNoRun"],
+    assert.equal(update.title, "OverviewUpdateTitleOne", "a map with no run is not counted");
+    assert.deepEqual(update.maps.map((map) => [map.name, map.line]), [["GenerateAllSettlementName Holloway", "GenerateAllStale"]]);
+    assert.equal(update.label, "GenerateAllCount 1");
+    // The Geology map out of date comes first
+    app.geology = { exists: true, stale: true };
+    const both = GenerateAll.overview(app);
+    assert.equal(both.title, "OverviewUpdateTitle 2");
+    assert.deepEqual(both.maps.map((map) => [map.name, map.line]), [
+        ["LayerGeologyFull", "GenerateAllGeologyStale"],
         ["GenerateAllSettlementName Holloway", "GenerateAllStale"],
     ]);
-    assert.equal(update.label, "GenerateAllCount 2");
-    const box = await render({ update });
+    const could = GenerateAll.couldBeDone(app);
+    assert.match(could.text, /CouldBeDoneNoRun/);
+    const box = await render({ update: both, could });
     const notice = box.querySelector(".fwmb-overview-update");
     assert.ok(notice, "at the head of the In group");
     assert.equal(notice.closest("section").getAttribute("aria-labelledby"), "fwmb-overview-in");
-    assert.deepEqual([...notice.querySelectorAll(".fwmb-overview-update-list li")].map((item) => item.textContent.trim()), ["LayerSurfaceFull · GenerateAllNoRun", "GenerateAllSettlementName Holloway · GenerateAllStale"]);
+    assert.deepEqual([...notice.querySelectorAll(".fwmb-overview-update-list li")].map((item) => item.textContent.trim()), ["LayerGeologyFull · GenerateAllGeologyStale", "GenerateAllSettlementName Holloway · GenerateAllStale"]);
     assert.equal(notice.querySelector(".fwmb-overview-update-list").getAttribute("aria-label"), "OverviewUpdateList");
     const button = notice.querySelector('[data-action="generateAll"]');
     assert.ok(button?.classList.contains("fwmb-btn--primary"));
     assert.equal(button.textContent.trim(), "GenerateAllCount 2");
+    // Could be done: quiet, never counted, a plain button
+    const offer = box.querySelector(".fwmb-overview-could");
+    assert.ok(offer.classList.contains("fwmb-offer"));
+    assert.equal(offer.querySelector(".fwmb-state-mark"), null);
+    const go = offer.querySelector('[data-action="goToMapTool"][data-tool="generate"]');
+    assert.ok(go && !go.classList.contains("fwmb-btn--primary"));
 });
 
-test("no notice when nothing needs a run, on a held regional world, or on a world with no Surface map", async () => {
+test("no notice when nothing needs doing, on a held regional world, or on a world with no Surface map", async () => {
     const held = world({ held: true });
     assert.equal(GenerateAll.overview(held.app), null, "a held world's runs are its parent's");
+    assert.equal(GenerateAll.couldBeDone(held.app), null);
     const empty = world();
     empty.app.surfaceMade = false;
     assert.equal(GenerateAll.overview(empty.app), null, "Make the Surface map first");
-    const one = world();
-    one.states.set("holloway", { changed: [], pinGone: false });
-    const update = GenerateAll.overview(one.app);
-    assert.equal(update.title, "OverviewUpdateTitleOne");
+    const none = world();
+    none.states.set("holloway", { changed: [], pinGone: false });
+    assert.equal(GenerateAll.overview(none.app), null, "a map with no run alone is not something that needs doing");
     assert.equal((await render({ update: null })).querySelector(".fwmb-overview-update"), null);
 });
 

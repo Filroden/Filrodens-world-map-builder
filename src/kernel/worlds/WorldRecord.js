@@ -11,7 +11,11 @@ import { RegionalRecord } from "./RegionalRecord.js";
  *       formatVersion: 5,
  *       settings: { setup, cultures, ages, nameStyle, styles, biomes, climate, icons },
  *       settingsRevision, settingsSavedAt,   // raised and set by each save that changes the settings
- *       maps: [{ id, type }],                // the world's maps; in S0 its Surface map only
+ *       maps: [{ id, type, ...card }],       // the world's maps: its Surface map and its Geology map
+ *                                            // (each with what Worlds shows of it, see mapCard)
+ *       datum,                               // the absolute height the surface digest measures
+ *                                            // heights from (its sea level when the world's first
+ *                                            // digest was taken), or null before that
  *       settlements: [card],                 // its settlement maps (L-surface; see settlementCard),
  *                                            // each kept by the store as part of the world (a
  *                                            // page of its journal in Foundry), never a saved map
@@ -41,8 +45,14 @@ export const WORLD_GROUPS = Object.freeze(["setup", "cultures", "ages", "nameSty
 /** The groups a held regional world takes from the world above it: all but its own World setup. */
 export const LINKED_GROUPS = Object.freeze(WORLD_GROUPS.filter((group) => group !== "setup"));
 
-/** The map types a world can hold; S0 makes only the Surface map. */
-export const MAP_TYPES = Object.freeze({ SURFACE: "surface" });
+/**
+ * The map types a world can hold: its Surface map, and its Geology map, made from the Surface
+ * map's digest (every world has one once its Surface map is made).
+ */
+export const MAP_TYPES = Object.freeze({ SURFACE: "surface", GEOLOGY: "geology" });
+
+/** The order a world's maps are listed in (the layer switcher's, Worlds' and the overview's). */
+export const MAP_ORDER = Object.freeze([MAP_TYPES.SURFACE, MAP_TYPES.GEOLOGY]);
 
 /** A settlement map's type (the Local studio's): part of its world, not one of its `maps`. */
 export const SETTLEMENT_TYPE = "settlement";
@@ -56,6 +66,8 @@ const SETTLEMENT_SUPPLY = Object.freeze({ density: 1e6, country: 100, bought: 10
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 /** An 8-hex fingerprint. */
 const PRINT = /^[0-9a-f]{8}$/;
+/** A blob's hash (see Blobs): 32 hex. */
+const BLOB_HASH = /^[0-9a-f]{32}$/;
 /** The longest name a card keeps. */
 const MAX_NAME = 200;
 /** The most people a card shows (well past any settlement). */
@@ -72,9 +84,12 @@ export class WorldRecord {
     /**
      * What Worlds shows of a map, kept on its entry in the world's `maps` (S0 step 3b): its
      * thumbnail (a small image drawn at each save), whether it has a run, and whether an older
-     * generator made it. Read safely: a field that is not one is left out.
+     * generator made it. A Surface map's card also keeps the hash of the digest it gives
+     * (`digest`), and a Geology map's the hash of the digest it was made from (`madeFrom`), so
+     * whether the Geology map is out of date is known without loading either map. Read safely: a
+     * field that is not one is left out.
      * @param {*} card
-     * @returns {{thumbnail?: string, run?: boolean, older?: boolean}}
+     * @returns {{thumbnail?: string, run?: boolean, older?: boolean, digest?: string, madeFrom?: string}}
      */
     static mapCard(card) {
         const out = {};
@@ -85,7 +100,44 @@ export class WorldRecord {
         // The map's revision and last changed save, as its record has them (shown in Worlds)
         if (Number.isInteger(card.revision) && card.revision >= 1) out.revision = card.revision;
         if (typeof card.savedAt === "string" && card.savedAt.length <= 40 && Number.isFinite(Date.parse(card.savedAt))) out.savedAt = card.savedAt;
+        if (BLOB_HASH.test(card.digest ?? "")) out.digest = card.digest;
+        if (BLOB_HASH.test(card.madeFrom ?? "")) out.madeFrom = card.madeFrom;
         return out;
+    }
+
+    /**
+     * Whether a world's Geology map is out of date: the digest its Surface map gave when last saved
+     * differs from the one the Geology map was made from. False when either is not known (a world
+     * saved before it had a Geology map, or one whose Surface map is not made yet).
+     * @param {object} world
+     * @returns {boolean}
+     */
+    static geologyStale(world) {
+        const maps = Array.isArray(world?.maps) ? world.maps : [];
+        const surface = WorldRecord.mapCard(maps.find((map) => map?.type === MAP_TYPES.SURFACE));
+        const geology = WorldRecord.mapCard(maps.find((map) => map?.type === MAP_TYPES.GEOLOGY));
+        return !!(surface.digest && geology.madeFrom && surface.digest !== geology.madeFrom);
+    }
+
+    /**
+     * A world's datum (an absolute height, see the class comment), or null when it has none yet or
+     * the value is damaged.
+     * @param {object} world
+     * @returns {number|null}
+     */
+    static datumOf(world) {
+        return Number.isFinite(world?.datum) ? world.datum : null;
+    }
+
+    /**
+     * A world's maps in their listed order (MAP_ORDER), each once by type; a type this version
+     * doesn't know is left out.
+     * @param {object} world
+     * @returns {object[]}
+     */
+    static orderedMaps(world) {
+        const maps = Array.isArray(world?.maps) ? world.maps : [];
+        return MAP_ORDER.map((type) => maps.find((map) => map?.type === type)).filter(Boolean);
     }
 
     /**
@@ -135,10 +187,11 @@ export class WorldRecord {
     }
 
     /**
-     * A world's state marks, as Worlds shows them (one set everywhere, S0 step 6 brings the rest):
-     * `held` (a regional world reading its parent's settings), `older` (its Surface map made with
-     * an older generator), `noRun` (its Surface map has no run yet), and, given every world,
-     * `stale` (a held regional world Out of date, see RegionalRecord.staleness).
+     * A world's state marks, as Worlds shows them (one set everywhere): `held` (a regional world
+     * reading its parent's settings), `older` (its Surface map made with an older generator),
+     * `geologyStale` (its Geology map out of date), and, given every world, `stale` (a held
+     * regional world Out of date, see RegionalRecord.staleness). A Surface map with no run yet is
+     * not a mark: nothing is behind, and the card says it as a fact (see noRun).
      * @param {object} world
      * @param {function(string): (object|null)} [byId] - Any world record by id (no `stale` without it).
      * @returns {string[]}
@@ -149,9 +202,20 @@ export class WorldRecord {
         if (world?.held) marks.push("held");
         // An older generator matters to a map it has run on
         if (surface?.older && surface.run !== false) marks.push("older");
-        if (surface && surface.run === false && !world?.held) marks.push("noRun");
+        if (WorldRecord.geologyStale(world)) marks.push("geologyStale");
         if (byId && RegionalRecord.staleness(world, byId).length) marks.push("stale");
         return marks;
+    }
+
+    /**
+     * Whether a world's Surface map has no run yet (a held regional world reads its parent's, so
+     * it never says so): a fact Worlds shows quietly on the world's line, not a mark.
+     * @param {object} world
+     * @returns {boolean}
+     */
+    static noRun(world) {
+        const surface = (world?.maps ?? []).find((map) => map.type === MAP_TYPES.SURFACE);
+        return !!surface && surface.run === false && !world?.held;
     }
 
     static emptyIcons() {
@@ -183,6 +247,7 @@ export class WorldRecord {
             parentWorldId,
             held: held === true,
             regional: null,
+            datum: null,
         };
     }
 

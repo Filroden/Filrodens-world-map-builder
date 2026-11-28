@@ -195,6 +195,16 @@ export class SettlementMaps {
         return new Set(this.#ownCards(app).map((card) => card.pinId));
     }
 
+    /**
+     * How many of the world's own settlement pins have no settlement map yet: what could be done,
+     * offered quietly in the overview (never counted with what needs doing).
+     */
+    static pinsWithoutMap(app) {
+        if (!this.available(app)) return 0;
+        const linked = this.linkedPinIds(app);
+        return (app.mapPins ?? []).filter((pin) => !linked.has(pin.id) && this.#ownPin(app, pin) && SettlementSource.isSettlement(app, pin)).length;
+    }
+
     /** How many of these pins have a settlement map (a pin's deletion says so). */
     static mapsOfPins(app, pinIds) {
         const linked = this.linkedPinIds(app);

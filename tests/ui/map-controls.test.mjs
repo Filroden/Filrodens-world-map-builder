@@ -77,18 +77,35 @@ test("the map controls are three labelled menus, Visibility, Show and Thematic v
     assert.equal(controls.querySelector(".fwmb-map-controls-wide, .fwmb-map-controls-folded, [data-layer-group=layers]"), null, "v4's Layers menu is gone");
 });
 
-test("Show holds a row for each part of the map in today's order, Detail last, and Show the surface disabled", () => {
+test("Show holds a row for each part of the map in today's order, Detail last, then Show the surface; the Geology map's own rows first, shown on it alone (Layers 1)", () => {
     const root = drawMap();
     const menu = root.querySelector('.fwmb-layer-group[data-layer-group="show"] > .fwmb-layer-menu:not(.fwmb-layer-submenu)');
-    const rows = [...menu.querySelectorAll(":scope > button")].map((row) => row.dataset.showPart ?? row.dataset.layer ?? (row.getAttribute("aria-disabled") === "true" ? "surface" : "?"));
+    const rows = [...menu.querySelectorAll(":scope > button")].map((row) => row.dataset.showPart ?? row.dataset.layer ?? (row.dataset.action === "toggleShowSurface" ? "surface" : "?"));
     assert.deepEqual(rows, ["terrain", "biomes", "infrastructure", "regions", "labels", "cartography", "aids", "detail", "surface"]);
     for (const id of ["terrain", "biomes", "regions", "labels", "aids", "detail"]) {
         assert.equal(showRow(root, id).getAttribute("aria-haspopup"), "menu", `${id} opens a submenu`);
         assert.ok(showPanel(root, id), `${id}'s submenu is drawn`);
     }
     assert.deepEqual([...showPanel(root, "aids").querySelectorAll("[data-action]")].map((row) => row.dataset.layer ?? row.dataset.action), ["closeShowPart", "contours", "toggleGrid", "reference"], "Back first (shown only when the submenu takes Show's place), then the aids");
-    const surface = menu.querySelector('[aria-disabled="true"]');
-    assert.match(surface.dataset.tooltip, /NotBuiltYet/);
+    assert.deepEqual([...menu.querySelectorAll('[data-geology-only] [data-action="toggleGeologyPart"]')].map((row) => row.dataset.part), ["rock", "deposits"]);
+
+    // On the Surface map: the Geology map's rows hidden, Show the surface off with why
+    syncMapControls(root, viewState({ geology: { shown: false, rock: true, deposits: true, surface: true, opacity: 0.6, tooltip: "hint", offLine: "off" } }), detailName);
+    const surface = menu.querySelector('[data-action="toggleShowSurface"]');
+    assert.equal(surface.getAttribute("aria-disabled"), "true");
+    assert.equal(surface.dataset.tooltip, "off");
+    assert.ok(menu.querySelector("[data-geology-only]").classList.contains("fwmb-hidden"));
+    assert.ok(!showRow(root, "terrain").classList.contains("fwmb-hidden"));
+
+    // On the Geology map: its rows, the Surface map's left out but Map aids, Show the surface on with its opacity
+    syncMapControls(root, viewState({ geology: { shown: true, rock: true, deposits: false, surface: true, opacity: 0.6, tooltip: "hint", offLine: "off" } }), detailName);
+    assert.equal(surface.getAttribute("aria-disabled"), "false");
+    assert.equal(surface.getAttribute("aria-checked"), "true");
+    assert.ok(!menu.querySelector("[data-geology-only]").classList.contains("fwmb-hidden"));
+    assert.equal(menu.querySelector('[data-part="deposits"]').getAttribute("aria-checked"), "false");
+    assert.ok(showRow(root, "terrain").classList.contains("fwmb-hidden"));
+    assert.ok(!showRow(root, "aids").classList.contains("fwmb-hidden"));
+    assert.equal(root.querySelector("[data-surface-opacity]").value, "0.6");
 });
 
 test("every row reads the state it switches, and each Show row its submenu's, with the partial dot", () => {

@@ -87,6 +87,11 @@ const FAMILIES = [
     { prefix: "FILRODENSWMB.UI.HouseholdRole.", values: JSON.stringify(["servant", "apprentice", "journeyman", "miller's man", "lodger"].map(wordKey)) },
     "FILRODENSWMB.UI.HouseholdTrade",
     "FILRODENSWMB.UI.HouseholdRole",
+    // The Geology map's rock classes and deposit kinds, by their ids (Geology's CLASSES and KINDS)
+    { prefix: "FILRODENSWMB.UI.Rock.", values: JSON.stringify(["sedimentary", "limestone", "metamorphic", "granite", "volcanic", "alluvium"]) },
+    "FILRODENSWMB.UI.Rock",
+    { prefix: "FILRODENSWMB.UI.Deposit.", values: JSON.stringify(["ore", "stone", "gems", "salt"]) },
+    "FILRODENSWMB.UI.Deposit",
     "FILRODENSWMB.UI.HouseholdGroup.",
     "FILRODENSWMB.UI.HouseholdGroup",
     "FILRODENSWMB.UI.HouseholdWealth.",

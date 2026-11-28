@@ -68,14 +68,17 @@ export async function getSavedMaps() {
     const pack = game.packs.get(packName);
     if (!pack) return [];
 
-    // Instruct Foundry to extract the parentId flag into the index memory
-    const index = await pack.getIndex({ fields: [`flags.${FILRODENSWMB.ID}.mapData.parentId`] });
+    // Instruct Foundry to extract the parentId flag and the map's type into the index memory
+    const index = await pack.getIndex({ fields: [`flags.${FILRODENSWMB.ID}.mapData.parentId`, `flags.${FILRODENSWMB.ID}.meta.mapType`] });
 
     const mapDict = {};
     const rootMaps = [];
 
-    // 1. Initialise all dictionary entries
+    // 1. Initialise all dictionary entries: a world's Surface maps (and maps saved before v5), not
+    // the maps made from them (a Geology map), which belong to their world and travel with it
     index.forEach((entry) => {
+        const mapType = entry.flags?.[FILRODENSWMB.ID]?.meta?.mapType;
+        if (mapType && mapType !== "surface") return;
         mapDict[entry._id] = {
             id: entry._id,
             name: entry.name || "",
@@ -289,26 +292,17 @@ function isPlainObject(value) {
  * @param {object|null} [options.summary] - The data the summary page is drawn from, when it is
  *     not the map data itself (a v5 map's data no longer holds its world's settings, which the
  *     page shows: the caller passes the two merged).
+ * @param {{name?: string, html: string}|null} [options.page] - The map's readable page, made by
+ *     the caller, for a map whose page is not the Surface map's summary (a Geology map's).
  */
-export async function saveMapData(mapName, mapDataPayload, existingId = null, { owners = null, modelRun = undefined, meta = null, summary = null } = {}) {
+export async function saveMapData(mapName, mapDataPayload, existingId = null, { owners = null, modelRun = undefined, meta = null, summary = null, page = null } = {}) {
     if (!mapDataPayload) return null;
 
     const packName = `world.${FILRODENSWMB.COMPENDIUM.NAME}`;
     const pack = game.packs.get(packName);
     if (!pack) return null;
 
-    const cleanPayload = foundry.utils.deepClone(summary ?? mapDataPayload);
-    Object.assign(cleanPayload, buildJournalContext(cleanPayload));
-
-    const narrativeHtml = await foundry.applications.handlebars.renderTemplate("modules/filrodens-world-map-builder/templates/world/journal-summary.hbs", cleanPayload);
-
-    const pages = [
-        {
-            name: game.i18n.localize("FILRODENSWMB.JOURNAL.CartographicData"),
-            type: "text",
-            text: { content: narrativeHtml, format: 1 },
-        },
-    ];
+    const pages = [page ? { name: page.name || mapName, type: "text", text: { content: page.html ?? "", format: 1 } } : await summaryPage(summary ?? mapDataPayload)];
 
     if (existingId) {
         const doc = await pack.getDocument(existingId);
@@ -344,6 +338,14 @@ export async function saveMapData(mapName, mapDataPayload, existingId = null, { 
     if (modelRun) data[MODEL_RUN_PATH] = modelRun;
     if (meta) data[META_PATH] = meta;
     return await JournalEntry.create(data, { pack: pack.collection });
+}
+
+/** A Surface map's readable page: its summary, drawn from its data and its world's settings. */
+async function summaryPage(data) {
+    const context = foundry.utils.deepClone(data);
+    Object.assign(context, buildJournalContext(context));
+    const narrativeHtml = await foundry.applications.handlebars.renderTemplate("modules/filrodens-world-map-builder/templates/world/journal-summary.hbs", context);
+    return { name: game.i18n.localize("FILRODENSWMB.JOURNAL.CartographicData"), type: "text", text: { content: narrativeHtml, format: 1 } };
 }
 
 export async function deleteSavedMap(id) {
@@ -574,7 +576,7 @@ export async function saveWorld(record) {
 }
 
 /** The map types' names on a world's page. */
-const MAP_TYPE_LABELS = Object.freeze({ surface: "FILRODENSWMB.JOURNAL.WorldMapSurface" });
+const MAP_TYPE_LABELS = Object.freeze({ surface: "FILRODENSWMB.JOURNAL.WorldMapSurface", geology: "FILRODENSWMB.JOURNAL.WorldMapGeology" });
 
 /**
  * A world journal's readable page (templates/world/world-summary.hbs): its maps, the world it was

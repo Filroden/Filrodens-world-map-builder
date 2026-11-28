@@ -164,7 +164,11 @@ export function createWebStore(records, { newId = randomID } = {}) {
          * @returns {Promise<Array<{id: string, name: string, parentId: string|null, children: Array}>>}
          */
         async getSavedMaps() {
-            const entries = (await records.all()).map((record) => ({ id: record.id, name: record.name || "", parentId: record.mapData?.parentId || null, children: [] }));
+            // A world's Surface maps (and maps saved before v5), not the maps made from them (a
+            // Geology map), which belong to their world and travel with it
+            const entries = (await records.all())
+                .filter((record) => !record.meta?.mapType || record.meta.mapType === "surface")
+                .map((record) => ({ id: record.id, name: record.name || "", parentId: record.mapData?.parentId || null, children: [] }));
             const byId = new Map(entries.map((entry) => [entry.id, entry]));
             const roots = [];
             for (const entry of entries) {

@@ -5,11 +5,15 @@ import { WorldThumbnails } from "./WorldThumbnails.js";
 import { ListQuery } from "./ListQuery.js";
 import { platform } from "../../../platform/index.js";
 
-/** The marks a world can carry here (WorldRecord.marks), as they show: one set everywhere. */
+/**
+ * The marks a world can carry here (WorldRecord.marks), as they show: one set everywhere. A world
+ * with no run yet carries none for it: its card's line says so, as a fact (see summary).
+ */
 const MARKS = Object.freeze({
     held: Object.freeze({ kind: "held", icon: "lock", label: "FILRODENSWMB.UI.MarkRegionalWorld" }),
     older: Object.freeze({ kind: "older", icon: "history", label: "FILRODENSWMB.UI.MarkOlderGenerator" }),
-    noRun: Object.freeze({ kind: "older", icon: "generate", label: "FILRODENSWMB.UI.MarkNoRun" }),
+    // Its Geology map: the Surface map has moved on since it was made
+    geologyStale: Object.freeze({ kind: "stale", icon: "warning-mark", label: "FILRODENSWMB.UI.MarkGeologyOutOfDate" }),
     // A held regional world whose parent changed what it shows (RegionalRecord.staleness, S0 step 5)
     stale: Object.freeze({ kind: "stale", icon: "sync", label: "FILRODENSWMB.UI.MarkOutOfDate" }),
     // Open for editing in another tab or window (WL): Worlds' own, from the host's locks
@@ -205,6 +209,8 @@ export class WorldsPanel {
             engine ? i18n.localize(engine) : null,
             count === 1 ? i18n.localize("FILRODENSWMB.UI.WorldMapsOne") : i18n.format("FILRODENSWMB.UI.WorldMapsCount", { count }),
             settlements ? (settlements === 1 ? i18n.localize("FILRODENSWMB.UI.WorldSettlementsOne") : i18n.format("FILRODENSWMB.UI.WorldSettlementsCount", { count: settlements })) : null,
+            // What could be done, as one of the world's facts (never a mark)
+            node.noRun ? i18n.localize("FILRODENSWMB.UI.NoRunYetLower") : null,
             saved ? WorldsPanel.savedLabel(saved) : null,
         ]
             .filter(Boolean)
@@ -304,7 +310,32 @@ export class WorldsPanel {
  * maps, its settings) is the world overview's, once it is open. Each action is the studio's
  * (MapStudio.worldAction).
  */
+/** Each map's icon and name key in a world's side panel. */
+const MAP_ROWS = Object.freeze({
+    surface: Object.freeze({ icon: "landscape", label: "FILRODENSWMB.UI.LayerSurfaceFull" }),
+    geology: Object.freeze({ icon: "strata", label: "FILRODENSWMB.UI.LayerGeologyFull" }),
+});
+
 export const WorldEditor = Object.freeze({
+    /**
+     * A world's maps in its side panel: each with a warning mark where something needs
+     * doing (an out-of-date Geology map) and quiet words where something could be (no run yet).
+     * @param {object} world - Its tree node.
+     * @returns {object[]}
+     */
+    maps(world) {
+        const { i18n } = platform;
+        const stale = (world.marks ?? []).includes("geologyStale");
+        return (world.maps ?? [])
+            .filter((map) => MAP_ROWS[map.type])
+            .map((map) => ({
+                icon: MAP_ROWS[map.type].icon,
+                name: i18n.localize(MAP_ROWS[map.type].label),
+                could: map.type === "surface" && world.noRun ? i18n.localize("FILRODENSWMB.UI.NoRunYetLower") : null,
+                mark: map.type === "geology" && stale ? { ...MARKS.geologyStale, label: i18n.localize("FILRODENSWMB.UI.MarkOutOfDate") } : null,
+            }));
+    },
+
     id: "world",
     template: "modules/filrodens-world-map-builder/templates/world/parts/inspector-world.hbs",
     find: (app, ref) => WorldsPanel.find(app, ref.id),
@@ -317,6 +348,7 @@ export const WorldEditor = Object.freeze({
         world,
         family: WorldEditor.family(app, world),
         about: WorldEditor.about(world),
+        maps: WorldEditor.maps(world),
         isOpen: app.world?.id === world.id,
         held: world.held,
         hasMap: !!world.mapId,

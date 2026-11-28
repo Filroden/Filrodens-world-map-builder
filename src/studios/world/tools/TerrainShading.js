@@ -459,6 +459,8 @@ uniform float uClarity;
 uniform float uHueShift;
 uniform float uSaturation;
 uniform float uRiverFootprint;
+// The mesh's world alpha: 1 but where the terrain is faded (Show the surface beneath another map)
+uniform float uAlpha;
 
 const vec3 BASE_LAND = ${vec3(TERRAIN.BASE_LAND)};
 const vec3 BASE_SEA = ${vec3(TERRAIN.BASE_SEA)};
@@ -586,7 +588,8 @@ void main() {
     // 6. Surface biomes over the water
     colour = mix(colour, straight(surface), surfaceAlpha * wet);
 
-    gl_FragColor = vec4(clamp(colour, 0.0, 1.0), 1.0);
+    // Premultiplied, as PIXI blends: at an alpha of 1 the colour is exactly the opaque one
+    gl_FragColor = vec4(clamp(colour, 0.0, 1.0) * uAlpha, uAlpha);
 }
 `;
     }

@@ -24,6 +24,18 @@
     <p class="fwmb-hint">{{about}}</p>
 </div>
 
+{{#if maps.length}}
+<div class="fwmb-group">
+    <div class="fwmb-section-title">{{localize "FILRODENSWMB.UI.OverviewMaps"}}</div>
+    <ul class="fwmb-world-maps">
+        {{#each maps}}
+        <li><span class="fwmb-icon fwmb-icon--{{this.icon}}" aria-hidden="true"></span><span class="fwmb-flex-1">{{this.name}}</span>{{#if this.could}}<span class="fwmb-could">{{this.could}}</span>{{/if}}{{#if this.mark}}<span class="fwmb-state-mark fwmb-state-mark--{{this.mark.kind}}"><span class="fwmb-icon fwmb-icon--{{this.mark.icon}}" aria-hidden="true"></span>{{this.mark.label}}</span>{{/if}}</li>
+        {{/each}}
+    </ul>
+    <p class="fwmb-hint">{{localize "FILRODENSWMB.UI.WorldMapsHint"}}</p>
+</div>
+{{/if}}
+
 {{#if family.length}}
 <div class="fwmb-group">
     <div class="fwmb-section-title">{{localize "FILRODENSWMB.UI.WorldFamily"}}</div>

@@ -22,7 +22,9 @@ const { MapStudio } = await import("../../src/studios/world/app/MapStudio.js");
 // The World studio's registration (src/studios/world/definition.js), in the shapes these checks read
 const { WORLD_DEFINITION } = await import("../../src/studios/world/definition.js");
 const TOOLS = Object.fromEntries(WORLD_DEFINITION.tools.map((tool) => [tool.id, tool]));
-const STAGES = WORLD_DEFINITION.stages.map((stage) => ({ ...stage, tools: WORLD_DEFINITION.tools.filter((tool) => tool.stage === stage.id).map((tool) => tool.id) }));
+/** A map type's rail: each stage with the tools that map type offers in it (empty stages left out). */
+const railOf = (mapType) => WORLD_DEFINITION.stages.map((stage) => ({ ...stage, tools: WORLD_DEFINITION.tools.filter((tool) => tool.stage === stage.id && tool.mapTypes.includes(mapType)).map((tool) => tool.id) })).filter((stage) => stage.tools.length);
+const STAGES = railOf("surface");
 const OCCASIONAL = WORLD_DEFINITION.occasional;
 
 test("the studio's width classes switch at 1,400 and 1,200px, and the rail folds only as far as it must to fit", () => {
@@ -59,8 +61,24 @@ test("the rail holds the stages in order (the optional one last), then the occas
     );
 });
 
+test("the Geology map's rail is its Map setup and Export; Worlds, the occasional tools and the world's rail are on both maps (Layers 1)", () => {
+    assert.deepEqual(
+        railOf("geology").map((stage) => [stage.id, stage.tools]),
+        [
+            ["shape", ["geologySetup"]],
+            ["finish", ["export"]],
+        ],
+    );
+    for (const id of ["manage", "reference", "worldOverview", "worldSetup", "worldGenerateAll", "worldCut"]) assert.deepEqual([...TOOLS[id].mapTypes], ["surface", "geology"], `${id} is on both maps`);
+    // Switching map keeps the tool where the other map has it, else its stage's first (decision 21)
+    assert.equal(WORLD_DEFINITION.toolForMapType("export", "geology"), "export");
+    assert.equal(WORLD_DEFINITION.toolForMapType("terrain", "geology"), "geologySetup");
+    assert.equal(WORLD_DEFINITION.toolForMapType("inspect", "geology"), "geologySetup");
+    assert.equal(WORLD_DEFINITION.toolForMapType("geologySetup", "surface"), "scene");
+});
+
 test("every tool on the rail has an icon with a mask and a name in en.json, and a panel", () => {
-    const railTools = [...STAGES.flatMap((stage) => stage.tools), ...OCCASIONAL.filter((entry) => entry.tool).map((entry) => entry.tool), "manage"];
+    const railTools = [...STAGES.flatMap((stage) => stage.tools), ...railOf("geology").flatMap((stage) => stage.tools), ...OCCASIONAL.filter((entry) => entry.tool).map((entry) => entry.tool), "manage"];
     for (const id of railTools) {
         const tool = TOOLS[id];
         assert.ok(tool, `${id} is registered`);

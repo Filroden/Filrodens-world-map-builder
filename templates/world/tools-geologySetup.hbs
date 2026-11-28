@@ -1,0 +1,42 @@
+{{!--
+    The Geology map's Map setup (tool id "geologySetup"; see GeologyPanel): whether
+    it is up to date with the Surface map, with Refresh from surface… when it is not (off in view
+    only, its tooltip saying why); what it was made from (when, the faults, the plates on an
+    Advanced map only, the rock seed); and what it holds, its rock by share of the land and its
+    deposits by kind, each with the swatch or symbol the map draws it with.
+--}}
+{{#if geologySetup.making}}
+<p class="fwmb-hint fwmb-geology-making">{{geologySetup.line}}</p>
+{{else}}
+{{#if geologySetup.stale}}
+<div class="fwmb-notice fwmb-geology-stale" role="status">
+    <span class="fwmb-notice-title"><span class="fwmb-icon fwmb-icon--warning-mark" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.MarkOutOfDate"}}</span>
+    <span>{{localize "FILRODENSWMB.UI.GeologyStaleLine"}}</span>
+    <div class="fwmb-notice-actions">
+        <button type="button" class="fwmb-btn fwmb-btn--primary"{{#if geologySetup.refreshOff}} aria-disabled="true" data-tooltip="{{geologySetup.refreshOff}}"{{else}}{{#if geologySetup.busy}} aria-disabled="true"{{else}} data-action="refreshGeology"{{/if}}{{/if}}><span class="fwmb-icon fwmb-icon--sync" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.RefreshFromSurface"}}</button>
+    </div>
+</div>
+{{else}}
+<div class="fwmb-geology-ok" role="status"><span class="fwmb-icon fwmb-icon--check" aria-hidden="true"></span><span>{{localize "FILRODENSWMB.UI.GeologyUpToDate"}}</span></div>
+{{/if}}
+
+{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="geologyMadeFrom" title="FILRODENSWMB.UI.GeologyMadeFrom"}}
+    <dl class="fwmb-geology-made">
+        {{#each geologySetup.madeFrom}}<dt>{{this.label}}</dt><dd>{{this.value}}</dd>{{/each}}
+    </dl>
+{{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
+
+{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="geologyRock" title="FILRODENSWMB.UI.GeologyRock"}}
+    <p class="fwmb-hint">{{localize "FILRODENSWMB.UI.GeologyRockHint"}}</p>
+    <ul class="fwmb-geology-key">
+        {{#each geologySetup.rocks}}<li><span class="fwmb-geology-swatch" style="background:{{this.colour}}" aria-hidden="true"></span><span>{{this.name}}</span><span class="fwmb-readout">{{this.share}}</span></li>{{/each}}
+    </ul>
+{{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
+
+{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="geologyDeposits" title="FILRODENSWMB.UI.GeologyDeposits" count=geologySetup.depositCount}}
+    <ul class="fwmb-geology-key">
+        {{#each geologySetup.deposits}}<li><span class="fwmb-geology-symbol" aria-hidden="true">{{this.symbol}}</span><span>{{this.name}}</span><span class="fwmb-readout">{{this.count}}</span></li>{{/each}}
+    </ul>
+    {{#if geologySetup.depositHint}}<p class="fwmb-hint">{{geologySetup.depositHint}}</p>{{/if}}
+{{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
+{{/if}}

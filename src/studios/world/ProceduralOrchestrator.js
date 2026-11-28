@@ -13,6 +13,7 @@ import { GenerationWorkers } from "./tools/GenerationWorkers.js";
 import { BrushEngine } from "./tools/BrushEngine.js";
 import { platform } from "../../platform/index.js";
 import { MaskSettings } from "./generation/MaskSettings.js";
+import { Plates } from "./layers/Plates.js";
 
 export class ProceduralOrchestrator {
     /**
@@ -364,14 +365,21 @@ export class ProceduralOrchestrator {
 
         const t0 = performance.now();
 
+        // Only a current Advanced map's terrain is drawn from plates
+        if (mode !== "advanced") app.plateModel = null;
+
         if (mode === "flat") {
             await this.#generateFlatTopography(app, params);
         } else if (mode === "advanced") {
             // Tectonic maps made under the current rules share guided terrain's pipeline; older
             // ones keep the original tectonic engine until they are updated (see TerrainVersion)
             if (TerrainVersion.usesCurrentCoastline(app.uiState)) {
-                await this.#generateDetailTerrain(app, engine, params, seed, engine.prepareTectonicV2Detail(width, height, params));
+                const job = engine.prepareTectonicV2Detail(width, height, params);
+                // The plates are worked out here anyway: kept (as plain data) for the surface digest
+                app.plateModel = Plates.modelOf(job);
+                await this.#generateDetailTerrain(app, engine, params, seed, job);
             } else {
+                app.plateModel = null;
                 engine.generateTectonicTopography(width, height, params, app.baseElevationData);
             }
         } else if (mode === "guided") {

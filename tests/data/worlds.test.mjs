@@ -249,13 +249,20 @@ test("a map's card keeps a small image thumbnail, its run flags, its revision an
     assert.deepEqual(WorldRecord.mapCard({ revision: 0, savedAt: "not a date" }), {}, "a damaged revision or time is dropped");
 });
 
-test("a world's marks: Regional world when held, Older generator, and No run only for a world of its own", () => {
-    const world = (map, held = false) => ({ held, maps: [{ id: "m", type: "surface", ...map }] });
+test("a world's marks are what needs doing (Regional world when held, Older generator, Geology map out of date); no run is a fact, not a mark (Layers 1)", () => {
+    const world = (map, held = false, geology = null) => ({ held, maps: [{ id: "m", type: "surface", ...map }, ...(geology ? [{ id: "g", type: "geology", ...geology }] : [])] });
+    const A = "a".repeat(32);
+    const B = "b".repeat(32);
     assert.deepEqual(WorldRecord.marks(world({ run: true, older: false })), []);
     assert.deepEqual(WorldRecord.marks(world({ run: true, older: true })), ["older"]);
-    assert.deepEqual(WorldRecord.marks(world({ run: false, older: true })), ["noRun"]);
+    assert.deepEqual(WorldRecord.marks(world({ run: false, older: true })), [], "a world with no run has no mark for it");
+    assert.equal(WorldRecord.noRun(world({ run: false })), true, "it says so as a fact");
+    assert.equal(WorldRecord.noRun(world({ run: false }, true)), false, "a held world reads its parent's run");
     assert.deepEqual(WorldRecord.marks(world({ run: false }, true)), ["held"]);
     assert.deepEqual(WorldRecord.marks(world({})), [], "a world not yet migrated says nothing");
+    assert.deepEqual(WorldRecord.marks(world({ run: true, digest: A }, false, { madeFrom: B })), ["geologyStale"], "the surface has moved on since the Geology map was made");
+    assert.deepEqual(WorldRecord.marks(world({ run: true, digest: A }, false, { madeFrom: A })), [], "made from the digest the surface gives");
+    assert.deepEqual(WorldRecord.marks(world({ run: true }, false, { madeFrom: A })), [], "not known: no mark");
 });
 
 test("a save keeps each map's card, a save without one keeps the world's, and the tree shows it", async () => {

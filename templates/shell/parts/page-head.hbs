@@ -27,7 +27,7 @@
 <p class="fwmb-page-lede{{#if panel.overview}} fwmb-page-lede--line{{/if}}">{{panel.worldEditor.lede}}</p>
 {{!-- The action notice, as a map tool's panel has it: a world open view only (WL) says so here too --}}
 {{#if panel.notice}}
-<div class="fwmb-notice fwmb-panel-notice" role="status">
+<div class="{{#if panel.notice.offer}}fwmb-offer{{else}}fwmb-notice{{/if}} fwmb-panel-notice" role="{{#if panel.notice.offer}}note{{else}}status{{/if}}">
     <span class="fwmb-notice-title"><span class="fwmb-icon fwmb-icon--{{panel.notice.icon}}" aria-hidden="true"></span>{{panel.notice.title}}</span>
     {{#each panel.notice.lines}}<span>{{this}}</span>{{/each}}
     <div class="fwmb-notice-actions">

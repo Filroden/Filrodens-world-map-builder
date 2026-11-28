@@ -3,11 +3,15 @@
  * types, the rail's stages and the tools in them, the occasional tools at the rail's foot, each
  * tool's Next footer and what its editing does (its state word).
  *
- * In S0 a world has its Surface map only. Its rail holds every stage, as v4's did (Ken, 2026-11-20,
- * undoing S0 step 3's Create and Explore modes): Shape, Populate and Finish, then Explore, whose
+ * A world has its Surface map and its Geology map. The Surface map's rail holds every stage: Shape,
+ * Populate and Finish, then Explore, whose
  * tools (Inspect, History, Travel, the 3D view) read the map rather than change it (`mode: "explore"`, their
  * panels tagged read only). Reference image is an occasional tool (no stage); Worlds has no stage
  * either and opens from the world bar's name menu.
+ *
+ * The Geology map's rail is its Map setup (what it is made from, and Refresh from surface) and
+ * Export. Worlds, Reference image and the world's own rail are offered on both map types, so they
+ * stay where they are when the layer switcher changes map.
  *
  * The world has a rail of its own (S0 step 4), shown while World is chosen in the
  * layer switcher: the overview, the world's settings editors, and what acts on the whole world.
@@ -17,19 +21,21 @@ import { defineStudio } from "../../shell/StudioRegistry.js";
 import { SURFACE_INSPECT } from "./inspect/SurfaceKinds.js";
 
 const SURFACE = ["surface"];
+const GEOLOGY = ["geology"];
+const BOTH = ["surface", "geology"];
 
 /**
  * A tool on the Surface map, in Create unless said. Its lede (S0 step 6) is the sentence under its
  * panel's title, `FILRODENSWMB.UI.Lede<Id>`; a tool with no panel of its own, or whose page draws
  * its own (the world's, see WorldEditors), passes `lede: null`.
  */
-const tool = (id, stage, icon, label, { mode = "create", next = null, stateWord = null, lede = `FILRODENSWMB.UI.Lede${id.charAt(0).toUpperCase()}${id.slice(1)}` } = {}) => ({ id, stage, mode, icon, label, mapTypes: SURFACE, next, stateWord, lede });
+const tool = (id, stage, icon, label, { mode = "create", next = null, stateWord = null, lede = `FILRODENSWMB.UI.Lede${id.charAt(0).toUpperCase()}${id.slice(1)}`, mapTypes = SURFACE } = {}) => ({ id, stage, mode, icon, label, mapTypes, next, stateWord, lede });
 const next = (toolId, reason) => ({ tool: toolId, reason });
 
 export const WORLD_DEFINITION = defineStudio({
     id: "world",
     label: "FILRODENSWMB.UI.StudioWorld",
-    mapTypes: ["surface"],
+    mapTypes: BOTH,
     // The panel's header numbers each stage's tools in order ("Shape · 2 of 4") except Populate's,
     // which are worked in any order; Explore's tools are outside the order of work (no Next leads
     // to them)
@@ -62,27 +68,29 @@ export const WORLD_DEFINITION = defineStudio({
         tool("infrastructure", "populate", "location-city", "FILRODENSWMB.UI.ToolInfrastructure", { next: next("labels", "FILRODENSWMB.UI.NextReasonInfrastructure"), stateWord: { pin: "placing", route: "drawing" } }),
         tool("labels", "populate", "insert-text", "FILRODENSWMB.UI.ToolLabels", { next: next("cartography", "FILRODENSWMB.UI.NextReasonLabels"), stateWord: "placing" }),
         tool("cartography", "finish", "explore", "FILRODENSWMB.UI.ToolCartography", { next: next("export", "FILRODENSWMB.UI.NextReasonCartography"), stateWord: "placing" }),
-        tool("export", "finish", "png", "FILRODENSWMB.UI.ToolExport"),
+        tool("export", "finish", "png", "FILRODENSWMB.UI.ToolExport", { mapTypes: BOTH }),
+        // The Geology map's Map setup: what it is made from, Refresh from surface, what it holds
+        tool("geologySetup", "shape", "grid-on", "FILRODENSWMB.UI.ToolCreateMap", { mapTypes: GEOLOGY, next: next("export", "FILRODENSWMB.UI.NextReasonGeologySetup") }),
         tool("inspect", "explore", "info", "FILRODENSWMB.UI.ToolInspect", { mode: "explore" }),
         tool("history", "explore", "history", "FILRODENSWMB.UI.ToolHistory", { mode: "explore" }),
         tool("travel", "explore", "travel-explore", "FILRODENSWMB.UI.ToolTravel", { mode: "explore" }),
         // The map shown in 3D, with no panel; any other tool goes back to the flat map
         tool("threeD", "explore", "three-d", "FILRODENSWMB.UI.ThreeDView", { mode: "explore", lede: null }),
-        tool("reference", null, "image", "FILRODENSWMB.UI.ToolReference"),
-        tool("manage", null, "folder-open", "FILRODENSWMB.UI.ToolManage", { lede: null }),
+        tool("reference", null, "image", "FILRODENSWMB.UI.ToolReference", { mapTypes: BOTH }),
+        tool("manage", null, "folder-open", "FILRODENSWMB.UI.ToolManage", { lede: null, mapTypes: BOTH }),
         // The world's own (S0 step 4), on the world's rail (see WorldEditors)
-        tool("worldOverview", "worldSettings", "public", "FILRODENSWMB.UI.WorldOverview", { lede: null }),
-        tool("worldSetup", "worldSettings", "tune", "FILRODENSWMB.UI.WorldSetup", { lede: null }),
-        tool("worldCultures", "worldSettings", "groups", "FILRODENSWMB.UI.WorldCultures", { lede: null }),
-        tool("worldAges", "worldSettings", "history", "FILRODENSWMB.UI.WorldAges", { lede: null }),
+        tool("worldOverview", "worldSettings", "public", "FILRODENSWMB.UI.WorldOverview", { lede: null, mapTypes: BOTH }),
+        tool("worldSetup", "worldSettings", "tune", "FILRODENSWMB.UI.WorldSetup", { lede: null, mapTypes: BOTH }),
+        tool("worldCultures", "worldSettings", "groups", "FILRODENSWMB.UI.WorldCultures", { lede: null, mapTypes: BOTH }),
+        tool("worldAges", "worldSettings", "history", "FILRODENSWMB.UI.WorldAges", { lede: null, mapTypes: BOTH }),
         // Styles and icons keeps its v4.3 id (library): it left the map's rail for the world's
-        tool("library", "worldSettings", "palette", "FILRODENSWMB.UI.ToolLibrary", { lede: null }),
-        tool("worldBiomes", "worldSettings", "forest", "FILRODENSWMB.UI.WorldBiomes", { lede: null }),
+        tool("library", "worldSettings", "palette", "FILRODENSWMB.UI.ToolLibrary", { lede: null, mapTypes: BOTH }),
+        tool("worldBiomes", "worldSettings", "forest", "FILRODENSWMB.UI.WorldBiomes", { lede: null, mapTypes: BOTH }),
         // Generate all acts at once (its dialogue), with no panel of its own
-        { ...tool("worldGenerateAll", "worldWhole", "run", "FILRODENSWMB.UI.GenerateAll", { lede: null }), act: "generateAll" },
+        { ...tool("worldGenerateAll", "worldWhole", "run", "FILRODENSWMB.UI.GenerateAll", { lede: null, mapTypes: BOTH }), act: "generateAll" },
         // Cut regional world… (S0 step 5; board W7): the crop on the Surface map's canvas, beside
         // the world's rail, with its panel
-        tool("worldCut", "worldWhole", "crop", "FILRODENSWMB.UI.CutRegionalWorld"),
+        tool("worldCut", "worldWhole", "crop", "FILRODENSWMB.UI.CutRegionalWorld", { mapTypes: BOTH }),
     ],
     // The occasional tools: the Appearance menu (the reader's colour theme, see AppearanceMenu)
     // sits among them, and on the web the full-screen toggle (shown only where the host can go

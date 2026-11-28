@@ -7,6 +7,14 @@ const TEXTURE_UNIFORMS = Object.freeze({ surface: "uSurface", underwater: "uUnde
 /** The shader uniform told how many map pixels one screen pixel covers (see getTerrainMeshClass). */
 const FOOTPRINT_UNIFORM = "uRiverFootprint";
 
+/**
+ * The shader uniform given the mesh's world alpha (its own alpha times its parents'). A mesh drawn
+ * with a plain Shader is never given it by PIXI (only its own MeshMaterial passes alpha on), so
+ * without it the terrain would ignore every alpha set on it or its layer, such as Show the
+ * surface's opacity beneath the Geology map.
+ */
+const ALPHA_UNIFORM = "uAlpha";
+
 /** The smallest scale the footprint is worked out for, so a collapsed canvas never divides by zero. */
 const MIN_SCALE = 1e-6;
 
@@ -34,7 +42,8 @@ const meshClasses = new WeakMap();
 
 /**
  * Returns the mesh class the terrain is drawn with: a PIXI.Mesh that, just before each draw, tells
- * its shader how many map pixels one pixel of the screen (or of an export) covers. The shader
+ * its shader how many map pixels one pixel of the screen (or of an export) covers, and its world
+ * alpha (see ALPHA_UNIFORM). The shader
  * softens a river's edge over that width, so a river is sharp when zoomed in and fades smoothly,
  * rather than breaking up, where it is narrower than a pixel.
  *
@@ -59,6 +68,7 @@ function getTerrainMeshClass(pixi) {
             const resolution = (target ? target.resolution : renderer.resolution) ?? 1;
             const devicePixelsPerMapPixel = Math.hypot(transform.a, transform.b) * resolution;
             this.shader.uniforms[FOOTPRINT_UNIFORM] = 1 / Math.max(devicePixelsPerMapPixel, MIN_SCALE);
+            this.shader.uniforms[ALPHA_UNIFORM] = this.worldAlpha;
             super._render(renderer);
         }
     };
@@ -179,6 +189,7 @@ export class TerrainCompositor {
         for (const [key, uniform] of Object.entries(TEXTURE_UNIFORMS)) uniforms[uniform] = this.#textures[key];
 
         uniforms[FOOTPRINT_UNIFORM] = 1;
+        uniforms[ALPHA_UNIFORM] = 1;
 
         const shader = PIXI.Shader.from(TerrainShading.vertexSource(), TerrainShading.fragmentSource(), uniforms);
         const TerrainMesh = getTerrainMeshClass(PIXI);

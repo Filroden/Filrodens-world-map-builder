@@ -108,7 +108,8 @@ test("a card per world of its own: its thumbnail or its map type's icon, its lin
     assert.equal(old.querySelector("img"), null);
     assert.match(top.querySelector(".fwmb-card-line").textContent, /^EngineShortAdvanced · WorldMapsOne · WorldSavedToday$/);
     assert.match(top.textContent, /WorldRegionalCount 2/);
-    assert.deepEqual([...old.querySelectorAll(".fwmb-state-mark")].map((mark) => mark.textContent.trim()), ["MarkNoRun"]);
+    assert.deepEqual([...old.querySelectorAll(".fwmb-state-mark")].map((mark) => mark.textContent.trim()), [], "no run is not a mark (Layers 1)");
+    assert.match(old.querySelector(".fwmb-card-line").textContent, /NoRunYetLower/, "it is one of the world's facts");
     assert.equal(box.querySelector(".fwmb-worlds-match"), null, "no chips without a search");
     assert.equal(box.querySelector('[data-action="worldsView"]'), null, "no List or Cards choice");
 });

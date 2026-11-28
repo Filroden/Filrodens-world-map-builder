@@ -1,0 +1,12 @@
+{{!--
+    The Geology map's readable page in Foundry's journal (see GeologyMap): its rock by share of the
+    land, and its deposits by kind.
+--}}
+<h2>{{localize "FILRODENSWMB.UI.GeologyRock"}}</h2>
+<ul>
+    {{#each rocks}}<li><strong>{{this.name}}</strong>: {{this.share}}%</li>{{/each}}
+</ul>
+<h2>{{localize "FILRODENSWMB.UI.GeologyDeposits"}} ({{deposits}})</h2>
+<ul>
+    {{#each kinds}}<li><strong>{{this.name}}</strong>: {{this.count}}</li>{{/each}}
+</ul>

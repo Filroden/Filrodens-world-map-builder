@@ -15,10 +15,14 @@ import { WorldSettings } from "./WorldSettings.js";
  *         name, settings,                       // its settings as it reads them; icons embedded
  *         held,                                 // a held regional world
  *         cutFrom?: { name, worldId, mapId },   // the world and map it was cut from
- *         regional?, blobs?,                    // its regional record, and the blobs it names (base64 by hash)
+ *         regional?,                            // its regional record
+ *         blobs?,                               // the blobs its maps name (base64 by hash): a regional
+ *                                               // world's cutBase, the Geology map's digest
  *         settlements?,                         // its settlement maps (L-surface; the Local studio's records)
  *       },
- *       maps: [{ id, type, file }],             // each a map file (see MapJson) without the world's settings
+ *       maps: [{ id, type, file }],             // its Surface map as a map file (see MapJson) without
+ *                                               // the world's settings, and its Geology map's file
+ *                                               // (see GeologyFile), when it has one
  *     }
  *
  * A regional world is written standing alone, its settings the ones it reads, so the file opens
@@ -54,11 +58,13 @@ export class WorldFile {
      * @param {object|null} [options.regional] - Its regional record.
      * @param {Map<string, Uint8Array>} [options.blobs] - The blobs its record names, by hash.
      * @param {object[]} [options.settlements] - Its settlement maps' records.
+     * @param {{file: object, hash: string, bytes: Uint8Array}|null} [options.geology] - Its Geology
+     *     map's file and digest (see GeologyTransfer.gather).
      * @param {string} options.version - The module's version.
      * @param {Date} [options.exportedAt]
      * @returns {object}
      */
-    static write({ name, mapId, file, disabledIcons = [], cutFrom = null, held = false, regional = null, blobs = new Map(), settlements = [], version, exportedAt = new Date() }) {
+    static write({ name, mapId, file, disabledIcons = [], cutFrom = null, held = false, regional = null, blobs = new Map(), settlements = [], geology = null, version, exportedAt = new Date() }) {
         const { pinIcons = [], name: _mapName, owners, modelRun, ...data } = file;
         const { settings, mapData } = WorldSettings.split(data);
         settings.icons = { custom: pinIcons, disabled: [...disabledIcons] };
@@ -69,12 +75,15 @@ export class WorldFile {
         if (modelRun) mapFile.modelRun = modelRun;
         const world = { name, settings, held: !!cutFrom && held === true };
         if (cutFrom) world.cutFrom = { name: cutFrom.name ?? "", worldId: cutFrom.worldId, mapId: cutFrom.mapId ?? null };
-        if (cutFrom && regional) {
-            world.regional = regional;
-            if (blobs.size) world.blobs = Object.fromEntries([...blobs].map(([hash, bytes]) => [hash, Blobs.toBase64(bytes)]));
-        }
+        // A regional world's record and its blobs, and the Geology map's digest
+        const written = new Map(cutFrom && regional ? blobs : []);
+        if (cutFrom && regional) world.regional = regional;
+        if (geology) written.set(geology.hash, geology.bytes);
+        if (written.size) world.blobs = Object.fromEntries([...written].map(([hash, bytes]) => [hash, Blobs.toBase64(bytes)]));
         if (settlements.length) world.settlements = settlements;
-        return { format: WORLD_FILE_FORMAT, formatVersion: WORLD_FORMAT, exportedAt: exportedAt.toISOString(), module: { version }, world, maps: [{ id: mapId, type: MAP_TYPES.SURFACE, file: mapFile }] };
+        const maps = [{ id: mapId, type: MAP_TYPES.SURFACE, file: mapFile }];
+        if (geology) maps.push({ id: `${mapId}-geology`, type: MAP_TYPES.GEOLOGY, file: geology.file });
+        return { format: WORLD_FILE_FORMAT, formatVersion: WORLD_FORMAT, exportedAt: exportedAt.toISOString(), module: { version }, world, maps };
     }
 
     /**
@@ -85,8 +94,10 @@ export class WorldFile {
      * Refused when the file is not a world file this version can read.
      * @param {object} parsed - The file's JSON.
      * And its settlement maps as the file holds them (`settlements`, unchecked: the Local studio's
-     * rules check each as they arrive), at most LOCAL.MAX_SETTLEMENTS.
-     * @returns {{name: string|null, disabledIcons: string[], maps: Array<{id: string|null, type: string, file: object}>, world: {id: string, held: boolean, parentWorldId: string|null, maps: Array<{id: string, type: string}>, regional: object|null}, blobBytes: (hash: string) => Uint8Array|null, settlements: object[]}}
+     * rules check each as they arrive), at most LOCAL.MAX_SETTLEMENTS; and its Geology map's file
+     * with the bytes of the digest it names (`geology`, unchecked: GeologyTransfer.attach checks
+     * both), or null.
+     * @returns {{name: string|null, disabledIcons: string[], maps: Array<{id: string|null, type: string, file: object}>, world: {id: string, held: boolean, parentWorldId: string|null, maps: Array<{id: string, type: string}>, regional: object|null}, blobBytes: (hash: string) => Uint8Array|null, settlements: object[], geology: {file: object, bytes: Uint8Array|null}|null}}
      * @throws {ImportRefusal}
      */
     static read(parsed) {
@@ -101,9 +112,12 @@ export class WorldFile {
         const icons = settings.icons && typeof settings.icons === "object" ? settings.icons : {};
         const name = typeof world.name === "string" && world.name.trim() ? world.name.trim().slice(0, MAX_NAME) : null;
         const cutFrom = world.cutFrom && typeof world.cutFrom === "object" && Sanitize.isId(world.cutFrom.worldId) ? { worldId: world.cutFrom.worldId, mapId: Sanitize.id(world.cutFrom.mapId) } : null;
-        // Only the map types this version knows, each a map file once the world's settings are merged in
+        // Its Surface map, a map file once the world's settings are merged in (a type this version
+        // doesn't know is passed over); its Geology map apart, being no map file
+        const isFile = (map) => map && typeof map === "object" && map.file && typeof map.file === "object" && !Array.isArray(map.file);
+        const geologyMap = tree.maps.find((map) => isFile(map) && map.type === MAP_TYPES.GEOLOGY) ?? null;
         const maps = tree.maps
-            .filter((map) => map && typeof map === "object" && Object.values(MAP_TYPES).includes(map.type) && map.file && typeof map.file === "object" && !Array.isArray(map.file))
+            .filter((map) => isFile(map) && map.type === MAP_TYPES.SURFACE)
             .map((map, index) => {
                 const { owners, modelRun, ...data } = map.file;
                 delete data.parentId;
@@ -129,6 +143,7 @@ export class WorldFile {
         const blobs = world.blobs && typeof world.blobs === "object" && !Array.isArray(world.blobs) ? world.blobs : {};
         const blobBytes = (hash) => (typeof hash === "string" && BLOB_HASH.test(hash) && typeof blobs[hash] === "string" ? Blobs.fromBase64(blobs[hash]) : null);
         const settlements = Array.isArray(world.settlements) ? world.settlements.slice(0, KERNEL_PARTS.MAX_SETTLEMENTS) : [];
-        return { name, disabledIcons, maps, world: record, blobBytes, settlements };
+        const geology = geologyMap ? { file: geologyMap.file, bytes: blobBytes(geologyMap.file.madeFrom) } : null;
+        return { name, disabledIcons, maps, world: record, blobBytes, settlements, geology };
     }
 }

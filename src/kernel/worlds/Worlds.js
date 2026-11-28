@@ -25,9 +25,10 @@ import { WorldAccess } from "./WorldAccess.js";
  *   one at a time, and the world's record keeps a card for each (WorldRecord.settlementCard). A
  *   copy, Save as and Clone as new take them along, each under a new id, made from the copy's
  *   Surface map; deleting a world deletes them.
- * - **Blobs** (a regional world's `cutBase`, see RegionalRecord) are kept with the map whose part of
- *   the record names them. Each save drops the blobs a map's record no longer names; a copy takes
- *   them along with its record; Clone as new and a release drop the record, and the blobs with it.
+ * - **Blobs** are kept with the map that names them (see blobsOf): a regional world's `cutBase`
+ *   (see RegionalRecord) with its map, and the surface digest a Geology map was made from with the
+ *   Geology map. Each save drops the blobs a map no longer names; a copy takes them along with its
+ *   maps; Clone as new and a release drop the regional record, and its blobs with it.
  *
  * **One window per world (WL):** every write of an existing world checks WorldAccess first and
  * is refused (null or false, said in the console) when the world is open view only here or held
@@ -103,9 +104,11 @@ export class Worlds {
                         mapId: Worlds.mapOf(world),
                         parentId: world.parentWorldId ?? null,
                         held: world.held === true,
-                        maps: (world.maps ?? []).map((map) => ({ ...map })),
+                        maps: WorldRecord.orderedMaps(world).map((map) => ({ ...map })),
                         thumbnail: surface?.thumbnail ?? null,
                         marks: WorldRecord.marks(world, byId),
+                        // A fact for the world's line, not a mark (nothing is behind)
+                        noRun: WorldRecord.noRun(world),
                         // Why it is Out of date (RegionalRecord.staleness), and its zoom from its parent
                         stale: RegionalRecord.staleness(world, byId),
                         zoom: entry?.zoom ?? null,
@@ -137,9 +140,13 @@ export class Worlds {
      * @param {string} options.name - The world's name (its maps are named after it).
      * @param {object} options.settings - The world's settings as they are now (for a held world,
      *     only its setup is written).
-     * @param {Array<{id: string|null, type: string, data: object, owners?: object, modelRun?: object|null, summary?: object, changed: boolean, card?: object}>} options.maps
+     * @param {Array<{id: string|null, type: string, data: object, owners?: object, modelRun?: object|null, summary?: object, page?: object, changed: boolean, card?: object, blobs?: Array<{hash: string, bytes: Uint8Array}>}>} options.maps
      *     Each map, with `card` what Worlds shows of it (WorldRecord.mapCard: its thumbnail, whether
-     *     it has a run, whether an older generator made it); left out keeps the world's.
+     *     it has a run, whether an older generator made it, its digests); left out keeps the
+     *     world's. `blobs` are written with the map (only those it doesn't keep already); `page`
+     *     is its readable page in Foundry's journal, when it is not the Surface map's summary.
+     * @param {number|null} [options.datum] - The world's datum, kept the first time one is given:
+     *     once set, it never moves (see WorldRecord).
      * @param {boolean} [options.asNew=false] - Save as a new world (Save as): a held world's copy is
      *     held by the same parent.
      * @param {object|null} [options.regional] - The held world's record as the open map changed it
@@ -153,7 +160,7 @@ export class Worlds {
      *     are left as they are (Save as copies them).
      * @returns {Promise<{world: object, maps: Array<{id: string, type: string}>, settlements: Array<{from: string, id: string}>}|null>}
      */
-    static async save({ world, name, settings, maps, asNew = false, settingsChanged = undefined, regional = undefined, settlements = {} }) {
+    static async save({ world, name, settings, maps, asNew = false, settingsChanged = undefined, regional = undefined, settlements = {}, datum = null }) {
         const stamp = Worlds.now();
         const fresh = !world || asNew;
         if (!fresh && (await Worlds.refused([world.id], "Saving the world"))) return null;
@@ -163,6 +170,7 @@ export class Worlds {
         if (fresh && world) record.regional = structuredClone(world.regional ?? null);
         if (regional !== undefined) record.regional = structuredClone(regional);
         record.name = name;
+        record.datum = WorldRecord.datumOf(record) ?? (Number.isFinite(datum) ? datum : null);
 
         const stored = fresh ? null : world.settings;
         const next = record.held ? { setup: structuredClone(settings?.setup ?? {}) } : structuredClone(settings ?? {});
@@ -185,8 +193,8 @@ export class Worlds {
                 savedAt: changed ? stamp : (previous.savedAt ?? null),
             };
             if (map.studio) meta.studio = map.studio;
-            const saved = await platform.store.saveMapData(name, map.data, existingId, { owners: map.owners ?? null, modelRun: map.modelRun, meta, summary: map.summary ?? null });
-            if (!saved) return null;
+            const saved = await platform.store.saveMapData(name, map.data, existingId, { owners: map.owners ?? null, modelRun: map.modelRun, meta, summary: map.summary ?? null, page: map.page ?? null });
+            if (!saved || !(await Worlds.#writeBlobs(saved.id, map.blobs))) return null;
             savedMaps.push({ id: saved.id, type: map.type, from: map.id ?? null, card: map.card ?? null, revision: meta.revision, savedAt: meta.savedAt });
         }
         if (fresh && record.regional) {
@@ -195,10 +203,11 @@ export class Worlds {
             for (const [from, to] of renamed) await Worlds.#copyBlobs(record.regional, from, to);
             record.regional = RegionalRecord.remap(record.regional, renamed);
         }
-        for (const map of savedMaps) await Worlds.#keepBlobs(record, map.id);
         // Each map's card (WorldRecord.mapCard): as the save gives it, else as the world held it
         const held = new Map((record.maps ?? []).map((entry) => [entry.type, entry]));
         record.maps = mergeMaps(record.maps, savedMaps.map(({ id, type, card, revision, savedAt }) => ({ ...WorldRecord.mapCard({ ...(card ?? held.get(type)), revision, savedAt }), id, type })));
+        // With the cards in place, so a Geology map keeps the digest its card names
+        for (const map of savedMaps) await Worlds.#keepBlobs(record, map.id);
 
         // The settlement maps: those changed written, those deleted dropped; Save as copies the rest
         const surfaceId = savedMaps.find((map) => map.type === MAP_TYPES.SURFACE)?.id ?? Worlds.mapOf(record);
@@ -445,10 +454,46 @@ export class Worlds {
         return deleted;
     }
 
-    /** Drops the blobs kept with a map that its world's record no longer names. */
+    /**
+     * The blobs a world's map names, so they are kept with it: its part of the regional record's
+     * (`cutBase`) and, for a Geology map, the digest it was made from (its card's `madeFrom`).
+     * Saving, copying, backing up and exporting a world all read this, so a blob is never dropped
+     * or left behind by one and not the others.
+     * @param {object} world
+     * @param {string} mapId
+     * @returns {string[]}
+     */
+    static blobsOf(world, mapId) {
+        const hashes = new Set(RegionalRecord.blobsOf(world?.regional ?? null, mapId));
+        const card = (world?.maps ?? []).find((map) => map?.id === mapId);
+        if (card?.type === MAP_TYPES.GEOLOGY) {
+            const { madeFrom } = WorldRecord.mapCard(card);
+            if (madeFrom) hashes.add(madeFrom);
+        }
+        return [...hashes];
+    }
+
+    /** Drops the blobs kept with a map that its world no longer names. */
     static async #keepBlobs(world, mapId) {
         if (typeof platform.store.keepMapBlobs !== "function") return;
-        await platform.store.keepMapBlobs(mapId, RegionalRecord.blobsOf(world.regional, mapId));
+        await platform.store.keepMapBlobs(mapId, Worlds.blobsOf(world, mapId));
+    }
+
+    /**
+     * Writes the blobs a save hands over with a map, each only if the map doesn't keep it already
+     * (a digest is over a megabyte, and the same hash is the same content).
+     * @param {string} mapId
+     * @param {Array<{hash: string, bytes: Uint8Array}>} blobs
+     * @returns {Promise<boolean>} False when one could not be written.
+     */
+    static async #writeBlobs(mapId, blobs) {
+        if (!blobs?.length) return true;
+        const kept = new Set((await platform.store.listMapBlobs?.(mapId)) ?? []);
+        for (const { hash, bytes } of blobs) {
+            if (kept.has(hash)) continue;
+            if (!(await platform.store.saveMapBlob(mapId, hash, bytes))) return false;
+        }
+        return true;
     }
 
     /** Copies the blobs a record names for one map to another map (Save as). */
@@ -475,9 +520,9 @@ export class Worlds {
     }
 }
 
-/** A world's map list with the maps just saved in it (by type: a world has one map of each type in S0). */
+/** A world's map list with the maps just saved in it (by type: a world has one map of each type), in the listed order. */
 function mergeMaps(current, saved) {
     const byType = new Map((current ?? []).map((map) => [map.type, map]));
     for (const map of saved) byType.set(map.type, map);
-    return [...byType.values()];
+    return WorldRecord.orderedMaps({ maps: [...byType.values()] });
 }

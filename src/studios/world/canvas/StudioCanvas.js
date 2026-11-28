@@ -25,6 +25,7 @@ import { TouchGestures } from "./TouchGestures.js";
 import { platform } from "../../../platform/index.js";
 import { cleanUnit, formatDistance } from "../../../kernel/data/MapUnit.js";
 import { scaleBarTick } from "../data/MapScale.js";
+import { GeologyLayer } from "./GeologyLayer.js";
 
 /** The cursor over each part of the crop box (see #getCropHitZone); anywhere else shows the crosshair. */
 const CROP_ZONE_CURSORS = Object.freeze({ center: "move", tl: "nwse-resize", br: "nwse-resize", tr: "nesw-resize", bl: "nesw-resize" });
@@ -133,6 +134,9 @@ export class StudioCanvas {
             contours: new PIXI.Container(),
             // The thematic layer (see renderThematic): over the terrain, under everything drawn on it
             thematic: new PIXI.Container(),
+            // The Geology map's rock and deposits (see showGeology): over the terrain, which shows
+            // faded beneath it with Show the surface
+            geology: new PIXI.Container(),
             landMasks: new PIXI.Container(),
             features: new PIXI.Container(),
             infrastructure: new PIXI.Container(),
@@ -151,6 +155,8 @@ export class StudioCanvas {
 
         this.terrainCompositor = new TerrainCompositor(PIXI);
         this.layers.biomeFallback.visible = false;
+        this.geologyLayer = new GeologyLayer(PIXI, this.layers.geology);
+        this.layers.geology.visible = false;
 
         // Region levels drawn from the display mesh (see renderRegionLevels): fills read their land
         // mask from the terrain's packed texture
@@ -249,6 +255,7 @@ export class StudioCanvas {
             this.layers.biomeFallback,
             this.layers.contours,
             this.layers.thematic,
+            this.layers.geology,
             this.layers.landMasks,
             this.layers.features,
             this.layers.regions,
@@ -1602,6 +1609,11 @@ export class StudioCanvas {
         output.height = height;
         const context = output.getContext("2d");
         const texts = this.#raiseTextResolution(factor);
+        const geology = this.#geology;
+        if (geology?.show.surface) {
+            this.#exportingGeology = true;
+            this.showGeology(geology);
+        }
         try {
             for (const [index, tile] of tiles.entries()) {
                 onTile?.(index);
@@ -1631,6 +1643,10 @@ export class StudioCanvas {
             return output;
         } finally {
             this.#restoreTextResolution(texts);
+            if (this.#exportingGeology) {
+                this.#exportingGeology = false;
+                this.showGeology(this.#geology);
+            }
         }
     }
 
@@ -1642,7 +1658,9 @@ export class StudioCanvas {
      * 2026-11-25.)
      */
     #workingAids() {
-        return [this.layers.reference, this.layers.landMasks, this.cropGraphics, ...this.regionOverlays.displayObjects, ...this.routeOverlays.displayObjects, ...this.homelandMarkers.displayObjects, ...this.inspectOverlay.displayObjects, this.brushCursor].filter(Boolean);
+        // The surface shown beneath the Geology map is a guide too, never exported
+        const surfaceGuide = this.#geology ? [this.layers.terrain] : [];
+        return [this.layers.reference, this.layers.landMasks, this.cropGraphics, ...this.regionOverlays.displayObjects, ...this.routeOverlays.displayObjects, ...this.homelandMarkers.displayObjects, ...this.inspectOverlay.displayObjects, this.brushCursor, ...surfaceGuide].filter(Boolean);
     }
 
     /** Draws with the working aids hidden (see #workingAids), and puts them back. */
@@ -1920,6 +1938,42 @@ export class StudioCanvas {
 
     /** The Travel tool's layer, made when first drawn (see renderTravel). */
     #travel = null;
+
+    /**
+     * Shows the Geology map, or the Surface map again (null). On the Geology map its rock and
+     * deposits are drawn over the terrain, which shows faded beneath them (Show the surface, at its
+     * opacity) or not at all; the Surface map's own layers drawn over its terrain (names, pins,
+     * routes, regions and the rest) are not drawn, and come back as they were on leaving it. They are
+     * left out by `renderable`, not `visible`, so the Show menu's own settings for them are kept.
+     * @param {{made: object, show: {surface: boolean, rock: boolean, deposits: boolean}, opacity: number}|null} geology
+     */
+    showGeology(geology) {
+        this.#geology = geology;
+        const { terrain, biomeFallback, contours, thematic, landMasks, features, regions, infrastructure, travel, labels, cartography } = this.layers;
+        const surfaceLayers = [biomeFallback, contours, thematic, landMasks, features, regions, infrastructure, travel, labels, cartography];
+        for (const layer of surfaceLayers) layer.renderable = !geology;
+        this.layers.geology.visible = !!geology;
+        if (!geology) {
+            terrain.renderable = true;
+            terrain.alpha = 1;
+            this.geologyLayer.draw(null);
+            return;
+        }
+        terrain.renderable = geology.show.surface;
+        terrain.alpha = geology.show.surface ? geology.opacity : 1;
+        this.geologyLayer.draw({ ...geology.made, width: this.mapWidth, height: this.mapHeight }, { ...geology.show, surface: geology.show.surface && !this.#exportingGeology });
+        this.geologyLayer.setScale(this.stage.scale.x);
+    }
+
+    /** The Geology map shown (see showGeology), or null on the Surface map. */
+    #geology = null;
+    /** Whether an export is drawing the Geology map (its sea drawn, with no surface beneath). */
+    #exportingGeology = false;
+
+    /** Whether the Geology map is shown. */
+    get geologyShown() {
+        return !!this.#geology;
+    }
 
     /** The thematic layer's GPU objects, with the mesh they were made for (see renderThematic). */
     #thematic = null;
@@ -3103,6 +3157,7 @@ export class StudioCanvas {
         this.routeOverlays.redraw(this.stage.scale.x);
         this.homelandMarkers.redraw(this.stage.scale.x);
         this.inspectOverlay.redraw(this.stage.scale.x);
+        this.geologyLayer.setScale(this.stage.scale.x);
         this.onCameraMove?.();
     }
 

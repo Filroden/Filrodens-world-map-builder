@@ -1,0 +1,128 @@
+import { CLASSES, KINDS } from "./Geology.js";
+
+/**
+ * The Geology map's saved file. Only what can't be made again is saved: the digest it was made from
+ * (by hash; the digest itself is a blob kept with the map), the seed it was made with, and what the
+ * user did to it (painted rock and deposit edits). Its rock and generated deposits are made again
+ * from the digest whenever it is opened, so they never need saving.
+ *
+ *     {
+ *       version: 1,
+ *       madeFrom,                      // the digest's hash (32 hex), or null before it is made
+ *       madeAt,                        // when it was made from that digest (an ISO date), or null
+ *       seed,                          // the Surface map's seed it was made with
+ *       paint: null,                   // painted rock (none yet)
+ *       deposits: { hand: [], removed: [] },   // hand-placed deposits, and generated ones removed (by id)
+ *     }
+ *
+ * The Surface map's file is MapSerializer's alone; this file is read and written only here. Reading
+ * one checks every field, since files come from saved worlds, backups and imported world files: a
+ * field that is not what it should be is dropped (a deposit), emptied (a list) or set to its
+ * default, never trusted.
+ */
+
+export const GEOLOGY_FILE_VERSION = 1;
+/** The most hand-placed deposits a map keeps, and the most generated ones it records as removed. */
+export const MAX_HAND_DEPOSITS = 5000;
+export const MAX_REMOVED_DEPOSITS = 50000;
+/** The longest seed and deposit name kept, and the longest date. */
+const MAX_TEXT = 200;
+const MAX_DATE = 40;
+/** A blob's hash (see Blobs): 32 hex. */
+const HASH = /^[0-9a-f]{32}$/;
+/** A generated deposit's id: its grid cell in the root world (see Geology.deposits). */
+const GENERATED_ID = /^d-?\d{1,9}_-?\d{1,9}$/;
+/** A hand-placed deposit's id. */
+const HAND_ID = /^[A-Za-z0-9_-]{1,64}$/;
+/** The largest map coordinate a deposit can have (well past the largest map). */
+const MAX_COORDINATE = 1e6;
+/** Deposit positions are kept to two decimal places, richness to three. */
+const POSITION_PLACES = 2;
+const RICHNESS_PLACES = 3;
+
+export class GeologyFile {
+    /**
+     * A new Geology map's file.
+     * @param {object} fields
+     * @param {string|null} fields.madeFrom
+     * @param {string} fields.seed
+     * @param {string|null} [fields.madeAt]
+     * @returns {object}
+     */
+    static create({ madeFrom, seed, madeAt = null }) {
+        return { version: GEOLOGY_FILE_VERSION, madeFrom: HASH.test(madeFrom ?? "") ? madeFrom : null, madeAt: GeologyFile.#date(madeAt), seed: GeologyFile.#text(seed) ?? "", paint: null, deposits: { hand: [], removed: [] } };
+    }
+
+    /**
+     * A saved or imported file, checked (see the class comment), or null when it is not a Geology
+     * map's file this version can read (a newer one, or not one at all).
+     * @param {*} raw
+     * @returns {object|null}
+     */
+    static read(raw) {
+        if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+        if (raw.version !== GEOLOGY_FILE_VERSION) return null;
+        const deposits = raw.deposits && typeof raw.deposits === "object" && !Array.isArray(raw.deposits) ? raw.deposits : {};
+        return {
+            version: GEOLOGY_FILE_VERSION,
+            madeFrom: HASH.test(raw.madeFrom ?? "") ? raw.madeFrom : null,
+            madeAt: GeologyFile.#date(raw.madeAt),
+            seed: GeologyFile.#text(raw.seed) ?? "",
+            // Painted rock is not part of this version: a file that has some keeps none
+            paint: null,
+            deposits: { hand: GeologyFile.#handDeposits(deposits.hand), removed: GeologyFile.#removed(deposits.removed) },
+        };
+    }
+
+    /**
+     * The file as it is written: a copy of the checked file.
+     * @param {object} file
+     * @returns {object}
+     */
+    static write(file) {
+        return structuredClone(GeologyFile.read(file) ?? GeologyFile.create({ madeFrom: null, seed: "" }));
+    }
+
+    /** Hand-placed deposits, each checked; those that are not deposits are dropped, and ids kept once. */
+    static #handDeposits(list) {
+        if (!Array.isArray(list)) return [];
+        const seen = new Set();
+        const out = [];
+        for (const raw of list.slice(0, MAX_HAND_DEPOSITS)) {
+            const deposit = GeologyFile.#deposit(raw);
+            if (!deposit || seen.has(deposit.id)) continue;
+            seen.add(deposit.id);
+            out.push(deposit);
+        }
+        return out;
+    }
+
+    /** One hand-placed deposit, or null. */
+    static #deposit(raw) {
+        if (!raw || typeof raw !== "object" || !HAND_ID.test(raw.id ?? "")) return null;
+        const { x, y, richness } = raw;
+        const inRange = (n) => Number.isFinite(n) && n >= 0 && n <= MAX_COORDINATE;
+        if (!inRange(x) || !inRange(y) || !KINDS.includes(raw.kind)) return null;
+        const deposit = { id: raw.id, x: +x.toFixed(POSITION_PLACES), y: +y.toFixed(POSITION_PLACES), kind: raw.kind, richness: Number.isFinite(richness) ? +Math.min(1, Math.max(0, richness)).toFixed(RICHNESS_PLACES) : 0.5 };
+        if (CLASSES.includes(raw.rock) && raw.rock !== "water") deposit.rock = raw.rock;
+        const name = GeologyFile.#text(raw.name);
+        if (name) deposit.name = name;
+        return deposit;
+    }
+
+    /** Generated deposits' ids the user removed, each once. */
+    static #removed(list) {
+        if (!Array.isArray(list)) return [];
+        return [...new Set(list.filter((id) => typeof id === "string" && GENERATED_ID.test(id)))].slice(0, MAX_REMOVED_DEPOSITS);
+    }
+
+    /** An ISO date, or null. */
+    static #date(value) {
+        return typeof value === "string" && value.length <= MAX_DATE && Number.isFinite(Date.parse(value)) ? value : null;
+    }
+
+    /** A trimmed string within MAX_TEXT, or null. */
+    static #text(value) {
+        return typeof value === "string" && value.trim() ? value.trim().slice(0, MAX_TEXT) : null;
+    }
+}

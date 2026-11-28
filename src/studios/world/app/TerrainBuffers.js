@@ -12,7 +12,7 @@ export class TerrainBuffers {
     static IMAGES = Object.freeze(["bufferRiverMap", "bufferWaterMask", "bufferRivers", "bufferSurfaceBiomes", "bufferUnderwaterBiomes", "bufferTerrainAux", "bufferContours", "bufferBiomeFallback"]);
 
     /** What is made on demand, or kept from the last generation, and emptied when the buffers are made afresh. */
-    static ON_DEMAND = Object.freeze(["bufferScratch", "surfaceTexture", "surfaceTextureUnavailable", "generationInputs", "generationBase", "currentRiverData"]);
+    static ON_DEMAND = Object.freeze(["bufferScratch", "surfaceTexture", "surfaceTextureUnavailable", "generationInputs", "generationBase", "currentRiverData", "plateModel"]);
 
     /** Every field, under the name the studio has always given it. */
     static FIELDS = Object.freeze([...TerrainBuffers.DATA, ...TerrainBuffers.IMAGES, ...TerrainBuffers.ON_DEMAND]);
@@ -66,6 +66,9 @@ export class TerrainBuffers {
         this.generationInputs = null;
         this.generationBase = null;
         this.currentRiverData = null;
+        // The plates a current Advanced map's terrain was drawn from (see Plates.modelOf), kept
+        // from the terrain pass for the surface digest; null on every other map
+        this.plateModel = null;
     }
 
     /** The terrain images the painters fill, as the canvas's terrain shader takes them. */

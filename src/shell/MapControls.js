@@ -99,6 +99,7 @@ export function syncMapControls(root, state, detailName, autoLabel = (percent) =
 
     for (const group of state.contentGroups ?? []) syncContentGroup(root, group);
     if (state.thematic) syncThematic(root, state.thematic);
+    syncGeology(root, state.geology ?? null);
 
     // Detail: one level chosen, named at the end of Show's Detail row
     each('[data-action="setDetailLevel"]', (row) => row.setAttribute("aria-checked", String(Number(row.dataset.detailLevel) === state.detailLevel)));
@@ -132,6 +133,30 @@ export function syncMapControls(root, state, detailName, autoLabel = (percent) =
     const dots = menuDots(state);
     each('.fwmb-layer-group[data-layer-group="visibility"] > [data-action="toggleLayerMenu"]', (button) => button.classList.toggle("fwmb-is-partial", dots.visibility));
     each('.fwmb-layer-group[data-layer-group="show"] > [data-action="toggleLayerMenu"]', (button) => button.classList.toggle("fwmb-is-partial", dots.show));
+}
+
+/**
+ * Show's parts for another map type (the Geology map's Rock and Deposits) shown only while that map
+ * is in view; Show the surface on and its opacity there, off with why on the Surface map.
+ *
+ * @param {ParentNode} root
+ * @param {{shown: boolean, rock: boolean, deposits: boolean, surface: boolean, opacity: number, offLine: string}|null} geology
+ */
+function syncGeology(root, geology) {
+    const shown = !!geology?.shown;
+    root.querySelectorAll("[data-geology-only]").forEach((element) => element.classList.toggle("fwmb-hidden", !shown));
+    root.querySelectorAll("[data-surface-only]").forEach((element) => element.classList.toggle("fwmb-hidden", shown));
+    root.querySelectorAll('[data-action="toggleGeologyPart"]').forEach((element) => setOn(element, !!geology?.[element.dataset.part]));
+    root.querySelectorAll('[data-action="toggleShowSurface"]').forEach((element) => {
+        setOn(element, shown && !!geology.surface);
+        element.setAttribute("aria-disabled", String(!shown));
+        if (geology?.tooltip) element.dataset.tooltip = shown ? geology.tooltip : geology.offLine;
+    });
+    root.querySelectorAll("[data-surface-opacity]").forEach((input) => {
+        input.value = String(geology?.opacity ?? 1);
+        input.disabled = !shown || !geology.surface;
+        RangeDisplay.sync(input);
+    });
 }
 
 /**

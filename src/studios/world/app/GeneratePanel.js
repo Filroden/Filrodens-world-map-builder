@@ -100,7 +100,7 @@ export class GeneratePanel {
             // the run's mark (MapMarks, as the layer switcher and the overview show it): Out of date
             // once what the last run read has changed, else Older generator
             runBadge: held ? "FILRODENSWMB.UI.GenerateHeldBadge" : null,
-            runMark: held ? null : (MapMarks.named(MapMarks.of({ hasRun, runEdited: stale, older }, { noRun: false }))[0] ?? null),
+            runMark: held ? null : (MapMarks.named(MapMarks.of({ hasRun, runEdited: stale, older }))[0] ?? null),
             notices: this.#notices(app),
             hasRun,
             world: WORLD_FIELDS.map(({ key, label, hint }) => {

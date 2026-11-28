@@ -17,6 +17,7 @@ import { Blobs } from "../../../kernel/data/Blobs.js";
 import { RegionalRecord } from "../../../kernel/worlds/RegionalRecord.js";
 import { MapDialogManager } from "./MapDialogManager.js";
 import { MAP_TYPES, WorldRecord } from "../../../kernel/worlds/WorldRecord.js";
+import { GeologyTransfer } from "../layers/GeologyTransfer.js";
 
 const RESTORE_TEMPLATE = "modules/filrodens-world-map-builder/templates/world/dialogs/restore-backup.hbs";
 const BYTES_PER_MEGABYTE = 1048576;
@@ -74,7 +75,9 @@ export class MapTransfer {
         }
         // Its settlement maps, as saved (L-surface)
         const settlements = world?.id ? await platform.store.listSettlementMaps(world.id) : [];
-        const worldFile = WorldFile.write({ name: world?.name ?? name, mapId, file, disabledIcons: loaded.settings?.icons?.disabled ?? [], cutFrom, held: world?.held === true, regional: world?.regional ?? null, blobs, settlements, version: platform.module.version });
+        // Its Geology map, with the digest it was made from
+        const geology = await GeologyTransfer.gather(world);
+        const worldFile = WorldFile.write({ name: world?.name ?? name, mapId, file, disabledIcons: loaded.settings?.icons?.disabled ?? [], cutFrom, held: world?.held === true, regional: world?.regional ?? null, blobs, settlements, geology, version: platform.module.version });
         const safeName = name.replaceAll(/[^a-z0-9]/gi, "_").toLowerCase();
         MapTransfer.download(new Blob([JSON.stringify(worldFile, null, 2)], { type: "application/json" }), `fwmb_${safeName}.json`);
     }
@@ -102,7 +105,7 @@ export class MapTransfer {
         const result = await MapTransfer.#bringIn(mapFile, { fallback, taken, parentId: (id) => (id && saved.has(id) ? id : null), disabledIcons: worldFile?.disabledIcons ?? [] });
         let released = false;
         if (worldFile) {
-            const settled = await MapTransfer.#settleWorlds({ worlds: [worldFile.world], blobBytes: worldFile.blobBytes, settlementsOf: () => worldFile.settlements }, new Map([[first.id, result.id]]));
+            const settled = await MapTransfer.#settleWorlds({ worlds: [worldFile.world], blobBytes: worldFile.blobBytes, settlementsOf: () => worldFile.settlements, geologyOf: () => worldFile.geology }, new Map([[first.id, result.id]]));
             released = settled.length > 0;
         }
         return { ...result, released };
@@ -133,7 +136,7 @@ export class MapTransfer {
             if (!backup) return;
             await overlay.start(platform.i18n.localize("FILRODENSWMB.UI.BackupZipping"));
             try {
-                const bytes = Backup.pack({ maps: backup.maps, assets: backup.assets, worlds: backup.worlds, blobs: backup.blobs, settlements: backup.settlements, app: platform.module.host, version: platform.module.version });
+                const bytes = Backup.pack({ maps: backup.maps, assets: backup.assets, worlds: backup.worlds, blobs: backup.blobs, settlements: backup.settlements, geology: backup.geology, app: platform.module.host, version: platform.module.version });
                 MapTransfer.download(new Blob([bytes], { type: "application/zip" }), Backup.fileName());
             } finally {
                 overlay.end();
@@ -231,8 +234,9 @@ export class MapTransfer {
         const tooLong = [];
         const worlds = new Map();
         const blobs = new Map();
-        // Each world's settlement maps (L-surface), once a world
+        // Each world's settlement maps (L-surface), once a world, and its Geology map's file (its digest among the blobs)
         const settlements = new Map();
+        const geology = new Map();
         let missing = 0;
         for (const [index, entry] of entries.entries()) {
             overlay.text(platform.i18n.format("FILRODENSWMB.UI.BackupPacking", { index: index + 1, count: entries.length }));
@@ -257,6 +261,11 @@ export class MapTransfer {
                     worlds.set(world.id, record);
                     const kept = await platform.store.listSettlementMaps(world.id);
                     if (kept.length) settlements.set(world.id, kept);
+                    const geologyMap = await GeologyTransfer.gather(world);
+                    if (geologyMap) {
+                        geology.set(world.id, geologyMap.file);
+                        blobs.set(geologyMap.hash, geologyMap.bytes);
+                    }
                 }
                 for (const hash of RegionalRecord.blobsOf(world.regional, entry.id)) {
                     const bytes = blobs.has(hash) ? null : await platform.store.loadMapBlob(entry.id, hash);
@@ -266,7 +275,7 @@ export class MapTransfer {
             maps.push({ id: entry.id, name: entry.name, parentId: entry.parentId, file });
         }
         // A map without a world (not migrated, which the studio's opening prevents) keeps its settings
-        return { maps, assets, missing, tooLong, worlds: [...worlds.values()], blobs, settlements };
+        return { maps, assets, missing, tooLong, worlds: [...worlds.values()], blobs, settlements, geology };
     }
 
     /**
@@ -395,6 +404,8 @@ export class MapTransfer {
             // Its settlement maps (L-surface), each checked, under new ids, made from its restored Surface map
             const settlements = await MapTransfer.#bringSettlements(record, backup.settlementsOf?.(world.id) ?? []);
             if (settlements.length) await platform.store.saveWorld({ ...record, settlements });
+            // Its Geology map, when its digest arrived whole; otherwise one is made as it is next opened
+            await GeologyTransfer.attach(record.id, backup.geologyOf?.(world.id) ?? null);
         }
         return released;
     }

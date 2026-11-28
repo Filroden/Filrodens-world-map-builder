@@ -2,13 +2,20 @@ import { GeneratorRevision } from "../generator/GeneratorRevision.js";
 import { platform } from "../../../platform/index.js";
 import { RunInputs } from "./RunInputs.js";
 
-/** The marks a map can carry (the design system's StateMarks card), as they show: one set everywhere. */
+/**
+ * The marks a map can carry (the design system's StateMarks card), as they show: one set everywhere.
+ * Every mark is of the needs-doing kind: something made from something else has fallen behind it,
+ * and acting puts it right, so each keeps the warning's colour and is counted by Generate all.
+ * What could be done but nothing requires (a first run) is never a mark: it is said quietly, as a
+ * fact, where it applies (see couldBeDone).
+ */
 const MARKS = Object.freeze({
     // What the run read has changed since (RunInputs.stale): the map's own edits included
     runEdited: Object.freeze({ kind: "stale", icon: "warning-mark", label: "FILRODENSWMB.UI.MarkOutOfDate" }),
     // Made by an older generator, whose rules it keeps until it is generated again (GeneratorRevision)
     older: Object.freeze({ kind: "older", icon: "history", label: "FILRODENSWMB.UI.MarkOlderGenerator" }),
-    noRun: Object.freeze({ kind: "older", icon: "generate", label: "FILRODENSWMB.UI.MarkNoRun" }),
+    // The Geology map: the Surface map has moved on since it was made (see GeologyMap)
+    geologyStale: Object.freeze({ kind: "stale", icon: "warning-mark", label: "FILRODENSWMB.UI.MarkOutOfDate" }),
     // The world it belongs to: a held regional world whose parent changed what it shows (S0 step 5)
     regionalStale: Object.freeze({ kind: "stale", icon: "sync", label: "FILRODENSWMB.UI.MarkRegionalOutOfDate" }),
 });
@@ -20,21 +27,32 @@ const MARKS = Object.freeze({
  */
 export const MapMarks = Object.freeze({
     /**
-     * The marks for a map's state, most pressing first. Pure.
-     * @param {{hasRun?: boolean, runEdited?: boolean, older?: boolean, regionalStale?: boolean}} state
-     * @param {{noRun?: boolean}} [options] - noRun: false leaves No run out (where a line says so already)
+     * The marks for a map's state, most pressing first. A map with no run has none for it (see
+     * couldBeDone). Pure.
+     * @param {{hasRun?: boolean, runEdited?: boolean, older?: boolean, regionalStale?: boolean, geologyStale?: boolean}} state
      * @returns {Array<{kind: string, icon: string, label: string}>} labels as localisation keys
      */
-    of(state, { noRun = true } = {}) {
+    of(state) {
         const marks = [];
         if (state.regionalStale) marks.push(MARKS.regionalStale);
-        if (!state.hasRun) {
-            if (noRun) marks.push(MARKS.noRun);
-        } else {
+        if (state.geologyStale) marks.push(MARKS.geologyStale);
+        if (state.hasRun) {
             if (state.runEdited) marks.push(MARKS.runEdited);
             if (state.older) marks.push(MARKS.older);
         }
         return marks;
+    },
+
+    /**
+     * What could be done on a map but nothing requires, in quiet words (never a mark, never counted):
+     * a Surface map's first run. Null when there is nothing to offer (a held regional world reads
+     * its parent's run).
+     * @param {{hasRun?: boolean}} state
+     * @param {{held?: boolean}} [options]
+     * @returns {string|null} A localisation key.
+     */
+    couldBeDone(state, { held = false } = {}) {
+        return !state.hasRun && !held ? "FILRODENSWMB.UI.NoRunYet" : null;
     },
 
     /** The open Surface map's state, as `of` reads it. */

@@ -34,6 +34,7 @@ Hooks.once("init", async () => {
         // studio's regions, the tools' panels, and the panel and bar parts
         "modules/filrodens-world-map-builder/templates/shell/context.hbs",
         "modules/filrodens-world-map-builder/templates/world/journal-summary.hbs",
+        "modules/filrodens-world-map-builder/templates/world/journal-geology.hbs",
         "modules/filrodens-world-map-builder/templates/world/world-summary.hbs",
         "modules/filrodens-world-map-builder/templates/world/map.hbs",
         "modules/filrodens-world-map-builder/templates/shell/studio.hbs",
@@ -50,6 +51,7 @@ Hooks.once("init", async () => {
         "modules/filrodens-world-map-builder/templates/world/tools-biomes.hbs",
         "modules/filrodens-world-map-builder/templates/world/tools-cartography.hbs",
         "modules/filrodens-world-map-builder/templates/world/tools-export.hbs",
+        "modules/filrodens-world-map-builder/templates/world/tools-geologySetup.hbs",
         "modules/filrodens-world-map-builder/templates/world/tools-features.hbs",
         "modules/filrodens-world-map-builder/templates/world/tools-influences.hbs",
         "modules/filrodens-world-map-builder/templates/world/tools-infrastructure.hbs",
