@@ -29,7 +29,7 @@ installPlatform({
 
 const { GeologyMap } = await import("../../src/studios/world/layers/GeologyMap.js");
 const { GeologyKeys, CUSTOM_ROCK } = await import("../../src/studios/world/layers/GeologyKeys.js");
-const { GeologyTypes } = await import("../../src/studios/world/layers/GeologyTypes.js");
+const { GeologyTypes, depositSymbolPx, DEPOSIT_SYMBOL_PX } = await import("../../src/studios/world/layers/GeologyTypes.js");
 const { Geology, ROCK, GEOLOGY } = await import("../../src/studios/world/layers/Geology.js");
 const { GeologyFile } = await import("../../src/studios/world/layers/GeologyFile.js");
 const { DepositEdits } = await import("../../src/studios/world/layers/DepositEdits.js");
@@ -140,6 +140,9 @@ test("the types in use are made again only when one of the settings' lists is re
     assert.equal(DepositText.rockName("c17"), "Marble");
     assert.equal(DepositText.kindName("c1"), "Silver lode");
     assert.equal(DepositText.kindName("c9"), "", "a type the world doesn't have is named by nothing");
+    // A deposit placed by hand is drawn larger, of any type, so its fill shows past the outline
+    assert.ok(DEPOSIT_SYMBOL_PX.PLACED_RADIUS > DEPOSIT_SYMBOL_PX.RADIUS);
+    assert.deepEqual([depositSymbolPx({ kind: "c1", made: "hand" }), depositSymbolPx({ kind: "ore", made: "hand" }), depositSymbolPx({ kind: "ore", made: "generated" })], [DEPOSIT_SYMBOL_PX.PLACED_RADIUS, DEPOSIT_SYMBOL_PX.PLACED_RADIUS, DEPOSIT_SYMBOL_PX.RADIUS]);
 });
 
 test("custom rock is painted with its own code, read through Behaves like, and shows the generated rock again once its type is deleted", async () => {

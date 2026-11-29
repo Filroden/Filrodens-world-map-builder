@@ -1,6 +1,6 @@
 import { DepositThinning } from "../layers/DepositThinning.js";
 import { DEPOSIT_VISIBILITIES } from "../layers/GeologyFile.js";
-import { DEPOSIT_SYMBOLS, GeologyTypes, ROCK_COLOURS } from "../layers/GeologyTypes.js";
+import { DEPOSIT_SYMBOLS, GeologyTypes, ROCK_COLOURS, depositSymbolPx } from "../layers/GeologyTypes.js";
 
 export { DEPOSIT_SYMBOLS, ROCK_COLOURS };
 
@@ -13,9 +13,12 @@ const CODES = 256;
  * A deposit's symbol size and outline, in screen pixels (redrawn at each zoom, so they keep their
  * size): white for one made from the surface, gold for one placed by hand, a custom type's in its
  * own colour; a GM-only one drawn paler, as the map draws what players won't see; the one chosen
- * ringed.
+ * ringed. One placed by hand is drawn larger (DEPOSIT_SYMBOL_PX) and with a finer outline, since its
+ * fill is what tells it apart and at a generated deposit's size the outline leaves little of it
+ * showing.
  */
-const SYMBOL = Object.freeze({ RADIUS_PX: 4.5, OUTLINE_PX: 1.5, FILL: 0xffffff, HAND_FILL: 0xffe08a, OUTLINE: 0x1a1a1a, GM_ALPHA: 0.55, RING_PX: 4, RING: 0xffffff, RING_OUTLINE_PX: 3.5 });
+const SYMBOL = Object.freeze({ OUTLINE_PX: 1.5, PLACED_OUTLINE_PX: 1, FILL: 0xffffff, HAND_FILL: 0xffe08a, OUTLINE: 0x1a1a1a, GM_ALPHA: 0.55, RING_PX: 4, RING: 0xffffff, RING_LINE_PX: 1.5, RING_OUTLINE_PX: 3.5 });
+
 /** The wanted side of the cells deposits are thinned in (see DepositThinning), in rem: about a symbol's width and a half around it. */
 const THIN_CELL_REM = 2.5;
 /** The root font size when the document has none to read (a test). */
@@ -199,18 +202,19 @@ export class GeologyLayer {
         const g = this.#deposits;
         g.clear();
         if (!g.visible || !this.#list.length) return;
-        const r = SYMBOL.RADIUS_PX / this.#scale;
         const types = GeologyTypes.current;
         for (const deposit of this.drawnDeposits) {
             const alpha = (deposit.visibility ?? "all") === "all" ? 1 : SYMBOL.GM_ALPHA;
+            const type = types.deposit(deposit.kind);
+            const placed = deposit.made === "hand";
+            const r = depositSymbolPx(deposit) / this.#scale;
             if (deposit.id === this.#chosen) {
                 g.lineStyle(SYMBOL.RING_OUTLINE_PX / this.#scale, SYMBOL.OUTLINE, 1);
                 g.drawCircle(deposit.x, deposit.y, r + SYMBOL.RING_PX / this.#scale);
-                g.lineStyle(SYMBOL.OUTLINE_PX / this.#scale, SYMBOL.RING, 1);
+                g.lineStyle(SYMBOL.RING_LINE_PX / this.#scale, SYMBOL.RING, 1);
                 g.drawCircle(deposit.x, deposit.y, r + SYMBOL.RING_PX / this.#scale);
             }
-            const type = types.deposit(deposit.kind);
-            g.lineStyle(SYMBOL.OUTLINE_PX / this.#scale, SYMBOL.OUTLINE, alpha);
+            g.lineStyle((placed ? SYMBOL.PLACED_OUTLINE_PX : SYMBOL.OUTLINE_PX) / this.#scale, SYMBOL.OUTLINE, alpha);
             g.beginFill(GeologyLayer.#fill(deposit, type), alpha);
             GeologyLayer.#shape(g, type?.shape ?? "circle", deposit.x, deposit.y, r);
             g.endFill();

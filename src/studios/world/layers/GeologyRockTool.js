@@ -5,7 +5,7 @@ import { DepositText } from "./DepositText.js";
 import { ROCK } from "./Geology.js";
 import { DEPOSIT_VISIBILITIES } from "./GeologyFile.js";
 import { GeologyHistory } from "./GeologyHistory.js";
-import { GeologyTypes } from "./GeologyTypes.js";
+import { GeologyTypes, depositSymbolPx } from "./GeologyTypes.js";
 import { PAINTABLE, ROCK_BRUSH, RockStrokes, rockOfCode } from "./RockStrokes.js";
 
 /**
@@ -39,8 +39,6 @@ export const GEOLOGY_MODES = Object.freeze(MODES.map((mode) => mode.value));
 const BRUSH_MODES = new Set(["paint", "erase"]);
 /** How near a click must be to a deposit's symbol to pick it, in screen pixels past the symbol's radius. */
 const PICK_MARGIN_PX = 6;
-/** A deposit symbol's radius on screen (as GeologyLayer draws it). */
-const SYMBOL_RADIUS_PX = 4.5;
 /** How far Zoom to frames a deposit: this many map pixels around it. */
 const ZOOM_MARGIN_PX = 60;
 /** A share (0 to 1) as a percentage. */
@@ -200,13 +198,14 @@ export class GeologyRockTool {
     static depositAt(app, x, y) {
         const engine = app.canvasEngine;
         const scale = engine?.stage?.scale?.x || 1;
-        const reach = (SYMBOL_RADIUS_PX + PICK_MARGIN_PX) / scale;
         const drawn = engine?.geologyLayer?.drawnDeposits ?? app.geology.made?.deposits ?? [];
         let best = null;
-        let bestDistance = reach;
+        let bestDistance = Infinity;
         for (const deposit of drawn) {
+            // Within the symbol as drawn (a placed one's larger), and a margin round it
+            const reach = (depositSymbolPx(deposit) + PICK_MARGIN_PX) / scale;
             const distance = Math.hypot(deposit.x - x, deposit.y - y);
-            if (distance <= bestDistance) {
+            if (distance <= reach && distance <= bestDistance) {
                 best = deposit;
                 bestDistance = distance;
             }

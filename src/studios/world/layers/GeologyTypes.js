@@ -45,6 +45,22 @@ function hexOf(rgb) {
     return `#${rgb.map((c) => c.toString(HEX_RADIX).padStart(HEX_PAD, "0")).join("")}`;
 }
 
+/**
+ * A deposit symbol's radius in screen pixels, as the map draws it: one made from the surface, and
+ * one placed by hand, drawn larger so its fill (gold, or a custom type's colour) shows past the
+ * outline and the user's own deposits stand out (see GeologyLayer).
+ */
+export const DEPOSIT_SYMBOL_PX = Object.freeze({ RADIUS: 4.5, PLACED_RADIUS: 6.5 });
+
+/**
+ * A deposit's symbol radius in screen pixels, for drawing it and for finding it under the pointer.
+ * @param {object} deposit
+ * @returns {number}
+ */
+export function depositSymbolPx(deposit) {
+    return deposit?.made === "hand" ? DEPOSIT_SYMBOL_PX.PLACED_RADIUS : DEPOSIT_SYMBOL_PX.RADIUS;
+}
+
 export class GeologyTypes {
     /** A custom type's key from its id ("c17"). */
     static customKey(id) {

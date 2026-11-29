@@ -3,6 +3,7 @@ import { GroundReading } from "../app/GroundReading.js";
 import { lineReach } from "../app/LineReach.js";
 import { DepositText } from "../layers/DepositText.js";
 import { GeologyReadout } from "../layers/GeologyReadout.js";
+import { depositSymbolPx } from "../layers/GeologyTypes.js";
 import { rockOfCode } from "../layers/RockStrokes.js";
 
 /**
@@ -21,8 +22,6 @@ import { rockOfCode } from "../layers/RockStrokes.js";
 const localize = (key) => platform.i18n.localize(key);
 const format = (key, values) => platform.i18n.format(key, values);
 
-/** A deposit symbol's radius on screen (as GeologyLayer draws it), in screen pixels. */
-const SYMBOL_RADIUS_PX = 4.5;
 /** A slope's places, in degrees. */
 const SLOPE_PLACES = 1;
 
@@ -31,21 +30,20 @@ function drawnDeposits(app) {
     return app.canvasEngine?.geologyLayer?.drawnDeposits ?? app.geology?.made?.deposits ?? [];
 }
 
-/** How near a point must be to a deposit to read it, in map pixels: its symbol, or a line's reach. */
-function reach(app) {
+/** How near a point must be to a deposit to read it, in map pixels: its symbol as drawn (a placed one's larger), or a line's reach. */
+function reach(app, deposit) {
     const scale = app.canvasEngine?.stage?.scale?.x || 1;
-    return Math.max(SYMBOL_RADIUS_PX / scale, lineReach(app));
+    return Math.max(depositSymbolPx(deposit) / scale, lineReach(app));
 }
 
 const DEPOSITS = Object.freeze({
     id: "deposits",
     icon: "place",
     at(app, x, y) {
-        const near = reach(app);
         const found = [];
         for (const deposit of drawnDeposits(app)) {
             const distance = Math.hypot(deposit.x - x, deposit.y - y);
-            if (distance <= near) found.push({ key: `deposit:${deposit.id}`, deposit, distance });
+            if (distance <= reach(app, deposit)) found.push({ key: `deposit:${deposit.id}`, deposit, distance });
         }
         return found.sort((a, b) => a.distance - b.distance);
     },
