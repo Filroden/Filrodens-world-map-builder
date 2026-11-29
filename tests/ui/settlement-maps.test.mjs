@@ -533,7 +533,7 @@ test("Export: a version let go while its export draws is released only once the 
     container.remove();
 });
 
-test("Export (5b): Map only and Report in the What row, the Legend offered while a view is on, and the report laid out round its map part", async () => {
+test("Export (5b): Map only and Report in the What row, the view's legend in the report's column, and the report laid out round its map part", async () => {
     const { controller, workers, pins, container, host } = await keptOnCanvas();
     pins.get("pin1").x = 500;
     pins.get("pin1").y = 400;
@@ -548,11 +548,11 @@ test("Export (5b): Map only and Report in the What row, the Legend offered while
         if (seen.length === 1) return false;
         const map = await given.draw({ x: 0, y: 0, width: 400, height: 300 }, 1, { kind: "map", options: { legend: true }, onTile() {}, signal: null });
         const report = await given.draw({ x: 0, y: 0, width: 400, height: 300 }, 1, { kind: "report", options: { legend: true }, onTile() {}, signal: null });
-        return { map, report, layout: given.kinds[1].sheet({ width: 400, height: 300 }) };
+        return { map, report, layout: given.kinds[1].sheet({ width: 400, height: 300 }), plainLayout: seen[0].kinds[1].sheet({ width: 400, height: 300 }) };
     };
     let drawn;
     try {
-        // No view on: no Legend
+        // No view on: no legend in the report
         await controller.act("export", { dataset: {} });
         await controller.setView("group");
         drawn = await controller.export();
@@ -562,8 +562,12 @@ test("Export (5b): Map only and Report in the What row, the Legend offered while
     const [plain, viewed] = seen;
     assert.deepEqual(plain.kinds.map((kind) => [kind.id, kind.off ?? null]), [["map", null], ["report", null]]);
     assert.equal(plain.kindSetting, "exportWhatSettlement");
-    assert.deepEqual(plain.options, [], "no Legend without a view");
-    assert.deepEqual(viewed.options.map((option) => [option.id, option.setting]), [["legend", "exportLegendSettlement"]]);
+    assert.equal(plain.options, undefined, "no Legend checkbox: Map only is the map alone");
+    assert.equal(viewed.options, undefined);
+    // The view's legend, a box under the block in the report's column; none without a view
+    assert.equal(drawn.plainLayout.legendBox, null);
+    assert.ok(drawn.layout.legendBox && drawn.layout.legendBox.y > drawn.layout.block.y + drawn.layout.block.height, "the legend under the block");
+    assert.ok(drawn.layout.legend.columns.flatMap((column) => column.items).some((item) => item.type === "entry"));
     assert.equal(viewed.fileName({ preset: "town", scale: 2, kind: "report" }), "fwmb_castford_report_town-view_2x");
     // Map only is the map part; the report its sheet, the inset drawn round the settlement
     assert.deepEqual([drawn.map.width, drawn.map.height], [400, 300]);

@@ -196,7 +196,7 @@ function canvasOfSize(width, height) {
 
 /**
  * The settlement export's remembered choices (client scope, not in Foundry's settings sheet): the
- * What, each kind's preset and aspect, and the Legend checkbox.
+ * What, and each kind's preset and aspect.
  */
 export function registerLocalExportSettings() {
     const { PRESETS: ids, KINDS, SETTINGS } = FILRODENSWMB.LOCAL.EXPORT;
@@ -206,5 +206,4 @@ export function registerLocalExportSettings() {
     platform.settings.register(SETTINGS.ASPECT, { scope: "client", config: false, type: String, default: aspect });
     platform.settings.register(SETTINGS.PRESET_REPORT, { scope: "client", config: false, type: String, default: ids[0] });
     platform.settings.register(SETTINGS.ASPECT_REPORT, { scope: "client", config: false, type: String, default: aspect });
-    platform.settings.register(SETTINGS.LEGEND, { scope: "client", config: false, type: Boolean, default: true });
 }

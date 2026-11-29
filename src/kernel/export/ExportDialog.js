@@ -70,10 +70,12 @@ const SHORT_BELOW = 760;
  * @property {string} [scaleNote] - A line under the slider.
  * @property {{preset: string, aspect: string}} [settings] - The settings the preset and aspect are remembered in.
  * @property {(choice: {preset: string, scale: number, kind: string|null}) => string} [fileName] - The file name from the choices.
- * @property {Array<{id: string, label: string, action: string, settings: {preset: string, aspect: string}, off?: string|null, sheet?: (part: {width: number, height: number}) => {width: number, height: number, below: boolean, side?: number}}>} [kinds]
- *   - The What row (a settlement map's Map only and Report): each kind's label, its action's label,
- *   the settings its preset and aspect are remembered in, why it is off (or null), and for a sheet
- *   (the report) the whole image from the area's part; shown when there are two or more.
+ * @property {Array<{id: string, label: string, action: string, settings: {preset: string, aspect: string}, off?: string|null, sheet?: (part: {width: number, height: number}, area: object) => {width: number, height: number, below: boolean, side?: number}, sheetHint?: string, inset?: boolean}>} [kinds]
+ *   - The What row (every map's Map only and Report): each kind's label, its action's label, the
+ *   settings its preset and aspect are remembered in, why it is off (or null), and for a sheet
+ *   (the report) the whole image from the area's part and the area (whose legend it holds), the
+ *   line under the sheet's small drawing, and whether that drawing shows an inset (a settlement
+ *   map's parent map; a World studio map's column has none); shown when there are two or more.
  * @property {string} [kindSetting] - The setting the What chosen is remembered in.
  * @property {Array<{id: string, label: string, hint?: string, setting: string}>} [options] - Checkboxes
  *   under the image (a settlement map's Legend, while a thematic view is on), on by default and
@@ -349,6 +351,7 @@ export class ExportDialog {
             sheet: find("[data-export-sheet]"),
             sheetBox: find("[data-export-sheet-box]"),
             sheetMap: find("[data-export-sheet-map]"),
+            sheetHint: find("[data-export-sheet-hint]"),
             options: [...element.querySelectorAll("[data-export-option]")],
         };
         const parts = this.#parts;
@@ -640,7 +643,8 @@ export class ExportDialog {
     // ------------------------------------------------------------------ drawing the parts
 
     #plan() {
-        return ExportArea.plan(this.#source.map, this.#area, this.#scale, { maxSide: this.#scene ? (this.#source.maxSide ?? Infinity) : Infinity, sheet: this.#kind?.sheet ?? null });
+        const sheet = this.#kind?.sheet;
+        return ExportArea.plan(this.#source.map, this.#area, this.#scale, { maxSide: this.#scene ? (this.#source.maxSide ?? Infinity) : Infinity, sheet: sheet ? (part) => sheet(part, this.#area) : null });
     }
 
     /** The What row's arrow keys: the next or previous kind that is on. */
@@ -801,8 +805,10 @@ export class ExportDialog {
         const sheet = this.#kind?.sheet;
         parts.sheet.hidden = !sheet;
         if (!sheet) return;
-        const layout = sheet(plan.part);
+        const layout = sheet(plan.part, this.#area);
         parts.sheetBox.classList.toggle("fwmb-report-sheet--below", !!layout.below);
+        parts.sheetBox.classList.toggle("fwmb-report-sheet--no-inset", this.#kind.inset === false);
+        if (parts.sheetHint) parts.sheetHint.textContent = this.#kind.sheetHint ?? platform.i18n.localize("FILRODENSWMB.UI.ExportSheetHint");
         // The side's width in proportion to the map part's, as on the sheet
         if (!layout.below && layout.side > 0) parts.sheetBox.style.gridTemplateColumns = `minmax(0, ${plan.part.width}fr) minmax(4rem, ${layout.side}fr)`;
         else parts.sheetBox.style.removeProperty("grid-template-columns");

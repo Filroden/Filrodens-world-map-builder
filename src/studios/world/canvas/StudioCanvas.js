@@ -1593,11 +1593,15 @@ export class StudioCanvas {
      * @param {number} scale
      * A scene's images (S0 step 7b) are drawn the same way with a `pass`: "player" without the
      * grid (which Foundry draws), "gm" with only what players must not see (no terrain, contours,
-     * thematic layers, rivers and faults, grid or cartography).
-     * @param {{onTile?: (done: number) => void, signal?: AbortSignal, pass?: "player"|"gm"|null}} [options]
+     * thematic layers, rivers and faults, grid or cartography). With `surface`, the Surface map is
+     * drawn as a settlement report's inset shows it, whose pin is on the Surface map: even while
+     * the Geology map is shown (shown again once it is drawn), and without the thematic view, the
+     * trade lines or Travel's day bands, which the report's legend doesn't key; Show and
+     * Visibility are as the map controls set them.
+     * @param {{onTile?: (done: number) => void, signal?: AbortSignal, pass?: "player"|"gm"|null, surface?: boolean}} [options]
      * @returns {Promise<HTMLCanvasElement|null>}
      */
-    async drawExport(area, scale, { onTile = null, signal = null, pass = null } = {}) {
+    async drawExport(area, scale, { onTile = null, signal = null, pass = null, surface = false } = {}) {
         const factor = Number(scale) > 0 ? scale : 1;
         const left = Math.round(area.x * factor);
         const top = Math.round(area.y * factor);
@@ -1609,6 +1613,13 @@ export class StudioCanvas {
         output.height = height;
         const context = output.getContext("2d");
         const texts = this.#raiseTextResolution(factor);
+        // The Surface map asked for while the Geology map is shown (a settlement report's inset):
+        // the Geology map put away for the drawing, and shown again after it
+        const shownGeology = this.#geology;
+        if (surface && shownGeology) this.showGeology(null);
+        // The routes at their full strength, which the trade lines fade while they show (see TradeFlowLayer)
+        const routeAlpha = this.routeGraphics?.alpha ?? 1;
+        if (surface && this.routeGraphics) this.routeGraphics.alpha = 1;
         // The Geology map is drawn with its sea and no surface beneath, its deposits at their size
         // and thinning at 1× (scaled with the export, as the names are)
         const geology = this.#geology;
@@ -1622,7 +1633,7 @@ export class StudioCanvas {
                 // A frame between tiles: the studio draws, and Cancel can be pressed
                 await new Promise((resolve) => requestAnimationFrame(() => resolve()));
                 if (signal?.aborted || this.app?.renderer == null) return null;
-                const hidden = this.#exportHidden(pass);
+                const hidden = this.#exportHidden(pass, surface);
                 const visibility = hidden.map((layer) => layer.visible);
                 const camera = { x: this.stage.position.x, y: this.stage.position.y, scaleX: this.stage.scale.x, scaleY: this.stage.scale.y };
                 const renderTexture = PIXI.RenderTexture.create({ width: tile.width, height: tile.height, resolution: 1 });
@@ -1649,6 +1660,8 @@ export class StudioCanvas {
                 this.#exportingGeology = false;
                 this.showGeology(this.#geology);
             }
+            if (surface && shownGeology) this.showGeology(shownGeology);
+            if (surface && this.routeGraphics) this.routeGraphics.alpha = routeAlpha;
         }
     }
 
@@ -1679,9 +1692,15 @@ export class StudioCanvas {
         }
     }
 
-    /** The layers an export hides: the working aids always, and for a scene pass what that pass leaves out. */
-    #exportHidden(pass) {
+    /**
+     * The layers an export hides: the working aids always, for a scene pass what that pass leaves
+     * out, and for the Surface map drawn as context (`surface`, a settlement report's inset) the
+     * overlays whose key the report doesn't hold: the thematic view, the trade lines and Travel's
+     * day bands.
+     */
+    #exportHidden(pass, surface = false) {
         const hidden = this.#workingAids();
+        if (surface) hidden.push(this.layers.thematic, this.layers.trade, this.layers.travel);
         if (pass) hidden.push(this.gridLayer);
         if (pass === "gm") {
             // The GM overlay holds only what players must not see; a thematic layer is in the

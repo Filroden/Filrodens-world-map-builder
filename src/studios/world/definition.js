@@ -17,13 +17,15 @@
  * Each map type registers its map controls (`mapControls`): the Surface map offers Visibility, Show
  * and Thematic views; the Geology map Visibility and Show, its Show menu holding its rock and
  * deposits, the map aids and the surface shown beneath. Thematic views read a generator run's
- * cells, which the Geology map has none of.
+ * cells, which the Geology map has none of. Each registers, too, the legend its Report holds
+ * (`legend`; see MapLegends).
  *
  * The world has a rail of its own (S0 step 4), shown while World is chosen in the
  * layer switcher: the overview, the world's settings editors, and what acts on the whole world.
  * Parts a later step builds are drawn in their places, disabled, with a tooltip (`later`).
  */
 import { defineStudio } from "../../shell/StudioRegistry.js";
+import { GEOLOGY_LEGEND, SURFACE_LEGEND } from "./app/MapLegends.js";
 import { GEOLOGY_INSPECT } from "./inspect/GeologyKinds.js";
 import { SURFACE_INSPECT } from "./inspect/SurfaceKinds.js";
 
@@ -121,4 +123,6 @@ export const WORLD_DEFINITION = defineStudio({
         surface: { menus: ["visibility", "show", "thematic"], show: ["surface", "aids", "detail", "otherMaps"] },
         geology: { menus: ["visibility", "show"], show: ["geology", "aids", "otherMaps", "otherMapsOpacity"] },
     },
+    // What each map type's Report holds as its legend (see MapLegends)
+    legend: { surface: SURFACE_LEGEND, geology: GEOLOGY_LEGEND },
 });

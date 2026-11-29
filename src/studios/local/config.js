@@ -56,8 +56,8 @@ export const LOCAL_CONFIG = {
         // scale goes from the dialogue's least to Finest (the canvas's finest detail, 3.125×), its
         // stops labelled and MINOR ones a short tick; drawn by the worker in tiles of TILE_PX a
         // side and joined; the Area's presets, the first the default; the What row's kinds (Map
-        // only and the report); and the settings the What, each kind's last preset and aspect and
-        // the Legend checkbox are kept in (the format is the image export's)
+        // only and the report); and the settings the What and each kind's last preset and aspect
+        // are kept in (the format is the image export's)
         EXPORT: Object.freeze({
             M_PER_PX: 1.25,
             RECOMMENDED: 1,
@@ -72,31 +72,20 @@ export const LOCAL_CONFIG = {
                 ASPECT: "exportAspectSettlement",
                 PRESET_REPORT: "exportPresetSettlementReport",
                 ASPECT_REPORT: "exportAspectSettlementReport",
-                LEGEND: "exportLegendSettlement",
             }),
-            // The legend in an export (Ken, 2026-11-26): in the image's top-right corner, up to
-            // ROWS keys a column in up to COLUMNS columns, then "and N others"
-            LEGEND: Object.freeze({ ROWS: 8, COLUMNS: 2 }),
-            // The report (board X3b; Ken, 2026-11-26): the parent map inset and the information
-            // block in a column beside the map part, SIDE_PX across at least (the inset INSET_PX
-            // high), GAP_PX apart and MARGIN_PX in from the paper's edge. On a larger map part the
-            // column and everything in it grow together, so it takes SIDE_SHARE of the sheet's
-            // width, unless that would make it taller than the map part. The block's type in px at
-            // the least size.
+            // The report: the parent map inset, the information block and, while a household view
+            // is on, its legend, in a column beside the map part, on the sheet every map's report
+            // is laid out on (KERNEL_PARTS.REPORT_SHEET; see ReportSheet), the inset INSET_PX high
+            // at the least size
             REPORT: Object.freeze({
-                SIDE_PX: 720,
+                ...KERNEL_PARTS.REPORT_SHEET,
                 INSET_PX: 540,
-                GAP_PX: 24,
-                MARGIN_PX: 24,
-                SIDE_SHARE: 0.26,
-                PAD_PX: 28,
                 // The inset: at least INSET_FRAMES frames across round the settlement, PAD of the
                 // box round what it shows, and never drawn past INSET_MAX_SCALE (the Surface map's
                 // pins and names grow with the scale, as in its own exports)
                 INSET_FRAMES: 4,
                 INSET_PAD: 0.12,
                 INSET_MAX_SCALE: 2,
-                TYPE: Object.freeze({ heading: 30, sub: 17, title: 15, body: 17, foot: 14, line: 26 }),
             }),
         }),
     }),

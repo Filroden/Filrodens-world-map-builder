@@ -166,13 +166,14 @@ export const ExportArea = Object.freeze({
     /**
      * The export's file name (DE): the map's (or the age's, the journey's) name, the area when it
      * is not the whole map ("area" for one drawn, "view" for what is on screen), and the scale
-     * ("2x", "0-75x"); `fwmb_` first, as today's files are named. The extension is the format's.
+     * ("2x", "0-75x"); `fwmb_` first, as today's files are named, and `report_` after the name for
+     * a report. The extension is the format's.
      */
-    fileName({ name, preset, scale }) {
+    fileName({ name, preset, scale, kind = "map" }) {
         const slug = String(name ?? "").replace(/[^a-z0-9]+/gi, "_").replace(/^_+|_+$/g, "").toLowerCase() || "map";
         const where = preset === "drawn" ? "_area" : preset === "screen" ? "_view" : "";
         const times = `${String(Math.round(scale * 100) / 100).replace(".", "-")}x`;
-        return `fwmb_${slug}${where}_${times}`;
+        return `fwmb_${slug}${kind === "report" ? "_report" : ""}${where}_${times}`;
     },
 });
 

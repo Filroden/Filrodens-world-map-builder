@@ -19,6 +19,7 @@ import { SpatialMath } from "../../../kernel/util/SpatialMath.js";
 import { RefreshQueue } from "../../../kernel/util/RefreshQueue.js";
 import { ColorMath } from "../../../kernel/util/ColorMath.js";
 import { MapStateManager } from "./MapStateManager.js";
+import { MapReport } from "./MapReport.js";
 import { GroundReading } from "./GroundReading.js";
 import { InspectView } from "./InspectView.js";
 import { TerrainBuffers } from "./TerrainBuffers.js";
@@ -109,7 +110,7 @@ import { MaskSettings } from "../generation/MaskSettings.js";
 import { SymbolScale } from "../../../kernel/util/SymbolScale.js";
 import { nameInset } from "../canvas/MapBorder.js";
 import { DrawnDecoration } from "../../../kernel/decorations/DrawnDecoration.js";
-import { ExportScale, SceneArea } from "../../../kernel/export/ExportScale.js";
+import { ExportArea, ExportScale, SceneArea } from "../../../kernel/export/ExportScale.js";
 import { ImageFormat } from "../../../kernel/export/ImageFormat.js";
 import { GeneratedDetails } from "./GeneratedDetails.js";
 import { GridDataExporter } from "./GridDataExporter.js";
@@ -4309,6 +4310,15 @@ export class MapStudio {
         this.canvasEngine?.setTerrainSettings(this.#terrainSettings());
     }
 
+    /**
+     * Whether a terrain layer of the Show menu's Terrain and Biomes groups is shown ("landBiomes",
+     * "seaBiomes", "elevation"…), as an export's legend lists only what the image draws.
+     * @param {string} key
+     */
+    terrainLayerShown(key) {
+        return this.#terrainLayers[key] !== false;
+    }
+
     /** The terrain shading settings that come from the app (see TerrainShading.defaultSettings). */
     #terrainSettings() {
         const water = FILRODENSWMB.DISPLAY.WATER;
@@ -7111,17 +7121,58 @@ export class MapStudio {
             const name = TravelView.exportName(this, aged);
             const title = name !== aged ? "FILRODENSWMB.UI.ExportThisJourney" : aged !== base ? "FILRODENSWMB.UI.ExportThisAge" : "FILRODENSWMB.UI.ExportPNG";
             const engine = this.canvasEngine;
+            const mapType = this.mapType === MAP_TYPES.GEOLOGY && this.geology.exists ? MAP_TYPES.GEOLOGY : MAP_TYPES.SURFACE;
+            const report = this.#exportReport(mapType, TravelView.exportName(this, HistoryView.exportName(this, saved)));
+            const { SETTINGS, WHAT_SETTINGS } = FILRODENSWMB.EXPORT_PNG;
             await ExportDialog.open({
                 ...this.#exportSource(),
                 kind: "png",
                 title: i18n.localize(title),
                 name,
-                samples: (area, scale) => engine.exportSamples(scale, { area }),
-                draw: (area, scale, options) => engine.drawExport(area, scale, options),
+                // Map only (the map alone) and Report (the map on a sheet with its heading and legend)
+                kinds: [
+                    { id: "map", label: i18n.localize("FILRODENSWMB.UI.ExportMapOnly"), action: i18n.localize("FILRODENSWMB.UI.ExportPNG"), settings: { preset: SETTINGS.PRESET_PNG, aspect: SETTINGS.ASPECT_PNG } },
+                    {
+                        id: "report",
+                        label: i18n.localize("FILRODENSWMB.UI.ExportReport"),
+                        action: i18n.localize("FILRODENSWMB.UI.ExportReportAction"),
+                        settings: { preset: SETTINGS.PRESET_REPORT, aspect: SETTINGS.ASPECT_REPORT },
+                        sheet: (part, area) => report.sheet(part, area),
+                        sheetHint: i18n.localize("FILRODENSWMB.UI.ExportSheetHintMap"),
+                        inset: false,
+                    },
+                ],
+                kindSetting: WHAT_SETTINGS[mapType],
+                fileName: ({ preset, scale, kind }) => ExportArea.fileName({ name, preset, scale, kind }),
+                samples: async (area, scale, choice) => {
+                    const sample = await engine.exportSamples(scale, { area });
+                    // A report's pixels are its whole sheet's
+                    return choice?.kind === "report" ? { ...sample, pixels: report.pixels(area, scale) } : sample;
+                },
+                draw: async (area, scale, options) => {
+                    const map = await engine.drawExport(area, scale, options);
+                    return map && options.kind === "report" && !options.signal?.aborted ? report.draw(map, area) : map;
+                },
             });
         } finally {
             this.#exporting = false;
         }
+    }
+
+    /**
+     * The image export's Report (see MapReport): its heading (the world, with the age or journey
+     * shown, and the map), and the legend the map type in view registers, read with the map
+     * controls as they are now. Right to left, its column is on the map's left.
+     * @param {string} mapType
+     * @param {string} heading
+     */
+    #exportReport(mapType, heading) {
+        const { i18n } = platform;
+        const legend = this.definition.legendFor(mapType)?.open(this) ?? null;
+        const root = this.root;
+        const rtl = !!root && root.ownerDocument.defaultView?.getComputedStyle(root).direction === "rtl";
+        const map = i18n.localize(mapType === MAP_TYPES.GEOLOGY ? "FILRODENSWMB.UI.LayerGeologyFull" : "FILRODENSWMB.UI.LayerSurfaceFull");
+        return new MapReport({ words: { heading, map, kmPerPx: kmPerPxOf(this.uiState, this.mapHeight), unit: cleanUnit(this.uiState.mapUnit) }, legend, rtl });
     }
 
     /** What every export's dialogue reads of the map (see ExportDialog's ExportSource). */

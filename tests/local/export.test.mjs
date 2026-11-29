@@ -224,20 +224,28 @@ test("Too large is judged on the whole sheet, and its fits are the sheet's", () 
     assert.ok(ExportArea.fits(sheet(ExportArea.size(plan.fitArea, 1))), "the area offered fits as a sheet");
 });
 
-test("the legend: up to 8 keys a column in 2 columns, then the rest counted", () => {
-    const items = (n) => Array.from({ length: n }, (_, i) => ({ colour: "#123456", label: `Key ${i + 1}` }));
-    assert.deepEqual(Report.legendColumns({ title: "Trade group", items: items(5) }).columns.map((column) => column.length), [5]);
-    assert.deepEqual(Report.legendColumns({ title: "Trade group", items: items(11) }).columns.map((column) => column.length), [8, 3]);
-    const many = Report.legendColumns({ title: "Culture", items: items(19) });
-    assert.deepEqual([many.columns.map((column) => column.length), many.more], [[8, 8], 3]);
-    // Drawn in the top-right corner, sized from the image's height
-    const ctx = recordingContext(2000, 1500);
-    Report.drawLegend(ctx, { title: "Culture", items: items(19) }, { paper: "#efe7d0", ink: "#3b2f25", font: "serif" }, "and 3 others");
-    const box = ctx.calls.find((call) => call[0] === "fillRect");
-    assert.ok(box[1] + box[3] <= 2000 - 1500 / 42 + 1e-6, "inside the right edge, as far in as the title box");
-    assert.ok(box[2] < 100, "at the top");
-    assert.ok(ctx.calls.some((call) => call[0] === "fillText" && call[1] === "and 3 others"));
-    assert.equal(ctx.calls.filter((call) => call[0] === "fillText" && /^Key /.test(call[1])).length, 16);
+test("the report's legend: a box under the block in its column, folded into columns beside a short map part", async () => {
+    const { MapLegend } = await import("../../src/kernel/export/MapLegend.js");
+    const { SIDE_PX } = FILRODENSWMB.LOCAL.EXPORT.REPORT;
+    const measure = () => (text) => String(text).length * 9;
+    const items = (n) => Array.from({ length: n }, (_, i) => ({ kind: "swatch", colour: "#123456", label: `Key ${i + 1}` }));
+    const legend = (n) => (room) => MapLegend.layout({ sections: [{ title: "Trade group", entries: items(n) }] }, { heading: "Legend", room, fonts: { heading: "serif", text: "serif" }, measure });
+    // Beside a tall map part: one column, the column as wide as ever
+    const tall = Report.layout({ width: 1720, height: 2400 }, 700, legend(12));
+    assert.equal(tall.legend.columns.length, 1);
+    assert.equal(tall.legendBox.y, tall.block.y + tall.block.height + Math.round(FILRODENSWMB.LOCAL.EXPORT.REPORT.GAP_PX * tall.factor));
+    assert.equal(tall.legendBox.width, tall.block.width);
+    // Beside a short one: folded into columns, never taller than the map part
+    const short = Report.layout({ width: 1720, height: 1500 }, 700, legend(19));
+    assert.ok(short.legend.columns.length > 1);
+    assert.ok(short.legendBox.y + short.legendBox.height <= short.map.y + 1500 + 1, "no taller than the map part");
+    assert.ok(short.legend.width >= SIDE_PX);
+    // Drawn in its box, scaled with the column as the inset and block are
+    const ctx = recordingContext(short.width, short.height);
+    const boxes = [];
+    Report.drawSheet(ctx, short, { map: { width: 1720, height: 1500 }, inset() {}, block() {}, legend: (c, box) => boxes.push(box) }, { paper: "#efe7d0", ink: "#3b2f25", font: "serif" });
+    assert.equal(boxes.length, 1);
+    assert.ok(Math.abs(boxes[0].height - short.legend.height) < 1, "at its least size");
 });
 
 test("the information block: its rows wrapped to its width, its height from them", () => {

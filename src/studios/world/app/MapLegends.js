@@ -1,0 +1,179 @@
+import { FILRODENSWMB } from "../../../config.js";
+import { platform } from "../../../platform/index.js";
+import { AreaKinds } from "../../../kernel/export/AreaKinds.js";
+import { GeologyLayer } from "../canvas/GeologyLayer.js";
+import { ProceduralEngine } from "../generation/ProceduralEngine.js";
+import { GeologyTypes } from "../layers/GeologyTypes.js";
+import { ThematicSource } from "../thematic/ThematicData.js";
+import { CultureMarkers } from "./CultureMarkers.js";
+import { GroundReading } from "./GroundReading.js";
+import { MapStateManager } from "./MapStateManager.js";
+import { ThematicRun } from "./ThematicRun.js";
+import { ThematicView } from "./ThematicView.js";
+
+/**
+ * What a World studio map's Report holds in its Legend box (see MapLegend, MapReport), by map
+ * type: each map type registers one in the studio's definition (`legend`). Opened once for an
+ * export dialogue, it gives, for any area, the description of what that area shows, through the
+ * map controls as they are (Show and Visibility), so the legend lists only what the image draws.
+ *
+ * What the area holds is read through an index of the map made the first time it is asked (see
+ * AreaKinds), so moving the area in the dialogue asks again cheaply.
+ */
+
+/** A culture's run cell covers many pixels: the cultures are read every few pixels. */
+const CULTURE_STEP_PX = 4;
+
+/** The fill of a deposit generated from the surface, and of one placed by hand (as GeologyLayer draws them). */
+const DEPOSIT_FILL = Object.freeze({ generated: "#ffffff", hand: "#ffe08a" });
+
+const HEX_RADIX = 16;
+const HEX_PAD = 2;
+
+/** An [r, g, b] colour as "#rrggbb" (black for none). */
+function hexOf(rgb) {
+    if (!Array.isArray(rgb)) return "#000000";
+    return `#${rgb
+        .slice(0, 3)
+        .map((channel) => Math.round(channel).toString(HEX_RADIX).padStart(HEX_PAD, "0"))
+        .join("")}`;
+}
+
+/** A lazily made value, made the first time it is read. */
+function later(make) {
+    let made = null;
+    return () => {
+        made ??= make();
+        return made;
+    };
+}
+
+// ------------------------------------------------------------------ the Surface map
+
+/**
+ * The Surface map's legend: the biomes the area shows (the land's and the sea's, as the Show menu's
+ * Biomes rows draw them), then the shown thematic view's key and Trade's (see
+ * ThematicView.legendSections), its classes listing only the cultures the area holds.
+ */
+export const SURFACE_LEGEND = Object.freeze({
+    open(app) {
+        const { i18n } = platform;
+        const land = app.terrainLayerShown?.("landBiomes") ?? true;
+        const sea = app.terrainLayerShown?.("seaBiomes") ?? true;
+        const layer = ThematicView.shownLayer(app);
+        const biomes = later(() => biomeIndex(app));
+        const cultures = later(() => cultureIndex(app));
+        return {
+            describe(area) {
+                const sections = [];
+                if (land || sea) {
+                    const entries = biomes()
+                        .read(area)
+                        .filter((biome) => (biome.sea ? sea : land))
+                        .map((biome) => ({ kind: "swatch", colour: biome.colour, label: biome.name }));
+                    if (entries.length) sections.push({ title: i18n.localize("FILRODENSWMB.UI.LayerBiomes"), entries });
+                }
+                const classes = layer && ThematicSource.isClassLayer(layer.id) ? cultures().in(area) : null;
+                sections.push(...ThematicView.legendSections(app, { cultures: classes }));
+                return { sections };
+            },
+        };
+    },
+});
+
+/**
+ * The biomes of the map, as the biome layer paints them: per pixel, the land's biome, or under
+ * water the one seen from above (see GroundReading), each with its name and colour.
+ */
+function biomeIndex(app) {
+    const width = app.mapWidth;
+    const { params } = MapStateManager.getDerivedMapParameters(app.uiState, app.customBiomeColors);
+    const seaLevel = app.uiState.seaLevel;
+    const elevation = app.currentElevationData;
+    const moisture = app.currentMoistureData;
+    const temperature = app.currentTemperatureData;
+    const overrides = app.currentBiomeOverrides;
+    const found = new Map();
+    const kinds = new AreaKinds({ width, height: app.mapHeight }, (x, y) => {
+        const index = y * width + x;
+        if (!elevation) return null;
+        const { land, visible } = ProceduralEngine.resolveBiomeLookup(overrides?.[index] ?? 0, elevation[index], moisture?.[index] ?? 0, temperature?.[index] ?? 0, seaLevel, app.bufferWaterMask, index, params.customBiomeRules, params.biomePalette, params.biomeSides);
+        const lookup = land ?? visible;
+        if (lookup === null || lookup === undefined) return null;
+        const key = `${land == null ? "sea" : "land"}:${lookup}`;
+        if (!found.has(key)) found.set(key, { sea: land == null, name: GroundReading.biomeName(app, lookup), colour: hexOf(params.biomePalette?.[lookup] ?? FILRODENSWMB.BIOMES[lookup]) });
+        return key;
+    });
+    return {
+        /** The biomes in an area: the land's first, then the sea's, each by name. */
+        read(area) {
+            const biomes = [...kinds.in(area)].map((key) => found.get(key));
+            return biomes.sort((a, b) => Number(a.sea) - Number(b.sea) || a.name.localeCompare(b.name, platform.i18n.lang));
+        },
+    };
+}
+
+/** The leading culture of the run's cell under each land point (as the culture view draws it), by its index in the run. */
+function cultureIndex(app) {
+    const source = ThematicRun.source(app);
+    const mesh = app.meshSession?.mesh;
+    return new AreaKinds(
+        { width: app.mapWidth, height: app.mapHeight },
+        (x, y) => {
+            if (!source || !mesh || !CultureMarkers.isLand(app, x, y)) return null;
+            return source.cultureAt(mesh.cellAt(x, y))?.index ?? null;
+        },
+        { step: CULTURE_STEP_PX },
+    );
+}
+
+// ------------------------------------------------------------------ the Geology map
+
+/**
+ * The Geology map's legend: the rock types the area shows (built-in and
+ * custom, painted or made from the surface), then the types of the deposits drawn there, as an
+ * image export draws them (Visibility's filters, thinned at 1×; see GeologyLayer.exportedDeposits).
+ */
+export const GEOLOGY_LEGEND = Object.freeze({
+    open(app) {
+        const { i18n } = platform;
+        const made = app.geology?.made ?? null;
+        const { rock = true, deposits: depositsShown = true } = app.geology?.view ?? {};
+        const types = GeologyTypes.current;
+        const rocks = later(() => (made?.raster ? new AreaKinds({ width: app.mapWidth, height: app.mapHeight }, (x, y) => made.raster[y * app.mapWidth + x] || null) : null));
+        const drawn = later(() => GeologyLayer.exportedDeposits(made?.deposits ?? [], (visibility) => app.canvasEngine?.isDrawn(visibility) ?? visibility === "all"));
+        return {
+            describe(area) {
+                if (!made) return { sections: [] };
+                const sections = [];
+                if (rock && rocks()) {
+                    const codes = rocks().in(area);
+                    const entries = types.rocks.filter((type) => codes.has(type.code)).map((type) => ({ kind: "swatch", colour: type.hex, label: type.name }));
+                    if (entries.length) sections.push({ title: i18n.localize("FILRODENSWMB.UI.GeologyRock"), entries });
+                }
+                if (depositsShown) {
+                    const entries = depositEntries(types, drawn(), area);
+                    if (entries.length) sections.push({ title: i18n.localize("FILRODENSWMB.UI.GeologyDeposits"), entries });
+                }
+                return { sections };
+            },
+        };
+    },
+});
+
+/**
+ * The deposit types drawn inside an area, in the types' order, each by its symbol: a custom type in
+ * its colour, a built-in one in the generated deposits' white, or the gold of those placed by hand
+ * when every one of that type in the area was placed by hand.
+ */
+function depositEntries(types, deposits, area) {
+    const generated = new Map();
+    const inside = (deposit) => deposit.x >= area.x && deposit.x <= area.x + area.width && deposit.y >= area.y && deposit.y <= area.y + area.height;
+    for (const deposit of deposits) {
+        if (!inside(deposit) || !types.hasDeposit(deposit.kind)) continue;
+        generated.set(deposit.kind, (generated.get(deposit.kind) ?? false) || deposit.made !== "hand");
+    }
+    return types.deposits
+        .filter((type) => generated.has(type.key))
+        .map((type) => ({ kind: "symbol", glyph: type.symbol, colour: type.hex ?? (generated.get(type.key) ? DEPOSIT_FILL.generated : DEPOSIT_FILL.hand), label: type.name }));
+}

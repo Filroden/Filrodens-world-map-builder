@@ -6,7 +6,26 @@
  * Settings the kernel reads that sit in another layer's group of FILRODENSWMB (labels, the
  * generator, settlement maps): each group takes its value from here, so it is defined once.
  */
+/**
+ * A report's sheet (see ReportSheet): the map part on paper, MARGIN_PX round the whole sheet and
+ * GAP_PX between the map part and its column, and between the column's boxes. The column is
+ * SIDE_PX across at least and grows with everything in it (its factor) up to SIDE_SHARE of the
+ * sheet's width, never taller than the map part. Its boxes are laid out at the least size, PAD_PX
+ * inside each, their words in TYPE's sizes (px at the least size): the heading, the line under it,
+ * a section's title, the body, the foot and a row's height.
+ */
+const KERNEL_PARTS_REPORT = Object.freeze({
+    SIDE_PX: 720,
+    GAP_PX: 24,
+    MARGIN_PX: 24,
+    SIDE_SHARE: 0.26,
+    PAD_PX: 28,
+    TYPE: Object.freeze({ heading: 30, sub: 17, title: 15, body: 17, foot: 14, line: 26 }),
+});
+
 export const KERNEL_PARTS = Object.freeze({
+    // A report's sheet, which the settlement map's report reads too (EXPORT_PNG.REPORT)
+    REPORT_SHEET: KERNEL_PARTS_REPORT,
     // The size a label with none set is drawn at (LABELS.UNSET_SIZE: what size 1 was before
     // SYMBOLS.REVISION, so older maps look as they did)
     LABEL_UNSET_SIZE: 4,
@@ -207,7 +226,11 @@ export const KERNEL_CONFIG = {
             Object.freeze({ id: "16:9", ratio: 16 / 9 }),
             Object.freeze({ id: "square", ratio: 1 }),
         ]),
-        SETTINGS: Object.freeze({ PRESET_PNG: "exportPresetPng", ASPECT_PNG: "exportAspectPng", PRESET_SCENE: "exportPresetScene", ASPECT_SCENE: "exportAspectScene" }),
+        SETTINGS: Object.freeze({ PRESET_PNG: "exportPresetPng", ASPECT_PNG: "exportAspectPng", PRESET_SCENE: "exportPresetScene", ASPECT_SCENE: "exportAspectScene", PRESET_REPORT: "exportPresetReport", ASPECT_REPORT: "exportAspectReport" }),
+        // The What chosen (Map only or Report), remembered for each World studio map type
+        WHAT_SETTINGS: Object.freeze({ surface: "exportWhatSurface", geology: "exportWhatGeology" }),
+        // A report's sheet (see ReportSheet), the settlement map's and every other map's
+        REPORT: KERNEL_PARTS_REPORT,
     }),
     // The image formats an export can be saved in (see ImageFormat), in the order offered: PNG,
     // WebP at quality 1 (lossless in the browsers that encode WebP) and WebP at 0.9 (lossy, about

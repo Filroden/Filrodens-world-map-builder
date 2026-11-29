@@ -12,6 +12,7 @@ import { PICTURE_LAYERS, VersionChoice, estimateMs } from "./VersionChoice.js";
 import { drawTown } from "../render/CanvasTown.js";
 import { styleOf } from "../LocalTasks.js";
 import { ExportDialog } from "../../../kernel/export/ExportDialog.js";
+import { MapLegend, legendMeasurer } from "../../../kernel/export/MapLegend.js";
 import { LocalExport } from "./LocalExport.js";
 import { Report, measurer } from "./Report.js";
 
@@ -826,9 +827,9 @@ export class LocalController {
 
     /**
      * Export (step 5; boards X3a, X3b, X2a, X2b): the kernel's export dialogue given the settlement
-     * map's parts (see LocalExport): **Map only** or **Report** (the map part with the parent map
-     * inset and the information block, see Report.js), and the **Legend** while a household
-     * view is on. The image is drawn from the version shown, in its worker, in the look and
+     * map's parts (see LocalExport): **Map only** (the map alone) or **Report** (the map part with
+     * the parent map inset, the information block and, while a household view is on, its legend,
+     * see Report.js). The image is drawn from the version shown, in its worker, in the look and
      * household view shown now; the version is held until the drawing ends.
      */
     async export() {
@@ -846,14 +847,12 @@ export class LocalController {
         const tile = (view) => this.#workersNow().tile(shown.versionId, view, { style, layers: PICTURE_LAYERS, theme, cultures });
         const { EXPORT } = FILRODENSWMB.LOCAL;
         const look = styleOf(style);
-        // The legend of the household view shown (step 5b), and the report's block, once the households are worked out
-        const legend = theme && shown.kept ? legendOf(this.#words(), theme, shown.kept.households, Object.fromEntries(Object.entries(this.#roofsOf(shown)).map(([culture, roof]) => [culture, roof.roof]))) : null;
-        const others = legend ? Report.legendColumns(legend).more : 0;
-        const othersText = others ? i18n.format("FILRODENSWMB.UI.LegendOthers", { count: others.toLocaleString(i18n.lang) }) : "";
+        // The report's block and the household view's legend, once the households are worked out
         const rows = shown.kept ? this.#reportRows(shown, look) : null;
         const blockHeight = rows ? Report.blockHeight(rows) : 0;
+        const legend = this.#reportLegend(shown, theme, look);
         const record = this.#record;
-        const drawMap = (area, scale, { onTile, signal, options }) =>
+        const drawMap = (area, scale, { onTile, signal }) =>
             LocalExport.draw({
                 area,
                 scale,
@@ -861,10 +860,7 @@ export class LocalController {
                 tile,
                 onTile,
                 signal,
-                labels: (ctx, view) => {
-                    drawTown(ctx, town, view, look, { layers: ["labels"], words: this.#mapWords(town) });
-                    if (legend && options?.legend) Report.drawLegend(ctx, legend, look, othersText);
-                },
+                labels: (ctx, view) => drawTown(ctx, town, view, look, { layers: ["labels"], words: this.#mapWords(town) }),
             });
         this.#exportOpen = true;
         try {
@@ -894,11 +890,10 @@ export class LocalController {
                         action: i18n.localize("FILRODENSWMB.UI.ExportReportAction"),
                         settings: { preset: EXPORT.SETTINGS.PRESET_REPORT, aspect: EXPORT.SETTINGS.ASPECT_REPORT },
                         off: rows ? null : i18n.localize("FILRODENSWMB.UI.ExportReportWaiting"),
-                        sheet: (part) => Report.layout(part, blockHeight),
+                        sheet: (part) => Report.layout(part, blockHeight, legend),
                     },
                 ],
                 kindSetting: EXPORT.SETTINGS.WHAT,
-                options: legend ? [{ id: "legend", label: i18n.localize("FILRODENSWMB.UI.ExportLegend"), hint: i18n.format("FILRODENSWMB.UI.ExportLegendHint", { view: legend.title }), setting: EXPORT.SETTINGS.LEGEND }] : [],
                 fileName: ({ preset, scale, kind }) => LocalExport.fileName({ name, preset, scale, kind }),
                 // The whole frame, at the preview's size, as the version cards are drawn
                 drawPreview: async (side) => {
@@ -915,13 +910,13 @@ export class LocalController {
                     // A report's pixels are its whole sheet's
                     if (choice?.kind !== "report") return { tiles, pixels };
                     const part = LocalExport.views(area, scale, frame);
-                    const layout = Report.layout({ width: part.width, height: part.height }, blockHeight);
+                    const layout = Report.layout({ width: part.width, height: part.height }, blockHeight, legend);
                     return { tiles, pixels: layout.width * layout.height };
                 },
                 draw: async (area, scale, choice) => {
                     const map = await drawMap(area, scale, choice);
                     if (!map || choice.kind !== "report" || !rows) return map;
-                    return this.#drawReport({ map, rows, blockHeight, look, record, input: shown.input ?? this.#record?.input ?? this.#input(), frame, signal: choice.signal });
+                    return this.#drawReport({ map, rows, blockHeight, legend, look, record, input: shown.input ?? this.#record?.input ?? this.#input(), frame, signal: choice.signal });
                 },
                 hold: (on) => this.#holdForExport(on ? { id, name, versionId: shown.versionId } : null),
             });
@@ -980,9 +975,9 @@ export class LocalController {
      * On a held world's parent's map the supply's ways are in the parent's pixels, so the inset
      * shows the frame's place without them, saying where they are.
      */
-    async #drawReport({ map, rows, blockHeight, look, record, input, frame, signal }) {
+    async #drawReport({ map, rows, blockHeight, legend, look, record, input, frame, signal }) {
         const { i18n } = platform;
-        const layout = Report.layout({ width: map.width, height: map.height }, blockHeight);
+        const layout = Report.layout({ width: map.width, height: map.height }, blockHeight, legend);
         const { REPORT } = FILRODENSWMB.LOCAL.EXPORT;
         const pin = record ? this.#host.pinOf(record.pinId) : null;
         const kmPerPx = this.#host.source()?.map?.kmPerPx ?? null;
@@ -1005,8 +1000,26 @@ export class LocalController {
         }
         const words = { foodIn: i18n.localize("FILRODENSWMB.UI.ReportFoodIn"), soldOn: i18n.localize("FILRODENSWMB.UI.ReportSoldOn"), note: held && this.#owner ? i18n.format("FILRODENSWMB.UI.ReportSupplyElsewhere", { world: this.#owner.name }) : null };
         const sheet = Object.assign(globalThis.document.createElement("canvas"), { width: layout.width, height: layout.height });
-        Report.drawSheet(sheet.getContext("2d"), layout, { map, inset: (ctx, box) => Report.drawInset(ctx, box, inset, look, words), block: (ctx, box) => Report.drawBlock(ctx, rows, box, look) }, look);
+        if (layout.legend) await MapLegend.fontsReady([layout.legend.fonts.heading, layout.legend.fonts.text]);
+        const key = (ctx, box) => MapLegend.draw(ctx, layout.legend, { ...box, ink: look.ink });
+        Report.drawSheet(sheet.getContext("2d"), layout, { map, inset: (ctx, box) => Report.drawInset(ctx, box, inset, look, words), block: (ctx, box) => Report.drawBlock(ctx, rows, box, look), legend: key }, look);
         return sheet;
+    }
+
+    /**
+     * The report's legend while a household view is on: its key (the on-screen legend's) as a
+     * box in the column, in the look's face, laid out in the height the column gives it (see
+     * MapLegend.layout); null with no view on, or before the households are worked out.
+     * @returns {((room: number) => object)|null}
+     */
+    #reportLegend(shown, theme, look) {
+        if (!theme || !shown.kept) return null;
+        const { i18n } = platform;
+        const key = legendOf(this.#words(), theme, shown.kept.households, Object.fromEntries(Object.entries(this.#roofsOf(shown)).map(([culture, roof]) => [culture, roof.roof])));
+        if (!key?.items?.length) return null;
+        const description = { sections: [{ title: key.title, entries: key.items.map((item) => ({ kind: "swatch", colour: item.colour, label: item.label })) }] };
+        const options = { heading: i18n.localize("FILRODENSWMB.UI.ReportLegend"), fonts: { heading: look.font, text: look.font }, measure: legendMeasurer() };
+        return (room) => MapLegend.layout(description, { ...options, room });
     }
 
     /** While an export draws: the map's changes wait (see exportWait); after, any version let go meanwhile is released. */

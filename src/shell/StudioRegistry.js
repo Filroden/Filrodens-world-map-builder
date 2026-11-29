@@ -63,6 +63,15 @@ export const MODES = Object.freeze(["create", "explore"]);
  */
 
 /**
+ * What a map type's Report holds as its legend (see MapLegend).
+ *
+ * @typedef {object} LegendDefinition
+ * @property {function(object): {describe: function(object): object}} open - Read once for an export
+ *     dialogue, with the studio: the legend of any area (in map pixels) for the report's Legend box,
+ *     listing only what that area shows.
+ */
+
+/**
  * @typedef {object} StageDefinition
  * @property {string} id
  * @property {string} label - Localisation key.
@@ -94,10 +103,12 @@ const fail = (studio, message) => {
  *     Inspect reads, per map type (EX1); a map type left out has nothing to inspect.
  * @param {Object<string, MapControlsDefinition>} [spec.mapControls] - The map controls each map
  *     type offers; a map type left out offers none of them.
+ * @param {Object<string, LegendDefinition>} [spec.legend] - The legend each map type's report
+ *     holds; a map type left out has none.
  * @returns {Readonly<object>}
  */
 export function defineStudio(spec) {
-    const { id, label, mapTypes, stages, worldStages = [], tools, occasional = [], engineInHeader = [], inspect = {}, mapControls = {} } = spec;
+    const { id, label, mapTypes, stages, worldStages = [], tools, occasional = [], engineInHeader = [], inspect = {}, mapControls = {}, legend = {} } = spec;
     if (!id) fail("?", "has no id");
     if (!label) fail(id, "has no label");
     if (!mapTypes?.length) fail(id, "has no map types");
@@ -121,6 +132,7 @@ export function defineStudio(spec) {
 
     const inspectByType = checkInspect(id, mapTypes, inspect);
     const controlsByType = checkMapControls(id, mapTypes, mapControls);
+    const legendByType = checkLegend(id, mapTypes, legend);
 
     // The world's tools are either mode's: the world is edited and read from the same rail
     const offered = (tool, mapType, mode) => tool.mapTypes.includes(mapType) && (mode == null || tool.mode === mode || worldStageIds.has(tool.stage));
@@ -205,6 +217,11 @@ export function defineStudio(spec) {
         mapControlsFor(mapType) {
             return controlsByType.get(mapType) ?? NO_MAP_CONTROLS;
         },
+
+        /** The legend a map type's report holds ({open}), or null when it registers none. */
+        legendFor(mapType) {
+            return legendByType.get(mapType) ?? null;
+        },
     });
 }
 
@@ -223,6 +240,17 @@ function checkMapControls(studio, mapTypes, mapControls) {
         }
         if (entry.show.length && !entry.menus.includes("show")) fail(studio, `mapControls for ${mapType} has Show parts but no Show menu`);
         byType.set(mapType, Object.freeze({ menus: Object.freeze([...entry.menus]), show: Object.freeze([...entry.show]) }));
+    }
+    return byType;
+}
+
+/** Checks and freezes a studio's `legend` registration (see LegendDefinition), by map type. */
+function checkLegend(studio, mapTypes, legend) {
+    const byType = new Map();
+    for (const [mapType, entry] of Object.entries(legend)) {
+        if (!mapTypes.includes(mapType)) fail(studio, `legend names a map type the studio does not have (${mapType})`);
+        if (typeof entry.open !== "function") fail(studio, `legend for ${mapType} has no open()`);
+        byType.set(mapType, Object.freeze({ ...entry }));
     }
     return byType;
 }

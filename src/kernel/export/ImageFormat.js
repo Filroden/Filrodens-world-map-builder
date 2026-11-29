@@ -153,6 +153,8 @@ export function registerExportFormatSettings() {
     for (const [name, key] of Object.entries(SETTINGS)) {
         platform.settings.register(key, { scope: "client", config: false, type: String, default: name.startsWith("PRESET") ? PRESETS[0] : ASPECTS[0].id });
     }
+    // The What (Map only or Report) last chosen on each map type
+    for (const key of Object.values(FILRODENSWMB.EXPORT_PNG.WHAT_SETTINGS)) platform.settings.register(key, { scope: "client", config: false, type: String, default: "map" });
 }
 
 /** canvas.toBlob as a promise (an OffscreenCanvas's convertToBlob too). */

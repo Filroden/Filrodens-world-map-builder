@@ -296,6 +296,40 @@ export class ThematicView {
     }
 
     /**
+     * The shown view's key, and Trade's when its lines are shown, as sections of an exported map's
+     * legend (see MapLegend): the same ramp, ticks, unit, classes and notes the information bar's
+     * legend draws, read from the same layer and run, so the two keys always say the same.
+     * @param {object} app
+     * @param {{cultures?: Set<number>|null}} [options] - The cultures the exported area shows (by
+     *     their index in the run); null lists every culture the information bar's legend lists.
+     * @returns {object[]} The sections, none when no view and no trade is shown.
+     */
+    static legendSections(app, { cultures = null } = {}) {
+        const { i18n } = platform;
+        const layer = this.shownLayer(app);
+        const trade = this.tradeShown(app);
+        if (!layer && !trade) return [];
+        const stale = RunInputs.stale(app);
+        // The inherited or stale run's line, as the information bar's legend ends with it
+        const runNote = this.inherited(app) ? i18n.localize("FILRODENSWMB.UI.ThematicInherited") : stale ? i18n.localize("FILRODENSWMB.UI.ThematicStale") : null;
+        const join = (...lines) => lines.filter(Boolean).join(" · ");
+        const sections = [];
+        if (layer && ThematicSource.isClassLayer(layer.id)) {
+            const classes = ThematicRun.source(app).cultureClasses().filter((culture) => !cultures || cultures.has(culture.index));
+            if (classes.length) sections.push({ title: i18n.localize(layer.label), entries: classes.map((culture) => ({ kind: "swatch", colour: culture.color, label: culture.name })), note: join(i18n.localize(layer.unit), runNote) });
+        } else if (layer) {
+            const ticks = layer.ticks.map((tick) => ({ at: scalePosition(layer.scale, tick), label: this.#tickText(layer, tick) }));
+            sections.push({ title: i18n.localize(layer.label), entries: [{ kind: "ramp", colours: [...layer.ramp], ticks }], note: join(i18n.format(layer.unit, { unit: cleanUnit(app.uiState?.mapUnit) }), runNote) });
+        }
+        if (trade) {
+            const widths = THEMATIC.TRADE.CLASSES.map((entry) => ({ kind: "line", width: 1 + entry.widthPx, colour: null, label: i18n.localize(entry.label) }));
+            const transports = THEMATIC.TRADE.TRANSPORTS.map((transport) => ({ kind: "line", width: 3, colour: transport.color, label: i18n.localize(transport.label) }));
+            sections.push({ title: i18n.localize("FILRODENSWMB.UI.ThematicTrade"), entries: [...widths, ...transports], note: join(i18n.localize("FILRODENSWMB.UI.ThematicTradeUnit"), layer ? null : runNote) });
+        }
+        return sections;
+    }
+
+    /**
      * Folds or unfolds a legend (its title's button).
      * @param {object} app
      * @param {string} id - The legend's layer.

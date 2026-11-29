@@ -1,0 +1,120 @@
+import { platform } from "../../../platform/index.js";
+import { formatDistance } from "../../../kernel/data/MapUnit.js";
+import { ExportArea } from "../../../kernel/export/ExportScale.js";
+import { LEGEND_FONTS, MapLegend, legendMeasurer } from "../../../kernel/export/MapLegend.js";
+import { ReportSheet } from "../../../kernel/export/ReportSheet.js";
+
+/**
+ * A World studio map's Report (the export dialogue's Report): the map part on the report's sheet
+ * (see ReportSheet), with a column beside it holding a heading box (the world's name, the map,
+ * the area's size and the scale) and the Legend box (see MapLegend) of what the area shows, as the
+ * map type in view registers it (see MapLegends). On paper, for printing.
+ *
+ * Opened once for an export dialogue: `sheet` gives the dialogue the whole image's size for an
+ * area's map part (its plan, Too large and the estimates), and `draw` puts the drawn map part on
+ * the sheet. The legend of an area is worked out once for it, as the dialogue asks again and again
+ * while the area stays where it is.
+ */
+
+/** The sheet's paper and ink. */
+export const REPORT_STYLE = Object.freeze({ paper: "#faf6ec", ink: "#2a2620" });
+
+export class MapReport {
+    #words;
+    #legend;
+    #rtl;
+    #measure = legendMeasurer();
+    #memo = { key: null, description: null };
+
+    /**
+     * @param {object} options
+     * @param {{heading: string, map: string, kmPerPx: number, unit: string}} options.words - The
+     *     heading box's world name and map name, and the map's ground a pixel at 1×.
+     * @param {{describe: (area: object) => object}|null} options.legend - The map type's legend
+     *     opened for this dialogue (see MapLegends), or null for none.
+     * @param {boolean} [options.rtl] - The column on the map part's left.
+     */
+    constructor({ words, legend, rtl = false }) {
+        this.#words = words;
+        this.#legend = legend;
+        this.#rtl = rtl;
+    }
+
+    /**
+     * The sheet for an area's map part.
+     * @param {{width: number, height: number}} part - The map part, in output pixels.
+     * @param {{x: number, y: number, width: number, height: number}} area - In map pixels.
+     */
+    sheet(part, area) {
+        const heading = this.#heading(part, area);
+        const description = this.#describe(area);
+        const fit = description ? (room) => MapLegend.layout(description, { heading: platform.i18n.localize("FILRODENSWMB.UI.ReportLegend"), room, measure: this.#measure }) : null;
+        const layout = ReportSheet.layout(part, { boxes: [{ id: "heading", height: heading.height }], legend: fit, rtl: this.#rtl });
+        return { ...layout, headingRows: heading.rows };
+    }
+
+    /**
+     * The drawn map part on its sheet: a new canvas of the sheet's size.
+     * @param {HTMLCanvasElement} map - The map part, drawn.
+     * @param {object} area - In map pixels.
+     */
+    async draw(map, area) {
+        await MapLegend.fontsReady([`700 30px ${LEGEND_FONTS.heading}`, `400 17px ${LEGEND_FONTS.text}`, `italic 400 17px ${LEGEND_FONTS.text}`, `500 13px ${LEGEND_FONTS.figures}`]);
+        // Laid out again now the fonts are in, so the words are measured in their own faces
+        const layout = this.sheet({ width: map.width, height: map.height }, area);
+        const sheet = Object.assign(map.ownerDocument.createElement("canvas"), { width: layout.width, height: layout.height });
+        const { ink } = REPORT_STYLE;
+        ReportSheet.draw(
+            sheet.getContext("2d"),
+            layout,
+            {
+                map,
+                boxes: {
+                    heading: (ctx, box) => ReportSheet.drawHeading(ctx, layout.headingRows, box, { ink, rtl: this.#rtl }),
+                    legend: (ctx, box) => MapLegend.draw(ctx, layout.legend, { ...box, ink, rtl: this.#rtl }),
+                },
+            },
+            REPORT_STYLE,
+        );
+        return sheet;
+    }
+
+    /** The heading box: the world, the map, and the area's size with the scale ("1,740 × 1,680 km · at 2×, 0.75 km a pixel"). */
+    #heading(part, area) {
+        const { i18n } = platform;
+        const { heading, map, kmPerPx, unit } = this.#words;
+        const scale = area.width > 0 ? part.width / area.width : 1;
+        const shown = Math.round(scale * 100) / 100;
+        const ground = i18n.format("FILRODENSWMB.UI.ExportAreaGround", { width: formatDistance(area.width * kmPerPx), height: formatDistance(area.height * kmPerPx), unit });
+        const pixel = i18n.format("FILRODENSWMB.UI.ExportGroundPixel", { distance: formatDistance(kmPerPx / scale), unit });
+        const line = i18n.format("FILRODENSWMB.UI.ReportAreaLine", { ground, scale: `${shown.toLocaleString(i18n.lang)}×`, pixel });
+        const lines = [
+            { text: heading, kind: "heading" },
+            { text: map, kind: "sub" },
+            { text: line, kind: "text" },
+        ];
+        return ReportSheet.headingRows(lines, LEGEND_FONTS, this.#measure);
+    }
+
+    /** The legend of an area, worked out once for it (null when it shows nothing with a key). */
+    #describe(area) {
+        if (!this.#legend) return null;
+        const key = `${area.x},${area.y},${area.width},${area.height}`;
+        if (this.#memo.key !== key) {
+            let description = null;
+            try {
+                description = this.#legend.describe(area);
+            } catch (error) {
+                console.warn("FWMB | The report's legend could not be worked out:", error);
+            }
+            this.#memo = { key, description: MapLegend.isEmpty(description) ? null : description };
+        }
+        return this.#memo.description;
+    }
+
+    /** The image's pixels for an area at a scale, on the sheet (the dialogue's estimates). */
+    pixels(area, scale) {
+        const layout = this.sheet(ExportArea.size(area, scale), area);
+        return layout.width * layout.height;
+    }
+}

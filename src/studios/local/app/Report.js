@@ -1,16 +1,13 @@
 /**
- * A settlement map's report and legend (L-surface step 5b; board X3b; Ken, 2026-11-26): drawing
+ * A settlement map's report: drawing
  * on the main thread's 2D context over the worker's picture, in the map's look (its paper, ink and
  * face); pure but for its config, so it lives here rather than in render/ (which the worker loads).
  *
- * - **The legend:** a thematic view's key in the image's top-right corner (the title is top left,
- *   the scale bar bottom left, north bottom right), sized from the image's height as the title box
- *   is: up to LEGEND.ROWS keys a column in up to LEGEND.COLUMNS columns, then "and N others".
  * - **The sheet:** the map part, and beside it a column holding the parent map inset over the
- *   information block (`layout`). The column is SIDE_PX across at least; on a larger map part it
- *   grows with everything in it (its `factor`), to SIDE_SHARE of the sheet's width, so it keeps
- *   its proportion beside a great city (Ken, 2026-11-26). The inset and block are laid out and
- *   drawn at the least size and scaled by the factor.
+ *   information block, then the household view's legend while one is on (`layout`), on the sheet
+ *   every map's report is laid out on (see ReportSheet): the column grows with everything in it
+ *   to SIDE_SHARE of the sheet's width, so it keeps its proportion beside a great city. The boxes
+ *   are laid out and drawn at the least size and scaled with the column.
  * - **The information block:** its rows worked out first (`blockRows`, wrapped to the block's
  *   width), so the sheet's size is known before anything is drawn; then drawn (`drawBlock`).
  * - **The inset:** the box of the Surface map it shows (`insetBox`), and over the World studio's
@@ -18,6 +15,7 @@
  *   (`drawInset`); the places are named by the map's own labels.
  */
 import { FILRODENSWMB } from "../../../config.js";
+import { ReportSheet } from "../../../kernel/export/ReportSheet.js";
 
 const REPORT = () => FILRODENSWMB.LOCAL.EXPORT.REPORT;
 
@@ -71,156 +69,33 @@ function textWidth(ctx, text) {
 }
 
 export const Report = Object.freeze({
-    // ------------------------------------------------------------------ the legend
-
-    /**
-     * The legend's keys in columns: up to ROWS a column, up to COLUMNS columns, filled a column at
-     * a time; the rest counted ("and N others").
-     * @param {{title: string, items: {colour: string, label: string}[]}} legend
-     */
-    legendColumns(legend) {
-        const { ROWS, COLUMNS } = FILRODENSWMB.LOCAL.EXPORT.LEGEND;
-        const shown = legend.items.slice(0, ROWS * COLUMNS);
-        const columns = [];
-        for (let at = 0; at < shown.length; at += ROWS) columns.push(shown.slice(at, at + ROWS));
-        return { columns, more: Math.max(0, legend.items.length - shown.length) };
-    },
-
-    /**
-     * Draws the legend in the top-right corner of a canvas, sized from its height (as the title box).
-     * @param {CanvasRenderingContext2D} ctx
-     * @param {{title: string, items: {colour: string, label: string}[]}} legend
-     * @param {object} style - The look: paper, ink, font.
-     * @param {string} [othersText] - "and 3 others", when some are left out.
-     */
-    drawLegend(ctx, legend, style, othersText = "") {
-        if (!legend?.items?.length) return;
-        const wPx = ctx.canvas.width;
-        const hPx = ctx.canvas.height;
-        const fs = hPx / 42;
-        const { columns, more } = this.legendColumns(legend);
-        const key = fs * 0.62;
-        const row = fs * 0.95;
-        const swatch = fs * 0.62;
-        const gap = fs * 0.4;
-        const pad = fs * 0.7;
-        ctx.save();
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.font = `${fs * 0.75}px ${style.font}`;
-        const titleW = textWidth(ctx, legend.title);
-        ctx.font = `${key}px ${style.font}`;
-        const widths = columns.map((items) => swatch + gap + Math.max(...items.map((item) => textWidth(ctx, item.label))));
-        ctx.font = `italic ${key}px ${style.font}`;
-        const othersW = more ? textWidth(ctx, othersText) : 0;
-        const keysW = widths.reduce((a, b) => a + b, 0) + fs * 1.1 * (widths.length - 1);
-        const boxW = Math.min(wPx - 2 * fs, Math.max(titleW, keysW, othersW) + 2 * pad);
-        const rows = Math.max(...columns.map((items) => items.length));
-        const boxH = pad + fs * 1.05 + rows * row + (more ? row : 0) + pad * 0.6;
-        const x = wPx - fs - boxW;
-        const y = fs * 0.8;
-        ctx.fillStyle = rgba(style.paper, 0.9);
-        ctx.strokeStyle = style.ink;
-        ctx.lineWidth = 1;
-        ctx.fillRect(x, y, boxW, boxH);
-        ctx.strokeRect(x, y, boxW, boxH);
-        ctx.fillStyle = style.ink;
-        ctx.textBaseline = "alphabetic";
-        ctx.font = `${fs * 0.75}px ${style.font}`;
-        ctx.fillText(legend.title, x + pad, y + pad + fs * 0.6);
-        ctx.font = `${key}px ${style.font}`;
-        let left = x + pad;
-        columns.forEach((items, column) => {
-            items.forEach((item, index) => {
-                const top = y + pad + fs * 1.05 + index * row;
-                ctx.fillStyle = item.colour;
-                ctx.fillRect(left, top + (row - swatch) / 2, swatch, swatch);
-                ctx.strokeStyle = rgba(style.ink, 0.6);
-                ctx.strokeRect(left, top + (row - swatch) / 2, swatch, swatch);
-                ctx.fillStyle = style.ink;
-                ctx.fillText(item.label, left + swatch + gap, top + row * 0.7);
-            });
-            left += widths[column] + fs * 1.1;
-        });
-        if (more) {
-            ctx.font = `italic ${key}px ${style.font}`;
-            ctx.fillText(othersText, x + pad, y + pad + fs * 1.05 + rows * row + row * 0.7);
-        }
-        ctx.restore();
-    },
-
     // ------------------------------------------------------------------ the sheet
 
     /**
-     * How much the side column grows beside a map part: 1 at the least, up to SIDE_SHARE of the
-     * sheet's width, but never taller than the map part.
-     * @param {{width: number, height: number}} part
-     * @param {number} blockHeight - The block's height at the least size.
-     */
-    factor(part, blockHeight) {
-        const { SIDE_PX, INSET_PX, GAP_PX, MARGIN_PX, SIDE_SHARE } = REPORT();
-        // The column's share of the sheet: SIDE × f = share × (part + f × (2 × MARGIN + GAP + SIDE))
-        const byShare = (SIDE_SHARE * part.width) / (SIDE_PX - SIDE_SHARE * (2 * MARGIN_PX + GAP_PX + SIDE_PX));
-        const byHeight = part.height / (INSET_PX + GAP_PX + blockHeight);
-        return Math.max(1, Math.min(byShare, byHeight));
-    },
-
-    /**
-     * The sheet's layout: the map part, and beside it the inset over the block, in pixels, with
-     * the column's factor (see `factor`). `below` is kept for the dialogue's small drawing (always
-     * beside since Ken, 2026-11-26).
+     * The sheet's layout (see ReportSheet, every map's report): the map part, and beside it the
+     * inset over the block and, while a household view is on, its legend, in pixels, with the
+     * column's factor. `below` is kept for the dialogue's small drawing (always beside).
      * @param {{width: number, height: number}} part - The map part.
      * @param {number} blockHeight - The information block's height at the least size.
+     * @param {((room: number) => object)|null} [legend] - The legend box laid out in a height (see
+     *     MapLegend.layout), or null with no household view.
+     * @param {{rtl?: boolean}} [options]
      */
-    layout(part, blockHeight) {
-        const { SIDE_PX, INSET_PX, GAP_PX, MARGIN_PX } = REPORT();
-        const factor = this.factor(part, blockHeight);
-        const grow = (px) => Math.round(px * factor);
-        const margin = grow(MARGIN_PX);
-        const gap = grow(GAP_PX);
-        const side = { width: grow(SIDE_PX), inset: grow(INSET_PX), block: grow(blockHeight) };
-        const column = side.inset + gap + side.block;
-        const inner = Math.max(part.height, column);
-        const left = margin + part.width + gap;
-        return {
-            below: false,
-            factor,
-            side: side.width,
-            width: left + side.width + margin,
-            height: 2 * margin + inner,
-            map: { x: margin, y: margin + Math.round((inner - part.height) / 2), ...part },
-            inset: { x: left, y: margin, width: side.width, height: side.inset },
-            block: { x: left, y: margin + side.inset + gap, width: side.width, height: side.block },
-        };
+    layout(part, blockHeight, legend = null, { rtl = false } = {}) {
+        const { INSET_PX } = REPORT();
+        const sheet = ReportSheet.layout(part, { boxes: [{ id: "inset", height: INSET_PX }, { id: "block", height: blockHeight }], legend, rtl });
+        return { ...sheet, inset: sheet.boxes.inset, block: sheet.boxes.block, legendBox: sheet.boxes.legend ?? null };
     },
 
     /**
-     * The sheet drawn: the paper, the map part, the inset and the block, each edged in ink.
+     * The sheet drawn: the paper, the map part, the inset, the block and the legend, each edged in ink.
      * @param {CanvasRenderingContext2D} ctx - Of a canvas of the layout's size.
      * @param {object} layout
-     * @param {{map: CanvasImageSource, inset: (ctx, box) => void, block: (ctx, box) => void}} parts
+     * @param {{map: CanvasImageSource, inset: (ctx, box) => void, block: (ctx, box) => void, legend?: (ctx, box) => void}} parts
      * @param {object} style
      */
     drawSheet(ctx, layout, parts, style) {
-        const factor = layout.factor ?? 1;
-        ctx.save();
-        ctx.fillStyle = style.paper;
-        ctx.fillRect(0, 0, layout.width, layout.height);
-        ctx.drawImage(parts.map, layout.map.x, layout.map.y);
-        // The inset and the block drawn at the least size, scaled up with the column
-        for (const [draw, box] of [
-            [parts.inset, layout.inset],
-            [parts.block, layout.block],
-        ]) {
-            ctx.save();
-            ctx.translate(box.x, box.y);
-            ctx.scale(factor, factor);
-            draw(ctx, { x: 0, y: 0, width: box.width / factor, height: box.height / factor });
-            ctx.restore();
-        }
-        ctx.strokeStyle = style.ink;
-        ctx.lineWidth = Math.max(1, Math.round(factor));
-        for (const box of [layout.map, layout.inset, layout.block]) ctx.strokeRect(box.x + 0.5, box.y + 0.5, box.width - 1, box.height - 1);
-        ctx.restore();
+        ReportSheet.draw(ctx, layout, { map: parts.map, boxes: { inset: parts.inset, block: parts.block, legend: parts.legend } }, style);
     },
 
     // ------------------------------------------------------------------ the information block

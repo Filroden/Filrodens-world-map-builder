@@ -5015,6 +5015,10 @@ button.fwmb-format {
     background-color: #dfe3d2;
     background: center / cover no-repeat;
 }
+/* A World studio map's report has no inset: its column is the heading and the legend */
+.fwmb-report-sheet--no-inset .fwmb-report-inset {
+    display: none;
+}
 .fwmb-report-sheet--below .fwmb-report-inset {
     width: 5rem;
     height: 3.25rem;

@@ -335,14 +335,19 @@ export class SettlementMaps {
         };
     }
 
-    /** The Surface map's picture of a box for a report's inset: { picture, box, scale }, or null. */
+    /**
+     * The Surface map's picture of a box for a report's inset: { picture, box, scale }, or null.
+     * A settlement map's pin is on the Surface map, so the inset draws the Surface map even when
+     * the Geology map was the one in view before the settlement map was opened, as its map
+     * controls show it but without a thematic view, trade lines or day bands (see drawExport).
+     */
     static async #inset(app, box, width, height) {
         const engine = app.canvasEngine;
         if (!engine?.drawExport || !(engine.mapWidth > 0)) return null;
         const area = ExportArea.clip(box, { width: engine.mapWidth, height: engine.mapHeight });
         const scale = Math.min(width / area.width, height / area.height);
         try {
-            const picture = await engine.drawExport(area, scale);
+            const picture = await engine.drawExport(area, scale, { surface: true });
             return picture ? { picture, box: area, scale } : null;
         } catch (error) {
             console.warn("FWMB | The report's inset could not be drawn:", error);

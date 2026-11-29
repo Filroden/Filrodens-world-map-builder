@@ -130,6 +130,19 @@ export class GeologyLayer {
     }
 
     /**
+     * The deposits an image export draws (see StudioCanvas.drawExport): those the Visibility filters
+     * let through, thinned at 1× (an export's symbols are their 1× size scaled with the image, so
+     * their thinning is 1×'s whatever the scale), as the export's legend lists them.
+     * @param {object[]} deposits
+     * @param {(visibility: string) => boolean} isDrawn
+     * @returns {object[]}
+     */
+    static exportedDeposits(deposits, isDrawn) {
+        const shown = deposits.filter((deposit) => isDrawn(deposit.visibility ?? "all"));
+        return DepositThinning.thin(shown, 1, THIN_CELL_REM * GeologyLayer.#remPx(), DepositThinning.levels(shown));
+    }
+
+    /**
      * The deposits the Visibility filters let through, and their thinning levels, kept until the
      * deposits or the filters change (a zoom only compares levels, so it never works them out again).
      * The levels are worked out over the deposits shown, not all of them, so a hidden deposit never
