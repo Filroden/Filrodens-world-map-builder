@@ -36,6 +36,7 @@ export class CanvasHints {
      * @param {string|null} [state.influenceMode]  The Influences tool's mode (see InfluencePainter).
      * @param {boolean} [state.travelPicking]  Whether a click sets the Travel tool's start (see TravelView).
      * @param {boolean} [state.inspecting]  Whether Inspect reads the map (see InspectView).
+     * @param {string} [state.geologyMode]  Rock and deposits' mode: select, paint, erase or place (see GeologyRockTool).
      * @param {string|null} [state.heldItem]  What the pointer holds: label, decoration, pin or
      *   mask (a land mask).
      * @returns {string}  A key of CANVAS_HINTS.CONTEXTS.
@@ -80,6 +81,8 @@ export class CanvasHints {
                 return CanvasHints.#modeContext("label", state.pickMode, "place");
             case "cartography":
                 return state.selecting ? "cartographySelect" : "cartography";
+            case "geologyRock":
+                return CanvasHints.#modeContext("geology", state.geologyMode, "select");
             case "scene":
                 if (state.selecting) return "maskSelect";
                 return state.isMaskDrawing ? "mask" : "view";

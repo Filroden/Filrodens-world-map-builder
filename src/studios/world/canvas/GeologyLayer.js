@@ -1,3 +1,5 @@
+import { DepositThinning } from "../layers/DepositThinning.js";
+import { DEPOSIT_VISIBILITIES } from "../layers/GeologyFile.js";
 import { CLASSES, KINDS } from "../layers/Geology.js";
 
 /**
@@ -18,8 +20,16 @@ const WATER_COLOUR = "#3c4a5a";
 /** The deposits' symbols, as the Geology map's key shows them: ◆ ore, ▲ stone, ✦ gems, ■ salt. */
 export const DEPOSIT_SYMBOLS = Object.freeze({ ore: "◆", stone: "▲", gems: "✦", salt: "■" });
 
-/** A deposit's symbol size and outline, in screen pixels (redrawn at each zoom, so they keep their size). */
-const SYMBOL = Object.freeze({ RADIUS_PX: 4.5, OUTLINE_PX: 1.5, FILL: 0xffffff, OUTLINE: 0x1a1a1a });
+/**
+ * A deposit's symbol size and outline, in screen pixels (redrawn at each zoom, so they keep their
+ * size): white for one made from the surface, gold for one placed by hand; a GM-only one drawn
+ * paler, as the map draws what players won't see; the one chosen ringed.
+ */
+const SYMBOL = Object.freeze({ RADIUS_PX: 4.5, OUTLINE_PX: 1.5, FILL: 0xffffff, HAND_FILL: 0xffe08a, OUTLINE: 0x1a1a1a, GM_ALPHA: 0.55, RING_PX: 4, RING: 0xffffff, RING_OUTLINE_PX: 3.5 });
+/** The wanted side of the cells deposits are thinned in (see DepositThinning), in rem: about a symbol's width and a half around it. */
+const THIN_CELL_REM = 2.5;
+/** The root font size when the document has none to read (a test). */
+const FALLBACK_REM_PX = 16;
 /** The rock's opacity over the surface when the surface is shown beneath it. */
 const ROCK_OVER_SURFACE = 0.72;
 /** Each pixel's four bytes (RGBA). */
@@ -43,6 +53,11 @@ export class GeologyLayer {
     #raster = null;
     #list = [];
     #scale = 1;
+    /** The rock's RGBA pixels, kept so a stroke rewrites only the part it painted (see refreshRock). */
+    #pixels = null;
+    /** Which deposits to draw (the map's Visibility filters; see StudioCanvas.isDrawn), and the one chosen. */
+    #isDrawn = () => true;
+    #chosen = null;
 
     /**
      * @param {object} pixi - The PIXI namespace.
@@ -59,11 +74,12 @@ export class GeologyLayer {
     /**
      * Draws a Geology map, or clears it (null).
      * @param {{raster: Uint8Array, deposits: object[], width: number, height: number}|null} made
-     * @param {{surface: boolean, rock: boolean, deposits: boolean}} show
+     * @param {{surface: boolean, rock: boolean, deposits: boolean, isDrawn?: (visibility: string) => boolean, chosen?: string|null}} show
      */
     draw(made, show) {
         if (!made) {
             this.#raster = null;
+            this.#pixels = null;
             this.#list = [];
             this.#rock.texture?.destroy(true);
             this.#rock.texture = this.#pixi.Texture.EMPTY;
@@ -74,11 +90,66 @@ export class GeologyLayer {
             this.#raster = made.raster;
             this.#surfaceShown = show.surface;
             const old = this.#rock.texture;
-            this.#rock.texture = this.#pixi.Texture.fromBuffer(GeologyLayer.pixels(made.raster, show.surface), made.width, made.height);
+            this.#pixels = GeologyLayer.pixels(made.raster, show.surface);
+            this.#rock.texture = this.#pixi.Texture.fromBuffer(this.#pixels, made.width, made.height);
             if (old && old !== this.#pixi.Texture.EMPTY) old.destroy(true);
         }
         this.#list = made.deposits;
+        this.#isDrawn = show.isDrawn ?? (() => true);
+        this.#chosen = show.chosen ?? null;
         this.setShow(show);
+    }
+
+    /**
+     * Draws again the part of the rock a stroke under way has painted, from the raster shown (which
+     * the stroke changes in place), without making a new texture.
+     * @param {{minX: number, minY: number, maxX: number, maxY: number}} bounds
+     * @param {number} width - The map's width.
+     */
+    refreshRock(bounds, width) {
+        const raster = this.#raster;
+        const pixels = this.#pixels;
+        if (!raster || !pixels || !bounds) return;
+        const table = GeologyLayer.#table(this.#surfaceShown);
+        const height = raster.length / width;
+        for (let y = Math.max(0, bounds.minY); y <= Math.min(height - 1, bounds.maxY); y++) {
+            for (let x = Math.max(0, bounds.minX); x <= Math.min(width - 1, bounds.maxX); x++) {
+                const pixel = y * width + x;
+                pixels.set(table[raster[pixel]] ?? table[0], pixel * CHANNELS);
+            }
+        }
+        this.#rock.texture.baseTexture.update();
+    }
+
+    /** The deposits drawn now: those the Visibility filters let through, thinned at the zoom (see DepositThinning). */
+    get drawnDeposits() {
+        const shown = this.#shown();
+        return DepositThinning.thin(shown.deposits, this.#scale, THIN_CELL_REM * GeologyLayer.#remPx(), shown.levels);
+    }
+
+    /**
+     * The deposits the Visibility filters let through, and their thinning levels, kept until the
+     * deposits or the filters change (a zoom only compares levels, so it never works them out again).
+     * The levels are worked out over the deposits shown, not all of them, so a hidden deposit never
+     * keeps a shown one off the map.
+     */
+    #shown() {
+        const filters = DEPOSIT_VISIBILITIES.map((visibility) => this.#isDrawn(visibility)).join();
+        const held = this.#thinned;
+        if (held?.list === this.#list && held.filters === filters) return held;
+        const deposits = this.#list.filter((deposit) => this.#isDrawn(deposit.visibility ?? "all"));
+        this.#thinned = { list: this.#list, filters, deposits, levels: DepositThinning.levels(deposits) };
+        return this.#thinned;
+    }
+
+    /** The deposits shown and their levels, for the deposits and filters they were worked out for (see #shown). */
+    #thinned = null;
+
+    /** The document's root font size in pixels. */
+    static #remPx() {
+        const root = globalThis.document?.documentElement;
+        const size = root ? Number.parseFloat(globalThis.getComputedStyle?.(root)?.fontSize) : Number.NaN;
+        return Number.isFinite(size) && size > 0 ? size : FALLBACK_REM_PX;
     }
 
     #surfaceShown = null;
@@ -126,9 +197,16 @@ export class GeologyLayer {
         g.clear();
         if (!g.visible || !this.#list.length) return;
         const r = SYMBOL.RADIUS_PX / this.#scale;
-        g.lineStyle(SYMBOL.OUTLINE_PX / this.#scale, SYMBOL.OUTLINE, 1);
-        for (const deposit of this.#list) {
-            g.beginFill(SYMBOL.FILL, 1);
+        for (const deposit of this.drawnDeposits) {
+            const alpha = (deposit.visibility ?? "all") === "all" ? 1 : SYMBOL.GM_ALPHA;
+            if (deposit.id === this.#chosen) {
+                g.lineStyle(SYMBOL.RING_OUTLINE_PX / this.#scale, SYMBOL.OUTLINE, 1);
+                g.drawCircle(deposit.x, deposit.y, r + SYMBOL.RING_PX / this.#scale);
+                g.lineStyle(SYMBOL.OUTLINE_PX / this.#scale, SYMBOL.RING, 1);
+                g.drawCircle(deposit.x, deposit.y, r + SYMBOL.RING_PX / this.#scale);
+            }
+            g.lineStyle(SYMBOL.OUTLINE_PX / this.#scale, SYMBOL.OUTLINE, alpha);
+            g.beginFill(deposit.made === "hand" ? SYMBOL.HAND_FILL : SYMBOL.FILL, alpha);
             GeologyLayer.#shape(g, deposit.kind, deposit.x, deposit.y, r);
             g.endFill();
         }

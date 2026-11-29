@@ -22,6 +22,7 @@ const document = window.document;
 const { FILRODENSWMB } = await import("../../src/config.js");
 const { menuDots, showStates, syncMapControls, VIEW_LAYERS } = await import("../../src/shell/MapControls.js");
 const { ThematicView } = await import("../../src/studios/world/app/ThematicView.js");
+const { WORLD_DEFINITION } = await import("../../src/studios/world/definition.js");
 
 const TERRAIN_GROUPS = [
     { id: "terrain", icon: "elevation", tooltip: "LayerTerrain", items: [{ key: "elevation", label: "LayerElevation" }, { key: "relief", label: "LayerRelief" }, { key: "water", label: "LayerWater" }] },
@@ -77,7 +78,7 @@ test("the map controls are three labelled menus, Visibility, Show and Thematic v
     assert.equal(controls.querySelector(".fwmb-map-controls-wide, .fwmb-map-controls-folded, [data-layer-group=layers]"), null, "v4's Layers menu is gone");
 });
 
-test("Show holds a row for each part of the map in today's order, Detail last, then Show the surface; the Geology map's own rows first, shown on it alone (Layers 1)", () => {
+test("Show holds a row for each part of the map in today's order, Detail last, then Show the surface; the Geology map's own rows first", () => {
     const root = drawMap();
     const menu = root.querySelector('.fwmb-layer-group[data-layer-group="show"] > .fwmb-layer-menu:not(.fwmb-layer-submenu)');
     const rows = [...menu.querySelectorAll(":scope > button")].map((row) => row.dataset.showPart ?? row.dataset.layer ?? (row.dataset.action === "toggleShowSurface" ? "surface" : "?"));
@@ -87,25 +88,49 @@ test("Show holds a row for each part of the map in today's order, Detail last, t
         assert.ok(showPanel(root, id), `${id}'s submenu is drawn`);
     }
     assert.deepEqual([...showPanel(root, "aids").querySelectorAll("[data-action]")].map((row) => row.dataset.layer ?? row.dataset.action), ["closeShowPart", "contours", "toggleGrid", "reference"], "Back first (shown only when the submenu takes Show's place), then the aids");
-    assert.deepEqual([...menu.querySelectorAll('[data-geology-only] [data-action="toggleGeologyPart"]')].map((row) => row.dataset.part), ["rock", "deposits"]);
+    assert.deepEqual([...menu.querySelectorAll('[data-map-part="geology"] [data-action="toggleGeologyPart"]')].map((row) => row.dataset.part), ["rock", "deposits"]);
+});
 
-    // On the Surface map: the Geology map's rows hidden, Show the surface off with why
-    syncMapControls(root, viewState({ geology: { shown: false, rock: true, deposits: true, surface: true, opacity: 0.6, tooltip: "hint", offLine: "off" } }), detailName);
+test("each map type shows the map controls it registers (the World studio's mapControls): the Surface map all three menus, the Geology map Visibility and Show with its own parts", () => {
+    const root = drawMap();
+    const menu = root.querySelector('.fwmb-layer-group[data-layer-group="show"] > .fwmb-layer-menu:not(.fwmb-layer-submenu)');
+    const hidden = (element) => element.classList.contains("fwmb-hidden");
+    const shownMenus = () => [...root.querySelectorAll("[data-map-menu]")].filter((group) => !hidden(group)).map((group) => group.dataset.mapMenu);
     const surface = menu.querySelector('[data-action="toggleShowSurface"]');
+
+    // On the Surface map: its rows and the three menus; the Geology map's rows hidden, Show the surface off with why
+    syncMapControls(root, viewState({ mapControls: WORLD_DEFINITION.mapControlsFor("surface"), geology: { shown: false, rock: true, deposits: true, surface: true, opacity: 0.6, tooltip: "hint", offLine: "off" } }), detailName);
+    assert.deepEqual(shownMenus(), ["visibility", "show", "thematic"]);
     assert.equal(surface.getAttribute("aria-disabled"), "true");
     assert.equal(surface.dataset.tooltip, "off");
-    assert.ok(menu.querySelector("[data-geology-only]").classList.contains("fwmb-hidden"));
-    assert.ok(!showRow(root, "terrain").classList.contains("fwmb-hidden"));
+    assert.ok(hidden(menu.querySelector('[data-map-part="geology"]')));
+    assert.ok(!hidden(showRow(root, "terrain")));
+    assert.ok(hidden(root.querySelector('[data-map-part="otherMapsOpacity"]')), "the opacity is the Geology map's");
 
-    // On the Geology map: its rows, the Surface map's left out but Map aids, Show the surface on with its opacity
-    syncMapControls(root, viewState({ geology: { shown: true, rock: true, deposits: false, surface: true, opacity: 0.6, tooltip: "hint", offLine: "off" } }), detailName);
+    // On the Geology map: no Thematic views; its rows, Map aids and Show the surface on with its opacity; the Surface map's rows and Detail left out
+    syncMapControls(root, viewState({ mapControls: WORLD_DEFINITION.mapControlsFor("geology"), geology: { shown: true, rock: true, deposits: false, surface: true, opacity: 0.6, tooltip: "hint", offLine: "off" } }), detailName);
+    assert.deepEqual(shownMenus(), ["visibility", "show"]);
     assert.equal(surface.getAttribute("aria-disabled"), "false");
     assert.equal(surface.getAttribute("aria-checked"), "true");
-    assert.ok(!menu.querySelector("[data-geology-only]").classList.contains("fwmb-hidden"));
+    assert.ok(!hidden(menu.querySelector('[data-map-part="geology"]')));
     assert.equal(menu.querySelector('[data-part="deposits"]').getAttribute("aria-checked"), "false");
-    assert.ok(showRow(root, "terrain").classList.contains("fwmb-hidden"));
-    assert.ok(!showRow(root, "aids").classList.contains("fwmb-hidden"));
+    assert.ok(hidden(showRow(root, "terrain")));
+    assert.ok(hidden(showRow(root, "detail")));
+    assert.ok(!hidden(showRow(root, "aids")));
     assert.equal(root.querySelector("[data-surface-opacity]").value, "0.6");
+    // Show's dot reads the Geology map's own parts: Deposits off
+    assert.ok(menuButton(root, "show").classList.contains("fwmb-is-partial"));
+    syncMapControls(root, viewState({ items: { relief: false }, mapControls: WORLD_DEFINITION.mapControlsFor("geology"), geology: { shown: true, rock: true, deposits: true, surface: true, opacity: 0.6, tooltip: "hint", offLine: "off" } }), detailName);
+    assert.ok(!menuButton(root, "show").classList.contains("fwmb-is-partial"), "a Surface map layer off is not the Geology map's news");
+});
+
+test("every map part of the template is registered by some map type, and every part registered is drawn", () => {
+    const root = drawMap();
+    const drawn = new Set([...root.querySelectorAll("[data-map-part]")].map((element) => element.dataset.mapPart));
+    const menus = new Set([...root.querySelectorAll("[data-map-menu]")].map((element) => element.dataset.mapMenu));
+    const registered = WORLD_DEFINITION.mapTypes.map((type) => WORLD_DEFINITION.mapControlsFor(type));
+    assert.deepEqual([...drawn].sort(), [...new Set(registered.flatMap((controls) => controls.show))].sort());
+    for (const controls of registered) for (const id of controls.menus) assert.ok(menus.has(id), `${id} is drawn`);
 });
 
 test("every row reads the state it switches, and each Show row its submenu's, with the partial dot", () => {

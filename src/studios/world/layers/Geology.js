@@ -24,8 +24,9 @@ import { Plates } from "./Plates.js";
  * by the rock (mountains richest), each with a kind drawn by the rock's weights (salt only where
  * dry) and a richness from 0 to 1.
  *
- * What a user does to the map (painted rock, hand-placed deposits and removed generated ones) is
- * saved; everything else is made again from the digest, so a refresh never changes a user's edits.
+ * What a user does to the map (painted rock, hand-placed deposits, and generated ones changed or
+ * removed) is saved; everything else is made again from the digest, so a refresh never changes a
+ * user's edits.
  *
  * Pure: the digest, the frame and the seed in; typed arrays and plain records out. Changing a
  * constant here changes every Geology map the next time it is made.
@@ -131,20 +132,16 @@ const SALT = 3;
 
 /**
  * One row of the rock raster (see Geology.raster): each pixel's sample class, read at a position
- * wandered by root-world noise; the user's paint wins. Water stays water, and land never reads
- * water from a wandered neighbour. A plain function with its inputs held in locals, since it runs
- * once per pixel and a method call with object reads per pixel doubles its cost.
+ * wandered by root-world noise. Water stays water, and land never reads water from a wandered
+ * neighbour. A plain function with its inputs held in locals, since it runs once per pixel and a
+ * method call with object reads per pixel doubles its cost.
  */
-function rasterRow(raster, { classes, columns, rows, block }, frame, seed, { cell, px, octaves }, paint, y) {
+function rasterRow(raster, { classes, columns, rows, block }, frame, seed, { cell, px, octaves }, y) {
     const { width, originX, originY, zoom } = frame;
     const row = Math.min(rows - 1, Math.floor(y / block)) * columns;
     const rootY = originY + (y + 0.5) / zoom;
     for (let x = 0; x < width; x++) {
         const pixel = y * width + x;
-        if (paint?.[pixel]) {
-            raster[pixel] = paint[pixel] - 1;
-            continue;
-        }
         const own = row + Math.min(columns - 1, Math.floor(x / block));
         if (!classes[own]) continue;
         const rootX = originX + (x + 0.5) / zoom;
@@ -187,14 +184,33 @@ export class Geology {
      * @param {object} spec.digest - Unpacked (see Digest.unpack), with its faults and plates.
      * @param {object} spec.frame - The world's frame (see Frame.of).
      * @param {number} spec.seed - See seedOf.
-     * @param {Uint8Array|null} [spec.paint] - Per pixel, 0 for none or a class + 1.
-     * @returns {{samples: object, raster: Uint8Array, deposits: object[], boundaries: object[]|null}}
+     * @param {Uint8Array|null} [spec.paint] - The painted rock (see RockStrokes): per pixel, 0 for
+     *     none or the class painted, which wins over the generated rock.
+     * @returns {{samples: object, generated: Uint8Array, raster: Uint8Array, deposits: object[], boundaries: object[]|null}}
+     *     `generated` is the rock made from the surface; `raster` the rock shown, the paint over it.
      */
     static make({ digest, frame, seed, paint = null }) {
         const bands = digest.plates ? Plates.bands({ model: digest.plates, digest, frame, seed }) : null;
         const samples = Geology.classify({ digest, frame, faults: digest.faults ?? [], plates: bands, seed });
-        const raster = Geology.raster(samples, frame, seed, paint);
-        return { samples, raster, deposits: Geology.deposits({ raster, digest, frame, seed }), boundaries: bands?.boundaries ?? null };
+        const generated = Geology.raster(samples, frame, seed);
+        const raster = paint ? Geology.painted(generated, paint) : generated;
+        return { samples, generated, raster, deposits: Geology.deposits({ raster, digest, frame, seed }), boundaries: bands?.boundaries ?? null };
+    }
+
+    /**
+     * The rock shown (a new array): water wherever the generated rock is water (rock is never
+     * painted over water), else the paint wherever there is some and the generated rock elsewhere.
+     * @param {Uint8Array} generated
+     * @param {Uint8Array} paint - 0 for none, else the class painted.
+     * @returns {Uint8Array}
+     */
+    static painted(generated, paint) {
+        const raster = new Uint8Array(generated.length);
+        for (let pixel = 0; pixel < raster.length; pixel++) {
+            const rock = generated[pixel];
+            raster[pixel] = rock === ROCK.water ? rock : paint[pixel] || rock;
+        }
+        return raster;
     }
 
     /**
@@ -225,15 +241,14 @@ export class Geology {
     }
 
     /**
-     * The rock under every pixel of the frame: its sample's class, read at a position wandered by
-     * noise in root-world coordinates so edges are natural rather than blocks; the user's paint over it.
+     * The rock made from the surface under every pixel of the frame: its sample's class, read at a
+     * position wandered by noise in root-world coordinates so edges are natural rather than blocks.
      * @param {ReturnType<typeof Geology.classify>} samples
      * @param {object} frame
      * @param {number} seed
-     * @param {Uint8Array|null} [paint] - Per pixel, 0 for none or a class + 1.
      * @returns {Uint8Array}
      */
-    static raster(samples, frame, seed, paint = null) {
+    static raster(samples, frame, seed) {
         const raster = new Uint8Array(frame.width * frame.height);
         const rootKm = frame.kmPerPx * frame.zoom;
         const warp = {
@@ -242,7 +257,7 @@ export class Geology {
             // A regional world takes finer octaves, so its edges carry the detail its zoom shows
             octaves: CLASS_OCTAVES + Math.round(Math.log2(Math.max(1, frame.zoom))),
         };
-        for (let y = 0; y < frame.height; y++) rasterRow(raster, samples, frame, seed, warp, paint, y);
+        for (let y = 0; y < frame.height; y++) rasterRow(raster, samples, frame, seed, warp, y);
         return raster;
     }
 
@@ -274,15 +289,16 @@ export class Geology {
     }
 
     /**
-     * The deposits a map shows: the generated ones less those the user removed, and every hand-placed
-     * one as the user left it.
+     * The deposits a map has: the generated ones less those the user removed, each with what the
+     * user gave it (a name, a visibility, a description), and every hand-placed one as the user left it.
      * @param {object[]} generated
-     * @param {{hand?: object[], removed?: string[]}} [edits]
+     * @param {{hand?: object[], removed?: string[], edits?: Object<string, object>}} [userEdits]
      * @returns {object[]}
      */
-    static mergeDeposits(generated, { hand = [], removed = [] } = {}) {
+    static mergeDeposits(generated, { hand = [], removed = [], edits = {} } = {}) {
         const gone = new Set(removed);
-        return [...generated.filter((d) => !gone.has(d.id)), ...hand.map((d) => ({ ...d, made: "hand" }))];
+        const kept = generated.filter((d) => !gone.has(d.id)).map((d) => (edits[d.id] ? { ...d, ...edits[d.id] } : d));
+        return [...kept, ...hand.map((d) => ({ ...d, made: "hand" }))];
     }
 
     /**

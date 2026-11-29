@@ -415,7 +415,7 @@ export const WORLD_CONFIG = {
         // Inspect's map card (EX1): defined in the shell's config (SHELL_PARTS), which reads it
         INSPECT_REST_MS: SHELL_PARTS.INSPECT_REST_MS,
         VISIBILITY_STATES: ["all", "gm", "none"],
-        EDITABLE_TOOLS: ["scene", "terrain", "biomes", "features", "influences", "infrastructure", "regions", "labels", "cartography"],
+        EDITABLE_TOOLS: ["scene", "terrain", "biomes", "features", "influences", "infrastructure", "regions", "labels", "cartography", "geologyRock"],
         VECTOR_TOOLS: ["scene", "features", "influences", "infrastructure", "regions", "labels", "cartography"],
         // How far (in screen pixels) the pointer must travel after pressing on a node, pin, label or
         // decoration before it counts as a drag. A press-and-release below this - such as either
@@ -514,6 +514,11 @@ export const WORLD_CONFIG = {
                 featureSelect: ["SelectFeature"],
                 maskSelect: ["SelectMask"],
                 cartographySelect: ["SelectDecoration"],
+                // Rock and deposits on the Geology map, by mode (see GeologyRockTool)
+                geologySelect: ["SelectDeposit", "DeleteDeposit"],
+                geologyPaint: ["PaintRock", "PickRock"],
+                geologyErase: ["EraseRock"],
+                geologyPlace: ["PlaceDeposit", "DeleteDeposit"],
                 cartography: ["MoveDecoration", "RotateDecoration", "ResizeDecoration", "EditDecoration"],
                 heldLabel: ["RotateHeldLabel", "ResizeHeldLabel"],
                 heldDecoration: ["RotateHeldDecoration", "ResizeHeldDecoration"],
@@ -648,6 +653,15 @@ export const WORLD_CONFIG = {
                     tables: [
                         { caption: "FILRODENSWMB.UI.ShortcutsSelect", context: "cartographySelect" },
                         { caption: "FILRODENSWMB.UI.ShortcutsMove", context: "cartography" },
+                    ],
+                },
+                {
+                    title: "FILRODENSWMB.UI.ToolGeologyRock",
+                    tables: [
+                        { caption: "FILRODENSWMB.UI.ShortcutsSelect", context: "geologySelect" },
+                        { caption: "FILRODENSWMB.UI.ShortcutsPaint", context: "geologyPaint" },
+                        { caption: "FILRODENSWMB.UI.ShortcutsErase", context: "geologyErase" },
+                        { caption: "FILRODENSWMB.UI.ShortcutsPlace", context: "geologyPlace" },
                     ],
                 },
                 { title: "FILRODENSWMB.UI.ToolInspect", tables: [{ caption: null, context: "inspect" }] },

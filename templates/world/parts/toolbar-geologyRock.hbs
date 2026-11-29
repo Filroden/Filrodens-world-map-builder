@@ -1,0 +1,32 @@
+{{!-- Rock and deposits' bar (see GeologyRockTool), as Rivers and faults' bar: the modes, then
+     only the active mode's own fields. Paint: the brush's size and the rock painted (Alt-click
+     on the map picks the rock under the pointer). Erase: the size. Deposit: the type placed. --}}
+{{#each bar.modeGroups}}{{> "modules/filrodens-world-map-builder/templates/shell/parts/bar-modes.hbs" group=this}}{{/each}}
+
+{{#if geologyBar.brush}}
+    <span class="fwmb-sep"></span>
+    {{> "modules/filrodens-world-map-builder/templates/world/parts/toolbar-shared-brush-size.hbs"}}
+{{/if}}
+
+{{#if geologyBar.painting}}
+    <label class="fwmb-bar-field">
+        <span class="fwmb-label">{{localize "FILRODENSWMB.UI.GeologyBarRock"}}</span>
+        <select name="geologyRock">
+            {{#each geologyBar.rocks}}
+            <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.name}}</option>
+            {{/each}}
+        </select>
+    </label>
+{{/if}}
+
+{{#if geologyBar.placing}}
+    <span class="fwmb-sep"></span>
+    <label class="fwmb-bar-field">
+        <span class="fwmb-label">{{localize "FILRODENSWMB.UI.GeologyBarDeposit"}}</span>
+        <select name="geologyDeposit">
+            {{#each geologyBar.kinds}}
+            <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.symbol}} {{this.name}}</option>
+            {{/each}}
+        </select>
+    </label>
+{{/if}}

@@ -5,10 +5,12 @@ import { Worlds } from "../../../kernel/worlds/Worlds.js";
 import { platform } from "../../../platform/index.js";
 import { effectiveKmPerPx } from "../mesh/Schema.js";
 import { GenerationWorkers } from "../tools/GenerationWorkers.js";
+import { Digest, FLAG, SLOPE_STEP_DEG } from "./Digest.js";
 import { Frame } from "./Frame.js";
 import { Geology } from "./Geology.js";
 import { GeologyFile } from "./GeologyFile.js";
 import { LayerJobs } from "./LayerJobs.js";
+import { RockStrokes } from "./RockStrokes.js";
 
 /** How long the terrain must stay settled before the surface's digest is taken again (ms). */
 const SETTLE_MS = 400;
@@ -39,6 +41,13 @@ const PAGE_TEMPLATE = "modules/filrodens-world-map-builder/templates/world/journ
  *
  * The world's **datum** (the height the digest measures from) is the world record's; a world that
  * has none yet takes the Surface map's sea level when its first digest is taken, and keeps it.
+ *
+ * **What the user did to it** is the file's: painted rock as strokes (RockStrokes), deposits placed,
+ * changed and removed. The map keeps the rock made from the surface (`made.generated`) beside the
+ * rock shown (`made.raster`, the paint over it), so a stroke changes only the pixels it covers, and
+ * the generated deposits are read again from the rock shown after each stroke (painted rock holds
+ * the deposits its class would). Each edit is one step of the Geology map's own history (see
+ * GeologyHistory), kept apart from the Surface map's.
  */
 export class GeologyMap {
     /** @param {object} app - The studio (MapStudio). */
@@ -89,10 +98,18 @@ export class GeologyMap {
         this.changed = false;
         /** Whether it is being made or refreshed now. */
         this.busy = false;
-        /** Refresh from surface's undo steps (the map before each, see snapshot), and those undone. */
+        /** The Geology map's own undo steps and those undone (see GeologyHistory). */
         this.history = [];
         this.redo = [];
+        /** The painted rock (see RockStrokes.paint), made when the map is made or first painted. */
+        this.paint = null;
+        /** The stroke being painted, or null. */
+        this.stroke = null;
+        /** The digest unpacked, for reading the deposits again after a stroke (made when first needed). */
+        this.#digest = null;
     }
+
+    #digest = null;
 
     /** Whether the world has a Geology map (made, or loaded). */
     get exists() {
@@ -137,7 +154,7 @@ export class GeologyMap {
             this.mapId = mapId;
             return;
         }
-        const made = await this.#make(record, file.seed);
+        const made = await this.#make(record, file.seed, file);
         if (generation !== this.#generation || !made) return;
         Object.assign(this, { mapId, file, record, madeFrom: file.madeFrom, made, changed: false });
     }
@@ -192,6 +209,7 @@ export class GeologyMap {
             const made = await this.#make(this.surface.record, this.#app.uiState.mapSeed, this.file);
             if (!made) return null;
             this.file = { ...this.file, madeFrom: this.surface.hash, madeAt: new Date().toISOString(), seed: this.#app.uiState.mapSeed };
+            this.#digest = null;
             Object.assign(this, { record: this.surface.record, madeFrom: this.surface.hash, made, changed: true });
             return { before };
         } finally {
@@ -204,9 +222,201 @@ export class GeologyMap {
         return { file: this.file, record: this.record, madeFrom: this.madeFrom, made: this.made };
     }
 
+
     /** Puts the map back as a snapshot had it (Undo and Redo of Refresh from surface). */
     restore(snapshot) {
         Object.assign(this, snapshot, { changed: true });
+        this.#digest = null;
+        this.paint = this.#paintOf(snapshot.file);
+    }
+
+    // ------------------------------------------------------------------ painting rock
+
+    /**
+     * Starts a stroke: painting a rock class, or erasing back to the rock made from the surface (null).
+     * The rock shown gets its own array the first time it differs from the generated rock.
+     * @param {string|null} rock
+     * @param {number} size - The brush radius in map pixels.
+     */
+    beginStroke(rock, size) {
+        if (!this.exists) return;
+        this.paint ??= new Uint8Array(this.made.generated.length);
+        if (this.made.raster === this.made.generated) this.made = { ...this.made, raster: new Uint8Array(this.made.generated) };
+        this.stroke = RockStrokes.start(rock, size);
+        this.#cursor = null;
+    }
+
+    /** The stroke under way's last stamp (see RockStrokes.stampTo). */
+    #cursor = null;
+
+    /**
+     * Paints the stroke under way on to (x, y), as the brush moves: stamps from its last stamp, as
+     * the Surface map's brush places them.
+     * @returns {object|null} The pixels changed (to draw again), or null.
+     */
+    extendStroke(x, y) {
+        const stroke = this.stroke;
+        if (!stroke || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+        const { width, height } = this.#size();
+        stroke.points.push({ x, y });
+        const { bounds, cursor } = RockStrokes.stampTo(stroke, this.#cursor, x, y, this.paint, width, height);
+        this.#cursor = cursor;
+        if (bounds) RockStrokes.compose(this.made.generated, this.paint, this.made.raster, width, bounds);
+        return bounds;
+    }
+
+    /**
+     * Ends the stroke under way: kept in the file, the paint made again from every stroke (so it
+     * is exactly what a replay gives), and the deposits read again from the rock shown.
+     * @returns {{before: object[], after: object[], stroke: object}|null} The strokes before and after (for Undo), or null when it painted nothing.
+     */
+    endStroke() {
+        const stroke = this.stroke;
+        this.stroke = null;
+        if (!stroke?.points.length) return null;
+        const before = this.file.strokes ?? [];
+        const after = [...before, { rock: stroke.rock, size: stroke.size, points: stroke.points }];
+        this.setStrokes(after);
+        return { before, after, stroke };
+    }
+
+    /**
+     * Gives the map these strokes (a stroke ended, or one undone or redone): the paint and the rock
+     * shown made again from them, and the deposits read again.
+     * @param {object[]} strokes
+     */
+    setStrokes(strokes) {
+        if (!this.exists) return;
+        this.file = { ...this.file, strokes };
+        this.paint = this.#paintOf(this.file);
+        const generated = this.made.generated;
+        const raster = this.paint ? RockStrokes.compose(generated, this.paint, new Uint8Array(generated.length), this.#size().width) : generated;
+        this.made = { ...this.made, raster };
+        this.#readDeposits();
+        this.changed = true;
+    }
+
+    // ------------------------------------------------------------------ deposits
+
+    /** The deposits' edits ({hand, removed, edits}) as the file has them. */
+    get depositEdits() {
+        return this.file?.deposits ?? { hand: [], removed: [], edits: {} };
+    }
+
+    /**
+     * Gives the map these deposit edits (a deposit placed, changed, removed or brought back, or
+     * one of those undone or redone): the deposits shown merged again.
+     * @param {{hand: object[], removed: string[], edits: Object<string, object>}} deposits
+     */
+    setDepositEdits(deposits) {
+        if (!this.exists) return;
+        this.file = { ...this.file, deposits };
+        this.#merge();
+        this.changed = true;
+    }
+
+    /** A deposit shown, by id (placed or generated), or null. */
+    deposit(id) {
+        return this.made?.deposits.find((deposit) => deposit.id === id) ?? null;
+    }
+
+    /** A generated deposit as made from the surface, with no edits, by id (including one removed), or null. */
+    generatedDeposit(id) {
+        return this.made?.generatedDeposits?.find((deposit) => deposit.id === id) ?? null;
+    }
+
+    /** The rock shown at a map pixel, as its class's code (see ROCK; 0 is water), or null off the map. */
+    rockAt(x, y) {
+        const { width, height } = this.#size();
+        const px = Math.floor(x);
+        const py = Math.floor(y);
+        if (!this.exists || px < 0 || py < 0 || px >= width || py >= height) return null;
+        return this.made.raster[py * width + px];
+    }
+
+    /**
+     * The rock still painted, by rock (see RockStrokes.painted), kept until the paint or the rock
+     * made from the surface changes: the paint is made anew whenever the strokes change, so its
+     * identity says when to work it out again. Worked out afresh while a stroke is under way, as the
+     * stroke changes the paint in place.
+     */
+    get paintedRock() {
+        if (!this.exists) return [];
+        const held = this.#painted;
+        if (!this.stroke && held?.paint === this.paint && held.generated === this.made.generated) return held.areas;
+        const areas = RockStrokes.painted(this.paint, this.made.generated, this.#size().width);
+        this.#painted = this.stroke ? null : { paint: this.paint, generated: this.made.generated, areas };
+        return areas;
+    }
+
+    /** The painted rock last worked out, with the paint and generated rock it was worked out from. */
+    #painted = null;
+
+    /** Whether a map pixel's rock is painted (the paint wins there). */
+    paintedAt(x, y) {
+        const { width } = this.#size();
+        const pixel = Math.floor(y) * width + Math.floor(x);
+        return !!this.paint?.[pixel] && this.made?.generated[pixel] !== 0;
+    }
+
+    /** The generated rock at a map pixel (what it was made as), as its class's code, or null off the map. */
+    generatedAt(x, y) {
+        const { width, height } = this.#size();
+        const px = Math.floor(x);
+        const py = Math.floor(y);
+        if (!this.exists || px < 0 || py < 0 || px >= width || py >= height) return null;
+        return this.made.generated[py * width + px];
+    }
+
+    /**
+     * The surface above a map pixel, as the digest the map was made from has it (so it reads what
+     * the rock was made under): the ground's mean height in metres above the world's datum, its
+     * slope in degrees, and whether it is land. Null off the map or before it is made.
+     * @returns {{metres: number, slopeDeg: number, land: boolean}|null}
+     */
+    surfaceAt(x, y) {
+        const { width, height } = this.#size();
+        if (!this.exists || x < 0 || y < 0 || x >= width || y >= height) return null;
+        this.#digest ??= Digest.unpack(this.record);
+        const digest = this.#digest;
+        if (!digest) return null;
+        const column = Math.min(digest.columns - 1, Math.floor(x / digest.block));
+        const row = Math.min(digest.rows - 1, Math.floor(y / digest.block));
+        const sample = row * digest.columns + column;
+        return { metres: digest.meanM[sample], slopeDeg: digest.slope[sample] * SLOPE_STEP_DEG, land: !!(digest.flags[sample] & FLAG.LAND) };
+    }
+
+    /** The map's size in pixels. */
+    #size() {
+        return { width: this.#app.mapWidth, height: this.#app.mapHeight };
+    }
+
+    /** The paint a file's strokes make, or null when it has none. */
+    #paintOf(file) {
+        const strokes = file?.strokes ?? [];
+        if (!strokes.length) return null;
+        const { width, height } = this.#size();
+        return RockStrokes.paint(strokes, width, height);
+    }
+
+    /** The generated deposits read again from the rock shown (painted rock holds its class's), then merged. */
+    #readDeposits() {
+        this.#digest ??= Digest.unpack(this.record);
+        if (!this.#digest) return;
+        const generatedDeposits = Geology.deposits({ raster: this.made.raster, digest: this.#digest, frame: this.#frame(), seed: Geology.seedOf(this.file.seed ?? "") });
+        this.made = { ...this.made, generatedDeposits };
+        this.#merge();
+    }
+
+    /** The deposits shown, and the summary, from the generated deposits and the file's edits. */
+    #merge() {
+        const deposits = Geology.mergeDeposits(this.made.generatedDeposits ?? [], this.depositEdits);
+        this.made = { ...this.made, deposits, summary: Geology.summary(this.made.raster, deposits) };
+    }
+
+    /** The world's frame (see Frame.of). */
+    #frame() {
+        return Frame.of({ mapWidth: this.#app.mapWidth, mapHeight: this.#app.mapHeight, world: this.#app.uiState.world ?? null, params: { latTop: this.#app.uiState.latTop, latBottom: this.#app.uiState.latBottom } });
     }
 
     /**
@@ -324,16 +534,18 @@ export class GeologyMap {
 
     /**
      * The rock and deposits made from a digest, in the generation worker (or here, where there is
-     * none), with the user's deposit edits applied.
+     * none), with the user's painted rock over the rock made and their deposit edits applied. The
+     * paint is made from the file's strokes (and kept for the next stroke).
      * @returns {Promise<object|null>}
      */
     async #make(record, mapSeed, file = null) {
-        const frame = Frame.of({ mapWidth: this.#app.mapWidth, mapHeight: this.#app.mapHeight, world: this.#app.uiState.world ?? null, params: { latTop: this.#app.uiState.latTop, latBottom: this.#app.uiState.latBottom } });
-        const input = { record, frame, seed: Geology.seedOf(mapSeed ?? ""), paint: null };
+        const paint = this.#paintOf(file);
+        const input = { record, frame: this.#frame(), seed: Geology.seedOf(mapSeed ?? ""), paint };
         try {
             const made = await GenerationWorkers.runOne("geology", input, { alone: () => LayerJobs.geology(input) });
+            this.paint = paint;
             const deposits = Geology.mergeDeposits(made.deposits, file?.deposits ?? {});
-            return { ...made, deposits, summary: Geology.summary(made.raster, deposits) };
+            return { ...made, generatedDeposits: made.deposits, deposits, summary: Geology.summary(made.raster, deposits) };
         } catch (error) {
             console.warn("FWMB | The Geology map could not be made:", error);
             return null;

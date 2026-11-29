@@ -1,0 +1,59 @@
+{{!--
+    The inspector's deposit on the Geology map (see DepositEditor). A deposit placed by hand is the
+    user's in full: its name, type, richness, visibility and description. A generated one keeps its
+    type, richness and place from the surface (shown under Made from the surface), and only its
+    name, visibility and description can be changed (Customise), kept with it by its id through
+    Refresh from surface. Every field applies when committed, one undo step each (see Inspector).
+--}}
+<div class="fwmb-group">
+    {{#unless deposit.placed}}<div class="fwmb-section-title">{{localize "FILRODENSWMB.UI.GeologyCustomise"}}</div>{{/unless}}
+    <div class="fwmb-form-group">
+        <label class="fwmb-label" for="fwmb-inspector-name">{{localize "FILRODENSWMB.UI.Name"}}</label>
+        <div class="fwmb-form-fields">
+            <input type="text" id="fwmb-inspector-name" name="depositName" maxlength="{{fwmbTextLimit 'name'}}" value="{{deposit.name}}" placeholder="{{deposit.typeName}}" />
+        </div>
+    </div>
+    {{#if deposit.placed}}
+    <div class="fwmb-form-group">
+        <label class="fwmb-label" for="fwmb-inspector-deposit-kind">{{localize "FILRODENSWMB.UI.GeologyDepositType"}}</label>
+        <div class="fwmb-form-fields">
+            <select id="fwmb-inspector-deposit-kind" name="depositKind">
+                {{#each kinds}}
+                <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.symbol}} {{this.name}}</option>
+                {{/each}}
+            </select>
+        </div>
+    </div>
+    {{> "modules/filrodens-world-map-builder/templates/shell/parts/shared-range.hbs" name="depositRichness" label="FILRODENSWMB.UI.GeologyRichness" hint="FILRODENSWMB.UI.GeologyRichnessHint" value=deposit.richness min=0 max=1 step=0.01}}
+    {{/if}}
+    <div class="fwmb-form-group">
+        <label class="fwmb-label" for="fwmb-inspector-visibility">{{localize "FILRODENSWMB.UI.Visibility"}}</label>
+        <div class="fwmb-form-fields">
+            <select id="fwmb-inspector-visibility" name="depositVisibility">
+                {{#each visibilities}}
+                <option value="{{this.value}}" {{#if this.selected}}selected{{/if}}>{{localize this.label}}</option>
+                {{/each}}
+            </select>
+        </div>
+    </div>
+    <div class="fwmb-form-group fwmb-form-group--stacked">
+        <label class="fwmb-label" for="fwmb-inspector-description">{{localize "FILRODENSWMB.UI.Description"}}</label>
+        <div class="fwmb-form-fields">
+            <textarea id="fwmb-inspector-description" class="fwmb-scrollable" name="depositDescription" maxlength="{{fwmbTextLimit 'description'}}" rows="3">{{deposit.description}}</textarea>
+        </div>
+    </div>
+</div>
+
+<div class="fwmb-group">
+    <div class="fwmb-section-title">{{#if deposit.placed}}{{localize "FILRODENSWMB.UI.GeologyHere"}}{{else}}{{localize "FILRODENSWMB.UI.GeologyMadeFromSurface"}}{{/if}}</div>
+    <dl class="fwmb-geology-made">
+        {{#each facts}}<dt>{{this.label}}</dt><dd>{{this.value}}</dd>{{/each}}
+    </dl>
+    {{#unless deposit.placed}}<p class="fwmb-hint">{{localize "FILRODENSWMB.UI.GeologyCustomiseHint"}}</p>{{/unless}}
+</div>
+
+<div class="fwmb-inspector-actions">
+    <button type="button" class="fwmb-btn fwmb-btn--subtle" data-inspector-action="zoom"><i class="fwmb-icon fwmb-icon--center-focus" aria-hidden="true"></i>{{localize "FILRODENSWMB.UI.ZoomTo"}}</button>
+    <button type="button" class="fwmb-btn fwmb-btn--danger-quiet fwmb-inspector-delete" data-inspector-action="remove"><i class="fwmb-icon fwmb-icon--delete" aria-hidden="true"></i>{{localize "FILRODENSWMB.UI.GeologyRemove"}}</button>
+</div>
+<p class="fwmb-hint fwmb-inspector-hint">{{localize "FILRODENSWMB.UI.InspectorApplyHint"}}</p>

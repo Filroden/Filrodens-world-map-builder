@@ -153,6 +153,10 @@ export class MapStateManager {
             oceanRidges: FILRODENSWMB.GENERATION.OCEAN_RIDGES,
 
             activeFeatureMode: "spring",
+            // Rock and deposits on the Geology map (see GeologyRockTool): its mode, the rock painted and the deposit type placed
+            geologyMode: "select",
+            geologyRock: "granite",
+            geologyDeposit: "ore",
             riverDensity: FILRODENSWMB.HYDROLOGY.RIVER_DENSITY,
             springsBaked: false,
             faultType: "convergent",

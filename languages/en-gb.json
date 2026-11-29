@@ -38,5 +38,7 @@
     "FILRODENSWMB.UI.HouseholdTrade.labourer": "labourer",
     "FILRODENSWMB.UI.HouseholdTrade.tunneller": "tunneller",
     "FILRODENSWMB.UI.SettlementViewsHint": "Each house coloured by its household: how many live there, their trade, culture and wealth, and the age of its head.",
-    "FILRODENSWMB.UI.SettlementLookHint": "How the map is drawn here and in its exports. Studio theme follows the studio's colours as you change them."
+    "FILRODENSWMB.UI.SettlementLookHint": "How the map is drawn here and in its exports. Studio theme follows the studio's colours as you change them.",
+    "FILRODENSWMB.UI.GeologyCustomise": "Customise",
+    "FILRODENSWMB.UI.GeologyCustomiseHint": "The customised name, visibility and description stay with this deposit when the map is refreshed from the surface. Removing it keeps it removed."
 }

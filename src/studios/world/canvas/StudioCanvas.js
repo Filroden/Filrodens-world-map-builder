@@ -1609,8 +1609,10 @@ export class StudioCanvas {
         output.height = height;
         const context = output.getContext("2d");
         const texts = this.#raiseTextResolution(factor);
+        // The Geology map is drawn with its sea and no surface beneath, its deposits at their size
+        // and thinning at 1× (scaled with the export, as the names are)
         const geology = this.#geology;
-        if (geology?.show.surface) {
+        if (geology) {
             this.#exportingGeology = true;
             this.showGeology(geology);
         }
@@ -1945,7 +1947,8 @@ export class StudioCanvas {
      * opacity) or not at all; the Surface map's own layers drawn over its terrain (names, pins,
      * routes, regions and the rest) are not drawn, and come back as they were on leaving it. They are
      * left out by `renderable`, not `visible`, so the Show menu's own settings for them are kept.
-     * @param {{made: object, show: {surface: boolean, rock: boolean, deposits: boolean}, opacity: number}|null} geology
+     * Its deposits are drawn as the Visibility filters allow (isDrawn), the one chosen ringed.
+     * @param {{made: object, show: {surface: boolean, rock: boolean, deposits: boolean, chosen?: string|null}, opacity: number}|null} geology
      */
     showGeology(geology) {
         this.#geology = geology;
@@ -1961,8 +1964,14 @@ export class StudioCanvas {
         }
         terrain.renderable = geology.show.surface;
         terrain.alpha = geology.show.surface ? geology.opacity : 1;
-        this.geologyLayer.draw({ ...geology.made, width: this.mapWidth, height: this.mapHeight }, { ...geology.show, surface: geology.show.surface && !this.#exportingGeology });
-        this.geologyLayer.setScale(this.stage.scale.x);
+        const isDrawn = (visibility) => this.isDrawn(visibility);
+        this.geologyLayer.draw({ ...geology.made, width: this.mapWidth, height: this.mapHeight }, { ...geology.show, isDrawn, surface: geology.show.surface && !this.#exportingGeology, chosen: this.#exportingGeology ? null : geology.show.chosen });
+        this.geologyLayer.setScale(this.#exportingGeology ? 1 : this.stage.scale.x);
+    }
+
+    /** Draws again the part of the Geology map's rock a stroke under way has painted (see GeologyLayer.refreshRock). */
+    refreshGeologyRock(bounds) {
+        if (this.#geology && bounds) this.geologyLayer.refreshRock(bounds, this.mapWidth);
     }
 
     /** The Geology map shown (see showGeology), or null on the Surface map. */

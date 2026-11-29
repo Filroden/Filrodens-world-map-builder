@@ -67,6 +67,9 @@ import { AgeEditor } from "./AgeEditor.js";
 import { AgeEventRows } from "./AgeEventRows.js";
 import { CultureMarkers } from "./CultureMarkers.js";
 import { RegionPainter } from "./RegionPainter.js";
+import { GeologyHistory } from "../layers/GeologyHistory.js";
+import { GeologyReadout } from "../layers/GeologyReadout.js";
+import { GeologyRockTool } from "../layers/GeologyRockTool.js";
 import { InfluencePainter } from "./InfluencePainter.js";
 import { InfluenceView } from "./InfluenceView.js";
 import { Inspector } from "./Inspector.js";
@@ -327,6 +330,12 @@ export class MapStudio {
         refreshGeology()                { this.refreshGeology(); },
         toggleShowSurface()             { if (this.mapType === MAP_TYPES.GEOLOGY) this.#setGeologyView({ surface: !this.geology.view.surface }); },
         toggleGeologyPart(_e, t)        { this.#setGeologyView({ [t.dataset.part]: !this.geology.view[t.dataset.part] }); },
+        setGeologyMode(_e, t)           { this.#modeChosen(GeologyRockTool.setMode(this, t.dataset.mode)); },
+        geologyChooseDeposit(e, t)      { if (!MapStudio.#fromRowControl(e, t)) GeologyRockTool.choose(this, MapStudio.#rowId(t)); },
+        geologyZoomDeposit(_e, t)       { GeologyRockTool.zoomToDeposit(this, t.dataset.id); },
+        geologyRemoveDeposit(_e, t)     { GeologyRockTool.remove(this, t.dataset.id); },
+        geologyRestoreDeposit(_e, t)    { GeologyRockTool.restore(this, t.dataset.id); },
+        geologyZoomRock(_e, t)          { GeologyRockTool.zoomToRock(this, t.dataset.rock); },
         selectMapCard(e)                { this.#selectMapCard(e); },
         openWorldTool(_e, t)            { this.openWorldTool(t.dataset.tool, t.dataset.section); },
         revertWorldGroup(_e, t)         { this.revertWorldGroup(t.dataset.tool); },
@@ -1556,6 +1565,7 @@ export class MapStudio {
             scene: this.#sceneModeKey(),
             features: this.uiState.activeFeatureMode,
             infrastructure: this.uiState.activeInfraMode,
+            geologyRock: GeologyRockTool.mode(this),
         }[this.activeTool];
         return STATE_WORDS[entry[mode]] ?? null;
     }
@@ -1774,6 +1784,8 @@ export class MapStudio {
                 const feature = (value, label, tooltip, icon) => mode("setFeatureMode", "mode", value, ui(label), ui(tooltip), icon, current === value);
                 return [group(ui("ModesFeatures"), "features", [feature("select", "ModeSelect", "FeatureModeSelect", "select"), feature("spring", "ModeSource", "ToolAddSpring", "water-drop"), feature("river", "ModeRiver", "ToolDrawRiver", "water"), feature("fault", "ModeFault", "ToolDrawFault", "timeline")])];
             }
+            case "geologyRock":
+                return [group(ui("ModesGeologyRock"), "geologyRock", GeologyRockTool.toolbarModes(this).map((entry) => mode("setGeologyMode", "mode", entry.value, entry.label, entry.tooltip, entry.icon, entry.active)))];
             case "scene": {
                 if (s.generationEngine !== "guided") return [];
                 const current = s.sceneMode;
@@ -1982,6 +1994,7 @@ export class MapStudio {
         if (regionId === "editToolbar") context.bar = this.#barContext();
         // Fault line thickness's range on this map (see FaultThickness), holding the bar's value
         if (regionId === "editToolbar") context.faultThickness = FaultThickness.limits(this.mapWidth, this.uiState.faultThickness);
+        if (regionId === "editToolbar" && this.activeTool === GeologyRockTool.ID) context.geologyBar = GeologyRockTool.barContext(this);
 
         if (regionId === "editToolbar") {
             const editableTools = FILRODENSWMB.UI.EDITABLE_TOOLS;
@@ -2180,6 +2193,7 @@ export class MapStudio {
             if (this.activeTool === "travel") context.travel = TravelView.context(this);
             if (this.activeTool === "inspect") context.inspect = InspectView.context(this);
             if (this.activeTool === "geologySetup") context.geologySetup = GeologyPanel.context(this);
+            if (this.activeTool === GeologyRockTool.ID) context.geologyRock = GeologyRockTool.panel(this);
             if (this.activeTool === "influences") context.influences = InfluenceView.context(this);
             // The climate is the world's: a held regional world reads its parent's, read only
             if (this.activeTool === "climate" && this.world?.held) context.climateHeld = platform.i18n.format("FILRODENSWMB.UI.ClimateHeld", { name: (await this.#heldSourceName()) ?? "" });
@@ -2807,6 +2821,11 @@ export class MapStudio {
      * icons' page (S0 step 4c-1), which has no canvas but whose changes are undo steps of the map.
      */
     #updateHistoryButtons() {
+        // The Geology map's undo is its own, each button naming its next step
+        if (this.#onGeologyMap()) {
+            this.#updateGeologyHistoryButtons();
+            return;
+        }
         // A settlement map's undo is its own (its Generate again steps)
         const settlement = this.inSettlement;
         const counts = settlement ? (SettlementMaps.existing(this)?.historyCounts ?? { undo: 0, redo: 0 }) : null;
@@ -2826,6 +2845,26 @@ export class MapStudio {
             redoBtn.disabled = redoCount === 0 || !!waiting;
             if (waiting && redoCount > 0) redoBtn.dataset.tooltip = waiting;
             else redoBtn.dataset.tooltip = redoCount > 0 ? platform.i18n.format("FILRODENSWMB.UI.RedoCount", { count: redoCount }) : platform.i18n.localize("FILRODENSWMB.UI.Redo");
+        }
+    }
+
+    /**
+     * Undo and Redo on the Geology map: each names the map and the step it would take ("Undo on
+     * the Geology map: paint Granite"), or is off with nothing to step.
+     */
+    #updateGeologyHistoryButtons() {
+        const i18n = platform.i18n;
+        const named = (direction, step) => {
+            if (!step) return i18n.localize(direction === "undo" ? "FILRODENSWMB.UI.Undo" : "FILRODENSWMB.UI.Redo");
+            const what = i18n.format(step.label.key, step.label.values ?? {});
+            return i18n.format(direction === "undo" ? "FILRODENSWMB.UI.GeologyUndoNamed" : "FILRODENSWMB.UI.GeologyRedoNamed", { what });
+        };
+        for (const [direction, isUndo] of [["undo", true], ["redo", false]]) {
+            const step = GeologyHistory.next(this.geology, isUndo);
+            for (const button of this.root.querySelectorAll(`[data-action="${direction}Brush"]`)) {
+                button.disabled = !step || this.viewOnly;
+                button.dataset.tooltip = named(direction, step);
+            }
         }
     }
 
@@ -3286,6 +3325,7 @@ export class MapStudio {
         this.canvasEngine.pointerToolProvider = () => {
             if (this.activeTool === "regions") return RegionPainter.tool(this);
             if (this.activeTool === "influences") return InfluencePainter.tool(this);
+            if (this.activeTool === GeologyRockTool.ID) return GeologyRockTool.tool(this);
             if (this.#isRouteMode()) return RouteTool.tool(this);
             return PickTool.tool(this);
         };
@@ -3297,6 +3337,12 @@ export class MapStudio {
 
             const readout = this.root.querySelector(".fwmb-canvas-readout");
             if (!readout) return;
+
+            // On the Geology map the bar reads its rock, the deposit under the pointer and the surface above
+            if (this.mapType === MAP_TYPES.GEOLOGY && this.geology.exists) {
+                GeologyReadout.write(this, readout, x, y);
+                return;
+            }
 
             // The information bar stays on the canvas; off the map it shows a dash for every value
             if (x === null || y === null || x < 0 || x >= this.mapWidth || y < 0 || y >= this.mapHeight || !this.currentElevationData) {
@@ -3342,6 +3388,7 @@ export class MapStudio {
 
         this.hasBooted = true;
         this.#syncMapControls();
+        this.#syncReadout();
 
         const activeWindow = this.root.ownerDocument.defaultView || window;
         activeWindow.setTimeout(async () => {
@@ -3476,6 +3523,7 @@ export class MapStudio {
             pickingEventPlace: AgeEventRows.picking(this),
             travelPicking: TravelView.picking(this),
             inspecting: InspectView.active(this),
+            geologyMode: GeologyRockTool.mode(this),
         });
 
         const touch = CanvasHints.isTouchScreen(element.ownerDocument.defaultView ?? globalThis);
@@ -4338,6 +4386,8 @@ export class MapStudio {
             terrainGroups,
             threeD: !!this.scene3D,
             thematic,
+            // The controls the map type in view registers (see the definition's mapControls)
+            mapControls: this.definition.mapControlsFor(this.mapType === MAP_TYPES.GEOLOGY && this.geology.exists ? MAP_TYPES.GEOLOGY : MAP_TYPES.SURFACE),
             geology: {
                 shown: this.mapType === MAP_TYPES.GEOLOGY && this.geology.exists,
                 ...this.geology.view,
@@ -5658,6 +5708,14 @@ export class MapStudio {
      */
     #previewActionBounds(direction) {
         if (!this.canvasEngine) return;
+        // On the Geology map, a stroke's area, named as the button names it
+        if (this.#onGeologyMap()) {
+            const step = GeologyHistory.next(this.geology, direction === "undo");
+            if (!step?.bounds) return;
+            const prefix = platform.i18n.localize(direction === "undo" ? "FILRODENSWMB.UI.ActionUndo" : "FILRODENSWMB.UI.ActionRedo");
+            this.canvasEngine.showActionPreview(step.bounds, `${prefix} ${platform.i18n.format(step.label.key, step.label.values ?? {})}`);
+            return;
+        }
         // Undo while a route is being placed takes back its last waypoint, which the draft shows
         if (direction === "undo" && RouteTool.drafting(this)) return;
 
@@ -5885,6 +5943,13 @@ export class MapStudio {
      * tried, so a single Undo or Redo always changes something while anything is left.
      */
     async #processHistoryStep(isUndo) {
+        // The Geology map keeps its own history: Undo and Redo step it while it is in view
+        if (this.#onGeologyMap()) {
+            GeologyRockTool.cancel(this);
+            if (GeologyHistory.step(this.geology, isUndo)) this.geologyEdited({ history: true });
+            return;
+        }
+
         // A route being placed is not in the history until it is finished: Undo takes its last
         // press back first, rather than the history's last step under it
         if (isUndo && RouteTool.undoDraftStep(this)) return;
@@ -5918,7 +5983,6 @@ export class MapStudio {
     async #stepHistoryAction(action, isUndo, targetLedger) {
         if (action === "vector") return this.#stepVectorHistory(isUndo, targetLedger);
         if (action === "raster") return this.#stepRasterHistory(isUndo, targetLedger);
-        if (action === "geology") return this.#stepGeologyHistory(isUndo, targetLedger);
         return false;
     }
 
@@ -6345,6 +6409,8 @@ export class MapStudio {
         this.mapType = type;
         this.#drawGeology();
         this.#syncMapControls();
+        this.#syncReadout();
+        this.#updateHistoryButtons();
     }
 
     /** Draws the Geology map on the canvas while it is in view, or the Surface map alone. */
@@ -6352,7 +6418,10 @@ export class MapStudio {
         if (!this.canvasEngine?.showGeology) return;
         const shown = this.mapType === MAP_TYPES.GEOLOGY && this.geology.exists;
         const { rock, deposits, surface, opacity } = this.geology.view;
-        this.canvasEngine.showGeology(shown ? { made: this.geology.made, show: { rock, deposits, surface }, opacity } : null);
+        // The deposit open in the inspector is ringed on the map
+        const open = Inspector.current(this);
+        const chosen = open?.kind.id === "deposit" ? open.ref.id : null;
+        this.canvasEngine.showGeology(shown ? { made: this.geology.made, show: { rock, deposits, surface, chosen }, opacity } : null);
     }
 
     /** The Show menu's Geology section changed (rock, deposits, the surface beneath and its opacity). */
@@ -6369,8 +6438,10 @@ export class MapStudio {
     geologyChanged() {
         if (this.mapType === MAP_TYPES.GEOLOGY && !this.geology.exists) this.#setMapType(MAP_TYPES.SURFACE);
         else this.#drawGeology();
+        this.#syncReadout();
+        this.#updateHistoryButtons();
         this.view?.render(["worldbar"]);
-        if (this.activeTool === "geologySetup" || this.activeTool === "worldOverview") this.view?.render(["context"]);
+        if (this.activeTool === "geologySetup" || this.activeTool === GeologyRockTool.ID || this.activeTool === "worldOverview") this.view?.render(["context"]);
     }
 
     /**
@@ -6400,10 +6471,7 @@ export class MapStudio {
         try {
             const done = await this.geology.refresh();
             if (!done) return false;
-            this.geology.history.push(done.before);
-            this.geology.redo = [];
-            this.globalHistoryLedger.push("geology");
-            this.globalRedoLedger.length = 0;
+            GeologyHistory.push(this.geology, { type: "refresh", snapshot: done.before, label: { key: "FILRODENSWMB.UI.GeologyUndoRefresh", values: {} } });
             this.markDirty();
             this.geologyChanged();
             this.#updateHistoryButtons();
@@ -6413,17 +6481,30 @@ export class MapStudio {
         }
     }
 
-    /** Steps Refresh from surface back or forward: the Geology map as it was swapped with the one kept. */
-    #stepGeologyHistory(isUndo, targetLedger) {
-        const from = isUndo ? this.geology.history : this.geology.redo;
-        const to = isUndo ? this.geology.redo : this.geology.history;
-        const snapshot = from.pop();
-        if (!snapshot) return false;
-        to.push(this.geology.snapshot());
-        this.geology.restore(snapshot);
-        targetLedger.push("geology");
-        this.geologyChanged();
-        return true;
+    /** The information bar reads the map type in view (see map.hbs's data-reading). */
+    #syncReadout() {
+        const readout = this.root?.querySelector(".fwmb-canvas-readout");
+        if (readout) readout.dataset.reading = this.mapType === MAP_TYPES.GEOLOGY && this.geology.exists ? "geology" : "surface";
+    }
+
+    /** Whether the Geology map is the map in view (its own history is the one Undo and Redo step). */
+    #onGeologyMap() {
+        return this.mapType === MAP_TYPES.GEOLOGY && !this.inWorld && !this.inSettlement && this.activeTool !== "manage";
+    }
+
+    /**
+     * Told when the Geology map's rock or deposits change (a stroke, a deposit placed, changed or
+     * removed, one of those undone or redone, a deposit chosen): draws it again and brings the
+     * panel, the inspector and Undo and Redo up to date.
+     * @param {{panel?: boolean, inspector?: boolean, history?: boolean, dirty?: boolean}} [options] -
+     *     What to bring up to date besides the map (each true unless given).
+     */
+    geologyEdited({ panel = true, inspector = true, history = true, dirty = true } = {}) {
+        this.#drawGeology();
+        if (dirty) this.markDirty();
+        if (panel && (this.activeTool === GeologyRockTool.ID || this.activeTool === "geologySetup")) this.view?.render(["context"]);
+        if (inspector) void Inspector.refresh(this);
+        if (history) this.#updateHistoryButtons();
     }
 
     /** Whether a tool is one of a map's, on its rail by stage: not the world's, nor Worlds. */
@@ -6869,6 +6950,7 @@ export class MapStudio {
         }
         RegionPainter.cancel(this);
         InfluencePainter.cancel(this);
+        GeologyRockTool.cancel(this);
         RouteTool.cancel(this);
         RouteTool.updateOverlays(this);
 
@@ -8705,6 +8787,7 @@ export class MapStudio {
 
             // Editing starts in an editing mode: a tool left in its Select mode paints or draws
             if (this.activeTool === "regions" && RegionPainter.mode(this) === "select") this.uiState.regionPaintMode = "paint";
+            if (this.activeTool === GeologyRockTool.ID && GeologyRockTool.mode(this) === "select") this.uiState.geologyMode = "paint";
             if (this.#isRouteMode() && RouteTool.mode(this) === "select") this.uiState.routeToolMode = "draw";
             if (PickTool.selecting(this)) PickTool.settleForEditing(this);
 
@@ -8761,6 +8844,7 @@ export class MapStudio {
         this.uiState.activeFeatureMode = "select";
         this.uiState.sceneMode = "select";
         this.uiState.cartographyMode = "select";
+        this.uiState.geologyMode = "select";
     }
 
     /**
@@ -8777,6 +8861,8 @@ export class MapStudio {
         // Cut regional world…'s crop takes the map's drags
         if (this.activeTool === "worldCut") return true;
         if (this.activeTool === "cartography") return true;
+        // Rock and deposits' Select mode picks deposits without editing
+        if (this.activeTool === GeologyRockTool.ID) return true;
         if (this.activeTool === "regions") return RegionPainter.mode(this) === "select";
         if (this.#isRouteMode()) return RouteTool.mode(this) === "select";
         return PickTool.selecting(this);
@@ -8933,6 +9019,7 @@ export class MapStudio {
         // Push to canvas and redraw
         this.canvasEngine.setViewFilters(this.viewFilters);
         this._repaintVectors();
+        this.#drawGeology();
     }
 
     /**

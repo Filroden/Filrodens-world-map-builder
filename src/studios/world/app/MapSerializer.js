@@ -73,7 +73,7 @@ export class MapSerializer {
         "regionPaintMode", "regionShowAll", "activeRegionQuickStyle", "labelFontFamily", "labelFontSize",
         "labelFillColor", "labelMaxChars", "labelJustify", "labelBold", "labelItalic", "activeLabelQuickStyle",
         "nextLabelText", "historyAge", "travel", "regionalTargetWidth", "regionalTargetHeight", "regionalInfill",
-        "regionalAlignGrid"
+        "regionalAlignGrid", "geologyMode", "geologyRock", "geologyDeposit"
     ]);
 
     /**

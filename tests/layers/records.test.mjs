@@ -46,7 +46,7 @@ const geology = (blob, extra = {}) => ({ id: null, type: MAP_TYPES.GEOLOGY, data
 test("the Geology map's file: made, read safely and written; a newer one or a damaged one is not trusted", () => {
     const hash = "a".repeat(32);
     const file = GeologyFile.create({ madeFrom: hash, seed: "P0JBVA", madeAt: "2026-11-28T10:00:00.000Z" });
-    assert.deepEqual(file, { version: 1, madeFrom: hash, madeAt: "2026-11-28T10:00:00.000Z", seed: "P0JBVA", paint: null, deposits: { hand: [], removed: [] } });
+    assert.deepEqual(file, { version: 1, madeFrom: hash, madeAt: "2026-11-28T10:00:00.000Z", seed: "P0JBVA", strokes: [], deposits: { hand: [], removed: [], edits: {} } });
     assert.deepEqual(GeologyFile.read(structuredClone(file)), file, "it reads back as written");
     assert.deepEqual(GeologyFile.write(file), file);
     assert.equal(GeologyFile.read({ ...file, version: 2 }), null, "a newer file");
@@ -75,7 +75,8 @@ test("the Geology map's file: made, read safely and written; a newer one or a da
     assert.equal(read.madeFrom, null);
     assert.equal(read.madeAt, null);
     assert.equal(read.seed, "");
-    assert.equal(read.paint, null, "painted rock is not part of this version");
+    assert.deepEqual(read.strokes, [], "an older file's paint (none was ever saved) reads as no strokes");
+    assert.equal("paint" in read, false);
     assert.deepEqual(read.deposits.hand, [
         { id: "h1", x: 10.12, y: 20, kind: "gems", richness: 1, rock: "granite", name: "The Glitter" },
         { id: "h5", x: 1, y: 1, kind: "salt", richness: 0.5 },

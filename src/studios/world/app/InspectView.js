@@ -192,7 +192,8 @@ export class InspectView {
         if (!held) {
             const filters = app.viewFilters ?? {};
             const visibility = [filters.all && "FILRODENSWMB.UI.VisibilityEveryone", filters.gm && "FILRODENSWMB.UI.VisibilityGMOnly", filters.none && "FILRODENSWMB.UI.VisibilityNone"].filter(Boolean).map((key) => i18n.localize(key));
-            const level = FILRODENSWMB.DETAIL.LEVELS.find((entry) => entry.value === DetailLevel.current(app));
+            // The detail level is the Surface map's: the Geology map draws all its deposits, thinned by the zoom
+            const level = app.mapType === "geology" ? null : FILRODENSWMB.DETAIL.LEVELS.find((entry) => entry.value === DetailLevel.current(app));
             return {
                 held: false,
                 touch: coarse,
@@ -316,6 +317,12 @@ export class InspectView {
             case "region":
                 await app.switchTool("regions", { force: true });
                 await RegionEditor.open(app, ref.levelId, ref.id);
+                break;
+            case "deposit":
+                // A deposit on the Geology map: Rock and deposits, in Select, the deposit open
+                app.uiState.geologyMode = "select";
+                await app.switchTool("geologyRock", { force: true });
+                await Inspector.openById(app, "deposit", { id: ref.id });
                 break;
             default:
                 break;

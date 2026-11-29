@@ -22,19 +22,20 @@ export class LayerJobs {
     }
 
     /**
-     * The Geology map made from a saved digest: its raster, the generated deposits, the plate
-     * boundaries found, and the rock shares and deposits by kind.
+     * The Geology map made from a saved digest: the rock made from the surface and the rock shown
+     * (the paint over it), the generated deposits (read from the rock shown), the plate boundaries
+     * found, and the rock shares and deposits by kind.
      * @param {object} input
      * @param {object} input.record - The digest's saved record.
      * @param {object} input.frame - The world's frame (see Frame.of).
      * @param {number} input.seed - See Geology.seedOf.
-     * @param {Uint8Array|null} [input.paint]
-     * @returns {{raster: Uint8Array, deposits: object[], boundaries: object[]|null, summary: object}}
+     * @param {Uint8Array|null} [input.paint] - The painted rock (see RockStrokes.paint), or null.
+     * @returns {{generated: Uint8Array, raster: Uint8Array, deposits: object[], boundaries: object[]|null, summary: object}}
      */
     static geology({ record, frame, seed, paint = null }) {
         const digest = Digest.unpack(record);
         if (!digest) throw new Error("the Geology map's digest can't be read");
-        const { raster, deposits, boundaries } = Geology.make({ digest, frame, seed, paint });
-        return { raster, deposits, boundaries, summary: Geology.summary(raster, deposits) };
+        const { generated, raster, deposits, boundaries } = Geology.make({ digest, frame, seed, paint });
+        return { generated, raster, deposits, boundaries, summary: Geology.summary(raster, deposits) };
     }
 }

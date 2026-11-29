@@ -114,7 +114,8 @@ async function digest(input) {
 /** The Geology map made from a digest (see LayerJobs.geology). */
 function geology(input) {
     const result = LayerJobs.geology(input);
-    return { value: result, transfer: [result.raster.buffer] };
+    // With nothing painted the rock shown is the generated rock itself: one buffer, listed once
+    return { value: result, transfer: [...new Set([result.generated.buffer, result.raster.buffer])] };
 }
 
 const TASKS = { detailRows, topographyRows, surfaceTextureRows, climateRows, paintRows, buildMesh, generate, travelGraph, infill, capacity, digest, geology };

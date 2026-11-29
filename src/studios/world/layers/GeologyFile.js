@@ -1,4 +1,6 @@
+import { Sanitize } from "../../../kernel/data/Sanitize.js";
 import { CLASSES, KINDS } from "./Geology.js";
+import { PAINTABLE, ROCK_BRUSH } from "./RockStrokes.js";
 
 /**
  * The Geology map's saved file. Only what can't be made again is saved: the digest it was made from
@@ -11,9 +13,16 @@ import { CLASSES, KINDS } from "./Geology.js";
  *       madeFrom,                      // the digest's hash (32 hex), or null before it is made
  *       madeAt,                        // when it was made from that digest (an ISO date), or null
  *       seed,                          // the Surface map's seed it was made with
- *       paint: null,                   // painted rock (none yet)
- *       deposits: { hand: [], removed: [] },   // hand-placed deposits, and generated ones removed (by id)
+ *       strokes: [],                   // painted rock, in order (see RockStrokes): {rock, size, points}
+ *       deposits: {
+ *         hand: [],                    // hand-placed: {id, x, y, kind, richness, rock?, name?, visibility?, description?}
+ *         removed: [],                 // generated ones removed, by id
+ *         edits: {},                   // generated ones changed, by id: {name?, visibility?, description?}
+ *       },
  *     }
+ *
+ * A file saved before strokes were kept has `paint: null` in their place, and no edits: it reads
+ * with none.
  *
  * The Surface map's file is MapSerializer's alone; this file is read and written only here. Reading
  * one checks every field, since files come from saved worlds, backups and imported world files: a
@@ -22,9 +31,16 @@ import { CLASSES, KINDS } from "./Geology.js";
  */
 
 export const GEOLOGY_FILE_VERSION = 1;
-/** The most hand-placed deposits a map keeps, and the most generated ones it records as removed. */
+/** The most hand-placed deposits a map keeps, and the most generated ones it records as removed or changed. */
 export const MAX_HAND_DEPOSITS = 5000;
 export const MAX_REMOVED_DEPOSITS = 50000;
+export const MAX_DEPOSIT_EDITS = 50000;
+/** The most strokes a map keeps, the most points one stroke keeps, and the most points in all. */
+export const MAX_STROKES = 5000;
+export const MAX_STROKE_POINTS = 20000;
+export const MAX_POINTS = 500000;
+/** A deposit's visibility (as a pin's): everyone, the GM only, or hidden; everyone when absent. */
+export const DEPOSIT_VISIBILITIES = Object.freeze(["all", "gm", "none"]);
 /** The longest seed and deposit name kept, and the longest date. */
 const MAX_TEXT = 200;
 const MAX_DATE = 40;
@@ -34,9 +50,14 @@ const HASH = /^[0-9a-f]{32}$/;
 const GENERATED_ID = /^d-?\d{1,9}_-?\d{1,9}$/;
 /** A hand-placed deposit's id. */
 const HAND_ID = /^[A-Za-z0-9_-]{1,64}$/;
-/** The largest map coordinate a deposit can have (well past the largest map). */
+/** The largest map coordinate a deposit or stroke point can have (well past the largest map). */
 const MAX_COORDINATE = 1e6;
-/** Deposit positions are kept to two decimal places, richness to three. */
+/**
+ * How far past the brush's largest radius a saved stroke's radius may be: a regional world's
+ * strokes are its parent's scaled up by the cut's zoom (see StrokeHistory.translate).
+ */
+const MAX_STROKE_SCALE = 64;
+/** Deposit positions and stroke points are kept to two decimal places, richness and stroke sizes to three. */
 const POSITION_PLACES = 2;
 const RICHNESS_PLACES = 3;
 
@@ -50,7 +71,7 @@ export class GeologyFile {
      * @returns {object}
      */
     static create({ madeFrom, seed, madeAt = null }) {
-        return { version: GEOLOGY_FILE_VERSION, madeFrom: HASH.test(madeFrom ?? "") ? madeFrom : null, madeAt: GeologyFile.#date(madeAt), seed: GeologyFile.#text(seed) ?? "", paint: null, deposits: { hand: [], removed: [] } };
+        return { version: GEOLOGY_FILE_VERSION, madeFrom: HASH.test(madeFrom ?? "") ? madeFrom : null, madeAt: GeologyFile.#date(madeAt), seed: GeologyFile.#text(seed) ?? "", strokes: [], deposits: { hand: [], removed: [], edits: {} } };
     }
 
     /**
@@ -68,9 +89,8 @@ export class GeologyFile {
             madeFrom: HASH.test(raw.madeFrom ?? "") ? raw.madeFrom : null,
             madeAt: GeologyFile.#date(raw.madeAt),
             seed: GeologyFile.#text(raw.seed) ?? "",
-            // Painted rock is not part of this version: a file that has some keeps none
-            paint: null,
-            deposits: { hand: GeologyFile.#handDeposits(deposits.hand), removed: GeologyFile.#removed(deposits.removed) },
+            strokes: GeologyFile.#strokes(raw.strokes),
+            deposits: { hand: GeologyFile.#handDeposits(deposits.hand), removed: GeologyFile.#removed(deposits.removed), edits: GeologyFile.#edits(deposits.edits) },
         };
     }
 
@@ -105,9 +125,71 @@ export class GeologyFile {
         if (!inRange(x) || !inRange(y) || !KINDS.includes(raw.kind)) return null;
         const deposit = { id: raw.id, x: +x.toFixed(POSITION_PLACES), y: +y.toFixed(POSITION_PLACES), kind: raw.kind, richness: Number.isFinite(richness) ? +Math.min(1, Math.max(0, richness)).toFixed(RICHNESS_PLACES) : 0.5 };
         if (CLASSES.includes(raw.rock) && raw.rock !== "water") deposit.rock = raw.rock;
-        const name = GeologyFile.#text(raw.name);
-        if (name) deposit.name = name;
-        return deposit;
+        return Object.assign(deposit, GeologyFile.#userFields(raw));
+    }
+
+    /**
+     * What the user gave a deposit, placed or generated: its name, its visibility (left out when it
+     * is everyone's) and its description, each kept only when it is what it should be.
+     */
+    static #userFields(raw) {
+        const fields = {};
+        const name = GeologyFile.#text(raw?.name, "name");
+        if (name) fields.name = name;
+        if (DEPOSIT_VISIBILITIES.includes(raw?.visibility) && raw.visibility !== "all") fields.visibility = raw.visibility;
+        const description = typeof raw?.description === "string" ? raw.description.slice(0, Sanitize.textLimit("description")) : "";
+        if (description.trim()) fields.description = description;
+        return fields;
+    }
+
+    /** Generated deposits' edits, by id; an edit that changes nothing is dropped. */
+    static #edits(raw) {
+        if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+        const out = {};
+        let count = 0;
+        for (const [id, value] of Object.entries(raw)) {
+            if (count >= MAX_DEPOSIT_EDITS) break;
+            if (!GENERATED_ID.test(id) || !value || typeof value !== "object") continue;
+            const fields = GeologyFile.#userFields(value);
+            if (!Object.keys(fields).length) continue;
+            out[id] = fields;
+            count++;
+        }
+        return out;
+    }
+
+    /**
+     * Painted rock's strokes, each checked: a rock it may paint (or null to erase), a radius in the
+     * brush's range and its points. A stroke that is not one is dropped, and the points stop at
+     * the caps (MAX_STROKE_POINTS a stroke, MAX_POINTS in all).
+     */
+    static #strokes(list) {
+        if (!Array.isArray(list)) return [];
+        const out = [];
+        let points = 0;
+        for (const raw of list.slice(0, MAX_STROKES)) {
+            const stroke = GeologyFile.#stroke(raw, MAX_POINTS - points);
+            if (!stroke) continue;
+            points += stroke.points.length;
+            out.push(stroke);
+            if (points >= MAX_POINTS) break;
+        }
+        return out;
+    }
+
+    /** One stroke, or null. */
+    static #stroke(raw, room) {
+        if (!raw || typeof raw !== "object" || !Array.isArray(raw.points)) return null;
+        if (raw.rock !== null && !PAINTABLE.includes(raw.rock)) return null;
+        const size = raw.size;
+        if (!Number.isFinite(size) || size < ROCK_BRUSH.MIN_SIZE || size > ROCK_BRUSH.MAX_SIZE * MAX_STROKE_SCALE) return null;
+        const inRange = (n) => Number.isFinite(n) && n >= -MAX_COORDINATE && n <= MAX_COORDINATE;
+        const points = [];
+        for (const point of raw.points.slice(0, Math.min(MAX_STROKE_POINTS, room))) {
+            if (!point || !inRange(point.x) || !inRange(point.y)) continue;
+            points.push({ x: +point.x.toFixed(POSITION_PLACES), y: +point.y.toFixed(POSITION_PLACES) });
+        }
+        return points.length ? { rock: raw.rock, size: +size.toFixed(RICHNESS_PLACES), points } : null;
     }
 
     /** Generated deposits' ids the user removed, each once. */
@@ -121,8 +203,9 @@ export class GeologyFile {
         return typeof value === "string" && value.length <= MAX_DATE && Number.isFinite(Date.parse(value)) ? value : null;
     }
 
-    /** A trimmed string within MAX_TEXT, or null. */
-    static #text(value) {
-        return typeof value === "string" && value.trim() ? value.trim().slice(0, MAX_TEXT) : null;
+    /** A trimmed string within its kind's limit (MAX_TEXT for a seed), or null. */
+    static #text(value, kind = null) {
+        const limit = kind ? Sanitize.textLimit(kind) : MAX_TEXT;
+        return typeof value === "string" && value.trim() ? value.trim().slice(0, limit) : null;
     }
 }

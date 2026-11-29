@@ -9,15 +9,22 @@
  * panels tagged read only). Reference image is an occasional tool (no stage); Worlds has no stage
  * either and opens from the world bar's name menu.
  *
- * The Geology map's rail is its Map setup (what it is made from, and Refresh from surface) and
- * Export. Worlds, Reference image and the world's own rail are offered on both map types, so they
+ * The Geology map's rail is its Map setup (what it is made from, and Refresh from surface), Rock and
+ * deposits (painting rock and placing, changing and removing deposits), Export, and Inspect in
+ * Explore. Worlds, Reference image and the world's own rail are offered on both map types, so they
  * stay where they are when the layer switcher changes map.
+ *
+ * Each map type registers its map controls (`mapControls`): the Surface map offers Visibility, Show
+ * and Thematic views; the Geology map Visibility and Show, its Show menu holding its rock and
+ * deposits, the map aids and the surface shown beneath. Thematic views read a generator run's
+ * cells, which the Geology map has none of.
  *
  * The world has a rail of its own (S0 step 4), shown while World is chosen in the
  * layer switcher: the overview, the world's settings editors, and what acts on the whole world.
  * Parts a later step builds are drawn in their places, disabled, with a tooltip (`later`).
  */
 import { defineStudio } from "../../shell/StudioRegistry.js";
+import { GEOLOGY_INSPECT } from "./inspect/GeologyKinds.js";
 import { SURFACE_INSPECT } from "./inspect/SurfaceKinds.js";
 
 const SURFACE = ["surface"];
@@ -70,8 +77,10 @@ export const WORLD_DEFINITION = defineStudio({
         tool("cartography", "finish", "explore", "FILRODENSWMB.UI.ToolCartography", { next: next("export", "FILRODENSWMB.UI.NextReasonCartography"), stateWord: "placing" }),
         tool("export", "finish", "png", "FILRODENSWMB.UI.ToolExport", { mapTypes: BOTH }),
         // The Geology map's Map setup: what it is made from, Refresh from surface, what it holds
-        tool("geologySetup", "shape", "grid-on", "FILRODENSWMB.UI.ToolCreateMap", { mapTypes: GEOLOGY, next: next("export", "FILRODENSWMB.UI.NextReasonGeologySetup") }),
-        tool("inspect", "explore", "info", "FILRODENSWMB.UI.ToolInspect", { mode: "explore" }),
+        tool("geologySetup", "shape", "grid-on", "FILRODENSWMB.UI.ToolCreateMap", { mapTypes: GEOLOGY, next: next("geologyRock", "FILRODENSWMB.UI.NextReasonGeologySetup") }),
+        // Rock and deposits: painting rock as strokes, and placing, changing and removing deposits (see GeologyRockTool)
+        tool("geologyRock", "shape", "landslide", "FILRODENSWMB.UI.ToolGeologyRock", { mapTypes: GEOLOGY, next: next("export", "FILRODENSWMB.UI.NextReasonGeologyRock"), stateWord: { paint: "painting", erase: "painting", place: "placing" } }),
+        tool("inspect", "explore", "info", "FILRODENSWMB.UI.ToolInspect", { mode: "explore", mapTypes: BOTH }),
         tool("history", "explore", "history", "FILRODENSWMB.UI.ToolHistory", { mode: "explore" }),
         tool("travel", "explore", "travel-explore", "FILRODENSWMB.UI.ToolTravel", { mode: "explore" }),
         // The map shown in 3D, with no panel; any other tool goes back to the flat map
@@ -103,6 +112,12 @@ export const WORLD_DEFINITION = defineStudio({
     // The engine is named in the header of the tools it shapes
     engineInHeader: ["scene", "terrain"],
     // What Inspect reads on each map type (EX1): the Surface map's pins, routes, custom rivers,
-    // named natural features and regions, then the ground (see SurfaceKinds)
-    inspect: { surface: SURFACE_INSPECT },
+    // named natural features and regions, then the ground (see SurfaceKinds); the Geology map's
+    // deposits, then its rock (see GeologyKinds)
+    inspect: { surface: SURFACE_INSPECT, geology: GEOLOGY_INSPECT },
+    // The map controls each map type offers (see StudioRegistry's MapControlsDefinition, map.hbs)
+    mapControls: {
+        surface: { menus: ["visibility", "show", "thematic"], show: ["surface", "aids", "detail", "otherMaps"] },
+        geology: { menus: ["visibility", "show"], show: ["geology", "aids", "otherMaps", "otherMapsOpacity"] },
+    },
 });

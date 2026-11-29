@@ -1,0 +1,16 @@
+{{!-- A deposit's row in Rock and deposits' lists (see GeologyRockTool.panel): its symbol, name and
+     what it is, chosen to open it in the inspector; Zoom to, and Remove (Bring back for a
+     generated deposit removed, which the map no longer shows). --}}
+<div role="option" tabindex="-1" data-list-item class="fwmb-list-item{{#if removed}} fwmb-is-removed{{/if}}" aria-selected="{{#if chosen}}true{{else}}false{{/if}}" data-id="{{id}}"{{#unless removed}} data-action="geologyChooseDeposit"{{/unless}}>
+    <span class="fwmb-geology-symbol" aria-hidden="true">{{symbol}}</span>
+    <span class="fwmb-name fwmb-flex-1" title="{{name}}">{{name}}</span>
+    <span class="fwmb-meta">{{what}}</span>
+    <span class="fwmb-actions">
+        <button type="button" class="fwmb-btn fwmb-btn--subtle fwmb-btn--square" data-action="geologyZoomDeposit" data-id="{{id}}" aria-label="{{localize 'FILRODENSWMB.UI.ZoomTo'}}" data-tooltip="{{localize 'FILRODENSWMB.UI.ZoomTo'}}"><i class="fwmb-icon fwmb-icon--center-focus" aria-hidden="true"></i></button>
+        {{#if removed}}
+        <button type="button" class="fwmb-btn fwmb-btn--subtle fwmb-btn--square" data-action="geologyRestoreDeposit" data-id="{{id}}" aria-label="{{localize 'FILRODENSWMB.UI.GeologyBringBack'}}" data-tooltip="{{localize 'FILRODENSWMB.UI.GeologyBringBack'}}"><i class="fwmb-icon fwmb-icon--history" aria-hidden="true"></i></button>
+        {{else}}
+        <button type="button" class="fwmb-btn fwmb-btn--square fwmb-btn--danger-quiet" data-action="geologyRemoveDeposit" data-id="{{id}}" aria-label="{{localize 'FILRODENSWMB.UI.GeologyRemove'}}" data-tooltip="{{localize 'FILRODENSWMB.UI.GeologyRemove'}}"><i class="fwmb-icon fwmb-icon--delete" aria-hidden="true"></i></button>
+        {{/if}}
+    </span>
+</div>

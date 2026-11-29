@@ -52,6 +52,17 @@ export const MODES = Object.freeze(["create", "explore"]);
  */
 
 /**
+ * The map controls a map type offers (the canvas's bottom-end menus): the menus it shows, and the
+ * Show menu's parts. The map region is drawn once with every part of every map type's controls,
+ * each marked with its id (`data-map-part`), and the parts a map type does not register are
+ * hidden while it is in view, so each map type's controls are its own with no markup of its own.
+ *
+ * @typedef {object} MapControlsDefinition
+ * @property {string[]} menus - The menus shown, in the template's order ("visibility", "show", "thematic").
+ * @property {string[]} show - The Show menu's parts shown ("surface", "geology", "aids", "detail", "otherMaps", …).
+ */
+
+/**
  * @typedef {object} StageDefinition
  * @property {string} id
  * @property {string} label - Localisation key.
@@ -81,10 +92,12 @@ const fail = (studio, message) => {
  * @param {string[]} [spec.engineInHeader] - Tools whose panel header names the terrain engine.
  * @param {Object<string, {kinds: InspectKind[], ground: InspectGround}>} [spec.inspect] - What
  *     Inspect reads, per map type (EX1); a map type left out has nothing to inspect.
+ * @param {Object<string, MapControlsDefinition>} [spec.mapControls] - The map controls each map
+ *     type offers; a map type left out offers none of them.
  * @returns {Readonly<object>}
  */
 export function defineStudio(spec) {
-    const { id, label, mapTypes, stages, worldStages = [], tools, occasional = [], engineInHeader = [], inspect = {} } = spec;
+    const { id, label, mapTypes, stages, worldStages = [], tools, occasional = [], engineInHeader = [], inspect = {}, mapControls = {} } = spec;
     if (!id) fail("?", "has no id");
     if (!label) fail(id, "has no label");
     if (!mapTypes?.length) fail(id, "has no map types");
@@ -107,6 +120,7 @@ export function defineStudio(spec) {
     }
 
     const inspectByType = checkInspect(id, mapTypes, inspect);
+    const controlsByType = checkMapControls(id, mapTypes, mapControls);
 
     // The world's tools are either mode's: the world is edited and read from the same rail
     const offered = (tool, mapType, mode) => tool.mapTypes.includes(mapType) && (mode == null || tool.mode === mode || worldStageIds.has(tool.stage));
@@ -186,7 +200,31 @@ export function defineStudio(spec) {
         inspectFor(mapType) {
             return inspectByType.get(mapType) ?? null;
         },
+
+        /** The map controls a map type offers ({menus, show}); none for a map type that registers none. */
+        mapControlsFor(mapType) {
+            return controlsByType.get(mapType) ?? NO_MAP_CONTROLS;
+        },
     });
+}
+
+/** A map type with no map controls: no menus, nothing to show. */
+const NO_MAP_CONTROLS = Object.freeze({ menus: Object.freeze([]), show: Object.freeze([]) });
+
+/** Checks and freezes a studio's `mapControls` registration (see MapControlsDefinition), by map type. */
+function checkMapControls(studio, mapTypes, mapControls) {
+    const byType = new Map();
+    for (const [mapType, entry] of Object.entries(mapControls)) {
+        if (!mapTypes.includes(mapType)) fail(studio, `mapControls names a map type the studio does not have (${mapType})`);
+        for (const list of ["menus", "show"]) {
+            const ids = entry?.[list];
+            if (!Array.isArray(ids) || ids.some((part) => typeof part !== "string" || !part)) fail(studio, `mapControls for ${mapType} has no ${list} list`);
+            if (new Set(ids).size !== ids.length) fail(studio, `mapControls for ${mapType} names a ${list} part twice`);
+        }
+        if (entry.show.length && !entry.menus.includes("show")) fail(studio, `mapControls for ${mapType} has Show parts but no Show menu`);
+        byType.set(mapType, Object.freeze({ menus: Object.freeze([...entry.menus]), show: Object.freeze([...entry.show]) }));
+    }
+    return byType;
 }
 
 /** Checks and freezes a studio's `inspect` registration (see InspectKind), by map type. */

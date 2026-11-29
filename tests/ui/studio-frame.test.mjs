@@ -61,19 +61,23 @@ test("the rail holds the stages in order (the optional one last), then the occas
     );
 });
 
-test("the Geology map's rail is its Map setup and Export; Worlds, the occasional tools and the world's rail are on both maps (Layers 1)", () => {
+test("the Geology map's rail is its Map setup, Rock and deposits, Export and Inspect; Worlds, the occasional tools and the world's rail are on both maps (Layers 1)", () => {
     assert.deepEqual(
         railOf("geology").map((stage) => [stage.id, stage.tools]),
         [
-            ["shape", ["geologySetup"]],
+            ["shape", ["geologySetup", "geologyRock"]],
             ["finish", ["export"]],
+            ["explore", ["inspect"]],
         ],
     );
+    assert.equal(TOOLS.geologySetup.next.tool, "geologyRock", "Map setup's Next leads to Rock and deposits");
+    assert.equal(TOOLS.geologyRock.icon, "landslide");
     for (const id of ["manage", "reference", "worldOverview", "worldSetup", "worldGenerateAll", "worldCut"]) assert.deepEqual([...TOOLS[id].mapTypes], ["surface", "geology"], `${id} is on both maps`);
     // Switching map keeps the tool where the other map has it, else its stage's first (decision 21)
     assert.equal(WORLD_DEFINITION.toolForMapType("export", "geology"), "export");
     assert.equal(WORLD_DEFINITION.toolForMapType("terrain", "geology"), "geologySetup");
-    assert.equal(WORLD_DEFINITION.toolForMapType("inspect", "geology"), "geologySetup");
+    assert.equal(WORLD_DEFINITION.toolForMapType("inspect", "geology"), "inspect");
+    assert.equal(WORLD_DEFINITION.toolForMapType("geologyRock", "surface"), "scene");
     assert.equal(WORLD_DEFINITION.toolForMapType("geologySetup", "surface"), "scene");
 });
 

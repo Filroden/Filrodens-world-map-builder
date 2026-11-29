@@ -120,6 +120,10 @@
 .fwmb-icon--mode-create {
     --fwmb-mask: url("../assets/icons/mode_create.svg");
 }
+/* Rock and deposits, on the Geology map's rail (Material Symbols' Landslide) */
+.fwmb-icon--landslide {
+    --fwmb-mask: url("../assets/icons/landslide.svg");
+}
 .fwmb-icon--warning-mark {
     --fwmb-mask: url("../assets/icons/warning_mark.svg");
 }
@@ -11215,6 +11219,10 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
 .fwmb-geology-making {
     margin: 0.5rem;
 }
+/* A note between the panel's sections, set in from its edges as a section's own text is */
+.fwmb-geology-note {
+    margin: 0 0.5rem;
+}
 .fwmb-geology-made {
     display: grid;
     grid-template-columns: auto 1fr;
@@ -11265,6 +11273,24 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
     text-align: center;
     font: 700 0.8125rem/1 var(--fwmb-font-ui);
     color: var(--fwmb-text-primary);
+}
+/* Rock and deposits' lists: a swatch or symbol before the name, as Map setup's key draws them */
+.fwmb-list-item > .fwmb-geology-swatch,
+.fwmb-list-item > .fwmb-geology-symbol {
+    flex: none;
+    width: 0.875rem;
+}
+/* A generated deposit removed: listed so it can be brought back, but no longer on the map */
+.fwmb-list-item.fwmb-is-removed .fwmb-name,
+.fwmb-list-item.fwmb-is-removed .fwmb-geology-symbol {
+    color: var(--fwmb-text-muted);
+    text-decoration: line-through;
+}
+/* The information bar reads the map in view (map.hbs's data-reading): the other map's values hidden */
+.fwmb-canvas-readout[data-reading="geology"] > .fwmb-values > :not([data-readout="geology"]),
+.fwmb-canvas-readout[data-reading="geology"] > .fwmb-legends,
+.fwmb-canvas-readout:not([data-reading="geology"]) [data-readout="geology"] {
+    display: none;
 }
 .fwmb-world-maps {
     display: flex;

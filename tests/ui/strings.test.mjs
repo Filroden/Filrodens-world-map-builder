@@ -92,6 +92,11 @@ const FAMILIES = [
     "FILRODENSWMB.UI.Rock",
     { prefix: "FILRODENSWMB.UI.Deposit.", values: JSON.stringify(["ore", "stone", "gems", "salt"]) },
     "FILRODENSWMB.UI.Deposit",
+    // A deposit's type as its name ("Ore deposit") and its richness in a word (DepositText)
+    { prefix: "FILRODENSWMB.UI.DepositOf.", values: JSON.stringify(["ore", "stone", "gems", "salt"]) },
+    "FILRODENSWMB.UI.DepositOf",
+    { prefix: "FILRODENSWMB.UI.Richness.", values: JSON.stringify(["poor", "fair", "rich"]) },
+    "FILRODENSWMB.UI.Richness",
     "FILRODENSWMB.UI.HouseholdGroup.",
     "FILRODENSWMB.UI.HouseholdGroup",
     "FILRODENSWMB.UI.HouseholdWealth.",
@@ -255,6 +260,8 @@ const BARE_KEYS = new Set([
     "JOURNAL.WorldHeldBy", "UI.StandaloneMapName", "UI.CopyMapName", "UI.RegionalMapName", "UI.NumberedMapName", "UI.RestoreSummaryFailure",
     "UI.EngineVersion", "UI.GenerateAllSettlementName", "UI.FromPinSettlement", "UI.HouseNamedAt", "UI.HouseAt",
     "UI.MoveAsMissing", "UI.MoveAsCurrent", "UI.LabelOwnerRegionMeta",
+    // A deposit's title: its name standing as the title, its richness word after it
+    "UI.GeologyDepositTitle",
 ].map((key) => `FILRODENSWMB.${key}`));
 const isBare = (key) => BARE_KEYS.has(key) || BARE_PREFIXES.some((prefix) => key.startsWith(prefix));
 

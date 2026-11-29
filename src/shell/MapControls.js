@@ -9,9 +9,11 @@ import { RangeDisplay } from "../kernel/util/RangeDisplay.js";
  * MapStudio#syncMapControls. Nothing else sets their state, so a control can never disagree with
  * the view it switches (a grid size change that turns the grid on shows on Map aids' Grid row).
  *
- * Since S0 step 6b they are three labelled menus (the CanvasOverlays card): **Visibility**,
+ * They are labelled menus (the CanvasOverlays card): **Visibility**,
  * **Show** (a row a part of the map, those with parts opening a submenu, and Detail) and
- * **Thematic views**. A Show row with parts reads its submenu's state in `data-state` (on, partial,
+ * **Thematic views**. Each map type registers which menus it offers and which of Show's parts
+ * (`mapControls` in the studio's definition): the template draws every map type's, each menu and
+ * part marked with its id (`data-map-menu`, `data-map-part`), and the others are hidden here. A Show row with parts reads its submenu's state in `data-state` (on, partial,
  * off), drawn as its tick, with the partial dot; a menu's button shows the dot while some of what
  * it holds is off.
  */
@@ -59,11 +61,25 @@ export function showStates(state) {
  * @returns {{visibility: boolean, show: boolean}}
  */
 export function menuDots(state) {
-    const rows = showStates(state);
+    const shows = (part) => !state.mapControls || state.mapControls.show.includes(part);
+    const rows = shows("surface") ? showStates(state) : {};
+    const geologyOff = shows("geology") && !!state.geology && (!state.geology.rock || !state.geology.deposits);
     return {
         visibility: !state.viewFilters.all || !state.viewFilters.gm,
-        show: Object.entries(rows).some(([id, value]) => id !== "aids" && value !== "on"),
+        show: geologyOff || Object.entries(rows).some(([id, value]) => id !== "aids" && value !== "on"),
     };
+}
+
+/**
+ * Shows the menus and Show's parts the map type in view registers, and hides the rest.
+ *
+ * @param {ParentNode} root
+ * @param {{menus: string[], show: string[]}|undefined} controls - Absent: every menu and part shows.
+ */
+export function syncRegistered(root, controls) {
+    if (!controls) return;
+    root.querySelectorAll("[data-map-menu]").forEach((element) => element.classList.toggle("fwmb-hidden", !controls.menus.includes(element.dataset.mapMenu)));
+    root.querySelectorAll("[data-map-part]").forEach((element) => element.classList.toggle("fwmb-hidden", !controls.show.includes(element.dataset.mapPart)));
 }
 
 /**
@@ -85,6 +101,8 @@ export function menuDots(state) {
  *   symbol size rows (see SymbolScale.choices), Auto first.
  * @param {{fill: string|null, rows: {id: string, disabled: boolean, title: string}[], opacity: number, note: string}} [state.thematic] - The
  *   thematic views' menu (see ThematicView.controlState).
+ * @param {{menus: string[], show: string[]}} [state.mapControls] - The menus and Show's parts the
+ *   map type in view registers (see syncRegistered).
  * @param {(level: number) => string} detailName - The name of a detail level, at Show's Detail row's end.
  * @param {(percent: number) => string} [autoLabel] - The Auto row's name for its value.
  */
@@ -99,6 +117,7 @@ export function syncMapControls(root, state, detailName, autoLabel = (percent) =
 
     for (const group of state.contentGroups ?? []) syncContentGroup(root, group);
     if (state.thematic) syncThematic(root, state.thematic);
+    syncRegistered(root, state.mapControls);
     syncGeology(root, state.geology ?? null);
 
     // Detail: one level chosen, named at the end of Show's Detail row
@@ -136,16 +155,14 @@ export function syncMapControls(root, state, detailName, autoLabel = (percent) =
 }
 
 /**
- * Show's parts for another map type (the Geology map's Rock and Deposits) shown only while that map
- * is in view; Show the surface on and its opacity there, off with why on the Surface map.
+ * The Geology map's parts of Show (Rock and Deposits) as they are; Show the surface on and its
+ * opacity on the Geology map, off with why on the Surface map.
  *
  * @param {ParentNode} root
  * @param {{shown: boolean, rock: boolean, deposits: boolean, surface: boolean, opacity: number, offLine: string}|null} geology
  */
 function syncGeology(root, geology) {
     const shown = !!geology?.shown;
-    root.querySelectorAll("[data-geology-only]").forEach((element) => element.classList.toggle("fwmb-hidden", !shown));
-    root.querySelectorAll("[data-surface-only]").forEach((element) => element.classList.toggle("fwmb-hidden", shown));
     root.querySelectorAll('[data-action="toggleGeologyPart"]').forEach((element) => setOn(element, !!geology?.[element.dataset.part]));
     root.querySelectorAll('[data-action="toggleShowSurface"]').forEach((element) => {
         setOn(element, shown && !!geology.surface);

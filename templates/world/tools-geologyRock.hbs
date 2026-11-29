@@ -1,0 +1,67 @@
+{{!--
+    The Geology map's Rock and deposits (tool id "geologyRock"; see GeologyRockTool), laid out as
+    Rivers and faults is: the bar holds the modes (Select, Paint, Erase, Deposit) and the active
+    mode's own fields, and the panel lists what the user did, each with Zoom to and, for a deposit,
+    Remove (or Bring back): the rock still painted, by type, with its share of the land; the deposits placed by hand; and the
+    generated deposits changed (named, hidden or removed). Choosing a deposit in a list opens it in
+    the inspector. The rock and deposit types themselves are the world's, on World › Rocks and
+    deposits; their key closes this panel.
+--}}
+{{#if geologyRock.making}}
+<p class="fwmb-hint fwmb-geology-making">{{geologyRock.line}}</p>
+{{else}}
+{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="geologyPainted" title="FILRODENSWMB.UI.GeologyPaintedRock" count=geologyRock.painted.length}}
+    <div role="listbox" aria-label="{{localize 'FILRODENSWMB.UI.GeologyPaintedRock'}}" data-list-nav class="fwmb-list-container">
+        {{#each geologyRock.painted}}
+        <div role="option" tabindex="-1" data-list-item class="fwmb-list-item" aria-selected="false" data-rock="{{this.rock}}">
+            <span class="fwmb-geology-swatch" style="background:{{this.colour}}" aria-hidden="true"></span>
+            <span class="fwmb-name fwmb-flex-1" title="{{this.name}}">{{this.name}}</span>
+            <span class="fwmb-meta">{{this.area}}</span>
+            <span class="fwmb-actions">
+                <button type="button" class="fwmb-btn fwmb-btn--subtle fwmb-btn--square" data-action="geologyZoomRock" data-rock="{{this.rock}}" aria-label="{{localize 'FILRODENSWMB.UI.ZoomTo'}}" data-tooltip="{{localize 'FILRODENSWMB.UI.ZoomTo'}}"><i class="fwmb-icon fwmb-icon--center-focus" aria-hidden="true"></i></button>
+            </span>
+        </div>
+        {{else}}
+        <div class="fwmb-list-empty" role="none">{{localize "FILRODENSWMB.UI.GeologyNoPaintedRock"}}</div>
+        {{/each}}
+    </div>
+    <p class="fwmb-hint">{{localize "FILRODENSWMB.UI.GeologyEraseHint"}}</p>
+{{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
+
+{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="geologyPlaced" title="FILRODENSWMB.UI.GeologyPlacedDeposits" count=geologyRock.placed.length}}
+    <div role="listbox" aria-label="{{localize 'FILRODENSWMB.UI.GeologyPlacedDeposits'}}" data-list-nav class="fwmb-list-container">
+        {{#each geologyRock.placed}}
+        {{> "modules/filrodens-world-map-builder/templates/world/parts/geology-deposit-row.hbs" this}}
+        {{else}}
+        <div class="fwmb-list-empty" role="none">{{localize "FILRODENSWMB.UI.GeologyNoPlacedDeposits"}}</div>
+        {{/each}}
+    </div>
+{{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
+
+{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="geologyChanged" title="FILRODENSWMB.UI.GeologyChangedDeposits" count=geologyRock.changed.length}}
+    <div role="listbox" aria-label="{{localize 'FILRODENSWMB.UI.GeologyChangedDeposits'}}" data-list-nav class="fwmb-list-container">
+        {{#each geologyRock.changed}}
+        {{> "modules/filrodens-world-map-builder/templates/world/parts/geology-deposit-row.hbs" this}}
+        {{else}}
+        <div class="fwmb-list-empty" role="none">{{localize "FILRODENSWMB.UI.GeologyNoChangedDeposits"}}</div>
+        {{/each}}
+    </div>
+    <p class="fwmb-hint">{{localize "FILRODENSWMB.UI.GeologyChangedHint"}}</p>
+{{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
+
+<p class="fwmb-hint fwmb-geology-note">{{localize "FILRODENSWMB.UI.GeologyKeptHint"}}</p>
+
+<div class="fwmb-goto">
+    <p>{{localize "FILRODENSWMB.UI.GeologyTypesGo"}} <b>{{localize "FILRODENSWMB.UI.GeologyTypesPath"}}</b></p>
+    <div class="fwmb-goto-row"><button type="button" class="fwmb-btn fwmb-btn--go" aria-disabled="true" data-tooltip="{{localize 'FILRODENSWMB.UI.GeologyTypesLater'}}">{{localize "FILRODENSWMB.UI.Go"}}</button></div>
+</div>
+
+{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="geologyLegend" title="FILRODENSWMB.UI.GeologyLegend" closed=true}}
+    <ul class="fwmb-geology-key">
+        {{#each geologyRock.rocks}}<li><span class="fwmb-geology-swatch" style="background:{{this.colour}}" aria-hidden="true"></span><span>{{this.name}}</span><span class="fwmb-readout">{{this.share}}</span></li>{{/each}}
+    </ul>
+    <ul class="fwmb-geology-key">
+        {{#each geologyRock.kinds}}<li><span class="fwmb-geology-symbol" aria-hidden="true">{{this.symbol}}</span><span>{{this.name}}</span><span class="fwmb-readout">{{this.count}}</span></li>{{/each}}
+    </ul>
+{{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
+{{/if}}
