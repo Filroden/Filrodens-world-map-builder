@@ -1,0 +1,109 @@
+// A regional world's Geology map at the cut (GeologyCut): the parent's painted rock, deposits placed
+// and generated deposits changed or removed inside the crop, moved into the regional world's pixels;
+// those outside the crop left behind; the file the cut writes (no digest yet) taken by the regional
+// world's first Geology map; and the crop fingerprint moving for an edit inside the crop only. On a
+// stand-in studio, the jobs on the main thread.
+import "../mesh/foundry-stubs.mjs";
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { installPlatform, platform } from "../../src/platform/index.js";
+import { createWebStore, MemoryRecords } from "../../src/platform/web/store.js";
+
+installPlatform({
+    ...platform,
+    store: createWebStore(new MemoryRecords()),
+    utils: { ...platform.utils, randomID: () => `r${Math.random().toString(36).slice(2, 10)}` },
+    i18n: { localize: (key) => key, format: (key) => key, lang: "en" },
+    templates: { render: async () => "<p>page</p>" },
+});
+
+const { GeologyMap } = await import("../../src/studios/world/layers/GeologyMap.js");
+const { GeologyCut } = await import("../../src/studios/world/layers/GeologyCut.js");
+const { GeologyTypes } = await import("../../src/studios/world/layers/GeologyTypes.js");
+const { DepositEdits } = await import("../../src/studios/world/layers/DepositEdits.js");
+const { MAP_TYPES } = await import("../../src/kernel/worlds/WorldRecord.js");
+
+const SIZE = 96;
+
+function studio(size = SIZE) {
+    const count = size * size;
+    const elevation = Float32Array.from({ length: count }, (_, i) => 0.2 + ((i % size) / size) * 0.75);
+    const app = {
+        surfaceMade: true,
+        processingTasks: 0,
+        world: null,
+        mapWidth: size,
+        mapHeight: size,
+        uiState: { seaLevel: 0.35, latTop: 60, latBottom: -60, mapSeed: "TEST", world: null },
+        currentElevationData: elevation,
+        bufferWaterMask: Float32Array.from(elevation, (value) => (value < 0.35 ? 1 : 0)),
+        bufferRiverMap: new Uint8Array(count),
+        currentMoistureData: new Float32Array(count).fill(0.5),
+        currentTemperatureData: new Float32Array(count).fill(0.5),
+        tectonicFaults: [],
+        plateModel: null,
+        geologyChanged() {},
+    };
+    app.geology = new GeologyMap(app);
+    GeologyTypes.from(null);
+    return app;
+}
+
+async function made(world = null, size = SIZE) {
+    const app = studio(size);
+    app.world = world;
+    await app.geology.open(world);
+    app.geology.surfaceChanged();
+    app.geology.settle();
+    await app.geology.ready();
+    assert.ok(app.geology.exists);
+    return app;
+}
+
+/** A crop of the stand-in's eastern half (its land), doubled. */
+const PLAN = Object.freeze({ cropBox: { x: 48, y: 0, width: 48, height: 48 }, zoomScale: 2, targetWidth: 96, targetHeight: 96 });
+
+test("the parent's edits inside the crop are carried into the regional world's pixels, those outside left behind", async () => {
+    const app = await made();
+    const geology = app.geology;
+    assert.equal(GeologyCut.of(geology, PLAN), null, "nothing to carry before any edit");
+    // An edit outside the crop carries nothing (so the crop's fingerprint, which hashes this, stays)
+    geology.setStrokes([{ rock: "volcanic", size: 5, points: [{ x: 10, y: 80 }] }]);
+    assert.equal(GeologyCut.of(geology, PLAN), null, "an edit outside the crop is not the crop's");
+
+    geology.setStrokes([
+        { rock: "granite", size: 5, points: [{ x: 60, y: 20 }, { x: 70, y: 20 }] },
+        { rock: "volcanic", size: 5, points: [{ x: 10, y: 80 }] },
+    ]);
+    let edits = DepositEdits.place(geology.depositEdits, { id: "hin", x: 60, y: 10, kind: "gems" }).edits;
+    edits = DepositEdits.place(edits, { id: "hout", x: 20, y: 70, kind: "ore" }).edits;
+    const generated = geology.made.generatedDeposits;
+    const inside = generated.find((deposit) => deposit.x >= 48 && deposit.y < 48);
+    const outside = generated.find((deposit) => deposit.x < 48 || deposit.y >= 48);
+    assert.ok(inside && outside, "the stand-in has generated deposits on both sides of the crop");
+    edits = DepositEdits.remove(edits, inside);
+    edits = DepositEdits.remove(edits, outside);
+    geology.setDepositEdits(edits);
+
+    const carried = GeologyCut.of(geology, PLAN);
+    assert.deepEqual(carried.strokes.map((stroke) => [stroke.rock, stroke.size, stroke.points[0].x, stroke.points[0].y]), [["granite", 10, 24, 40]]);
+    assert.deepEqual(carried.deposits.hand.map((deposit) => [deposit.id, deposit.x, deposit.y]), [["hin", 24, 20]]);
+    assert.deepEqual(carried.deposits.removed, [inside.id]);
+
+    const file = GeologyCut.file(carried, "TEST");
+    assert.equal(file.madeFrom, null, "not made yet");
+    assert.equal(file.strokes.length, 1);
+});
+
+test("a regional world's first Geology map takes the file its cut wrote, its edits over the rock made from its own surface", async () => {
+    const carried = { strokes: [{ rock: "granite", size: 6, points: [{ x: 70, y: 30 }] }], deposits: { hand: [{ id: "hcarried", x: 80, y: 40, kind: "gems", richness: 0.5 }], removed: [], edits: {} } };
+    const saved = await platform.store.saveMapData("Regional", GeologyCut.file(carried, "TEST"), null, {});
+    const world = { id: "w-regional", maps: [{ id: saved.id, type: MAP_TYPES.GEOLOGY }] };
+    const app = await made(world);
+    assert.equal(app.geology.mapId, saved.id, "the same map, written again at the next save");
+    assert.deepEqual(app.geology.file.strokes.map((stroke) => stroke.rock), ["granite"]);
+    assert.ok(app.geology.file.madeFrom, "made now, from its own digest");
+    assert.equal(app.geology.deposit("hcarried")?.kind, "gems");
+    assert.ok(app.geology.paintedAt(70, 30));
+    assert.ok(app.geology.changed);
+});

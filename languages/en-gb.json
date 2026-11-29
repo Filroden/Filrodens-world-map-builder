@@ -40,5 +40,13 @@
     "FILRODENSWMB.UI.SettlementViewsHint": "Each house coloured by its household: how many live there, their trade, culture and wealth, and the age of its head.",
     "FILRODENSWMB.UI.SettlementLookHint": "How the map is drawn here and in its exports. Studio theme follows the studio's colours as you change them.",
     "FILRODENSWMB.UI.GeologyCustomise": "Customise",
-    "FILRODENSWMB.UI.GeologyCustomiseHint": "The customised name, visibility and description stay with this deposit when the map is refreshed from the surface. Removing it keeps it removed."
+    "FILRODENSWMB.UI.GeologyCustomiseHint": "The customised name, visibility and description stay with this deposit when the map is refreshed from the surface. Removing it keeps it removed.",
+    "FILRODENSWMB.UI.GeologyColor": "Colour",
+    "FILRODENSWMB.UI.GeologyDefaultColor": "Default colour",
+    "FILRODENSWMB.UI.GeologyRockAbout.sedimentary": "Generated from the surface on the plains and in the basins between higher ground. Its name and what it does are the module's; its colour is the world's to change.",
+    "FILRODENSWMB.UI.GeologyRockAbout.limestone": "Generated from the surface in wet hill country and uplands, in patches. Its name and what it does are the module's; its colour is the world's to change.",
+    "FILRODENSWMB.UI.GeologyRockAbout.metamorphic": "Generated from the surface on the flanks of ranges and old worn uplands. Its name and what it does are the module's; its colour is the world's to change.",
+    "FILRODENSWMB.UI.GeologyRockAbout.granite": "Generated from the surface in the cores of high ranges, where the ground stands well above the land round it. Its name and what it does are the module's; its colour is the world's to change.",
+    "FILRODENSWMB.UI.GeologyRockAbout.volcanic": "Generated from the surface along rift, subduction and hotspot faults, and the arcs of high coastal ranges. Its name and what it does are the module's; its colour is the world's to change.",
+    "FILRODENSWMB.UI.GeologyRockAbout.alluvium": "Generated from the surface on low, flat ground along rivers. Its name and what it does are the module's; its colour is the world's to change."
 }

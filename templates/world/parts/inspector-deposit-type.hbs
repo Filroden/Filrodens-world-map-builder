@@ -1,0 +1,74 @@
+{{!--
+    The inspector's deposit type (see GeologyTypeEditor), chosen in World › Rocks and deposits. A
+    custom one: its name, symbol (the built-in kinds' shown paler: they can be chosen, but two types
+    alike are hard to tell apart), colour and Behaves like, how many are placed, and Delete. A
+    built-in one: read only, with how many the Geology map has. Every field applies when committed;
+    Revert changes on the page puts them back. Read only on a held regional world.
+--}}
+{{#if deposit.custom}}
+<fieldset class="fwmb-inspector-fields"{{#if locked}} disabled{{/if}}>
+<datalist id="fwmb-inspector-deposit-colors">
+    {{#each palette}}
+    <option value="{{this}}"></option>
+    {{/each}}
+</datalist>
+<div class="fwmb-group">
+    <div class="fwmb-form-group">
+        <label class="fwmb-label" for="fwmb-inspector-name">{{localize "FILRODENSWMB.UI.Name"}}</label>
+        <div class="fwmb-form-fields">
+            <input type="text" id="fwmb-inspector-name" name="depositTypeName" maxlength="{{fwmbTextLimit 'name'}}" value="{{deposit.name}}" />
+        </div>
+    </div>
+    <div class="fwmb-form-group fwmb-form-group--stacked">
+        <span class="fwmb-label" id="fwmb-inspector-deposit-symbol">{{localize "FILRODENSWMB.UI.GeologySymbol"}}</span>
+        <div class="fwmb-geology-symbols" role="radiogroup" aria-labelledby="fwmb-inspector-deposit-symbol">
+            {{#each shapes}}
+            <label class="fwmb-geology-symbol-choice{{#if this.builtIn}} fwmb-geology-symbol-choice--built-in{{/if}}">
+                <input type="radio" name="depositSymbol" value="{{this.shape}}" {{#if this.selected}}checked{{/if}} />
+                <span aria-hidden="true">{{this.glyph}}</span>
+            </label>
+            {{/each}}
+        </div>
+        <p class="fwmb-hint">{{localize "FILRODENSWMB.UI.GeologySymbolHint"}}</p>
+    </div>
+    <div class="fwmb-form-group">
+        <label class="fwmb-label" for="fwmb-inspector-deposit-color">{{localize "FILRODENSWMB.UI.GeologyColor"}}</label>
+        <div class="fwmb-form-fields">
+            <input type="color" id="fwmb-inspector-deposit-color" class="fwmb-swatch" name="depositColor" value="{{deposit.hex}}" list="fwmb-inspector-deposit-colors" />
+        </div>
+    </div>
+</div>
+
+{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="inspectorDepositReads" title="FILRODENSWMB.UI.GeologyWhatMapsRead"}}
+    <div class="fwmb-form-group">
+        <label class="fwmb-label" for="fwmb-inspector-deposit-behaves">{{localize "FILRODENSWMB.UI.BiomeBehavesLike"}}</label>
+        <div class="fwmb-form-fields">
+            <select id="fwmb-inspector-deposit-behaves" name="depositBehavesLike">
+                {{#each @root.behaviours}}
+                <option value="{{this.value}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+                {{/each}}
+            </select>
+        </div>
+    </div>
+    <p class="fwmb-hint">{{@root.onMap}}</p>
+{{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
+
+<div class="fwmb-inspector-actions">
+    <button type="button" class="fwmb-btn fwmb-btn--danger-quiet fwmb-inspector-delete" data-inspector-action="delete"><i class="fwmb-icon fwmb-icon--delete" aria-hidden="true"></i>{{localize "FILRODENSWMB.UI.Delete"}}</button>
+</div>
+</fieldset>
+<p class="fwmb-hint fwmb-inspector-hint">{{localize "FILRODENSWMB.UI.InspectorWorldApplyHint"}}</p>
+{{else}}
+<div class="fwmb-group">
+    <div class="fwmb-form-group">
+        <span class="fwmb-label">{{localize "FILRODENSWMB.UI.Name"}}</span>
+        <div class="fwmb-form-fields"><span>{{deposit.name}}</span></div>
+    </div>
+    <div class="fwmb-form-group">
+        <span class="fwmb-label">{{localize "FILRODENSWMB.UI.GeologySymbol"}}</span>
+        <div class="fwmb-form-fields"><span class="fwmb-geology-symbol" aria-hidden="true">{{deposit.symbol}}</span></div>
+    </div>
+</div>
+<p class="fwmb-hint">{{localize "FILRODENSWMB.UI.GeologyDepositBuiltInHint"}}</p>
+<p class="fwmb-hint">{{onMap}}</p>
+{{/if}}

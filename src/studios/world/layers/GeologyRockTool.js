@@ -2,9 +2,10 @@ import { platform } from "../../../platform/index.js";
 import { Inspector } from "../app/Inspector.js";
 import { DepositEdits } from "./DepositEdits.js";
 import { DepositText } from "./DepositText.js";
-import { CLASSES, KINDS, ROCK } from "./Geology.js";
+import { ROCK } from "./Geology.js";
 import { DEPOSIT_VISIBILITIES } from "./GeologyFile.js";
 import { GeologyHistory } from "./GeologyHistory.js";
+import { GeologyTypes } from "./GeologyTypes.js";
 import { PAINTABLE, ROCK_BRUSH, RockStrokes, rockOfCode } from "./RockStrokes.js";
 
 /**
@@ -72,14 +73,14 @@ export class GeologyRockTool {
         return MODES.map((mode) => ({ ...mode, active: mode.value === current }));
     }
 
-    /** The rock painted next: the bar's, or Sedimentary. */
+    /** The rock painted next: the bar's (a rock type the world has), or Sedimentary. */
     static rock(app) {
-        return PAINTABLE.includes(app.uiState.geologyRock) ? app.uiState.geologyRock : PAINTABLE[0];
+        return GeologyTypes.current.rock(app.uiState.geologyRock) ? app.uiState.geologyRock : PAINTABLE[0];
     }
 
-    /** The deposit type placed next: the bar's, or Ore. */
+    /** The deposit type placed next: the bar's (a deposit type the world has), or Ore. */
     static kind(app) {
-        return KINDS.includes(app.uiState.geologyDeposit) ? app.uiState.geologyDeposit : KINDS[0];
+        return GeologyTypes.current.hasDeposit(app.uiState.geologyDeposit) ? app.uiState.geologyDeposit : GeologyTypes.current.deposits[0].key;
     }
 
     /** What the bar shows besides its modes (see toolbar-geologyRock.hbs). */
@@ -91,8 +92,8 @@ export class GeologyRockTool {
             brush: BRUSH_MODES.has(mode),
             painting: mode === "paint",
             placing: mode === "place",
-            rocks: PAINTABLE.map((id) => ({ id, name: DepositText.rockName(id), selected: id === rock })),
-            kinds: KINDS.map((id) => ({ id, name: DepositText.kindName(id), symbol: DepositText.symbol(id), selected: id === kind })),
+            rocks: GeologyTypes.current.rocks.map((type) => ({ id: type.key, name: type.name, selected: type.key === rock })),
+            kinds: GeologyTypes.current.deposits.map((type) => ({ id: type.key, name: type.name, symbol: type.symbol, selected: type.key === kind })),
         };
     }
 
@@ -111,8 +112,8 @@ export class GeologyRockTool {
             painted: geology.paintedRock.map(({ rock, share }) => ({ rock, name: DepositText.rockName(rock), colour: DepositText.rockColour(rock), area: GeologyRockTool.#paintedShare(share, lang) })),
             placed: (edits.hand ?? []).map((deposit) => row(deposit, format("FILRODENSWMB.UI.GeologyDepositWhat", { type: DepositText.kindName(deposit.kind), word: DepositText.richnessWord(deposit.richness) }))),
             changed: DepositEdits.changed(edits, geology.made.generatedDeposits).map(({ deposit, removed, fields }) => row(deposit, GeologyRockTool.#changedWhat(removed, fields), removed)),
-            rocks: CLASSES.slice(1).map((rock) => ({ name: DepositText.rockName(rock), colour: DepositText.rockColour(rock), share: `${summary.shares[rock].toLocaleString(lang)}%` })),
-            kinds: KINDS.map((kind) => ({ name: DepositText.kindName(kind), symbol: DepositText.symbol(kind), count: summary.kinds[kind].toLocaleString(lang) })),
+            rocks: DepositText.rockKey(summary),
+            kinds: DepositText.kindKey(summary),
         };
     }
 
@@ -299,7 +300,7 @@ export class GeologyRockTool {
     /** Alt-click: the bar's rock becomes the rock under the pointer (painted or generated). */
     static #pick(app, x, y) {
         const rock = rockOfCode(app.geology.rockAt(x, y));
-        if (!rock) return;
+        if (!rock || !GeologyTypes.current.rock(rock)) return;
         app.uiState.geologyRock = rock;
         app.view?.render(["editToolbar"]);
     }
@@ -358,7 +359,7 @@ export class DepositEditor {
         ];
         return {
             deposit: { placed, name: deposit.name ?? "", typeName: DepositText.typeName(deposit.kind), richness: deposit.richness, description: deposit.description ?? "" },
-            kinds: KINDS.map((id) => ({ id, name: DepositText.kindName(id), symbol: DepositText.symbol(id), selected: id === deposit.kind })),
+            kinds: GeologyTypes.current.deposits.map((type) => ({ id: type.key, name: type.name, symbol: type.symbol, selected: type.key === deposit.kind })),
             visibilities: DepositEditor.visibilities(deposit.visibility),
             facts,
         };

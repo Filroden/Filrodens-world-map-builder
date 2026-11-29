@@ -30,12 +30,13 @@ export class LayerJobs {
      * @param {object} input.frame - The world's frame (see Frame.of).
      * @param {number} input.seed - See Geology.seedOf.
      * @param {Uint8Array|null} [input.paint] - The painted rock (see RockStrokes.paint), or null.
+     * @param {Uint8Array} [input.behaves] - From raster code to rock class (see GeologyTypes); the built-in classes when not given.
      * @returns {{generated: Uint8Array, raster: Uint8Array, deposits: object[], boundaries: object[]|null, summary: object}}
      */
-    static geology({ record, frame, seed, paint = null }) {
+    static geology({ record, frame, seed, paint = null, behaves = undefined }) {
         const digest = Digest.unpack(record);
         if (!digest) throw new Error("the Geology map's digest can't be read");
-        const { generated, raster, deposits, boundaries } = Geology.make({ digest, frame, seed, paint });
+        const { generated, raster, deposits, boundaries } = Geology.make({ digest, frame, seed, paint, behaves });
         return { generated, raster, deposits, boundaries, summary: Geology.summary(raster, deposits) };
     }
 }

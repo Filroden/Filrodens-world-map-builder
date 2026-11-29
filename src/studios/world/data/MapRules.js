@@ -4,6 +4,8 @@ import { MODEL_RUN_ARRAYS } from "../generator/ModelRun.js";
 import { Sanitize } from "../../../kernel/data/Sanitize.js";
 import { FEATURE_KINDS } from "../../../kernel/names/FeatureDetection.js";
 import { FORMS, HOUSEHOLD_HEADS, LINEAGES, ORDERS, WIVES } from "../../../kernel/names/NameConventions.js";
+import { KINDS } from "../layers/Geology.js";
+import { CUSTOM_DEPOSIT, CUSTOM_ROCK, DEPOSIT_SHAPES, ROCK_CLASSES } from "../layers/GeologyKeys.js";
 
 /**
  * The allow-list of a saved map's data: every field each kind of object may hold, and what its
@@ -584,6 +586,22 @@ const CUSTOM_BIOME = obj({
     rules: list(RULE_ROW),
 });
 
+// The world's own rock and deposit types (World › Rocks and deposits; see GeologyTypes): a rock
+// type's id is its code in the Geology map's rock raster, so it stays in the custom range
+const CUSTOM_ROCK_TYPE = obj({
+    id: int(CUSTOM_ROCK.FIRST_ID, CUSTOM_ROCK.MAX_ID),
+    name: name("FILRODENSWMB.UI.LimitKindRockType"),
+    color: { t: "rgb" },
+    behavesLike: enumOf(ROCK_CLASSES),
+});
+const CUSTOM_DEPOSIT_TYPE = obj({
+    id: int(CUSTOM_DEPOSIT.FIRST_ID, CUSTOM_DEPOSIT.MAX_ID),
+    name: name("FILRODENSWMB.UI.LimitKindDepositType"),
+    symbol: enumOf(Object.keys(DEPOSIT_SHAPES)),
+    color: { t: "rgb" },
+    behavesLike: enumOf(KINDS),
+});
+
 const styleName = name("FILRODENSWMB.UI.LimitKindStyle");
 
 const ROUTE_STYLE = obj({
@@ -850,6 +868,12 @@ const MAP = obj({
     params: PARAMS,
     customBiomes: list(CUSTOM_BIOME),
     nextCustomBiomeId: int(0, MAX_BIOME_ID + 1),
+    customRocks: list(CUSTOM_ROCK_TYPE),
+    customDeposits: list(CUSTOM_DEPOSIT_TYPE),
+    nextCustomRockId: int(0, CUSTOM_ROCK.MAX_ID + 1),
+    nextCustomDepositId: int(0, CUSTOM_DEPOSIT.MAX_ID + 1),
+    // The built-in rock types' colours the world changed, by class
+    geologyColors: { t: "record", keys: "rock", of: { t: "rgb" } },
     customRouteStyles: list(ROUTE_STYLE),
     customLabelStyles: list(LABEL_STYLE),
     customRegionStyles: list(REGION_STYLE),
@@ -939,6 +963,8 @@ export const RULES = Object.freeze({
     river: RIVER,
     landMask: LAND_MASK,
     customBiome: CUSTOM_BIOME,
+    customRock: CUSTOM_ROCK_TYPE,
+    customDeposit: CUSTOM_DEPOSIT_TYPE,
     culture: CULTURE,
     routeStyle: ROUTE_STYLE,
     regionStyle: REGION_STYLE,
@@ -1148,9 +1174,15 @@ function itemName(entry, fallback) {
     return own.length > ITEM_NAME_LENGTH ? `${own.slice(0, ITEM_NAME_LENGTH)}…` : own;
 }
 
+/** What a record's keys may be, by its rule's `keys`: a biome's key, a built-in rock class, else an id. */
+const RECORD_KEYS = Object.freeze({
+    biome: (field) => Object.hasOwn(FILRODENSWMB.BIOME_IDS, field),
+    rock: (field) => ROCK_CLASSES.includes(field),
+});
+
 function cleanRecord(value, rule, context) {
     if (!value || typeof value !== "object" || Array.isArray(value)) return DROP;
-    const allowed = rule.keys === "biome" ? (field) => Object.hasOwn(FILRODENSWMB.BIOME_IDS, field) : (field) => Sanitize.isId(field);
+    const allowed = RECORD_KEYS[rule.keys] ?? ((field) => Sanitize.isId(field));
     const copy = {};
     for (const [field, entry] of Object.entries(value)) {
         if (!allowed(field)) {

@@ -1,3 +1,4 @@
+import { CUSTOM_DEPOSIT, CUSTOM_ROCK } from "../layers/GeologyKeys.js";
 import { panelSettings } from "../generator/GeneratorSettings.js";
 import { FILRODENSWMB } from "../../../config.js";
 import { RangeCurve } from "../../../kernel/util/RangeCurve.js";
@@ -123,6 +124,12 @@ export class MapStateManager {
             brushBiome: FILRODENSWMB.BIOME_IDS.GRASSLAND,
             customBiomes: [],
             nextCustomBiomeId: FILRODENSWMB.LIMITS.CUSTOM_BIOME_START_ID,
+            // The world's rock and deposit types (see GeologyTypes): none of its own at first
+            customRocks: [],
+            customDeposits: [],
+            nextCustomRockId: CUSTOM_ROCK.FIRST_ID,
+            nextCustomDepositId: CUSTOM_DEPOSIT.FIRST_ID,
+            geologyColors: {},
 
             mapSeed: FILRODENSWMB.DEFAULTS.SEED,
             // Whether a Flat map's ground starts with the surface texture (chosen when it is created)

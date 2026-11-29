@@ -1,29 +1,19 @@
 import { DepositThinning } from "../layers/DepositThinning.js";
 import { DEPOSIT_VISIBILITIES } from "../layers/GeologyFile.js";
-import { CLASSES, KINDS } from "../layers/Geology.js";
+import { DEPOSIT_SYMBOLS, GeologyTypes, ROCK_COLOURS } from "../layers/GeologyTypes.js";
 
-/**
- * The rock classes' colours, in CLASSES' order after water (the Geology map's palette): warm,
- * earthy and distinct from the biome colours, so the Geology map never reads as the Surface map.
- */
-export const ROCK_COLOURS = Object.freeze({
-    sedimentary: "#c8b48a",
-    limestone: "#e0d4b2",
-    metamorphic: "#968ca5",
-    granite: "#b07a6a",
-    volcanic: "#7a4a3a",
-    alluvium: "#a8b07a",
-});
+export { DEPOSIT_SYMBOLS, ROCK_COLOURS };
+
 /** Water, drawn when the surface isn't shown beneath (a quiet slate, so the rock reads first). */
 const WATER_COLOUR = "#3c4a5a";
-
-/** The deposits' symbols, as the Geology map's key shows them: ◆ ore, ▲ stone, ✦ gems, ■ salt. */
-export const DEPOSIT_SYMBOLS = Object.freeze({ ore: "◆", stone: "▲", gems: "✦", salt: "■" });
+/** The rock raster's codes: one byte each. */
+const CODES = 256;
 
 /**
  * A deposit's symbol size and outline, in screen pixels (redrawn at each zoom, so they keep their
- * size): white for one made from the surface, gold for one placed by hand; a GM-only one drawn
- * paler, as the map draws what players won't see; the one chosen ringed.
+ * size): white for one made from the surface, gold for one placed by hand, a custom type's in its
+ * own colour; a GM-only one drawn paler, as the map draws what players won't see; the one chosen
+ * ringed.
  */
 const SYMBOL = Object.freeze({ RADIUS_PX: 4.5, OUTLINE_PX: 1.5, FILL: 0xffffff, HAND_FILL: 0xffe08a, OUTLINE: 0x1a1a1a, GM_ALPHA: 0.55, RING_PX: 4, RING: 0xffffff, RING_OUTLINE_PX: 3.5 });
 /** The wanted side of the cells deposits are thinned in (see DepositThinning), in rem: about a symbol's width and a half around it. */
@@ -40,6 +30,11 @@ const HEX_RADIX = 16;
 const STAR_INNER = 0.42;
 const STAR_POINTS = 8;
 const TRIANGLE_RISE = 1.15;
+/** A five-point star's inner radius as a share of the symbol's radius, and its corners. */
+const STAR5_INNER = 0.55;
+const STAR5_POINTS = 10;
+/** A cross's arm's half width, as a share of the radius. */
+const CROSS_ARM = 0.34;
 
 /**
  * The Geology map on the canvas: its rock as an image in the palette and its deposits as symbols,
@@ -55,6 +50,8 @@ export class GeologyLayer {
     #scale = 1;
     /** The rock's RGBA pixels, kept so a stroke rewrites only the part it painted (see refreshRock). */
     #pixels = null;
+    /** The rock and deposit types the rock's pixels were drawn with (see GeologyTypes.current). */
+    #types = null;
     /** Which deposits to draw (the map's Visibility filters; see StudioCanvas.isDrawn), and the one chosen. */
     #isDrawn = () => true;
     #chosen = null;
@@ -86,11 +83,13 @@ export class GeologyLayer {
             this.#deposits.clear();
             return;
         }
-        if (made.raster !== this.#raster || this.#surfaceShown !== show.surface) {
+        const types = GeologyTypes.current;
+        if (made.raster !== this.#raster || this.#surfaceShown !== show.surface || types !== this.#types) {
             this.#raster = made.raster;
             this.#surfaceShown = show.surface;
+            this.#types = types;
             const old = this.#rock.texture;
-            this.#pixels = GeologyLayer.pixels(made.raster, show.surface);
+            this.#pixels = GeologyLayer.pixels(made.raster, show.surface, types);
             this.#rock.texture = this.#pixi.Texture.fromBuffer(this.#pixels, made.width, made.height);
             if (old && old !== this.#pixi.Texture.EMPTY) old.destroy(true);
         }
@@ -110,7 +109,7 @@ export class GeologyLayer {
         const raster = this.#raster;
         const pixels = this.#pixels;
         if (!raster || !pixels || !bounds) return;
-        const table = GeologyLayer.#table(this.#surfaceShown);
+        const table = GeologyLayer.#table(this.#surfaceShown, this.#types ?? GeologyTypes.current);
         const height = raster.length / width;
         for (let y = Math.max(0, bounds.minY); y <= Math.min(height - 1, bounds.maxY); y++) {
             for (let x = Math.max(0, bounds.minX); x <= Math.min(width - 1, bounds.maxX); x++) {
@@ -170,26 +169,30 @@ export class GeologyLayer {
     }
 
     /**
-     * The rock raster as RGBA pixels: each class in its colour; water in its colour, or clear when
-     * the surface shows beneath (its own sea then reads through).
+     * The rock raster as RGBA pixels: each rock type in the world's colour for it; water in its
+     * colour, or clear when the surface shows beneath (its own sea then reads through).
      * @param {Uint8Array} raster
      * @param {boolean} surfaceShown
+     * @param {object} [types] - The world's types (GeologyTypes.current when not given).
      * @returns {Uint8Array}
      */
-    static pixels(raster, surfaceShown) {
-        const table = GeologyLayer.#table(surfaceShown);
+    static pixels(raster, surfaceShown, types = GeologyTypes.current) {
+        const table = GeologyLayer.#table(surfaceShown, types);
         const out = new Uint8Array(raster.length * CHANNELS);
         for (let pixel = 0; pixel < raster.length; pixel++) out.set(table[raster[pixel]] ?? table[0], pixel * CHANNELS);
         return out;
     }
 
-    /** The RGBA of each class, water first. */
-    static #table(surfaceShown) {
+    /** The RGBA of each raster code: water first, then each rock type the world has at its code (others as water). */
+    static #table(surfaceShown, types) {
         const rgba = (hex, alpha = OPAQUE) => {
             const value = Number.parseInt(hex.slice(1), HEX_RADIX);
             return [(value >> 16) & OPAQUE, (value >> 8) & OPAQUE, value & OPAQUE, alpha];
         };
-        return CLASSES.map((name) => (name === "water" ? rgba(WATER_COLOUR, surfaceShown ? 0 : OPAQUE) : rgba(ROCK_COLOURS[name])));
+        const water = rgba(WATER_COLOUR, surfaceShown ? 0 : OPAQUE);
+        const table = new Array(CODES).fill(water);
+        for (const rock of types.rocks) table[rock.code] = rgba(rock.hex);
+        return table;
     }
 
     #drawDeposits() {
@@ -197,6 +200,7 @@ export class GeologyLayer {
         g.clear();
         if (!g.visible || !this.#list.length) return;
         const r = SYMBOL.RADIUS_PX / this.#scale;
+        const types = GeologyTypes.current;
         for (const deposit of this.drawnDeposits) {
             const alpha = (deposit.visibility ?? "all") === "all" ? 1 : SYMBOL.GM_ALPHA;
             if (deposit.id === this.#chosen) {
@@ -205,29 +209,68 @@ export class GeologyLayer {
                 g.lineStyle(SYMBOL.OUTLINE_PX / this.#scale, SYMBOL.RING, 1);
                 g.drawCircle(deposit.x, deposit.y, r + SYMBOL.RING_PX / this.#scale);
             }
+            const type = types.deposit(deposit.kind);
             g.lineStyle(SYMBOL.OUTLINE_PX / this.#scale, SYMBOL.OUTLINE, alpha);
-            g.beginFill(deposit.made === "hand" ? SYMBOL.HAND_FILL : SYMBOL.FILL, alpha);
-            GeologyLayer.#shape(g, deposit.kind, deposit.x, deposit.y, r);
+            g.beginFill(GeologyLayer.#fill(deposit, type), alpha);
+            GeologyLayer.#shape(g, type?.shape ?? "circle", deposit.x, deposit.y, r);
             g.endFill();
         }
     }
 
-    /** One deposit's symbol (see DEPOSIT_SYMBOLS). */
-    static #shape(g, kind, x, y, r) {
-        if (kind === KINDS[0]) g.drawPolygon([x, y - r, x + r, y, x, y + r, x - r, y]);
-        else if (kind === KINDS[1]) g.drawPolygon([x, y - r * TRIANGLE_RISE, x + r, y + r * 0.85, x - r, y + r * 0.85]);
-        else if (kind === KINDS[2]) g.drawPolygon(GeologyLayer.#star(x, y, r));
-        else g.drawRect(x - r * 0.85, y - r * 0.85, r * 1.7, r * 1.7);
+    /** A deposit's fill: its custom type's colour, else gold for one placed by hand and white for one generated. */
+    static #fill(deposit, type) {
+        if (type?.hex) return Number.parseInt(type.hex.slice(1), HEX_RADIX);
+        return deposit.made === "hand" ? SYMBOL.HAND_FILL : SYMBOL.FILL;
     }
 
-    /** A four-point star's corners. */
-    static #star(x, y, r) {
-        const points = [];
-        for (let k = 0; k < STAR_POINTS; k++) {
-            const radius = k % 2 === 0 ? r * 1.2 : r * STAR_INNER;
-            const angle = (k * Math.PI) / (STAR_POINTS / 2) - Math.PI / 2;
-            points.push(x + radius * Math.cos(angle), y + radius * Math.sin(angle));
+    /** One deposit's symbol, by its type's shape (see DEPOSIT_SHAPES). */
+    static #shape(g, shape, x, y, r) {
+        switch (shape) {
+            case "diamond":
+                return g.drawPolygon([x, y - r, x + r, y, x, y + r, x - r, y]);
+            case "triangle":
+                return g.drawPolygon([x, y - r * TRIANGLE_RISE, x + r, y + r * 0.85, x - r, y + r * 0.85]);
+            case "sparkle":
+                return g.drawPolygon(GeologyLayer.#star(x, y, r, STAR_POINTS, 1.2, STAR_INNER));
+            case "square":
+                return g.drawRect(x - r * 0.85, y - r * 0.85, r * 1.7, r * 1.7);
+            case "pentagon":
+                return g.drawPolygon(GeologyLayer.#polygon(x, y, r * 1.05, 5));
+            case "hexagon":
+                return g.drawPolygon(GeologyLayer.#polygon(x, y, r * 1.05, 6));
+            case "star":
+                return g.drawPolygon(GeologyLayer.#star(x, y, r, STAR5_POINTS, 1.25, STAR5_INNER));
+            case "cross":
+                return g.drawPolygon(GeologyLayer.#cross(x, y, r));
+            default:
+                return g.drawCircle(x, y, r);
         }
-        return points;
+    }
+
+    /** A star's corners: `points` corners, alternately at `outer` and `inner` times the symbol's radius. */
+    static #star(x, y, r, points, outer, inner) {
+        const corners = [];
+        for (let k = 0; k < points; k++) {
+            const radius = k % 2 === 0 ? r * outer : r * inner;
+            const angle = (k * Math.PI) / (points / 2) - Math.PI / 2;
+            corners.push(x + radius * Math.cos(angle), y + radius * Math.sin(angle));
+        }
+        return corners;
+    }
+
+    /** A regular polygon's corners, one at the top. */
+    static #polygon(x, y, r, sides) {
+        const corners = [];
+        for (let k = 0; k < sides; k++) {
+            const angle = (k * 2 * Math.PI) / sides - Math.PI / 2;
+            corners.push(x + r * Math.cos(angle), y + r * Math.sin(angle));
+        }
+        return corners;
+    }
+
+    /** A plus sign's twelve corners. */
+    static #cross(x, y, r) {
+        const a = r * CROSS_ARM;
+        return [x - a, y - r, x + a, y - r, x + a, y - a, x + r, y - a, x + r, y + a, x + a, y + a, x + a, y + r, x - a, y + r, x - a, y + a, x - r, y + a, x - r, y - a, x - a, y - a];
     }
 }

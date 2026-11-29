@@ -14,6 +14,7 @@ import { refreshWaterRoutesOnce } from "../data/WaterRouteStyles.js";
 import { showNamesOnce } from "../data/NameLevels.js";
 import { GeneratorRevision } from "../generator/GeneratorRevision.js";
 import { panelSettings } from "../generator/GeneratorSettings.js";
+import { CUSTOM_DEPOSIT, CUSTOM_ROCK } from "../layers/GeologyKeys.js";
 import { DetailLevel } from "./DetailLevel.js";
 import { MapStateManager } from "./MapStateManager.js";
 import { MeshIntegration } from "./MeshIntegration.js";
@@ -33,6 +34,16 @@ import { TerrainUpgrade } from "./TerrainUpgrade.js";
  */
 export class MapSerializer {
     /**
+     * A custom type's id counter as read: the file's, else (a file saved before the types had one)
+     * past the highest id its types use, so an id is never given twice (see GeologyTypes).
+     */
+    static #nextTypeId(saved, types, first) {
+        if (Number.isInteger(saved) && saved >= first) return saved;
+        const ids = (Array.isArray(types) ? types : []).map((type) => type?.id).filter(Number.isInteger);
+        return Math.max(first - 1, ...ids) + 1;
+    }
+
+    /**
      * The settings a map's file holds: read back into uiState when it is loaded (readFrame,
      * readContent, readReference) and written with it when it is saved (write, through
      * MapStateManager.getMapParameters for the generation settings).
@@ -41,7 +52,8 @@ export class MapSerializer {
         "generationEngine", "terrainVersion", "world", "generatorStale", "generatorRevision", "generatorSettings",
         "cultures", "terrainUpgradeDismissed", "mapWidth", "mapHeight", "gridType", "gridSize", "gridVisible",
         "detailLevel", "avoidLabelOverlaps", "symbolSize", "hiddenLabelStyles", "hiddenLevels", "hideRegionFills",
-        "customBiomes", "nextCustomBiomeId", "mapSeed", "flatTexture", "seaLevel", "globalTemp", "seasonOffset",
+        "customBiomes", "nextCustomBiomeId", "customRocks", "customDeposits", "nextCustomRockId", "nextCustomDepositId",
+        "geologyColors", "mapSeed", "flatTexture", "seaLevel", "globalTemp", "seasonOffset",
         "latTop", "latBottom", "globalMoisture", "noise.offsetX", "noise.offsetY", "noise.elevation.scale",
         "noise.elevation.octaves", "noise.elevation.stretch", "noise.moisture.scale", "noise.moisture.octaves",
         "noise.temperature.scale", "tectonicPlates", "coastlineFracture", "continentalGrouping", "shelfRange",
@@ -209,6 +221,13 @@ export class MapSerializer {
         // ID must never come back into circulation, on a freshly loaded map any more than on
         // one that's stayed open the whole time.
         host.uiState.nextCustomBiomeId = payload.nextCustomBiomeId;
+        // The world's rock and deposit types (World › Rocks and deposits; see GeologyTypes): each a new
+        // list, so the types in use are made again from them
+        host.uiState.customRocks = Array.isArray(payload.customRocks) ? payload.customRocks : [];
+        host.uiState.customDeposits = Array.isArray(payload.customDeposits) ? payload.customDeposits : [];
+        host.uiState.nextCustomRockId = MapSerializer.#nextTypeId(payload.nextCustomRockId, host.uiState.customRocks, CUSTOM_ROCK.FIRST_ID);
+        host.uiState.nextCustomDepositId = MapSerializer.#nextTypeId(payload.nextCustomDepositId, host.uiState.customDeposits, CUSTOM_DEPOSIT.FIRST_ID);
+        host.uiState.geologyColors = payload.geologyColors && typeof payload.geologyColors === "object" ? payload.geologyColors : {};
         host.uiState.customRouteStyles = payload.customRouteStyles || [];
         host.uiState.customLabelStyles = payload.customLabelStyles || [];
         host.uiState.customRegionStyles = payload.customRegionStyles || [];
@@ -394,6 +413,11 @@ export class MapSerializer {
             params: params,
             customBiomes: host.uiState.customBiomes,
             nextCustomBiomeId: host.uiState.nextCustomBiomeId,
+            customRocks: host.uiState.customRocks ?? [],
+            customDeposits: host.uiState.customDeposits ?? [],
+            nextCustomRockId: host.uiState.nextCustomRockId,
+            nextCustomDepositId: host.uiState.nextCustomDepositId,
+            geologyColors: host.uiState.geologyColors ?? {},
             customRouteStyles: host.uiState.customRouteStyles,
             customLabelStyles: host.uiState.customLabelStyles,
             customRegionStyles: host.uiState.customRegionStyles,

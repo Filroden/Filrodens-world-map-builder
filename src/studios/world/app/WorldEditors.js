@@ -31,6 +31,8 @@ export const WORLD_EDITORS = Object.freeze({
     // keeps the map's undo rather than Revert changes (Ken, 2026-11-19)
     library: Object.freeze({ groups: ["styles", "icons"], icon: "palette", label: "FILRODENSWMB.UI.ToolLibrary", lede: "FILRODENSWMB.UI.WorldStylesLede", undo: true, readBy: ["infrastructure", "regions", "labels", "generate"] }),
     worldBiomes: Object.freeze({ groups: ["biomes"], icon: "forest", label: "FILRODENSWMB.UI.WorldBiomes", lede: "FILRODENSWMB.UI.WorldBiomesLede", readBy: ["biomes", "generate", "travel"] }),
+    // The rock and deposit types are read on the Geology map alone: its tools are its Read by
+    worldGeology: Object.freeze({ groups: ["geology"], icon: "strata", label: "FILRODENSWMB.UI.WorldGeology", lede: "FILRODENSWMB.UI.WorldGeologyLede", readBy: ["geologyRock", "inspect"], readByMap: "geology", changedText: "FILRODENSWMB.UI.WorldChangedGeology" }),
 });
 
 /** The tools off every rail, with a Close back to the tool left: Worlds. */
@@ -49,6 +51,7 @@ const STATE = Object.freeze({
     ages: Object.freeze(["generatorSettings.ages"]),
     nameStyle: Object.freeze(["generatorSettings.nameBase"]),
     biomes: Object.freeze(["customBiomes", "nextCustomBiomeId", "@customBiomeColors"]),
+    geology: Object.freeze(["customRocks", "customDeposits", "nextCustomRockId", "nextCustomDepositId", "geologyColors"]),
 });
 
 /**
@@ -211,7 +214,8 @@ export class WorldEditors {
         const editor = WORLD_EDITORS[tool];
         let changes = i18n.localize("FILRODENSWMB.UI.WorldNoChanges");
         if (editor.undo) changes = i18n.localize("FILRODENSWMB.UI.WorldStylesUndo");
-        else if (changed) changes = i18n.localize("FILRODENSWMB.UI.WorldChangedRuns");
+        // A change marks the runs that read the page out of date, unless the page names what it reaches instead
+        else if (changed) changes = i18n.localize(editor.changedText ?? "FILRODENSWMB.UI.WorldChangedRuns");
         return {
             tool,
             lede: i18n.localize(editor.lede),

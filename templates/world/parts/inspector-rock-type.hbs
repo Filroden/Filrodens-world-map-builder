@@ -1,0 +1,60 @@
+{{!--
+    The inspector's rock type (see GeologyTypeEditor), chosen in World › Rocks and deposits. A
+    custom one: its name, colour and Behaves like (the built-in class the maps read it as), what the
+    Geology map has of it, and Delete. A built-in one: its name and what makes it, read only, and its
+    colour (the world's, with Default colour). Every field applies when committed; Revert changes on
+    the page puts them back. Read only on a held regional world.
+--}}
+<fieldset class="fwmb-inspector-fields"{{#if locked}} disabled{{/if}}>
+<datalist id="fwmb-inspector-rock-colors">
+    {{#each palette}}
+    <option value="{{this}}"></option>
+    {{/each}}
+</datalist>
+<div class="fwmb-group">
+    <div class="fwmb-form-group">
+        {{#if rock.custom}}
+        <label class="fwmb-label" for="fwmb-inspector-name">{{localize "FILRODENSWMB.UI.Name"}}</label>
+        <div class="fwmb-form-fields">
+            <input type="text" id="fwmb-inspector-name" name="rockName" maxlength="{{fwmbTextLimit 'name'}}" value="{{rock.name}}" />
+        </div>
+        {{else}}
+        <span class="fwmb-label">{{localize "FILRODENSWMB.UI.Name"}}</span>
+        <div class="fwmb-form-fields"><span>{{rock.name}}</span></div>
+        {{/if}}
+    </div>
+    <div class="fwmb-form-group">
+        <label class="fwmb-label" for="fwmb-inspector-rock-color">{{localize "FILRODENSWMB.UI.GeologyColor"}}</label>
+        <div class="fwmb-form-fields">
+            <input type="color" id="fwmb-inspector-rock-color" class="fwmb-swatch" name="rockColor" value="{{rock.hex}}" list="fwmb-inspector-rock-colors" />
+            {{#if changedColour}}<button type="button" class="fwmb-btn" data-inspector-action="defaultColour"><i class="fwmb-icon fwmb-icon--history" aria-hidden="true"></i>{{localize "FILRODENSWMB.UI.GeologyDefaultColor"}}</button>{{/if}}
+        </div>
+    </div>
+</div>
+
+{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="inspectorRockReads" title="FILRODENSWMB.UI.GeologyWhatMapsRead"}}
+    {{#if @root.rock.custom}}
+    <div class="fwmb-form-group">
+        <label class="fwmb-label" for="fwmb-inspector-rock-behaves">{{localize "FILRODENSWMB.UI.BiomeBehavesLike"}}</label>
+        <div class="fwmb-form-fields">
+            <select id="fwmb-inspector-rock-behaves" name="rockBehavesLike">
+                {{#each @root.behaviours}}
+                <option value="{{this.value}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+                {{/each}}
+            </select>
+        </div>
+    </div>
+    <p class="fwmb-hint">{{localize "FILRODENSWMB.UI.GeologyRockBehavesHint"}}</p>
+    <p class="fwmb-hint">{{@root.onMap}}</p>
+    {{else}}
+    <p class="fwmb-hint">{{@root.builtInHint}}</p>
+    {{/if}}
+{{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
+
+{{#if rock.custom}}
+<div class="fwmb-inspector-actions">
+    <button type="button" class="fwmb-btn fwmb-btn--danger-quiet fwmb-inspector-delete" data-inspector-action="delete"><i class="fwmb-icon fwmb-icon--delete" aria-hidden="true"></i>{{localize "FILRODENSWMB.UI.Delete"}}</button>
+</div>
+{{/if}}
+</fieldset>
+<p class="fwmb-hint fwmb-inspector-hint">{{localize "FILRODENSWMB.UI.InspectorWorldApplyHint"}}</p>

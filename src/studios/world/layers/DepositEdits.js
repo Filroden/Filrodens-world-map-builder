@@ -1,4 +1,4 @@
-import { KINDS } from "./Geology.js";
+import { GeologyTypes } from "./GeologyTypes.js";
 import { DEPOSIT_VISIBILITIES, MAX_HAND_DEPOSITS } from "./GeologyFile.js";
 
 /**
@@ -51,7 +51,7 @@ export class DepositEdits {
      */
     static place(edits, { id, x, y, kind, rock = null, richness = PLACED_RICHNESS }) {
         const current = whole(edits);
-        if (!KINDS.includes(kind) || current.hand.length >= MAX_HAND_DEPOSITS || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+        if (!GeologyTypes.current.hasDeposit(kind) || current.hand.length >= MAX_HAND_DEPOSITS || !Number.isFinite(x) || !Number.isFinite(y)) return null;
         const deposit = { id, x: +x.toFixed(POSITION_PLACES), y: +y.toFixed(POSITION_PLACES), kind, richness: +Math.min(1, Math.max(0, richness)).toFixed(RICHNESS_PLACES) };
         if (rock) deposit.rock = rock;
         return { edits: { ...current, hand: [...current.hand, deposit] }, deposit };
@@ -71,7 +71,7 @@ export class DepositEdits {
             const index = current.hand.findIndex((entry) => entry.id === deposit.id);
             if (index < 0) return null;
             const old = current.hand[index];
-            const next = { id: old.id, x: old.x, y: old.y, kind: KINDS.includes(fields.kind) ? fields.kind : old.kind, richness: Number.isFinite(fields.richness) ? +Math.min(1, Math.max(0, fields.richness)).toFixed(RICHNESS_PLACES) : old.richness };
+            const next = { id: old.id, x: old.x, y: old.y, kind: GeologyTypes.current.hasDeposit(fields.kind) ? fields.kind : old.kind, richness: Number.isFinite(fields.richness) ? +Math.min(1, Math.max(0, fields.richness)).toFixed(RICHNESS_PLACES) : old.richness };
             if (old.rock) next.rock = old.rock;
             Object.assign(next, userFields({ ...old, ...fields }));
             if (JSON.stringify(next) === JSON.stringify(old)) return null;

@@ -1,6 +1,5 @@
 import { platform } from "../../../platform/index.js";
-import { CLASSES, KINDS } from "./Geology.js";
-import { DEPOSIT_SYMBOLS, ROCK_COLOURS } from "../canvas/GeologyLayer.js";
+import { DepositText } from "./DepositText.js";
 
 /** Square kilometres of land per deposit are rounded to this step in the panel's hint. */
 const AREA_STEP_KM2 = 100;
@@ -28,8 +27,8 @@ export class GeologyPanel {
             // View only (WL): Refresh off, its tooltip saying why
             refreshOff: app.viewOnly ? i18n.localize("FILRODENSWMB.UI.GeologyRefreshViewOnly") : null,
             madeFrom: GeologyPanel.#madeFrom(app, geology),
-            rocks: CLASSES.slice(1).map((rock) => ({ name: i18n.localize(`FILRODENSWMB.UI.Rock.${rock}`), colour: ROCK_COLOURS[rock], share: `${summary.shares[rock].toLocaleString(lang)}%` })),
-            deposits: KINDS.map((kind) => ({ name: i18n.localize(`FILRODENSWMB.UI.Deposit.${kind}`), symbol: DEPOSIT_SYMBOLS[kind], count: summary.kinds[kind].toLocaleString(lang) })),
+            rocks: DepositText.rockKey(summary),
+            deposits: DepositText.kindKey(summary),
             depositCount: summary.deposits.toLocaleString(lang),
             depositHint: GeologyPanel.#depositHint(app, summary),
         };

@@ -3567,8 +3567,9 @@
 /* A world settings editor's sections sit in a fieldset, so a held regional world's are read only
    at once (disabled); it draws nothing of its own. A map tool showing what a held regional world
    reads from its parent (Climate, Map setup's Terrain) does the same with fwmb-held-fieldset,
-   which, unlike a world page's, does not redraw the panel at each change */
-.fwmb :is(.fwmb-world-editor, .fwmb-held-fieldset) {
+   which, unlike a world page's, does not redraw the panel at each change; and an inspector's
+   fields that a held regional world shows read only (fwmb-inspector-fields) */
+.fwmb :is(.fwmb-world-editor, .fwmb-held-fieldset, .fwmb-inspector-fields) {
     display: contents;
     margin: 0;
     padding: 0;
@@ -11317,4 +11318,51 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
     flex-direction: column;
     gap: 0.25rem;
     margin-block: 0.5rem;
+}
+
+/* World › Rocks and deposits: a deposit type's symbol in its table row, the size of a swatch chip */
+.fwmb-geology-symbol--chip {
+    flex: none;
+    width: 0.75rem;
+    font-size: 0.75rem;
+}
+/* A custom deposit type's symbol in the inspector: one button a shape, the built-in kinds' paler */
+.fwmb-geology-symbols {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+}
+.fwmb-geology-symbol-choice {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border: 1px solid var(--fwmb-border-main);
+    border-radius: 6px;
+    background: var(--fwmb-bg-base);
+    color: var(--fwmb-text-primary);
+    font: 700 0.875rem/1 var(--fwmb-font-ui);
+    cursor: pointer;
+}
+/* The radio button itself is hidden over the whole choice, which draws the state */
+.fwmb-geology-symbol-choice > input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    appearance: none;
+    cursor: pointer;
+}
+.fwmb-geology-symbol-choice--built-in > span {
+    opacity: 0.45;
+}
+.fwmb-geology-symbol-choice:has(input:checked) {
+    border-color: var(--fwmb-accent-main);
+    box-shadow: inset 0 0 0 1px var(--fwmb-accent-main);
+}
+.fwmb-geology-symbol-choice:has(input:focus-visible) {
+    outline: 2px solid var(--fwmb-accent-secondary);
+    outline-offset: 1px;
 }

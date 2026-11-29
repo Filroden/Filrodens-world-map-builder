@@ -9,6 +9,7 @@ import { Digest, FLAG, SLOPE_STEP_DEG } from "./Digest.js";
 import { Frame } from "./Frame.js";
 import { Geology } from "./Geology.js";
 import { GeologyFile } from "./GeologyFile.js";
+import { GeologyTypes } from "./GeologyTypes.js";
 import { LayerJobs } from "./LayerJobs.js";
 import { RockStrokes } from "./RockStrokes.js";
 
@@ -48,6 +49,11 @@ const PAGE_TEMPLATE = "modules/filrodens-world-map-builder/templates/world/journ
  * the generated deposits are read again from the rock shown after each stroke (painted rock holds
  * the deposits its class would). Each edit is one step of the Geology map's own history (see
  * GeologyHistory), kept apart from the Surface map's.
+ *
+ * **The world's rock and deposit types** (GeologyTypes.current) decide what of the paint shows (a
+ * custom rock type deleted since shows the generated rock again) and which hand-placed deposits are
+ * kept (one of a custom type deleted since is left out, and dropped from the file at the next
+ * save). When they change, `retype` makes the rock shown and the deposits again.
  */
 export class GeologyMap {
     /** @param {object} app - The studio (MapStudio). */
@@ -107,7 +113,11 @@ export class GeologyMap {
         this.stroke = null;
         /** The digest unpacked, for reading the deposits again after a stroke (made when first needed). */
         this.#digest = null;
+        this.#carried = null;
     }
+
+    /** A regional world's file as its cut wrote it, until the map is first made with it (see #load). */
+    #carried = null;
 
     #digest = null;
 
@@ -146,6 +156,14 @@ export class GeologyMap {
         const mapId = Worlds.mapOf(world, MAP_TYPES.GEOLOGY);
         if (!mapId) return;
         const file = GeologyFile.read(await platform.store.loadMapData(mapId));
+        // A regional world's Geology map as the cut wrote it: its parent's edits inside the crop,
+        // not made yet; it is made from this world's first digest, with them over it (see GeologyCut)
+        if (file && !file.madeFrom) {
+            if (generation !== this.#generation) return;
+            this.mapId = mapId;
+            this.#carried = file;
+            return;
+        }
         const bytes = file?.madeFrom ? await platform.store.loadMapBlob(mapId, file.madeFrom) : null;
         const record = bytes ? await Blobs.unpack(bytes, file.madeFrom) : null;
         if (generation !== this.#generation) return;
@@ -261,7 +279,7 @@ export class GeologyMap {
         stroke.points.push({ x, y });
         const { bounds, cursor } = RockStrokes.stampTo(stroke, this.#cursor, x, y, this.paint, width, height);
         this.#cursor = cursor;
-        if (bounds) RockStrokes.compose(this.made.generated, this.paint, this.made.raster, width, bounds);
+        if (bounds) RockStrokes.compose(this.made.generated, this.paint, this.made.raster, width, bounds, GeologyTypes.current.behaves);
         return bounds;
     }
 
@@ -289,11 +307,28 @@ export class GeologyMap {
         if (!this.exists) return;
         this.file = { ...this.file, strokes };
         this.paint = this.#paintOf(this.file);
+        this.#compose();
+        this.changed = true;
+    }
+
+    /**
+     * The world's rock or deposit types have changed (a type added, changed or deleted, or put back
+     * by Revert changes): the rock shown made again from the paint (a deleted custom type's ground
+     * showing the generated rock), and the deposits read and merged again. Nothing of the file
+     * changes, so the map is not marked changed: the types are the world's settings, saved with it.
+     */
+    retype() {
+        if (!this.exists) return;
+        this.#painted = null;
+        this.#compose();
+    }
+
+    /** The rock shown made again from the generated rock and the paint, then the deposits read again. */
+    #compose() {
         const generated = this.made.generated;
-        const raster = this.paint ? RockStrokes.compose(generated, this.paint, new Uint8Array(generated.length), this.#size().width) : generated;
+        const raster = this.paint ? RockStrokes.compose(generated, this.paint, new Uint8Array(generated.length), this.#size().width, null, GeologyTypes.current.behaves) : generated;
         this.made = { ...this.made, raster };
         this.#readDeposits();
-        this.changed = true;
     }
 
     // ------------------------------------------------------------------ deposits
@@ -343,9 +378,10 @@ export class GeologyMap {
     get paintedRock() {
         if (!this.exists) return [];
         const held = this.#painted;
-        if (!this.stroke && held?.paint === this.paint && held.generated === this.made.generated) return held.areas;
-        const areas = RockStrokes.painted(this.paint, this.made.generated, this.#size().width);
-        this.#painted = this.stroke ? null : { paint: this.paint, generated: this.made.generated, areas };
+        const { behaves } = GeologyTypes.current;
+        if (!this.stroke && held?.paint === this.paint && held.generated === this.made.generated && held.behaves === behaves) return held.areas;
+        const areas = RockStrokes.painted(this.paint, this.made.generated, this.#size().width, behaves);
+        this.#painted = this.stroke ? null : { paint: this.paint, generated: this.made.generated, behaves, areas };
         return areas;
     }
 
@@ -356,7 +392,7 @@ export class GeologyMap {
     paintedAt(x, y) {
         const { width } = this.#size();
         const pixel = Math.floor(y) * width + Math.floor(x);
-        return !!this.paint?.[pixel] && this.made?.generated[pixel] !== 0;
+        return !!GeologyTypes.current.behaves[this.paint?.[pixel] ?? 0] && this.made?.generated[pixel] !== 0;
     }
 
     /** The generated rock at a map pixel (what it was made as), as its class's code, or null off the map. */
@@ -386,6 +422,14 @@ export class GeologyMap {
         return { metres: digest.meanM[sample], slopeDeg: digest.slope[sample] * SLOPE_STEP_DEG, land: !!(digest.flags[sample] & FLAG.LAND) };
     }
 
+    /** The deposit edits without the hand-placed deposits of a type the world no longer has (the same object when there are none). */
+    #knownDeposits(deposits) {
+        const types = GeologyTypes.current;
+        const hand = deposits?.hand ?? [];
+        const known = hand.filter((deposit) => types.hasDeposit(deposit.kind));
+        return known.length === hand.length ? deposits : { ...deposits, hand: known };
+    }
+
     /** The map's size in pixels. */
     #size() {
         return { width: this.#app.mapWidth, height: this.#app.mapHeight };
@@ -403,14 +447,15 @@ export class GeologyMap {
     #readDeposits() {
         this.#digest ??= Digest.unpack(this.record);
         if (!this.#digest) return;
-        const generatedDeposits = Geology.deposits({ raster: this.made.raster, digest: this.#digest, frame: this.#frame(), seed: Geology.seedOf(this.file.seed ?? "") });
+        const generatedDeposits = Geology.deposits({ raster: this.made.raster, digest: this.#digest, frame: this.#frame(), seed: Geology.seedOf(this.file.seed ?? ""), behaves: GeologyTypes.current.behaves });
         this.made = { ...this.made, generatedDeposits };
         this.#merge();
     }
 
     /** The deposits shown, and the summary, from the generated deposits and the file's edits. */
     #merge() {
-        const deposits = Geology.mergeDeposits(this.made.generatedDeposits ?? [], this.depositEdits);
+        const types = GeologyTypes.current;
+        const deposits = Geology.mergeDeposits(this.made.generatedDeposits ?? [], this.depositEdits, (kind) => types.hasDeposit(kind));
         this.made = { ...this.made, deposits, summary: Geology.summary(this.made.raster, deposits) };
     }
 
@@ -430,7 +475,12 @@ export class GeologyMap {
         const { hash, bytes } = await Blobs.pack(this.record);
         // The blob's hash is the record's (Blobs hashes the same JSON), so the card names what is kept
         if (hash !== this.madeFrom) console.warn("FWMB | The Geology map's digest changed hash on saving; it is kept under its new hash.");
-        const changed = this.changed || asNew || !this.mapId;
+        // A deposit of a type the world no longer has goes with this save: until it, Revert changes
+        // on Rocks and deposits brings the type back with its deposits
+        const kept = this.#knownDeposits(this.file.deposits);
+        const pruned = kept !== this.file.deposits;
+        if (pruned) this.file = { ...this.file, deposits: kept };
+        const changed = this.changed || asNew || !this.mapId || pruned;
         const file = GeologyFile.write({ ...this.file, madeFrom: hash });
         return {
             id: asNew ? null : this.mapId,
@@ -518,14 +568,20 @@ export class GeologyMap {
         };
     }
 
-    /** Makes the world's first Geology map from the digest just taken. */
+    /**
+     * Makes the world's first Geology map from the digest just taken: with no edits, or, for a
+     * regional world just cut, with its parent's edits inside the crop over it.
+     */
     async #makeFirst(generation) {
         const seed = this.#app.uiState.mapSeed;
+        const carried = this.#carried;
         this.busy = true;
         try {
-            const made = await this.#make(this.surface.record, seed);
+            const made = await this.#make(this.surface.record, seed, carried);
             if (!made || generation !== this.#generation) return;
-            const file = GeologyFile.create({ madeFrom: this.surface.hash, seed, madeAt: new Date().toISOString() });
+            const fresh = GeologyFile.create({ madeFrom: this.surface.hash, seed, madeAt: new Date().toISOString() });
+            const file = carried ? { ...fresh, strokes: carried.strokes, deposits: carried.deposits } : fresh;
+            this.#carried = null;
             Object.assign(this, { file, record: this.surface.record, madeFrom: this.surface.hash, made, changed: true });
         } finally {
             this.busy = false;
@@ -540,11 +596,12 @@ export class GeologyMap {
      */
     async #make(record, mapSeed, file = null) {
         const paint = this.#paintOf(file);
-        const input = { record, frame: this.#frame(), seed: Geology.seedOf(mapSeed ?? ""), paint };
+        const types = GeologyTypes.current;
+        const input = { record, frame: this.#frame(), seed: Geology.seedOf(mapSeed ?? ""), paint, behaves: types.behaves };
         try {
             const made = await GenerationWorkers.runOne("geology", input, { alone: () => LayerJobs.geology(input) });
             this.paint = paint;
-            const deposits = Geology.mergeDeposits(made.deposits, file?.deposits ?? {});
+            const deposits = Geology.mergeDeposits(made.deposits, file?.deposits ?? {}, (kind) => types.hasDeposit(kind));
             return { ...made, generatedDeposits: made.deposits, deposits, summary: Geology.summary(made.raster, deposits) };
         } catch (error) {
             console.warn("FWMB | The Geology map could not be made:", error);
@@ -558,8 +615,9 @@ export class GeologyMap {
         const summary = this.summary;
         if (!summary || !platform.templates?.render) return null;
         const lang = i18n.lang;
-        const rocks = Object.entries(summary.shares).map(([rock, share]) => ({ name: i18n.localize(`FILRODENSWMB.UI.Rock.${rock}`), share: share.toLocaleString(lang) }));
-        const kinds = Object.entries(summary.kinds).map(([kind, count]) => ({ name: i18n.localize(`FILRODENSWMB.UI.Deposit.${kind}`), count: count.toLocaleString(lang) }));
+        const types = GeologyTypes.current;
+        const rocks = Object.entries(summary.shares).filter(([rock]) => types.rock(rock)).map(([rock, share]) => ({ name: types.rock(rock).name, share: share.toLocaleString(lang) }));
+        const kinds = Object.entries(summary.kinds).filter(([kind]) => types.deposit(kind)).map(([kind, count]) => ({ name: types.deposit(kind).name, count: count.toLocaleString(lang) }));
         const html = await platform.templates.render(PAGE_TEMPLATE, { rocks, kinds, deposits: summary.deposits.toLocaleString(lang) });
         return { name: i18n.localize("FILRODENSWMB.UI.LayerGeologyFull"), html };
     }

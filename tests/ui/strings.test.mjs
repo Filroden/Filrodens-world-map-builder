@@ -97,6 +97,9 @@ const FAMILIES = [
     "FILRODENSWMB.UI.DepositOf",
     { prefix: "FILRODENSWMB.UI.Richness.", values: JSON.stringify(["poor", "fair", "rich"]) },
     "FILRODENSWMB.UI.Richness",
+    // A built-in rock type in World › Rocks and deposits: where the surface makes it (GeologyTypeEditor)
+    { prefix: "FILRODENSWMB.UI.GeologyRockAbout.", values: JSON.stringify(["sedimentary", "limestone", "metamorphic", "granite", "volcanic", "alluvium"]) },
+    "FILRODENSWMB.UI.GeologyRockAbout",
     "FILRODENSWMB.UI.HouseholdGroup.",
     "FILRODENSWMB.UI.HouseholdGroup",
     "FILRODENSWMB.UI.HouseholdWealth.",

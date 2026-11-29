@@ -24,6 +24,11 @@ import { Plates } from "./Plates.js";
  * by the rock (mountains richest), each with a kind drawn by the rock's weights (salt only where
  * dry) and a richness from 0 to 1.
  *
+ * **Custom rock types** (see GeologyTypes) are painted only: the raster holds a custom type's id
+ * (16 to 255) where it is painted, and the class it behaves like is read through `behaves`, a
+ * table from raster code to class (the built-in classes alone when none is given). A deposit on it
+ * is the class's, its `rock` the custom type's key ("c17").
+ *
  * What a user does to the map (painted rock, hand-placed deposits, and generated ones changed or
  * removed) is saved; everything else is made again from the digest, so a refresh never changes a
  * user's edits.
@@ -129,6 +134,16 @@ const POSITION_PLACES = 2;
 const RICHNESS_PLACES = 3;
 /** The index of salt among KINDS (and the WEIGHTS columns). */
 const SALT = 3;
+/** The rock raster's codes: one byte each. */
+const CODES = 256;
+
+/** The built-in classes' table (see the class comment's `behaves`): each class its own. */
+const BUILT_IN = Uint8Array.from({ length: CODES }, (_, code) => (code < CLASSES.length ? code : 0));
+
+/** A raster code's rock key: a built-in class's name, else a custom type's "c" and its id. */
+function rockKey(code) {
+    return code < CLASSES.length ? CLASSES[code] : `c${code}`;
+}
 
 /**
  * One row of the rock raster (see Geology.raster): each pixel's sample class, read at a position
@@ -185,30 +200,34 @@ export class Geology {
      * @param {object} spec.frame - The world's frame (see Frame.of).
      * @param {number} spec.seed - See seedOf.
      * @param {Uint8Array|null} [spec.paint] - The painted rock (see RockStrokes): per pixel, 0 for
-     *     none or the class painted, which wins over the generated rock.
+     *     none or the code painted, which wins over the generated rock.
+     * @param {Uint8Array} [spec.behaves] - From raster code to class (see the class comment).
      * @returns {{samples: object, generated: Uint8Array, raster: Uint8Array, deposits: object[], boundaries: object[]|null}}
      *     `generated` is the rock made from the surface; `raster` the rock shown, the paint over it.
      */
-    static make({ digest, frame, seed, paint = null }) {
+    static make({ digest, frame, seed, paint = null, behaves = BUILT_IN }) {
         const bands = digest.plates ? Plates.bands({ model: digest.plates, digest, frame, seed }) : null;
         const samples = Geology.classify({ digest, frame, faults: digest.faults ?? [], plates: bands, seed });
         const generated = Geology.raster(samples, frame, seed);
-        const raster = paint ? Geology.painted(generated, paint) : generated;
-        return { samples, generated, raster, deposits: Geology.deposits({ raster, digest, frame, seed }), boundaries: bands?.boundaries ?? null };
+        const raster = paint ? Geology.painted(generated, paint, behaves) : generated;
+        return { samples, generated, raster, deposits: Geology.deposits({ raster, digest, frame, seed, behaves }), boundaries: bands?.boundaries ?? null };
     }
 
     /**
      * The rock shown (a new array): water wherever the generated rock is water (rock is never
-     * painted over water), else the paint wherever there is some and the generated rock elsewhere.
+     * painted over water), else the paint wherever there is some of a type the world has, and the
+     * generated rock elsewhere (a custom type deleted since shows the rock beneath again).
      * @param {Uint8Array} generated
-     * @param {Uint8Array} paint - 0 for none, else the class painted.
+     * @param {Uint8Array} paint - 0 for none, else the code painted.
+     * @param {Uint8Array} [behaves] - From raster code to class: a code it gives none is not shown.
      * @returns {Uint8Array}
      */
-    static painted(generated, paint) {
+    static painted(generated, paint, behaves = BUILT_IN) {
         const raster = new Uint8Array(generated.length);
         for (let pixel = 0; pixel < raster.length; pixel++) {
             const rock = generated[pixel];
-            raster[pixel] = rock === ROCK.water ? rock : paint[pixel] || rock;
+            const code = paint[pixel];
+            raster[pixel] = rock === ROCK.water || !behaves[code] ? rock : code;
         }
         return raster;
     }
@@ -270,9 +289,10 @@ export class Geology {
      * @param {object} spec.frame
      * @param {number} spec.seed
      * @param {number} [spec.spacingKm]
+     * @param {Uint8Array} [spec.behaves] - From raster code to class (see the class comment).
      * @returns {{id: string, x: number, y: number, kind: string, rock: string, richness: number, made: string}[]}
      */
-    static deposits({ raster, digest, frame, seed, spacingKm = GEOLOGY.DEPOSIT_SPACING_KM }) {
+    static deposits({ raster, digest, frame, seed, spacingKm = GEOLOGY.DEPOSIT_SPACING_KM, behaves = BUILT_IN }) {
         const spacing = spacingKm / (frame.kmPerPx * frame.zoom);
         const i0 = Math.floor(frame.originX / spacing);
         const j0 = Math.floor(frame.originY / spacing);
@@ -281,7 +301,7 @@ export class Geology {
         const deposits = [];
         for (let j = j0; j < j1; j++) {
             for (let i = i0; i < i1; i++) {
-                const deposit = Geology.#depositAt({ raster, digest, frame, seed, spacing }, i, j);
+                const deposit = Geology.#depositAt({ raster, digest, frame, seed, spacing, behaves }, i, j);
                 if (deposit) deposits.push(deposit);
             }
         }
@@ -290,31 +310,36 @@ export class Geology {
 
     /**
      * The deposits a map has: the generated ones less those the user removed, each with what the
-     * user gave it (a name, a visibility, a description), and every hand-placed one as the user left it.
+     * user gave it (a name, a visibility, a description), and every hand-placed one as the user left
+     * it, but for one of a type the world no longer has (a custom type deleted since).
      * @param {object[]} generated
      * @param {{hand?: object[], removed?: string[], edits?: Object<string, object>}} [userEdits]
+     * @param {(kind: string) => boolean} [isKind] - Whether the world has a deposit type; the built-in kinds when not given.
      * @returns {object[]}
      */
-    static mergeDeposits(generated, { hand = [], removed = [], edits = {} } = {}) {
+    static mergeDeposits(generated, { hand = [], removed = [], edits = {} } = {}, isKind = (kind) => KINDS.includes(kind)) {
         const gone = new Set(removed);
         const kept = generated.filter((d) => !gone.has(d.id)).map((d) => (edits[d.id] ? { ...d, ...edits[d.id] } : d));
-        return [...kept, ...hand.map((d) => ({ ...d, made: "hand" }))];
+        return [...kept, ...hand.filter((d) => isKind(d.kind)).map((d) => ({ ...d, made: "hand" }))];
     }
 
     /**
-     * The shares of each rock class over land (percent, one decimal place), and the deposits by
-     * kind: what Map setup lists and the Geology map's journal page shows.
+     * The shares of each rock type over land (percent, one decimal place), and the deposits by
+     * type: what Map setup lists and the Geology map's journal page shows. Every built-in class and
+     * kind is there (0 when none), and a custom one by its key where the map has some.
      * @param {Uint8Array} raster
      * @param {object[]} deposits
      * @returns {{shares: Object<string, number>, kinds: Object<string, number>, deposits: number}}
      */
     static summary(raster, deposits) {
-        const counts = new Array(CLASSES.length).fill(0);
+        const counts = new Array(CODES).fill(0);
         for (const rock of raster) counts[rock]++;
         const land = raster.length - counts[ROCK.water];
-        const shares = Object.fromEntries(CLASSES.slice(1).map((name, k) => [name, land ? +((counts[k + 1] / land) * 100).toFixed(1) : 0]));
+        const share = (count) => (land ? +((count / land) * 100).toFixed(1) : 0);
+        const shares = Object.fromEntries(CLASSES.slice(1).map((name, k) => [name, share(counts[k + 1])]));
+        for (let code = CLASSES.length; code < CODES; code++) if (counts[code]) shares[rockKey(code)] = share(counts[code]);
         const kinds = Object.fromEntries(KINDS.map((kind) => [kind, 0]));
-        for (const deposit of deposits) if (deposit.kind in kinds) kinds[deposit.kind]++;
+        for (const deposit of deposits) kinds[deposit.kind] = (kinds[deposit.kind] ?? 0) + 1;
         return { shares, kinds, deposits: deposits.length };
     }
 
@@ -380,19 +405,20 @@ export class Geology {
     }
 
     /** The deposit at one grid cell of the root world, or null when the cell has none. */
-    static #depositAt({ raster, digest, frame, seed, spacing }, i, j) {
+    static #depositAt({ raster, digest, frame, seed, spacing, behaves }, i, j) {
         const rx = (i + SITE_MARGIN + SITE_JITTER * Noise.hash01(i, j, seed, DEPOSIT_X)) * spacing;
         const ry = (j + SITE_MARGIN + SITE_JITTER * Noise.hash01(i, j, seed, DEPOSIT_Y)) * spacing;
         // Kept to the hundredth of a pixel it is saved at, so the rock read here is the rock under it
         const x = +((rx - frame.originX) * frame.zoom).toFixed(POSITION_PLACES);
         const y = +((ry - frame.originY) * frame.zoom).toFixed(POSITION_PLACES);
         if (x < 0 || y < 0 || x >= frame.width || y >= frame.height) return null;
-        const rock = raster[Math.floor(y) * frame.width + Math.floor(x)];
+        const code = raster[Math.floor(y) * frame.width + Math.floor(x)];
+        const rock = behaves[code];
         if (!rock || Noise.hash01(i, j, seed, DEPOSIT_KEEP) > GEOLOGY.KEEP[rock]) return null;
         const above = Digest.sample(digest, x, y);
         const kind = Geology.#kindOf(rock, above, Noise.hash01(i, j, seed, DEPOSIT_KIND));
         const richness = Geology.#richnessOf(above, Noise.hash01(i, j, seed, DEPOSIT_RICH_U), Noise.hash01(i, j, seed, DEPOSIT_RICH_V));
-        return { id: `d${i}_${j}`, x, y, kind: KINDS[kind], rock: CLASSES[rock], richness: +richness.toFixed(RICHNESS_PLACES), made: "generated" };
+        return { id: `d${i}_${j}`, x, y, kind: KINDS[kind], rock: rockKey(code), richness: +richness.toFixed(RICHNESS_PLACES), made: "generated" };
     }
 
     /** A deposit's kind (an index into KINDS), drawn by the rock's weights; salt only where dry. */

@@ -94,6 +94,12 @@ export class RegionalExtractor {
             gridSize: state.gridSize,
             params: newParams,
             customBiomes: state.customBiomes,
+            // The world's rock and deposit types, which its Geology map's strokes and deposits name
+            customRocks: state.customRocks ?? [],
+            customDeposits: state.customDeposits ?? [],
+            nextCustomRockId: state.nextCustomRockId,
+            nextCustomDepositId: state.nextCustomDepositId,
+            geologyColors: state.geologyColors ?? {},
             customRouteStyles: state.customRouteStyles,
             customPinStyles: state.customPinStyles,
             customLabelStyles: state.customLabelStyles,

@@ -53,7 +53,7 @@
 
 <div class="fwmb-goto">
     <p>{{localize "FILRODENSWMB.UI.GeologyTypesGo"}} <b>{{localize "FILRODENSWMB.UI.GeologyTypesPath"}}</b></p>
-    <div class="fwmb-goto-row"><button type="button" class="fwmb-btn fwmb-btn--go" aria-disabled="true" data-tooltip="{{localize 'FILRODENSWMB.UI.GeologyTypesLater'}}">{{localize "FILRODENSWMB.UI.Go"}}</button></div>
+    <div class="fwmb-goto-row"><button type="button" class="fwmb-btn fwmb-btn--go" data-action="openWorldTool" data-tool="worldGeology">{{localize "FILRODENSWMB.UI.Go"}}</button></div>
 </div>
 
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="geologyLegend" title="FILRODENSWMB.UI.GeologyLegend" closed=true}}
@@ -61,7 +61,7 @@
         {{#each geologyRock.rocks}}<li><span class="fwmb-geology-swatch" style="background:{{this.colour}}" aria-hidden="true"></span><span>{{this.name}}</span><span class="fwmb-readout">{{this.share}}</span></li>{{/each}}
     </ul>
     <ul class="fwmb-geology-key">
-        {{#each geologyRock.kinds}}<li><span class="fwmb-geology-symbol" aria-hidden="true">{{this.symbol}}</span><span>{{this.name}}</span><span class="fwmb-readout">{{this.count}}</span></li>{{/each}}
+        {{#each geologyRock.kinds}}<li><span class="fwmb-geology-symbol" aria-hidden="true"{{#if this.colour}} style="color:{{this.colour}}"{{/if}}>{{this.symbol}}</span><span>{{this.name}}</span><span class="fwmb-readout">{{this.count}}</span></li>{{/each}}
     </ul>
 {{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
 {{/if}}

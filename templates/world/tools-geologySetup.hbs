@@ -35,7 +35,7 @@
 
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="geologyDeposits" title="FILRODENSWMB.UI.GeologyDeposits" count=geologySetup.depositCount}}
     <ul class="fwmb-geology-key">
-        {{#each geologySetup.deposits}}<li><span class="fwmb-geology-symbol" aria-hidden="true">{{this.symbol}}</span><span>{{this.name}}</span><span class="fwmb-readout">{{this.count}}</span></li>{{/each}}
+        {{#each geologySetup.deposits}}<li><span class="fwmb-geology-symbol" aria-hidden="true"{{#if this.colour}} style="color:{{this.colour}}"{{/if}}>{{this.symbol}}</span><span>{{this.name}}</span><span class="fwmb-readout">{{this.count}}</span></li>{{/each}}
     </ul>
     {{#if geologySetup.depositHint}}<p class="fwmb-hint">{{geologySetup.depositHint}}</p>{{/if}}
 {{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}

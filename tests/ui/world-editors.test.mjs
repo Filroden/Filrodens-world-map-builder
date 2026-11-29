@@ -70,7 +70,7 @@ const studio = () => ({
 test("the world's rail: World settings (the overview first) and All maps, none on a map's rail; Climate a Surface map tool", () => {
     const rail = WORLD_DEFINITION.worldRail("surface").map((stage) => `${stage.id}:${stage.tools.map((tool) => tool.id + (tool.later ? "(later)" : "")).join(",")}`);
     assert.deepEqual(rail, [
-        "worldSettings:worldOverview,worldSetup,worldCultures,worldAges,library,worldBiomes",
+        "worldSettings:worldOverview,worldSetup,worldCultures,worldAges,library,worldBiomes,worldGeology",
         "worldWhole:worldGenerateAll,worldCut",
     ]);
     assert.equal(WORLD_DEFINITION.tool("worldNameStyle"), null, "the default naming style is Cultures'");
@@ -88,16 +88,18 @@ test("the world's rail: World settings (the overview first) and All maps, none o
         assert.ok(!map.some((tool) => WORLD_DEFINITION.isWorldTool(tool)), `none on the map's ${mode} rail`);
     }
     assert.ok(!WORLD_DEFINITION.isWorldTool("terrain") && !WORLD_DEFINITION.isWorldTool("manage"));
-    assert.deepEqual(Object.values(WORLD_EDITORS).map((editor) => editor.groups.join("+")), ["setup", "cultures+nameStyle", "ages", "styles+icons", "biomes"]);
+    assert.deepEqual(Object.values(WORLD_EDITORS).map((editor) => editor.groups.join("+")), ["setup", "cultures+nameStyle", "ages", "styles+icons", "biomes", "geology"]);
     assert.ok(WORLD_EDITORS.worldSetup.readBy.includes("climate"), "World setup's latitudes are read by Climate");
-    // Every page's Read by names map tools that exist on the Surface map
+    // Every page's Read by names map tools that exist on the map it names (the Surface map unless it says)
     for (const [tool, editor] of Object.entries(WORLD_EDITORS)) {
         assert.ok(editor.readBy.length, `${tool} is read by a map tool`);
+        const map = editor.readByMap ?? "surface";
         for (const reader of editor.readBy) {
             const entry = WORLD_DEFINITION.tool(reader);
-            assert.ok(entry && !WORLD_DEFINITION.isWorldTool(reader) && entry.stage && WORLD_DEFINITION.offers(reader, "surface", entry.mode), `${tool}: ${reader} is a Surface map tool`);
+            assert.ok(entry && !WORLD_DEFINITION.isWorldTool(reader) && entry.stage && WORLD_DEFINITION.offers(reader, map, entry.mode), `${tool}: ${reader} is a ${map} map tool`);
         }
     }
+    assert.deepEqual([WORLD_EDITORS.worldGeology.readByMap, WORLD_DEFINITION.tool("worldGeology").icon], ["geology", "strata"]);
     assert.equal(WORLD_DEFINITION.tool("worldGenerateAll").act, "generateAll", "Generate all acts at once");
     assert.ok(WorldEditors.isAside("manage") && !WorldEditors.isAside("worldBiomes"), "only Worlds closes back to the tool left");
 });
@@ -108,7 +110,7 @@ test("the world's rail drawn: its tools open as the world's, Generate all acts, 
     assert.ok(box.querySelector("nav.fwmb-rail--world"));
     assert.deepEqual([...box.querySelectorAll(".fwmb-rail-stage")].map((stage) => stage.textContent), ["StageWorldSettings", "StageWorldWhole"]);
     assert.equal(box.querySelector('[aria-current="page"]').dataset.tool, "worldBiomes");
-    assert.deepEqual([...box.querySelectorAll('[data-action="openWorldTool"]')].map((button) => button.dataset.tool), ["worldOverview", "worldSetup", "worldCultures", "worldAges", "library", "worldBiomes", "worldCut"]);
+    assert.deepEqual([...box.querySelectorAll('[data-action="openWorldTool"]')].map((button) => button.dataset.tool), ["worldOverview", "worldSetup", "worldCultures", "worldAges", "library", "worldBiomes", "worldGeology", "worldCut"]);
     assert.equal(box.querySelector('[data-action="generateAll"]').dataset.tool, "worldGenerateAll");
     assert.deepEqual([...box.querySelectorAll('.fwmb-rail-btn[aria-disabled="true"]')], [], "nothing drawn for later");
     // With no Surface map it can cut from, Cut regional world… is off with why (MapStudio's cutOff)

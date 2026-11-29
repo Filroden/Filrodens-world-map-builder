@@ -20,6 +20,8 @@ import { LINKED_GROUPS, WORLD_GROUPS, WorldRecord } from "../../../kernel/worlds
  *   (`icons`, see the pin icon registry), but they are not part of a map's data, so they are kept
  *   by the world record alone.
  * - `biomes`: the custom biomes, their id counter and the built-in biomes' changed colours.
+ * - `geology` (Rocks and deposits): the custom rock and deposit types, their id counters and the
+ *   built-in rock types' changed colours (see GeologyTypes).
  * - `climate` (Climate base): global temperature, season offset, altitude cooling, the freezing
  *   threshold, global moisture and the moisture scale. The wind stays the map's (hidden, and an
  *   older regional map's zoom is read from it).
@@ -68,6 +70,13 @@ const FIELDS = Object.freeze({
         custom: ["customBiomes"],
         nextId: ["nextCustomBiomeId"],
         colors: ["params", "customColors"],
+    },
+    geology: {
+        rocks: ["customRocks"],
+        deposits: ["customDeposits"],
+        nextRockId: ["nextCustomRockId"],
+        nextDepositId: ["nextCustomDepositId"],
+        colors: ["geologyColors"],
     },
     climate: {
         globalTemp: ["params", "globalTemp"],

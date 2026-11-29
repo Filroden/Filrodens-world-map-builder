@@ -1,0 +1,59 @@
+{{!--
+    Rocks and deposits (World settings, after Biomes): the world's rock and deposit types, every
+    map reading them where it draws rock. Two tables, as the Biomes page's: a row a type, built-in
+    then the world's own, with its kind, what the maps read it as and how it gets onto the map; each
+    row opens in the inspector (GeologyTypeEditor: a built-in rock type's colour, a custom type's
+    every field, a built-in deposit type read only). How much of the map each covers is the
+    Geology map's, in Map setup and Rock and deposits. Read only on a held regional world.
+--}}
+{{> "modules/filrodens-world-map-builder/templates/world/parts/world-editor-head.hbs"}}
+<fieldset class="fwmb-world-editor fwmb-page-stack"{{#if worldEditor.locked}} disabled{{/if}}>
+<div class="fwmb-page-bar">
+    <span class="fwmb-section-title">{{localize "FILRODENSWMB.UI.GeologyRockTypes"}} <span class="fwmb-meta">{{geologyTypes.rockCount}}</span></span>
+    <button type="button" class="fwmb-btn fwmb-btn--primary" data-action="addRockType"{{#if geologyTypes.full.rocks}} aria-disabled="true" data-tooltip="{{localize 'FILRODENSWMB.UI.GeologyTypesFull'}}"{{/if}}><i class="fwmb-icon fwmb-icon--add" aria-hidden="true"></i>{{localize "FILRODENSWMB.UI.AddARockType"}}</button>
+</div>
+<div class="fwmb-world-table-wrap">
+<table class="fwmb-world-table" role="grid" aria-label="{{localize 'FILRODENSWMB.UI.GeologyRockTypes'}}" data-list-nav>
+    <thead><tr>
+        <th scope="col">{{localize "FILRODENSWMB.UI.GeologyRockTypeColumn"}}</th>
+        <th scope="col">{{localize "FILRODENSWMB.UI.KindColumn"}}</th>
+        <th scope="col">{{localize "FILRODENSWMB.UI.GeologyReadAsColumn"}}</th>
+        <th scope="col">{{localize "FILRODENSWMB.UI.GeologyOnMapColumn"}}</th>
+    </tr></thead>
+    <tbody>
+    {{#each geologyTypes.rocks}}
+    <tr aria-selected="{{#if this.selected}}true{{else}}false{{/if}}" tabindex="-1" data-list-item data-key="{{this.key}}" data-action="editRockType">
+        <td><span class="fwmb-table-name"><span class="fwmb-chip-swatch" aria-hidden="true" style="--swatch: {{this.hex}}"></span><b>{{this.name}}</b></span></td>
+        <td><span class="fwmb-badge">{{this.kind}}</span></td>
+        <td class="fwmb-table-wrap">{{this.reads}}</td>
+        <td class="fwmb-table-wrap">{{this.made}}</td>
+    </tr>
+    {{/each}}
+    </tbody>
+</table>
+</div>
+<div class="fwmb-page-bar">
+    <span class="fwmb-section-title">{{localize "FILRODENSWMB.UI.GeologyDepositTypes"}} <span class="fwmb-meta">{{geologyTypes.depositCount}}</span></span>
+    <button type="button" class="fwmb-btn" data-action="addDepositType"{{#if geologyTypes.full.deposits}} aria-disabled="true" data-tooltip="{{localize 'FILRODENSWMB.UI.GeologyTypesFull'}}"{{/if}}><i class="fwmb-icon fwmb-icon--add" aria-hidden="true"></i>{{localize "FILRODENSWMB.UI.AddADepositType"}}</button>
+</div>
+<div class="fwmb-world-table-wrap">
+<table class="fwmb-world-table" role="grid" aria-label="{{localize 'FILRODENSWMB.UI.GeologyDepositTypes'}}" data-list-nav>
+    <thead><tr>
+        <th scope="col">{{localize "FILRODENSWMB.UI.GeologyDepositTypeColumn"}}</th>
+        <th scope="col">{{localize "FILRODENSWMB.UI.KindColumn"}}</th>
+        <th scope="col">{{localize "FILRODENSWMB.UI.GeologyReadAsColumn"}}</th>
+        <th scope="col">{{localize "FILRODENSWMB.UI.GeologyOnMapColumn"}}</th>
+    </tr></thead>
+    <tbody>
+    {{#each geologyTypes.deposits}}
+    <tr aria-selected="{{#if this.selected}}true{{else}}false{{/if}}" tabindex="-1" data-list-item data-key="{{this.key}}" data-action="editDepositType">
+        <td><span class="fwmb-table-name"><span class="fwmb-geology-symbol fwmb-geology-symbol--chip" aria-hidden="true"{{#if this.hex}} style="color:{{this.hex}}"{{/if}}>{{this.symbol}}</span><b>{{this.name}}</b></span></td>
+        <td><span class="fwmb-badge">{{this.kind}}</span></td>
+        <td class="fwmb-table-wrap">{{this.reads}}</td>
+        <td class="fwmb-table-wrap">{{this.made}}</td>
+    </tr>
+    {{/each}}
+    </tbody>
+</table>
+</div>
+</fieldset>

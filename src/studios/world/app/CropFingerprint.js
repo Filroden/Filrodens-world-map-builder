@@ -1,12 +1,12 @@
 import { RegionalExtractor } from "./RegionalExtractor.js";
+import { GeologyCut } from "../layers/GeologyCut.js";
 import { TerrainVersion } from "../tools/TerrainVersion.js";
 import { INFLUENCE_KINDS } from "../mesh/Influences.js";
 import { routeMarkedLine } from "../mesh/Resample.js";
 
 /**
- * The crop fingerprint (`claude/v5-s0-shell-handoff.md` §4, rule 1): a hash of what a cut takes
- * from its parent for one crop, so a held regional world can tell when its parent was saved with
- * changes that reach it.
+ * The crop fingerprint: a hash of what a cut takes from its parent for one crop, so a held regional
+ * world can tell when its parent was saved with changes that reach it.
  *
  * What the cut takes is read by the cut's own code (RegionalExtractor.createPayload), so the
  * fingerprint cannot disagree with what a cut would deliver: the land inputs and terrain settings,
@@ -16,7 +16,8 @@ import { routeMarkedLine } from "../mesh/Resample.js";
  * mesh (the slow part of a cut); they are read from the parent instead: the owner of every parent
  * cell under the crop (with a margin of two cells, so a cell whose site is just outside but whose
  * area reaches in is counted), the regions those cells name, the influences painted on them, and
- * every route whose line passes there.
+ * every route whose line passes there. The Geology map's edits inside the crop (painted rock,
+ * deposits placed, generated ones changed or removed) are added where there are some (GeologyCut).
  *
  * Left out, because they are not the parent's content in the crop: the world settings (the style
  * lists, the cultures but their homelands, the Generate settings but the events' places), which a
@@ -28,7 +29,7 @@ import { routeMarkedLine } from "../mesh/Resample.js";
  */
 export class CropFingerprint {
     /** Payload fields that are not the parent's content in the crop (see the class comment). */
-    static #LEFT_OUT = new Set(["parentId", "infillPending", "detailLevel", "customBiomes", "customRouteStyles", "customPinStyles", "customLabelStyles", "customRegionStyles", "cultures", "generatorSettings"]);
+    static #LEFT_OUT = new Set(["parentId", "infillPending", "detailLevel", "customBiomes", "customRocks", "customDeposits", "nextCustomRockId", "nextCustomDepositId", "geologyColors", "customRouteStyles", "customPinStyles", "customLabelStyles", "customRegionStyles", "cultures", "generatorSettings"]);
 
     /**
      * The fingerprint of a crop on the open map.
@@ -43,6 +44,10 @@ export class CropFingerprint {
         const hash = new Hasher();
         hash.value(this.#content(payload));
         this.#regions(hash, app, plan.cropBox);
+        // The Geology map's edits inside the crop (see GeologyCut), hashed only where there are
+        // some, so a crop with none keeps the fingerprint it had before the Geology map was edited
+        const geology = GeologyCut.of(app.geology, plan);
+        if (geology) hash.value({ geology });
         return hash.hex();
     }
 

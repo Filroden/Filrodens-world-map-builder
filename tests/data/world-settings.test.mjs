@@ -86,7 +86,7 @@ test("changedGroups names the groups that differ", () => {
     b.climate.globalTemp = (b.climate.globalTemp ?? 0) + 1;
     b.icons = { custom: [], disabled: ["castle"] };
     assert.deepEqual(WorldSettings.changedGroups(a, b), ["climate", "icons"]);
-    assert.equal(WORLD_GROUPS.length, 8);
+    assert.equal(WORLD_GROUPS.length, 9);
 });
 
 /** A map with homelands on its cultures and places on its events, as the studio builds them. */

@@ -1,6 +1,7 @@
 import { Sanitize } from "../../../kernel/data/Sanitize.js";
-import { CLASSES, KINDS } from "./Geology.js";
-import { PAINTABLE, ROCK_BRUSH } from "./RockStrokes.js";
+import { KINDS } from "./Geology.js";
+import { GeologyKeys } from "./GeologyKeys.js";
+import { ROCK_BRUSH, isPaintable } from "./RockStrokes.js";
 
 /**
  * The Geology map's saved file. Only what can't be made again is saved: the digest it was made from
@@ -13,9 +14,11 @@ import { PAINTABLE, ROCK_BRUSH } from "./RockStrokes.js";
  *       madeFrom,                      // the digest's hash (32 hex), or null before it is made
  *       madeAt,                        // when it was made from that digest (an ISO date), or null
  *       seed,                          // the Surface map's seed it was made with
- *       strokes: [],                   // painted rock, in order (see RockStrokes): {rock, size, points}
+ *       strokes: [],                   // painted rock, in order (see RockStrokes): {rock, size, points};
+ *                                      // rock a class's name, a custom type's key ("c17") or null (Erase)
  *       deposits: {
- *         hand: [],                    // hand-placed: {id, x, y, kind, richness, rock?, name?, visibility?, description?}
+ *         hand: [],                    // hand-placed: {id, x, y, kind, richness, rock?, name?, visibility?, description?};
+ *                                      // kind a built-in kind or a custom type's key, rock as a stroke's
  *         removed: [],                 // generated ones removed, by id
  *         edits: {},                   // generated ones changed, by id: {name?, visibility?, description?}
  *       },
@@ -122,9 +125,9 @@ export class GeologyFile {
         if (!raw || typeof raw !== "object" || !HAND_ID.test(raw.id ?? "")) return null;
         const { x, y, richness } = raw;
         const inRange = (n) => Number.isFinite(n) && n >= 0 && n <= MAX_COORDINATE;
-        if (!inRange(x) || !inRange(y) || !KINDS.includes(raw.kind)) return null;
+        if (!inRange(x) || !inRange(y) || !(KINDS.includes(raw.kind) || GeologyKeys.isCustomDepositKey(raw.kind))) return null;
         const deposit = { id: raw.id, x: +x.toFixed(POSITION_PLACES), y: +y.toFixed(POSITION_PLACES), kind: raw.kind, richness: Number.isFinite(richness) ? +Math.min(1, Math.max(0, richness)).toFixed(RICHNESS_PLACES) : 0.5 };
-        if (CLASSES.includes(raw.rock) && raw.rock !== "water") deposit.rock = raw.rock;
+        if (isPaintable(raw.rock)) deposit.rock = raw.rock;
         return Object.assign(deposit, GeologyFile.#userFields(raw));
     }
 
@@ -180,7 +183,7 @@ export class GeologyFile {
     /** One stroke, or null. */
     static #stroke(raw, room) {
         if (!raw || typeof raw !== "object" || !Array.isArray(raw.points)) return null;
-        if (raw.rock !== null && !PAINTABLE.includes(raw.rock)) return null;
+        if (raw.rock !== null && !isPaintable(raw.rock)) return null;
         const size = raw.size;
         if (!Number.isFinite(size) || size < ROCK_BRUSH.MIN_SIZE || size > ROCK_BRUSH.MAX_SIZE * MAX_STROKE_SCALE) return null;
         const inRange = (n) => Number.isFinite(n) && n >= -MAX_COORDINATE && n <= MAX_COORDINATE;

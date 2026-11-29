@@ -176,6 +176,8 @@ function checkUniqueIds(mapData, newId) {
         "levels",
     );
     refuseRepeatedIds(mapData.customBiomes, "customBiomes");
+    refuseRepeatedIds(mapData.customRocks, "customRocks");
+    refuseRepeatedIds(mapData.customDeposits, "customDeposits");
     refuseRepeatedKeys(mapData);
 }
 

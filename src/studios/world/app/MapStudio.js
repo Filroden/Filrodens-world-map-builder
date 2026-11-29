@@ -120,6 +120,9 @@ import { RegionalRecord } from "../../../kernel/worlds/RegionalRecord.js";
 import { WorldAccess } from "../../../kernel/worlds/WorldAccess.js";
 import { MAP_TYPES, WorldRecord } from "../../../kernel/worlds/WorldRecord.js";
 import { GeologyMap } from "../layers/GeologyMap.js";
+import { GeologyTypes } from "../layers/GeologyTypes.js";
+import { GeologyTypeEditor } from "./GeologyTypeEditor.js";
+import { GeologyCut } from "../layers/GeologyCut.js";
 import { GeologyPanel } from "../layers/GeologyPanel.js";
 import { WorldSettings } from "../data/WorldSettings.js";
 import { CropFingerprint } from "./CropFingerprint.js";
@@ -238,6 +241,10 @@ export class MapStudio {
         addCustomBiome()        { BiomeEditor.add(this); },
         editCustomBiome(e, t)   { if (!MapStudio.#fromRowControl(e, t)) BiomeEditor.open(this, MapStudio.#rowId(t), MapStudio.#FROM_LIST); },
         editBuiltInBiome(_e, t) { BiomeEditor.openBuiltIn(this, t.dataset.biomeKey, MapStudio.#FROM_LIST); },
+        addRockType(_e, t)      { if (t.getAttribute("aria-disabled") !== "true") GeologyTypeEditor.addRock(this); },
+        addDepositType(_e, t)   { if (t.getAttribute("aria-disabled") !== "true") GeologyTypeEditor.addDeposit(this); },
+        editRockType(_e, t)     { GeologyTypeEditor.openRock(this, t.closest("tr[data-key]")?.dataset.key, MapStudio.#FROM_LIST); },
+        editDepositType(_e, t)  { GeologyTypeEditor.openDeposit(this, t.closest("tr[data-key]")?.dataset.key, MapStudio.#FROM_LIST); },
         deleteCustomBiome(_e, t) { BiomeEditor.delete(this, MapStudio.#rowId(t)); },
         openBiomeRuleEditor(e, t) { MapDialogManager.onOpenBiomeRuleEditor(this, e, t); },
         // Add decoration's menu: an image of the user's (a dialogue) or one the module draws
@@ -339,7 +346,7 @@ export class MapStudio {
         selectMapCard(e)                { this.#selectMapCard(e); },
         openWorldTool(_e, t)            { this.openWorldTool(t.dataset.tool, t.dataset.section); },
         revertWorldGroup(_e, t)         { this.revertWorldGroup(t.dataset.tool); },
-        goToMapTool(_e, t)              { this.goToMapTool(t.dataset.tool, t.dataset.section); },
+        goToMapTool(_e, t)              { this.goToMapTool(t.dataset.tool, t.dataset.section, t.dataset.map); },
         openSettlementList()            { this.#openSettlementList(); },
         placeHomeland(_e, t)            { this.#placeHomeland(t.dataset.cultureId); },
         removeHomeland(_e, t)           { CultureMarkers.remove(this, t.dataset.cultureId, Number(t.dataset.index)); },
@@ -582,6 +589,9 @@ export class MapStudio {
         // The world's Geology map: made from the Surface map's digest, then left as made until
         // Refresh from surface (see GeologyMap)
         this.geology = new GeologyMap(this);
+        // The world's rock and deposit types in use, from its settings (see GeologyTypes): every
+        // editor writes a new list, so they are made again only when one changes
+        GeologyTypes.from(() => ({ rocks: this.uiState?.customRocks, deposits: this.uiState?.customDeposits, colors: this.uiState?.geologyColors }));
         this.canvasEngine = null;
         // The studio opens on Worlds (Ken, 2026-11-19): its Back to goes to the new world it made,
         // on Map setup (see #mapTool), as the studio opened before
@@ -1363,7 +1373,7 @@ export class MapStudio {
                 if (e1 !== e2 || s1 !== s2) changed.add("terrain");
                 if (WorldRecord.changedGroups({ setup: rest1 }, { setup: rest2 }).length === 0) changed.delete("setup");
             }
-            const order = ["terrain", "setup", "cultures", "ages", "nameStyle", "styles", "biomes", "climate"];
+            const order = ["terrain", "setup", "cultures", "ages", "nameStyle", "styles", "biomes", "geology", "climate"];
             return order.filter((group) => changed.has(group)).map((group) => platform.i18n.localize(MapStudio.#GROUP_NAMES[group]));
         } catch (error) {
             console.warn("FWMB | The world's settings could not be compared:", error);
@@ -1380,6 +1390,7 @@ export class MapStudio {
         nameStyle: "FILRODENSWMB.UI.WorldNameStyle",
         styles: "FILRODENSWMB.UI.ToolLibrary",
         biomes: "FILRODENSWMB.UI.WorldBiomes",
+        geology: "FILRODENSWMB.UI.WorldGeology",
         climate: "FILRODENSWMB.UI.ToolClimate",
     });
 
@@ -2054,6 +2065,7 @@ export class MapStudio {
 
         context.biomeList = [...builtInBiomes, ...customBiomesMapped];
         if (this.activeTool === "worldBiomes") context.biomeTable = BiomeEditor.table(this, context.biomeList);
+        if (this.activeTool === GeologyTypeEditor.TOOL) context.geologyTypes = GeologyTypeEditor.table(this);
         context.biomeGroups = MapStudio.#groupBiomesByPlacement(context.biomeList);
         context.layerGroups = this.#layerGroupsContext();
 
@@ -6445,6 +6457,21 @@ export class MapStudio {
     }
 
     /**
+     * Told when the world's rock or deposit types change (World › Rocks and deposits, or Revert
+     * changes there): the Geology map's rock shown and deposits made again from them (a deleted
+     * custom rock type's ground showing the generated rock), its picture, the page, the panel, the
+     * bar and the inspector drawn again.
+     * @param {{dirty?: boolean}} [options] - Whether to mark the world unsaved (true unless given).
+     */
+    geologyTypesChanged({ dirty = true } = {}) {
+        this.geology.retype();
+        this.#drawGeology();
+        if (dirty) this.markDirty();
+        void Inspector.refresh(this);
+        this.view?.render(["context", "editToolbar"]);
+    }
+
+    /**
      * Refresh from surface… (Map setup on the Geology map, and the overview's inspector): asks first,
      * saying what is kept, then makes the Geology map again from the surface as it is now. One undo step.
      */
@@ -6556,7 +6583,7 @@ export class MapStudio {
             changed: editor.groups.some((group) => this.worldGroupChanged(group)),
             heldCount: (node?.children ?? []).filter((child) => child.held).length,
             heldBy: this.world?.held ? WorldsPanel.named(parent ?? { name: "" }) : null,
-            readBy: this.#readByChips(editor.readBy, { settlements: editor.readBySettlements }),
+            readBy: this.#readByChips(editor.readBy, { settlements: editor.readBySettlements, map: editor.readByMap }),
         });
         // Why a held regional world is Out of date, on its held banner (S0 step 5)
         context.worldEditor.stale = this.world?.held ? this.#staleLines : [];
@@ -6596,25 +6623,29 @@ export class MapStudio {
      * @param {string[]} tools
      * @param {{settlements?: boolean}} [options]
      */
-    #readByChips(tools = [], { settlements = false } = {}) {
+    #readByChips(tools = [], { settlements = false, map: mapType = MAP_TYPES.SURFACE } = {}) {
         const { i18n } = platform;
-        const map = i18n.localize("FILRODENSWMB.UI.LayerSurfaceFull");
-        const hasRun = !!(this.modelRun || this.parentRun);
+        const geology = mapType === MAP_TYPES.GEOLOGY;
+        const map = i18n.localize(geology ? "FILRODENSWMB.UI.LayerGeologyFull" : "FILRODENSWMB.UI.LayerSurfaceFull");
+        // The Surface map's Explore tools read its last run; the Geology map's Inspect reads the map itself
+        const hasRun = geology || !!(this.modelRun || this.parentRun);
+        const reason = this.#readByOff(geology);
         const chips = tools
             .map((id) => this.definition.tool(id))
-            .filter((entry) => entry && this.#isMapTool(entry.id) && this.definition.offers(entry.id, this.mapType, entry.mode))
+            .filter((entry) => entry && this.#isMapTool(entry.id) && this.definition.offers(entry.id, mapType, entry.mode))
             .map((entry) => {
                 const name = i18n.localize(entry.label);
                 const explore = entry.mode === "explore";
                 return {
                     tool: entry.id,
+                    map: explore ? i18n.format("FILRODENSWMB.UI.ReadByExplore", { map }) : map,
+                    mapType,
                     icon: entry.icon,
                     name,
-                    map: explore ? i18n.format("FILRODENSWMB.UI.ReadByExplore", { map }) : map,
                     goLabel: i18n.format("FILRODENSWMB.UI.GoToOn", { name, map }),
-                    // With no Surface map made yet there is no map tool to go to
-                    disabled: !this.surfaceMade || (explore && !hasRun),
-                    tooltip: !this.surfaceMade ? i18n.localize("FILRODENSWMB.UI.SurfaceMapNotMade") : explore && !hasRun ? i18n.localize("FILRODENSWMB.UI.ReadByNoRunYet") : null,
+                    // With no map made yet there is no map tool to go to
+                    disabled: !!reason || (explore && !hasRun),
+                    tooltip: reason ?? (explore && !hasRun ? i18n.localize("FILRODENSWMB.UI.ReadByNoRunYet") : null),
                 };
             });
         if (settlements && SettlementMaps.available(this)) {
@@ -6630,6 +6661,13 @@ export class MapStudio {
             });
         }
         return chips;
+    }
+
+    /** Why a Read by chip's Go is off: the map its tools are on is not made yet (null when it is). */
+    #readByOff(geology) {
+        if (!this.surfaceMade) return platform.i18n.localize("FILRODENSWMB.UI.SurfaceMapNotMade");
+        if (geology && !this.geology.exists) return platform.i18n.localize("FILRODENSWMB.UI.GeologyMaking");
+        return null;
     }
 
     /**
@@ -6649,13 +6687,16 @@ export class MapStudio {
      * A Read by chip's Go: the map that has the tool (S0: the Surface map), with the tool open. The World segment returns to the page left.
      * @param {string} tool
      */
-    async goToMapTool(tool, section = null) {
+    async goToMapTool(tool, section = null, map = null) {
         const entry = this.definition.tool(tool);
-        if (!entry || !this.#isMapTool(tool) || !this.definition.offers(tool, this.mapType)) return;
-        if (entry.mode === "explore" && !(this.modelRun || this.parentRun)) return;
+        // On the map named (a Read by chip of a page the Geology map reads), else the map in view
+        const type = map === MAP_TYPES.GEOLOGY && this.geology.exists ? MAP_TYPES.GEOLOGY : map === MAP_TYPES.SURFACE ? MAP_TYPES.SURFACE : this.mapType;
+        if (!entry || !this.#isMapTool(tool) || !this.definition.offers(tool, type)) return;
+        if (type === MAP_TYPES.SURFACE && entry.mode === "explore" && !(this.modelRun || this.parentRun)) return;
         // A Surface map not made yet has its Map setup alone
         if (!this.surfaceMade && tool !== "scene") return;
         Inspector.close(this);
+        if (type !== this.mapType) this.#setMapType(type);
         await this.switchTool(tool, { force: true });
         await this.view?.render(["worldbar", "toolbar", "context"]);
         if (!section) return;
@@ -6719,7 +6760,7 @@ export class MapStudio {
     #unsavedGroupNames() {
         const opened = this.worldSettingsOpened;
         if (!opened) return [];
-        const names = { setup: "WorldSetup", cultures: "WorldCultures", ages: "WorldAges", nameStyle: "WorldNameStyle", styles: "ToolLibrary", biomes: "WorldBiomes", climate: "ToolClimate", icons: "ToolLibrary" };
+        const names = { setup: "WorldSetup", cultures: "WorldCultures", ages: "WorldAges", nameStyle: "WorldNameStyle", styles: "ToolLibrary", biomes: "WorldBiomes", geology: "WorldGeology", climate: "ToolClimate", icons: "ToolLibrary" };
         return [...new Set(WorldRecord.changedGroups(opened, this.#worldSettingsNow()).map((group) => names[group]).filter(Boolean))].map((key) => platform.i18n.localize(`FILRODENSWMB.UI.${key}`));
     }
 
@@ -6760,6 +6801,9 @@ export class MapStudio {
                 case "biomes":
                     this._repaintCanvas();
                     this.#markGeneratorStale();
+                    break;
+                case "geology":
+                    this.geologyTypesChanged({ dirty: false });
                     break;
                 default:
                     break;
@@ -7378,8 +7422,11 @@ export class MapStudio {
                 this.uiState.regionalInfill = askedInfill;
             }
             const { payload, owners, plan } = cut;
+            // The Geology map's edits inside the crop are read from it as the parent has it now
+            await this.geology.ready();
             const fingerprint = CropFingerprint.of(this, { crop: plan.cropBox, width: plan.targetWidth, align });
             const base = await Blobs.pack(RegionalExtractor.cutBase(payload, owners));
+            const geology = GeologyCut.file(GeologyCut.of(this.geology, plan), payload.seed ?? this.uiState.mapSeed);
 
             const { settings, mapData } = WorldSettings.split(payload);
             const result = await Worlds.save({
@@ -7387,9 +7434,15 @@ export class MapStudio {
                 asNew: true,
                 name,
                 settings: { setup: settings.setup },
-                maps: [{ id: null, type: MAP_TYPES.SURFACE, data: mapData, owners, modelRun: null, summary: payload, changed: true, card: { run: !!payload.parentRun, older: GeneratorRevision.isOlder(payload) } }],
+                // Its heights measured from its parent's datum, so the two worlds' Geology maps agree
+                datum: this.geology.worldDatum,
+                maps: [
+                    { id: null, type: MAP_TYPES.SURFACE, data: mapData, owners, modelRun: null, summary: payload, changed: true, card: { run: !!payload.parentRun, older: GeneratorRevision.isOlder(payload) } },
+                    // Its Geology map: the parent's edits inside the crop, made when the world first opens
+                    { id: null, type: MAP_TYPES.GEOLOGY, data: geology, changed: true, card: { madeFrom: null }, blobs: [], page: null },
+                ],
             });
-            const mapId = result?.maps[0]?.id;
+            const mapId = result?.maps.find((map) => map.type === MAP_TYPES.SURFACE)?.id ?? result?.maps[0]?.id;
             if (!mapId) throw new Error("the regional world could not be saved");
 
             // The parent map's revision and save time as its store holds them
@@ -7463,6 +7516,7 @@ export class MapStudio {
      * @returns {Promise<boolean>} Whether any fingerprint was worked out.
      */
     async #updateChildFingerprints(world, mapId) {
+        await this.geology.ready();
         const children = [...(await Worlds.all()).values()].filter((child) => child.parentWorldId === world.id && child.held && RegionalRecord.isCurrent(child.regional) && !child.regional.migrated);
         if (!children.length) return false;
         // Only the worlds it holds now: one deleted or released has no crop to compare

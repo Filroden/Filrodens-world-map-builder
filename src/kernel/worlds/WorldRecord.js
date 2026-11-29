@@ -9,7 +9,7 @@ import { RegionalRecord } from "./RegionalRecord.js";
  *     {
  *       id, name,
  *       formatVersion: 5,
- *       settings: { setup, cultures, ages, nameStyle, styles, biomes, climate, icons },
+ *       settings: { setup, cultures, ages, nameStyle, styles, biomes, geology, climate, icons },
  *       settingsRevision, settingsSavedAt,   // raised and set by each save that changes the settings
  *       maps: [{ id, type, ...card }],       // the world's maps: its Surface map and its Geology map
  *                                            // (each with what Worlds shows of it, see mapCard)
@@ -40,7 +40,7 @@ import { RegionalRecord } from "./RegionalRecord.js";
 export const WORLD_FORMAT = 5;
 
 /** Every group of a world's settings, in the order the editors list them. */
-export const WORLD_GROUPS = Object.freeze(["setup", "cultures", "ages", "nameStyle", "styles", "biomes", "climate", "icons"]);
+export const WORLD_GROUPS = Object.freeze(["setup", "cultures", "ages", "nameStyle", "styles", "biomes", "geology", "climate", "icons"]);
 
 /** The groups a held regional world takes from the world above it: all but its own World setup. */
 export const LINKED_GROUPS = Object.freeze(WORLD_GROUPS.filter((group) => group !== "setup"));
