@@ -169,18 +169,90 @@ export function panelAges(ages) {
     }));
 }
 
+// ---------- where cultures live, and the Underground section (U-surface) ----------
+
+/** A culture's Dwelling: one of CULTURES.DWELLINGS, "surface" when missing or unknown. */
+export function dwellingOf(culture) {
+    const { DWELLINGS } = FILRODENSWMB.GENERATOR.CULTURES;
+    return DWELLINGS.includes(culture?.dwelling) ? culture.dwelling : DWELLINGS[0];
+}
+
+/** A culture's mining affinity, -1 to 1, its default (neutral) when missing. */
+export function miningAffinityOf(culture) {
+    const range = FILRODENSWMB.GENERATOR.CULTURES.FIELDS.miningAffinity;
+    return isNumber(culture?.miningAffinity) ? clamp(culture.miningAffinity, range.min, range.max) : range.default;
+}
+
+/** The word a mining affinity reads as ("Shuns" to "Eager"; see CULTURES.MINING_WORDS). */
+export function miningWordOf(value) {
+    const words = FILRODENSWMB.GENERATOR.CULTURES.MINING_WORDS;
+    return (words.find((step) => value < step.below) ?? words.at(-1)).word;
+}
+
+/** The cultures that live underground, in part or only. */
+export function culturesBelow(cultures) {
+    return (cultures ?? []).filter((culture) => dwellingOf(culture) !== "surface");
+}
+
+/**
+ * The Underground section's settings as a map keeps them: each only once the user has set it, so
+ * an unset one keeps following its default (see resolveUnderground). Null when neither is set.
+ * @param {object} [underground]
+ * @returns {{settlements?: boolean, mines?: boolean}|null}
+ */
+export function panelUnderground(underground) {
+    const kept = {};
+    for (const key of ["settlements", "mines"]) if (typeof underground?.[key] === "boolean") kept[key] = underground[key];
+    return Object.keys(kept).length ? kept : null;
+}
+
+/**
+ * The Underground settings a run would use: each as set, or its default. Underground settlements
+ * is on once any culture lives underground and off otherwise; Mines is on.
+ * @param {object} [underground] - generatorSettings.underground.
+ * @param {object[]} [cultures] - The world's cultures.
+ * @returns {{settlements: boolean, mines: boolean, setSettlements: boolean, setMines: boolean}}
+ */
+export function resolveUnderground(underground, cultures) {
+    const saved = panelUnderground(underground) ?? {};
+    return {
+        settlements: saved.settlements ?? culturesBelow(cultures).length > 0,
+        mines: saved.mines ?? FILRODENSWMB.GENERATOR.UNDERGROUND.MINES,
+        setSettlements: "settlements" in saved,
+        setMines: "mines" in saved,
+    };
+}
+
+/**
+ * Which cultures each part of a run takes (case B, the Surface map's own underground run): the
+ * surface run takes every culture but those living only underground; the underground run those
+ * living below. With Underground settlements off it takes none, and a culture living only below
+ * is unplaced (the run report lists it).
+ * @returns {{surface: object[], underground: object[], unplaced: object[]}}
+ */
+export function culturesByRun(cultures, { settlements }) {
+    const list = cultures ?? [];
+    const surface = list.filter((culture) => dwellingOf(culture) !== "underground");
+    if (!settlements) return { surface, underground: [], unplaced: list.filter((culture) => dwellingOf(culture) === "underground") };
+    return { surface, underground: culturesBelow(list), unplaced: [] };
+}
+
 /**
  * The Generate panel's settings as a map keeps them: the seed (empty for the map's own), the name
- * style, the world multipliers, the ages and the output switches, each valid.
+ * style, the world multipliers, the ages and the output switches, each valid; and the Underground
+ * section's, only where the user has set one (see panelUnderground), so a map that never did saves
+ * as before.
  * @param {object} [settings]
- * @returns {{seed: string, nameBase: string, world: object, ages: object[], output: object}}
+ * @returns {{seed: string, nameBase: string, world: object, ages: object[], output: object, underground?: object}}
  */
 export function panelSettings(settings = {}) {
+    const underground = panelUnderground(settings?.underground);
     return {
         seed: typeof settings?.seed === "string" ? settings.seed.trim() : "",
         nameBase: typeof settings?.nameBase === "string" && settings.nameBase ? settings.nameBase : FILRODENSWMB.GENERATOR.DEFAULT_NAME_BASE,
         world: resolveWorld(settings?.world),
         ages: panelAges(settings?.ages),
         output: resolveOutput(settings?.output),
+        ...(underground ? { underground } : {}),
     };
 }

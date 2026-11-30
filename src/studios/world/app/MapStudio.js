@@ -287,6 +287,7 @@ export class MapStudio {
         removeAge(_e, t)            { GeneratePanel.editAges(this, "remove", Number(t.dataset.age)); },
         moveAgeUp(_e, t)            { GeneratePanel.editAges(this, "up", Number(t.dataset.age)); },
         moveAgeDown(_e, t)          { GeneratePanel.editAges(this, "down", Number(t.dataset.age)); },
+        setUnderground(_e, t)       { GeneratePanel.setUnderground(this, t.dataset.underground, t.dataset.value === "on"); },
 
         // --- DIALOG MANAGER: Pin Icons ---
         addCustomPinIcon(e, t)     { MapDialogManager.onAddCustomPinIcon(this, e, t); },

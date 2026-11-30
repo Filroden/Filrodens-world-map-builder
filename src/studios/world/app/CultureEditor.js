@@ -2,6 +2,7 @@ import { WorldEditors } from "./WorldEditors.js";
 import { FILRODENSWMB } from "../../../config.js";
 import { typed } from "../data/MapRules.js";
 import { ProceduralEngine } from "../generation/ProceduralEngine.js";
+import { dwellingOf, miningAffinityOf, miningWordOf } from "../generator/GeneratorSettings.js";
 import { biomeZones, CLIMATES, climateOf, landBiomeIds, zoneCoverage } from "../generator/CultureClimate.js";
 import { ColorMath } from "../../../kernel/util/ColorMath.js";
 import { CultureMarkers } from "./CultureMarkers.js";
@@ -68,6 +69,13 @@ const choiceKey = (stem, value) => `FILRODENSWMB.UI.${stem}${value.replace(/(^|-
 const STEP = 0.01;
 const DENSITY_STEP = 0.05;
 
+/** Each Dwelling's name and the line said under the field (CULTURES.DWELLINGS; board M1b). */
+const DWELLING_STRINGS = Object.freeze({
+    surface: { label: "FILRODENSWMB.UI.CultureDwellingSurface", hint: "FILRODENSWMB.UI.CultureDwellingSurfaceHint" },
+    both: { label: "FILRODENSWMB.UI.CultureDwellingBoth", hint: "FILRODENSWMB.UI.CultureDwellingBothHint" },
+    underground: { label: "FILRODENSWMB.UI.CultureDwellingUnderground", hint: "FILRODENSWMB.UI.CultureDwellingUndergroundHint" },
+});
+
 /** The relief quick picks, by their top (elevation units; FIELDS.relief.max is the track's end). */
 const RELIEF_ZONES = Object.freeze([
     Object.freeze({ key: "Flat", to: 0.02 }),
@@ -113,6 +121,11 @@ export class CultureEditor {
         };
     }
 
+    /** Dwelling's three choices (board M1b), the culture's chosen, with the line said under the field. */
+    static dwellingChoices(chosen) {
+        return FILRODENSWMB.GENERATOR.CULTURES.DWELLINGS.map((value) => ({ value, ...DWELLING_STRINGS[value], selected: value === chosen }));
+    }
+
     /** The template's context. */
     static #context(app, culture) {
         const { FIELDS } = FILRODENSWMB.GENERATOR.CULTURES;
@@ -135,7 +148,11 @@ export class CultureEditor {
                 density: { value: culture.density ?? FIELDS.density.default, ...FIELDS.density, step: DENSITY_STEP, resetTo: String(FIELDS.density.default) },
                 coast: { value: habitat.coast ?? FIELDS.coast.default, ...FIELDS.coast, step: STEP, resetTo: String(FIELDS.coast.default) },
                 river: { value: habitat.river ?? FIELDS.river.default, ...FIELDS.river, step: STEP, resetTo: String(FIELDS.river.default) },
+                miningAffinity: { value: miningAffinityOf(culture), ...FIELDS.miningAffinity, step: STEP, resetTo: String(FIELDS.miningAffinity.default) },
             },
+            // Mining affinity's word, beside its number (board M1)
+            miningWord: platform.i18n.localize(`FILRODENSWMB.UI.CultureMining${miningWordOf(miningAffinityOf(culture))}`),
+            dwellings: this.dwellingChoices(dwellingOf(culture)),
             bands: {
                 relief: { ...band(habitat.relief, 0, reliefMax), min: 0, max: reliefMax, step: STEP / 2, zones: reliefZones },
             },
@@ -301,6 +318,13 @@ export class CultureEditor {
         habitat.coast = number("habitatCoast", habitat.coast ?? 0);
         habitat.river = number("habitatRiver", habitat.river ?? 0);
         const name = String(form.elements.cultureName?.value ?? "").trim();
+        // Dwelling and Mining affinity (U-surface): written once they leave their defaults, or once
+        // the culture has them, so a culture never edited there saves as it did
+        const underground = {};
+        const dwelling = form.elements.cultureDwelling?.value;
+        if (dwelling && (dwelling !== dwellingOf({}) || "dwelling" in culture)) underground.dwelling = dwelling;
+        const mining = number("cultureMining", miningAffinityOf(culture));
+        if (mining !== FIELDS.miningAffinity.default || "miningAffinity" in culture) underground.miningAffinity = mining;
         return {
             name: name || culture.name,
             color: form.elements.cultureColor?.value ?? culture.color,
@@ -308,17 +332,20 @@ export class CultureEditor {
             openness: number("cultureOpenness", culture.openness),
             density: number("cultureDensity", culture.density),
             habitat,
+            ...underground,
             ...this.#readNames(culture, form),
         };
     }
 
     /**
-     * What Generate reads of a culture, to compare: everything but its name and colour and its names
-     * settings (read only by settlement maps' households), its habitat by the climate it means (an
-     * older culture's bands and the one zone they become read the same).
+     * What Generate reads of a culture, to compare: everything but its name and colour, its names
+     * settings (read only by settlement maps' households) and its Dwelling and Mining affinity (read
+     * by no run yet), its habitat by the climate it means (an older culture's bands and the one zone
+     * they become read the same).
      */
     static #generatorReading(culture) {
-        const { name: _name, color: _color, names: _names, households: _households, habitat = {}, ...rest } = culture;
+        // Dwelling and Mining affinity are left out until the run reads them (U-surface's U2)
+        const { name: _name, color: _color, names: _names, households: _households, dwelling: _dwelling, miningAffinity: _mining, habitat = {}, ...rest } = culture;
         const { mode, biomes, zones } = climateOf(habitat);
         const { relief = null, coast = 0, river = 0 } = habitat;
         return JSON.stringify([rest, mode, biomes, zones, relief, coast, river]);

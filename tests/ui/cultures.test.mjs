@@ -578,3 +578,59 @@ test("on a held regional world the Names section is read only: a choice changes 
     await commitField(form(app).elements.cultureNameForm, "roman");
     assert.ok(!("names" in culture(app)));
 });
+
+test("Dwelling and Mining affinity (U-surface, boards M1 and M1b): drawn, applied with no undo step, written only once left, and no run out of date until a run reads them", async () => {
+    const app = await withCulture();
+    const fields = form(app).elements;
+    assert.deepEqual([...fields.cultureDwelling.options].map((option) => option.value), ["surface", "both", "underground"]);
+    assert.equal(fields.cultureDwelling.value, "surface");
+    assert.equal(fields.cultureMining.value, "0");
+    assert.match(form(app).textContent, /CultureMiningNeutral/, "its word beside its number");
+    assert.match(form(app).textContent, /CultureDwellingSurfaceHint/, "the chosen Dwelling's line");
+    // Another field's change writes neither, so a culture never set there saves as before
+    await commitField(fields.cultureOpenness, "0.3");
+    assert.ok(!("dwelling" in culture(app)) && !("miningAffinity" in culture(app)));
+    const stale = app.stale;
+    await commitField(form(app).elements.cultureDwelling, "underground");
+    await commitField(form(app).elements.cultureMining, "0.8");
+    assert.equal(culture(app).dwelling, "underground");
+    assert.equal(culture(app).miningAffinity, 0.8);
+    assert.equal(app.stale, stale, "no run reads them yet");
+    assert.match(form(app).textContent, /CultureMiningEager/);
+    assert.match(form(app).textContent, /CultureDwellingUndergroundHint/);
+    // Back to Surface: kept as set
+    await commitField(form(app).elements.cultureDwelling, "surface");
+    assert.equal(culture(app).dwelling, "surface");
+    noUndo(app);
+});
+
+test("the Cultures table names each culture's Dwelling and Mining affinity; the page's quiet line counts cultures below while Underground settlements is off", async () => {
+    const app = studio();
+    app.surfaceMade = true;
+    await addCulture(app, "Valefolk");
+    await addCulture(app, "Stonefolk");
+    Object.assign(culture(app, 1), { dwelling: "underground", miningAffinity: -0.6 });
+    await drawPanel(app);
+    const cells = [...app.root.querySelectorAll("tr[data-list-item]")].map((row) => [...row.querySelectorAll("td")].slice(2, 4).map((cell) => cell.textContent.trim()));
+    assert.deepEqual(cells, [["FILRODENSWMB.UI.CultureDwellingSurface", "FILRODENSWMB.UI.CultureMiningNeutral"], ["FILRODENSWMB.UI.CultureDwellingUnderground", "FILRODENSWMB.UI.CultureMiningShuns"]]);
+    assert.ok(!app.root.querySelector(".fwmb-page-stack > .fwmb-offer"), "following the cultures, settlements are on: no line");
+    app.uiState.generatorSettings.underground = { settlements: false };
+    await drawPanel(app);
+    const line = app.root.querySelector(".fwmb-page-stack > .fwmb-offer");
+    assert.match(line.textContent, /CulturesBelowOffOne/);
+    assert.ok(!line.closest(".fwmb-notice"), "could be done, never a warning");
+    const go = line.querySelector('[data-action="goToMapTool"]');
+    assert.deepEqual([go.dataset.tool, go.dataset.section, go.dataset.map], ["generate", "generateUnderground", "surface"]);
+    culture(app, 0).dwelling = "both";
+    assert.match(CultureLists.belowOff(app), /CulturesBelowOffMany \{"count":2\}/);
+    app.surfaceMade = false;
+    assert.equal(CultureLists.belowOff(app), null, "no Surface map, no line");
+});
+
+test("on a held regional world Dwelling and Mining affinity are read only", async () => {
+    const app = await withCulture();
+    app.world = { held: true };
+    await commitField(form(app).elements.cultureDwelling, "both");
+    await commitField(form(app).elements.cultureMining, "0.5");
+    assert.ok(!("dwelling" in culture(app)) && !("miningAffinity" in culture(app)));
+});

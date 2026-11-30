@@ -1,7 +1,7 @@
 {{!--
     The world's cultures (S0 step 4b; a table from step 4c-1, board C5): a row a culture with its
-    naming style, and its Dwelling and Mining affinity (the Underground track's, shown as the
-    inspector shows them until then), each opening in the culture inspector, with Duplicate and
+    naming style, and its Dwelling and Mining affinity (U-surface, board M1, as the inspector
+    names them), each opening in the culture inspector, with Duplicate and
     Delete in its menu (renaming is the inspector's Name field, or Rename in the menu); the naming row
     while a culture is added or renamed (see CultureLists).
 --}}
@@ -16,8 +16,8 @@
     <thead><tr>
         <th scope="col">{{localize "FILRODENSWMB.UI.CultureColumn"}}</th>
         <th scope="col">{{localize "FILRODENSWMB.UI.GenerateNameStyle"}}</th>
-        <th scope="col" data-tooltip="{{localize 'FILRODENSWMB.UI.CultureUndergroundLater'}}">{{localize "FILRODENSWMB.UI.CultureDwelling"}}</th>
-        <th scope="col" data-tooltip="{{localize 'FILRODENSWMB.UI.CultureUndergroundLater'}}">{{localize "FILRODENSWMB.UI.CultureMining"}}</th>
+        <th scope="col">{{localize "FILRODENSWMB.UI.CultureDwelling"}}</th>
+        <th scope="col">{{localize "FILRODENSWMB.UI.CultureMining"}}</th>
         <th scope="col"><span class="fwmb-visually-hidden">{{localize "FILRODENSWMB.UI.MoreOptions"}}</span></th>
     </tr></thead>
     <tbody>
@@ -30,8 +30,8 @@
         <tr aria-selected="{{#if this.selected}}true{{else}}false{{/if}}" tabindex="-1" data-list-item data-id="{{this.id}}" data-action="openCulture">
             <td><span class="fwmb-table-name"><span class="fwmb-chip-swatch" aria-hidden="true" style="--swatch: {{this.color}}"></span><b>{{this.name}}</b></span></td>
             <td>{{this.names}}</td>
-            <td class="fwmb-table-later">{{localize "FILRODENSWMB.UI.CultureDwellingSurface"}}</td>
-            <td class="fwmb-table-later">{{localize "FILRODENSWMB.UI.CultureMiningNone"}}</td>
+            <td>{{localize this.dwelling}}</td>
+            <td>{{localize this.mining}}</td>
             <td class="fwmb-table-actions">
                 <div class="fwmb-dropdown fwmb-row-menu">
                     <button type="button" class="fwmb-btn fwmb-btn--subtle fwmb-btn--square" aria-label="{{localize 'FILRODENSWMB.UI.MoreOptions'}}" data-tooltip="{{localize 'FILRODENSWMB.UI.MoreOptions'}}">

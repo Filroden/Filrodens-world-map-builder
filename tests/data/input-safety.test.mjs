@@ -815,3 +815,23 @@ test("a natural feature's label keeps its feature record within its rules", () =
     assert.equal(odd.feature.text, SCRIPT, "the text it was given stays plain text");
     assert.ok(!("feature" in MapImport.read(v4Map()).mapData.mapLabels[0]), "a label with none reads as before");
 });
+
+test("a culture's Dwelling and mining affinity, and Peoples and realms' Underground settings, keep to their rules; an older culture and map read as they did", () => {
+    const file = v4Map();
+    Object.assign(file.cultures[0], { dwelling: "<script>", miningAffinity: 7 });
+    file.generatorSettings.underground = { settlements: "yes", mines: false, extra: SCRIPT };
+    const { mapData } = MapImport.read(file);
+    assert.ok(!("dwelling" in mapData.cultures[0]), "an unknown Dwelling is dropped (it reads as on the surface)");
+    assert.ok(mapData.cultures[0].miningAffinity <= 1 && mapData.cultures[0].miningAffinity >= -1, "kept within -1 to 1");
+    assert.deepEqual(mapData.generatorSettings.underground, { mines: false }, "true or false only, unknown fields dropped");
+    Object.assign(file.cultures[0], { dwelling: "underground", miningAffinity: -0.4 });
+    file.generatorSettings.underground = { settlements: true, mines: true };
+    const again = MapImport.read(file).mapData;
+    assert.equal(again.cultures[0].dwelling, "underground");
+    assert.equal(again.cultures[0].miningAffinity, -0.4);
+    assert.deepEqual(again.generatorSettings.underground, { settlements: true, mines: true });
+    const older = MapImport.read(v4Map()).mapData;
+    assert.ok(!("dwelling" in older.cultures[0]) && !("miningAffinity" in older.cultures[0]) && !("underground" in older.generatorSettings), "nothing is added to a map saved before");
+    // The inspector's values go through the same rules
+    assert.equal(typed("culture", { dwelling: "sky", miningAffinity: "0.5" }, { dwelling: "both" }).dwelling, "both", "an unknown choice keeps the current one");
+});

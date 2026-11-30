@@ -422,6 +422,10 @@ const CULTURE = obj({
     // reads as Automatic; and who heads its households (N2b), null for Automatic (by the lineage)
     names: obj({ form: enumOf(FORMS, { nullable: true }), order: enumOf(ORDERS, { nullable: true }), lineage: enumOf(LINEAGES, { nullable: true }), wife: enumOf(WIVES, { nullable: true }) }),
     households: obj({ heads: enumOf(HOUSEHOLD_HEADS, { nullable: true }) }),
+    // Where it lives and how readily it mines (U-surface): absent on a culture saved before, which
+    // reads as on the surface and neutral
+    dwelling: enumOf(FILRODENSWMB.GENERATOR.CULTURES.DWELLINGS),
+    miningAffinity: num({ min: FILRODENSWMB.GENERATOR.CULTURES.FIELDS.miningAffinity.min, max: FILRODENSWMB.GENERATOR.CULTURES.FIELDS.miningAffinity.max }),
 });
 
 /**
@@ -461,6 +465,8 @@ const GENERATOR_PANEL = obj({
         // null until the run (or the reader) first chooses it, so a map saved before that keeps null
         defaultStyles: { t: "bool", nullable: true },
     }),
+    // The Underground section (U-surface): each only once the user has set it
+    underground: obj({ settlements: bool, mines: bool }),
 });
 
 /** An older map's region layer and its polygon regions, before they move onto the mesh. */

@@ -1,6 +1,7 @@
 import { WorldEditors } from "./WorldEditors.js";
 import { FILRODENSWMB } from "../../../config.js";
 import { CultureEditor } from "./CultureEditor.js";
+import { culturesBelow, dwellingOf, miningAffinityOf, miningWordOf, resolveUnderground } from "../generator/GeneratorSettings.js";
 import { Inspector } from "./Inspector.js";
 import { ListNav } from "../../../shell/ListNav.js";
 import { Sanitize } from "../../../kernel/data/Sanitize.js";
@@ -48,13 +49,32 @@ export class CultureLists {
                 color: culture.color,
                 names: platform.i18n.localize(`FILRODENSWMB.NameBase.${String(culture.nameBase ?? "").replaceAll(" ", "")}`),
                 homelands: (culture.homelands ?? []).length,
+                // Where it lives and how readily it mines, as the inspector names them (board M1)
+                dwelling: CultureEditor.dwellingChoices(dwellingOf(culture)).find((choice) => choice.selected).label,
+                mining: `FILRODENSWMB.UI.CultureMining${miningWordOf(miningAffinityOf(culture))}`,
                 selected: shown?.kind === CultureEditor.KIND && shown.ref.id === culture.id,
             };
         });
         if (naming && !naming.id) rows.push({ naming: true, value: naming.value, label: this.#NAMING_LABEL });
         // A table of more than a few rows may be squeezed and scroll on a short page (see the
         // stylesheet's fwmb-world-table-wrap--scroll); a shorter one keeps its height
-        return { rows, count: cultures.length, scrolls: rows.length > WorldEditors.SCROLL_ROWS, empty: cultures.length === 0 && !naming, canAdd: cultures.length < FILRODENSWMB.GENERATOR.CULTURES.MAX };
+        return { rows, count: cultures.length, scrolls: rows.length > WorldEditors.SCROLL_ROWS, empty: cultures.length === 0 && !naming, canAdd: cultures.length < FILRODENSWMB.GENERATOR.CULTURES.MAX, below: this.belowOff(app) };
+    }
+
+    /**
+     * The page's quiet line (board M1b): cultures live underground but Underground settlements is
+     * set off on the Surface map, so its runs place none of their settlements. A could-be-done line,
+     * never counted; it counts the cultures rather than naming them. Null otherwise, or with no
+     * Surface map.
+     * @param {object} app
+     * @returns {string|null}
+     */
+    static belowOff(app) {
+        if (!app.surfaceMade) return null;
+        const cultures = app.uiState.cultures ?? [];
+        const count = culturesBelow(cultures).length;
+        if (!count || resolveUnderground(app.uiState.generatorSettings?.underground, cultures).settlements) return null;
+        return count === 1 ? platform.i18n.localize("FILRODENSWMB.UI.CulturesBelowOffOne") : platform.i18n.format("FILRODENSWMB.UI.CulturesBelowOffMany", { count });
     }
 
     /** + Culture: a naming row at the list's foot. */

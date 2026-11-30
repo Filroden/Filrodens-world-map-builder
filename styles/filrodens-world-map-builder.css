@@ -2520,10 +2520,6 @@
 }
 
 /* A culture's Dwelling and Mining affinity, drawn for the Underground track (S0 step 4b) */
-.fwmb .fwmb-culture-later {
-    opacity: 0.6;
-}
-
 /* Generate all's and the guard's dialogues (S0 step 4b): the choice cards one above the other,
    each card's text a column; a checkbox with its label at the footer's start */
 .fwmb .fwmb-choices {
@@ -5345,6 +5341,30 @@ button.fwmb-format {
 .fwmb-settlement-seg {
     width: 100%;
 }
+/* Peoples and realms' Underground section (U-surface, board M2): each setting's name with Off and On
+   beside it on one line; the line under Underground settlements said in the secondary colour, not
+   the hint's, when it is off with a culture below (could be done, never a warning) */
+.fwmb .fwmb-underground-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+.fwmb .fwmb-underground-seg {
+    width: 7.5rem;
+    flex: none;
+}
+.fwmb .fwmb-underground-seg button[aria-disabled="true"] {
+    cursor: default;
+    opacity: 0.55;
+}
+.fwmb .fwmb-hint.fwmb-underground-quiet {
+    color: var(--fwmb-text-secondary);
+}
+/* The Cultures page's could-be-done line (board M1b) sits on the page's own edge, as the table does */
+.fwmb .fwmb-page-stack > .fwmb-offer {
+    margin: 0;
+}
 .fwmb .fwmb-settlement-seg button[aria-disabled="true"] {
     cursor: default;
     opacity: 0.55;
@@ -6046,9 +6066,6 @@ button.fwmb-format {
 }
 .fwmb .fwmb-world-table td.fwmb-table-wrap {
     white-space: normal;
-}
-.fwmb .fwmb-world-table td.fwmb-table-later {
-    color: var(--fwmb-text-muted);
 }
 .fwmb .fwmb-world-table td.fwmb-table-actions {
     width: 1%;

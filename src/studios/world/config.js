@@ -2248,6 +2248,10 @@ export const WORLD_CONFIG = {
             CALL_KM: 150,
             CALL_SHARE: 0.25,
         }),
+        // Peoples and realms' Underground section (U-surface): each setting absent until the user
+        // sets it. Underground settlements then follows the cultures (on once one lives below),
+        // Mines takes MINES
+        UNDERGROUND: Object.freeze({ MINES: true }),
         // Cultures. With the single default culture every culture effect is neutral.
         CULTURES: Object.freeze({
             DEFAULT: Object.freeze({ name: "", color: "#8a8a8a", nameBase: "Human Generic", openness: 0.5, density: 1, habitat: Object.freeze({}) }),
@@ -2260,7 +2264,22 @@ export const WORLD_CONFIG = {
                 relief: Object.freeze({ min: 0, max: 0.25 }),
                 coast: Object.freeze({ min: -1, max: 1, default: 0 }),
                 river: Object.freeze({ min: -1, max: 1, default: 0 }),
+                // How readily its people open and work a deposit (U-surface): -1 shuns, 1 eager
+                miningAffinity: Object.freeze({ min: -1, max: 1, default: 0 }),
             }),
+            // Where a culture lives (U-surface): on the surface, above and below, or underground
+            // only. Absent means surface, so a culture saved before reads as it did. Saved with
+            // cultures, so they must never be renamed
+            DWELLINGS: Object.freeze(["surface", "both", "underground"]),
+            // Mining affinity read as a word (the culture inspector and the Cultures table): the
+            // first whose `below` the value is under
+            MINING_WORDS: Object.freeze([
+                Object.freeze({ below: -0.55, word: "Shuns" }),
+                Object.freeze({ below: -0.15, word: "Reluctant" }),
+                Object.freeze({ below: 0.15, word: "Neutral" }),
+                Object.freeze({ below: 0.55, word: "Keen" }),
+                Object.freeze({ below: Infinity, word: "Eager" }),
+            ]),
             // Where a culture's climate comes from (see CultureClimate): its chosen biomes, or
             // zones set by hand. Saved with cultures, so they must never be renamed
             CLIMATES: Object.freeze({ BIOMES: "biomes", ZONES: "zones" }),

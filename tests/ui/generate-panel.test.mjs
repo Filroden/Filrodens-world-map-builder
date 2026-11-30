@@ -305,3 +305,36 @@ test("the results count ruins, abandoned castles and old roads apart from the pr
     assert.equal(GeneratePanel.context(app).output.showHistory, true);
     assert.equal(GeneratePanel.context(app).output.history, true);
 });
+
+// ------------------------------------------------------------------ the Underground section (U-surface)
+
+test("the Underground section: each Off or On following its default until set, its lines counting cultures; setting one keeps it, marks no run out of date, and is refused where the map holds its parent's run", () => {
+    let stale = 0;
+    const app = studio({ markGeneratorStale: () => stale++ });
+    app.uiState.cultures = [{ id: "a", name: "Valefolk" }];
+    const pressed = (part) => part.choices.find((choice) => choice.on).value;
+    let section = GeneratePanel.context(app).underground;
+    assert.deepEqual([pressed(section.settlements), pressed(section.mines)], ["off", "on"]);
+    assert.equal(section.settlements.line, "FILRODENSWMB.UI.UndergroundSettlementsNone");
+    assert.ok(section.settlements.cultures, "where cultures live is said in World › Cultures");
+    assert.equal(section.mines.line, "FILRODENSWMB.UI.UndergroundMinesOn");
+    app.uiState.cultures.push({ id: "b", name: "Hillfolk", dwelling: "both" }, { id: "c", name: "Stonefolk", dwelling: "underground" });
+    section = GeneratePanel.context(app).underground;
+    assert.equal(pressed(section.settlements), "on", "on once a culture lives below");
+    assert.equal(section.settlements.line, 'FILRODENSWMB.UI.UndergroundSettlementsOnMany {"count":2}');
+    assert.ok(!("underground" in app.uiState.generatorSettings), "nothing saved until set");
+    GeneratePanel.setUnderground(app, "settlements", false);
+    GeneratePanel.setUnderground(app, "mines", false);
+    assert.deepEqual(app.uiState.generatorSettings.underground, { settlements: false, mines: false });
+    section = GeneratePanel.context(app).underground;
+    assert.equal(section.settlements.line, "FILRODENSWMB.UI.UndergroundSettlementsOffOne", "the culture living only below goes unplaced");
+    assert.ok(section.settlements.quiet, "said quietly: a choice, never a warning");
+    assert.equal(section.mines.line, "FILRODENSWMB.UI.UndergroundMinesOff");
+    assert.equal(stale, 0, "no run reads them yet");
+    GeneratePanel.setUnderground(app, "other", true);
+    assert.deepEqual(app.uiState.generatorSettings.underground, { settlements: false, mines: false });
+    const held = studio({ currentParentId: "parent", parentRun: { run: "p" } });
+    GeneratePanel.setUnderground(held, "mines", false);
+    assert.ok(!("underground" in (held.uiState.generatorSettings ?? {})));
+    assert.ok(GeneratePanel.context(held).underground.held, "read only");
+});

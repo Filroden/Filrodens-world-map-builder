@@ -61,6 +61,8 @@ const FAMILIES = [
     "FILRODENSWMB.UI.RouteClass",
     "FILRODENSWMB.UI.RuleEditorZone",
     "FILRODENSWMB.UI.CultureRelief",
+    // Mining affinity's word, by CULTURES.MINING_WORDS' words (CultureEditor, CultureLists)
+    { prefix: "FILRODENSWMB.UI.CultureMining", values: CONFIG },
     // An age's era, strife and event, by the preset's id (a key in GENERATOR.ERAS, GENERATOR.STRIFES)
     // or the event's kind
     { prefix: "FILRODENSWMB.UI.GenerateEra", values: CONFIG.replace(/(\w+):/g, '"$1":') },

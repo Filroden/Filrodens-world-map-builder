@@ -2,7 +2,7 @@ import { GenerateGuard } from "./GenerateGuard.js";
 import { WorldEditors } from "./WorldEditors.js";
 import { FILRODENSWMB } from "../../../config.js";
 import { GeneratorRevision } from "../generator/GeneratorRevision.js";
-import { panelSettings } from "../generator/GeneratorSettings.js";
+import { culturesBelow, dwellingOf, panelSettings, resolveUnderground } from "../generator/GeneratorSettings.js";
 import { nameBaseNames } from "../generator/Names.js";
 import { AgeEditor } from "./AgeEditor.js";
 import { GeneratedDetails } from "./GeneratedDetails.js";
@@ -119,10 +119,53 @@ export class GeneratePanel {
                 routes: Object.entries(ROUTE_FIELDS).map(([field, label]) => ({ name: `${FIELD_PREFIX}output.routes.${field}`, label, checked: settings.output.routes[field] })),
             },
             ages: this.#ages(app, settings.ages, held),
+            underground: this.#underground(app, settings, held),
             results: hasRun ? this.results(app) : null,
             // Remove generated content, while anything a run made is on the map
             canRemove: Object.values(Generation.counts(app)).some((count) => count > 0),
         };
+    }
+
+    /**
+     * The Underground section (U-surface, boards M2 and M2b): Underground settlements and Mines, each
+     * Off or On as set, or as its default (settlements on once a culture lives underground), with
+     * the line each says. The lines count cultures rather than name them. Read only where the map
+     * holds its parent's run.
+     */
+    static #underground(app, settings, held) {
+        const cultures = app.uiState.cultures ?? [];
+        const resolved = resolveUnderground(settings.underground, cultures);
+        const below = culturesBelow(cultures).length;
+        const onlyBelow = cultures.filter((culture) => dwellingOf(culture) === "underground").length;
+        const { i18n } = platform;
+        let settlementsLine;
+        if (!below) settlementsLine = i18n.localize("FILRODENSWMB.UI.UndergroundSettlementsNone");
+        else if (resolved.settlements) settlementsLine = below === 1 ? i18n.localize("FILRODENSWMB.UI.UndergroundSettlementsOnOne") : i18n.format("FILRODENSWMB.UI.UndergroundSettlementsOnMany", { count: below });
+        else if (onlyBelow) settlementsLine = onlyBelow === 1 ? i18n.localize("FILRODENSWMB.UI.UndergroundSettlementsOffOne") : i18n.format("FILRODENSWMB.UI.UndergroundSettlementsOffMany", { count: onlyBelow });
+        else settlementsLine = i18n.localize("FILRODENSWMB.UI.UndergroundSettlementsOffBoth");
+        const choices = (key, on) => [false, true].map((value) => ({ key, value: value ? "on" : "off", label: value ? "FILRODENSWMB.UI.On" : "FILRODENSWMB.UI.Off", on: value === on }));
+        return {
+            held,
+            settlements: { choices: choices("settlements", resolved.settlements), line: settlementsLine, quiet: !resolved.settlements && onlyBelow > 0, cultures: !below },
+            mines: { choices: choices("mines", resolved.mines), line: resolved.mines ? "FILRODENSWMB.UI.UndergroundMinesOn" : "FILRODENSWMB.UI.UndergroundMinesOff" },
+        };
+    }
+
+    /**
+     * Underground settlements or Mines set Off or On (the section's buttons): kept with the map's
+     * settings from then on, so it no longer follows its default. Read by no run yet (U-surface's
+     * U2), so it marks no run out of date.
+     * @param {object} app
+     * @param {"settlements"|"mines"} key
+     * @param {boolean} on
+     */
+    static setUnderground(app, key, on) {
+        if (!["settlements", "mines"].includes(key) || Generation.heldByParent(app) || app.viewOnly) return;
+        const settings = this.settings(app);
+        settings.underground = { ...settings.underground, [key]: !!on };
+        app.uiState.generatorSettings = panelSettings(settings);
+        app.markDirty();
+        app.view?.render(["context"]);
     }
 
     /**

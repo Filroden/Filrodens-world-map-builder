@@ -4,7 +4,8 @@
     run reads, as a table, each opening in the culture inspector. Its homelands are picked there on
     the Surface map until step 4c-2 moves them to each map's Peoples and realms. Read only on a held
     regional world. No undo: Revert changes puts the list and the naming style back (see
-    WorldEditors).
+    WorldEditors). A quiet line, above the table, when cultures live underground but the Surface
+    map's Underground settlements is off.
 --}}
 {{> "modules/filrodens-world-map-builder/templates/world/parts/world-editor-head.hbs"}}
 <fieldset class="fwmb-world-editor fwmb-page-stack"{{#if worldEditor.locked}} disabled{{/if}}>
@@ -21,5 +22,16 @@
 </div>
 <p class="fwmb-hint">{{localize "FILRODENSWMB.UI.GenerateDefaultNameStyleHint"}}</p>
 {{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
+{{!-- Cultures live underground but the Surface map's runs place none of them (U-surface, board M1b): could be done --}}
+{{#if cultureList.below}}
+<div class="fwmb-offer fwmb-overview-could" role="note">
+    <span class="fwmb-icon fwmb-icon--info" aria-hidden="true"></span>
+    <div class="fwmb-flex-1">
+        <b>{{localize "FILRODENSWMB.UI.CouldBeDone"}}</b>
+        <span>{{cultureList.below}}</span>
+        <div class="fwmb-offer-actions"><button type="button" class="fwmb-btn" data-action="goToMapTool" data-tool="generate" data-section="generateUnderground" data-map="surface"><span class="fwmb-icon fwmb-icon--generate" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.ToolGenerate"}}</button></div>
+    </div>
+</div>
+{{/if}}
 {{> "modules/filrodens-world-map-builder/templates/world/parts/world-cultures.hbs"}}
 </fieldset>

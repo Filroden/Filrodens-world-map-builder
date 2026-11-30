@@ -140,6 +140,31 @@
     {{/each}}
 {{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
 
+{{!-- Underground (U-surface, boards M2 and M2b): where underground settlements and mines are made;
+     each Off or On, following its default until set. Both are choices, never a warning --}}
+{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="generateUnderground" title="FILRODENSWMB.UI.SectionUnderground" badge="FILRODENSWMB.UI.BadgeReadsGeology"}}
+    <div class="fwmb-form-group fwmb-underground-row">
+        <span class="fwmb-label" id="fwmb-underground-settlements">{{localize "FILRODENSWMB.UI.UndergroundSettlements"}}</span>
+        <div class="fwmb-seg fwmb-seg--equal fwmb-underground-seg" role="group" aria-labelledby="fwmb-underground-settlements" style="--n: 2">
+            {{#each generate.underground.settlements.choices}}<button type="button" aria-pressed="{{#if this.on}}true{{else}}false{{/if}}"{{#if ../generate.underground.held}} aria-disabled="true"{{else}} data-action="setUnderground" data-underground="{{this.key}}" data-value="{{this.value}}"{{/if}}>{{localize this.label}}</button>{{/each}}
+        </div>
+    </div>
+    <p class="fwmb-hint{{#if generate.underground.settlements.quiet}} fwmb-underground-quiet{{/if}}">{{generate.underground.settlements.line}}</p>
+    {{#if generate.underground.settlements.cultures}}
+    <div class="fwmb-goto">
+        <p>{{localize "FILRODENSWMB.UI.UndergroundDwellingGoto"}} <b>{{localize "FILRODENSWMB.UI.WorldMenuCulturesPath"}}</b></p>
+        <div class="fwmb-goto-row"><button type="button" class="fwmb-btn fwmb-btn--go" data-action="openWorldTool" data-tool="worldCultures">{{localize "FILRODENSWMB.UI.Go"}}</button></div>
+    </div>
+    {{/if}}
+    <div class="fwmb-form-group fwmb-underground-row">
+        <span class="fwmb-label" id="fwmb-underground-mines">{{localize "FILRODENSWMB.UI.UndergroundMines"}}</span>
+        <div class="fwmb-seg fwmb-seg--equal fwmb-underground-seg" role="group" aria-labelledby="fwmb-underground-mines" style="--n: 2">
+            {{#each generate.underground.mines.choices}}<button type="button" aria-pressed="{{#if this.on}}true{{else}}false{{/if}}"{{#if ../generate.underground.held}} aria-disabled="true"{{else}} data-action="setUnderground" data-underground="{{this.key}}" data-value="{{this.value}}"{{/if}}>{{localize this.label}}</button>{{/each}}
+        </div>
+    </div>
+    <p class="fwmb-hint">{{localize generate.underground.mines.line}}</p>
+{{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
+
 {{#unless generate.held}}
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="generateOutput" title="FILRODENSWMB.UI.SectionGenerateOutput"}}
     <div class="fwmb-range-group-heading">{{localize "FILRODENSWMB.UI.GenerateLevels"}}</div>
