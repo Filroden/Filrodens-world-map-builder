@@ -458,11 +458,11 @@ export class GeneratePanel {
 
     /**
      * What the last run made below ground (U-surface's case B; board M4), when it had anything to do
-     * there: its underground places on the map by tier, their people and the share of gates clear
-     * of the surface's settlements; with Mines on, each kind's stopes worked against the world's
+     * there: its underground places on the map by tier, their people, the share of gates clear of
+     * the surface's settlements and the people below by culture; with Mines on, each kind's stopes worked against the world's
      * demand (gems by the mine) and who works them (surface towns, places below, mines of their
      * own); and the cultures with nowhere to live, as notices. Pins deleted since are not counted.
-     * @returns {{places: {label: string, value: string}[], mines: {label: string, value: string}[]|null, notices: object[]}|null}
+     * @returns {{places: {label: string, value: string}[], cultures: {name: string, color: string|null, share: string}[], mines: {label: string, value: string}[]|null, notices: object[]}|null}
      */
     static #belowResults(app, pins) {
         const report = app.modelRun?.underground;
@@ -493,7 +493,29 @@ export class GeneratePanel {
             return names.length ? [{ text: platform.i18n.localize(heading), hint: platform.i18n.localize(hint), items: names.sort((a, b) => a.localeCompare(b)) }] : [];
         });
         const shown = report.places > 0 || places.some((row) => row.value !== "0");
-        return { places: shown ? places : null, mines, notices };
+        return { places: shown ? places : null, cultures: shown ? this.#belowShares(app, pins) : [], mines, notices };
+    }
+
+    /**
+     * The people below ground by culture (U-surface): each underground place's culture mix weighted
+     * by its people, as the surface's shares weight each realm's, read from the run's pins.
+     */
+    static #belowShares(app, pins) {
+        const totals = new Map();
+        let sum = 0;
+        for (const pin of pins) {
+            const { kind, mix, population } = pin.generated;
+            if (kind !== "underground" || !Array.isArray(mix) || !Number.isFinite(population)) continue;
+            for (const { culture, share } of mix) {
+                totals.set(culture, (totals.get(culture) ?? 0) + share * population);
+                sum += share * population;
+            }
+        }
+        if (!sum) return [];
+        const colorOf = (id) => (app.uiState.cultures ?? []).find((culture) => culture.id === id)?.color ?? null;
+        return [...totals.entries()]
+            .sort((a, b) => b[1] - a[1])
+            .map(([id, value]) => ({ name: GeneratedDetails.cultureName(app, id) ?? "", color: colorOf(id), share: platform.i18n.format("FILRODENSWMB.UI.GeneratePercent", { value: Math.round((value / sum) * 100) }) }));
     }
 
     /**

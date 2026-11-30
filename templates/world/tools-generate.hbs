@@ -237,16 +237,20 @@
     </dl>
     {{!-- Below ground (U-surface; board M4): the underground places, and the mines against demand --}}
     {{#if generate.results.below.places}}
-    <div class="fwmb-subhead">{{localize "FILRODENSWMB.UI.GenerateResultsBelow"}}</div>
+    <div class="fwmb-subhead fwmb-generate-results-head">{{localize "FILRODENSWMB.UI.GenerateResultsBelow"}}</div>
     <dl class="fwmb-generate-results">
         {{#each generate.results.below.places}}
         <dt {{#if this.hint}}data-tooltip="{{this.hint}}"{{/if}}>{{localize this.label}}</dt>
         <dd class="fwmb-readout">{{this.value}}</dd>
         {{/each}}
+        {{#each generate.results.below.cultures}}
+        <dt><span class="fwmb-chip-swatch" aria-hidden="true" {{#if this.color}}style="--swatch: {{this.color}}"{{/if}}></span> {{this.name}}</dt>
+        <dd class="fwmb-readout">{{this.share}}</dd>
+        {{/each}}
     </dl>
     {{/if}}
     {{#if generate.results.below.mines}}
-    <div class="fwmb-subhead" data-tooltip="{{localize 'FILRODENSWMB.UI.GenerateResultsMinesHint'}}">{{localize "FILRODENSWMB.UI.GenerateResultsMines"}}</div>
+    <div class="fwmb-subhead fwmb-generate-results-head" data-tooltip="{{localize 'FILRODENSWMB.UI.GenerateResultsMinesHint'}}">{{localize "FILRODENSWMB.UI.GenerateResultsMines"}}</div>
     <dl class="fwmb-generate-results">
         {{#each generate.results.below.mines}}
         <dt>{{localize this.label}}</dt>

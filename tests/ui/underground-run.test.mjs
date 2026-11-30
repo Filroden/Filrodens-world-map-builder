@@ -66,13 +66,13 @@ test("an underground tier's pin is a seat of the underground run, by its tier; t
 test("Results below ground (board M4): places by tier, people and gates clear; mines against demand and who works them; cultures with nowhere to live", () => {
     const pin = (generated) => ({ id: `p${Math.random()}`, name: "", generated: { run: "r", ...generated } });
     const pins = [
-        pin({ kind: "underground", tier: "undergroundCity", mine: { kind: "gems" } }),
-        pin({ kind: "underground", tier: "undergroundTown" }),
+        pin({ kind: "underground", tier: "undergroundCity", mine: { kind: "gems" }, population: 3000, mix: [{ culture: "deep", share: 1 }] }),
+        pin({ kind: "underground", tier: "undergroundTown", population: 1000, mix: [{ culture: "deep", share: 0.5 }, { culture: "human", share: 0.5 }] }),
         pin({ kind: "town", tier: "town", mine: { kind: "ore" } }),
         pin({ kind: "mine", tier: "mine", mine: { kind: "salt" } }),
     ];
     const app = {
-        uiState: { cultures: [{ id: "deep", name: "Deepfolk" }] },
+        uiState: { cultures: [{ id: "deep", name: "Deepfolk", color: "#806040" }, { id: "human", name: "Humans" }] },
         layerSets: [],
         mapRoutes: [],
         mapPins: pins,
@@ -89,6 +89,8 @@ test("Results below ground (board M4): places by tier, people and gates clear; m
         ["GenerateResultMinesBelow", "1"],
         ["GenerateResultMinesOwn", "1"],
     ]);
+    // The people below by culture, as the surface's shares: each place's mix weighted by its people
+    assert.deepEqual(below.cultures.map(({ name, color, share }) => [name, color, share]), [["Deepfolk", "#806040", 'FILRODENSWMB.UI.GeneratePercent {"value":88}'], ["Humans", null, 'FILRODENSWMB.UI.GeneratePercent {"value":13}']]);
     const unplaced = notices.find((notice) => notice.text === "FILRODENSWMB.UI.GenerateUnplacedNoRockHeading");
     assert.deepEqual(unplaced.items, ["Deepfolk"], "named as the culture is named now");
     // A run with nothing below has none of it

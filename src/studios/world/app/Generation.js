@@ -9,6 +9,7 @@ import { encodeModelRun } from "../generator/ModelRun.js";
 import { Geology } from "../layers/Geology.js";
 import { effectiveKmPerPx } from "../mesh/Schema.js";
 import { platform } from "../../../platform/index.js";
+import { RenderTimer } from "../../../kernel/util/RenderTimer.js";
 import { DetailLevel } from "./DetailLevel.js";
 import { FieldSpecs } from "./FieldSpecs.js";
 import { MapDialogManager } from "./MapDialogManager.js";
@@ -99,19 +100,31 @@ export class Generation {
                 });
             }
         };
+        // The run's times in the console, as a render's are, so a map's run can be timed in either host
+        const timer = new RenderTimer();
+        timer.begin("Peoples and realms");
         try {
             // What the run reads of the Geology map (U-surface), once it is loaded or made
+            let mark = performance.now();
             const below = await this.belowReads(app, settings);
+            mark = timer.lap("Reading the Geology map", mark, below ? [below.rock && "rock", below.deposits && "deposits"].filter(Boolean).join(" and ") : "not read");
             const result = await generateInBackground(() => this.payload(app, settings, { revision: GeneratorRevision.CURRENT, userRegions: this.userRegions(app), below }), { signal, stopSignal: stop.signal, onProgress }).catch((error) => {
                 if (error?.name === "AbortError") return null;
                 throw error;
             });
             if (!result) return null;
+            // Below ground, inside the run (U-surface): its own parts, so they can be told from the rest
+            const { underground = 0, gates = 0, mines = 0 } = result.timings ?? {};
+            const belowNote = underground || gates || mines ? `below ground ${underground + gates + mines}ms: rock cells and underground run ${underground}ms, gates ${gates}ms, mines ${mines}ms` : "";
+            mark = timer.lap("The run (in the worker)", mark, belowNote);
             progress.update(MATERIALISE_STAGE, FULL);
             await nextPaint();
             this.apply(app, result, settings.output);
+            timer.lap("Writing onto the map", mark);
             return result;
         } finally {
+            const summary = timer.end();
+            if (summary) console.log(summary);
             progress.stop();
         }
     }
