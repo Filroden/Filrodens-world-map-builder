@@ -1586,6 +1586,8 @@
     "FILRODENSWMB.UI.ActionMove": "Move",
     "FILRODENSWMB.UI.ActionName": "Name",
     "FILRODENSWMB.UI.ActionRemove": "Remove",
+    "FILRODENSWMB.UI.NoDrawingTitle": "Maps can't be drawn in this browser",
+    "FILRODENSWMB.UI.NoDrawingNotice": "WebGL is turned off or not available here, so no map can be opened or made. Turn on hardware (graphics) acceleration in the browser's settings, or try another browser. Your saved worlds are safe and can still be backed up.",
     "FILRODENSWMB.UI.NoSavedWorlds": "No saved worlds yet. Start a new world, or import one from a file.",
     "FILRODENSWMB.UI.WorldsSearch": "Search worlds",
     "FILRODENSWMB.UI.WorldsNoMatches": "No world or map matches the search.",

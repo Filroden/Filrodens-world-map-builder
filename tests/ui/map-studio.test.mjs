@@ -133,3 +133,29 @@ test("a change to the drawn features marks a run out of date by its fingerprint 
     studio.requestTerrainUpdate(null, () => {});
     assert.equal(studio.uiState.generatorStale, true, "a run without the features' fingerprint");
 });
+
+test("where the browser can't draw maps (no WebGL), opening a world or making its Surface map says so, once, and does nothing else", async () => {
+    const titles = [];
+    installPlatform({
+        i18n: { localize: (key) => key, format: (key) => key, lang: "en" },
+        dialogs: {
+            ...foundryServices.dialogs,
+            choose: async ({ title }) => {
+                titles.push(title);
+                return "close";
+            },
+        },
+    });
+    const studio = new MapStudio();
+    assert.equal(studio.drawingUnavailable, false, "a new studio has not yet tried to draw");
+    studio.drawingUnavailable = true;
+    // Unsaved changes would be asked about before an opening: refused first, they are not
+    studio.markDirty();
+    await studio.worldAction("load", "map-1", "A world");
+    assert.deepEqual(titles, ["FILRODENSWMB.UI.NoDrawingTitle"], "opening a world shows the one notice, and nothing about unsaved changes");
+    assert.equal(studio.processingTasks || 0, 0, "the processing overlay never started");
+    assert.equal(studio.surfaceMade, false);
+    assert.equal(await studio._onMakeSurfaceMap(null, null), false, "Make Surface map is refused");
+    assert.deepEqual(titles, ["FILRODENSWMB.UI.NoDrawingTitle", "FILRODENSWMB.UI.NoDrawingTitle"]);
+    assert.equal(studio.surfaceMade, false);
+});

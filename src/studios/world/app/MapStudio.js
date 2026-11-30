@@ -595,6 +595,8 @@ export class MapStudio {
         // editor writes a new list, so they are made again only when one changes
         GeologyTypes.from(() => ({ rocks: this.uiState?.customRocks, deposits: this.uiState?.customDeposits, colors: this.uiState?.geologyColors }));
         this.canvasEngine = null;
+        // True when the browser can't make the canvas's renderer (no WebGL; see #initCanvasAndEngines)
+        this.drawingUnavailable = false;
         // The studio opens on Worlds (Ken, 2026-11-19): its Back to goes to the new world it made,
         // on Map setup (see #mapTool), as the studio opened before
         this.activeTool = "manage";
@@ -1651,7 +1653,8 @@ export class MapStudio {
             lede: entry?.lede ? i18n.localize(entry.lede) : null,
             // A state of the map that needs action, at the head of every one of its tools
             // A world open view only (WL) says so first, in every panel
-            notice: this.viewOnly ? this.viewOnlyNotice() : this.#isMapTool(tool) && this.surfaceMade && this.mapType === MAP_TYPES.SURFACE ? this.#actionNotice() : null,
+            // A browser that can't draw maps says so first, in every panel, Worlds included
+            notice: this.drawingUnavailable ? MapStudio.#noDrawingNotice() : this.viewOnly ? this.viewOnlyNotice() : this.#isMapTool(tool) && this.surfaceMade && this.mapType === MAP_TYPES.SURFACE ? this.#actionNotice() : null,
             // Explore's tools read the map and change nothing on it
             tag: entry?.mode === "explore" ? i18n.localize("FILRODENSWMB.UI.ExploreReadOnly") : null,
             // A world settings editor's: what it edits is the world's, not this map's (board W2);
@@ -1684,6 +1687,32 @@ export class MapStudio {
         if (regions.includes("worldbar") || !this.worldOpen || !this.surfaceMade || this.#creatingWorld || this.inSettlement) return;
         const marks = MapMarks.named(MapMarks.of(MapMarks.state(this, { regionalStale: !!this.world?.held && this.#staleLines.length > 0 })));
         if (marks.map((mark) => mark.label).join(", ") !== this.#surfaceMarksDrawn) this.view?.render(["worldbar"]);
+    }
+
+    /** The notice of a browser that can't draw maps (no WebGL; see #initCanvasAndEngines). */
+    static #noDrawingNotice() {
+        const { i18n } = platform;
+        return { title: i18n.localize("FILRODENSWMB.UI.NoDrawingTitle"), icon: "warning-mark", lines: [i18n.localize("FILRODENSWMB.UI.NoDrawingNotice")], actions: [] };
+    }
+
+    /**
+     * Where the browser can't draw maps (no WebGL), says so and returns true, so a map is never
+     * half-opened or half-made: worlds with no maps, the world's pages and Worlds' own actions
+     * (back up, restore, import, rename, delete) work without drawing.
+     * @returns {Promise<boolean>} Whether it was refused.
+     */
+    async #refuseWithoutDrawing() {
+        if (!this.drawingUnavailable) return false;
+        const { i18n } = platform;
+        await platform.dialogs.choose({
+            classes: ["fwmb", "fwmb-no-drawing"],
+            title: i18n.localize("FILRODENSWMB.UI.NoDrawingTitle"),
+            icon: "fwmb-icon fwmb-icon--warning-mark",
+            content: `<p>${i18n.localize("FILRODENSWMB.UI.NoDrawingNotice")}</p>`,
+            buttons: [{ action: "close", label: i18n.localize("FILRODENSWMB.UI.Close"), default: true }],
+            dismissed: "close",
+        });
+        return true;
     }
 
     /**
@@ -2709,9 +2738,20 @@ export class MapStudio {
 
     #initCanvasAndEngines() {
         const container = this.root.querySelector(".fwmb-map-preview");
-        if (!container || this.canvasEngine) return;
+        if (!container || this.canvasEngine || this.drawingUnavailable) return;
 
-        this.canvasEngine = new StudioCanvas(container);
+        // With no WebGL (turned off, or a machine without graphics acceleration in a browser with no
+        // software fallback) the renderer can't be made: the studio says so, and refuses to draw a
+        // map (#refuseWithoutDrawing) rather than half-opening one
+        try {
+            this.canvasEngine = new StudioCanvas(container);
+        } catch (error) {
+            this.drawingUnavailable = true;
+            console.warn("FWMB | This browser can't draw maps (no WebGL):", error);
+            // The panel already drawn (Worlds, as the studio opens) is drawn again with the notice
+            setTimeout(() => this.view?.render(["context"]), 0);
+            return;
+        }
         this.brushEngine = this.#createBrushEngine();
         this.#wireBrushCallbacks();
 
@@ -6205,6 +6245,7 @@ export class MapStudio {
      */
     async _onMakeSurfaceMap(_event, target) {
         if (target?.getAttribute?.("aria-disabled") === "true" || this.world?.held) return false;
+        if (await this.#refuseWithoutDrawing()) return false;
         const choice = this.#terrainChoice ?? this.#currentTerrainChoice();
         const again = this.surfaceMade !== false;
         if (again && !(await this.#confirmMakeAgain())) return false;
@@ -8028,6 +8069,7 @@ export class MapStudio {
     }
 
     async #handleMapLoad(mapId, name) {
+        if (await this.#refuseWithoutDrawing()) return;
         const canLoad = await this.#gateUnsavedChanges();
         if (!canLoad) return;
         // One processing overlay over the whole opening, the world and its map (Ken, 2026-11-20):
@@ -8119,6 +8161,7 @@ export class MapStudio {
      *     the load converted are said (not when Draw thumbnails opens the world open before it again).
      */
     async #loadMap(mapId, name, { thumbnailOnly = false, announce = true } = {}) {
+        if (await this.#refuseWithoutDrawing()) return false;
         // Opened from Worlds: leave it first, so the load draws on the map in view and not on Worlds
         // and its inspector redrawn at every step (which slowed a load to tens of seconds)
         if (this.activeTool === "manage") {
