@@ -8185,12 +8185,17 @@ export class MapStudio {
             this.currentSaveId = mapId;
             this.currentSaveName = name;
             this.world = world;
-            // A world opens on its Surface map; its Geology map loads beside it (see GeologyMap)
             this.#setMapType(MAP_TYPES.SURFACE);
-            this.geology.open(world);
             this.worldSettingsOpened = settings;
             this.#useWorldIcons(settings?.icons ?? WorldMigration.hostIcons());
-            await this.#ingestMapPayload(payload, await platform.store.loadMapOwners(mapId), await platform.store.loadMapModelRun(mapId), { report: announce && !thumbnailOnly });
+            const owners = await platform.store.loadMapOwners(mapId);
+            const modelRun = await platform.store.loadMapModelRun(mapId);
+            // A world opens on its Surface map; its Geology map loads beside it (see GeologyMap), made
+            // at the Surface map's frame. Opened here, with nothing awaited before the ingest reads the
+            // frame (MapSerializer.readFrame, before its first await), so the Geology map is never
+            // made at the frame of the world open before (or the default 1000 by 1000)
+            this.geology.open(world);
+            await this.#ingestMapPayload(payload, owners, modelRun, { report: announce && !thumbnailOnly });
             // The settings as loaded (the defaults a load fills in included): a save that leaves
             // them so does not raise their revision. Nothing below changes them.
             this.worldSettingsOpened = this.#worldSettingsNow();

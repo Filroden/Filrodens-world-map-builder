@@ -151,21 +151,22 @@ export function delvable(rock) {
 export function gatePoints(input, rock, places, surface) {
     const step = FILRODENSWMB.GENERATOR.UNDERGROUND.GATE_STEP;
     const boxes = cellBoxes(input, new Set(places.map((place) => place.model)));
-    const nearest = (x, y) => {
+    const nearest = (x, y, towns = surface) => {
         let best = Infinity;
-        for (const p of surface) best = Math.min(best, Math.hypot(p.x - x, p.y - y));
+        for (const p of towns) best = Math.min(best, Math.hypot(p.x - x, p.y - y));
         return best;
     };
     return places.map(({ model, x: sx, y: sy }) => {
         let best = { x: sx, y: sy, clear: nearest(sx, sy) };
         const box = boxes.get(model);
         if (!box) return best;
+        const towns = townsNear(surface, box);
         let found = false;
         for (let y = box[1]; y <= box[3]; y += step) {
             for (let x = box[0]; x <= box[2]; x += step) {
                 const pixel = y * input.width + x;
                 if (input.modelOf[pixel] !== model || !delvable(rock[pixel])) continue;
-                const clear = nearest(x, y);
+                const clear = nearest(x, y, towns);
                 if (!found || clear > best.clear) {
                     best = { x, y, clear };
                     found = true;
@@ -174,6 +175,22 @@ export function gatePoints(input, rock, places, surface) {
         }
         return best;
     });
+}
+
+/**
+ * The surface's towns that can be the nearest to some point of a box ([x0, y0, x1, y1]): none
+ * further from the box at its closest than the nearest town is at its furthest, so the nearest
+ * distance at every point of the box is the same as over them all.
+ */
+function townsNear(surface, [x0, y0, x1, y1]) {
+    let furthest = Infinity;
+    const closest = surface.map((p) => {
+        const dx = Math.max(x0 - p.x, 0, p.x - x1);
+        const dy = Math.max(y0 - p.y, 0, p.y - y1);
+        furthest = Math.min(furthest, Math.hypot(Math.max(Math.abs(p.x - x0), Math.abs(p.x - x1)), Math.max(Math.abs(p.y - y0), Math.abs(p.y - y1))));
+        return Math.hypot(dx, dy);
+    });
+    return surface.filter((_, index) => closest[index] <= furthest);
 }
 
 /** The bounding boxes in pixels ([x0, y0, x1, y1]) of the model cells asked for. */
