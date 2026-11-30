@@ -155,7 +155,29 @@ export function encodeModelRun(result, runId) {
         ages: { asked: result.ages?.asked ?? 1, run: result.ages?.run ?? 1 },
         seats: result.seats ? seatReport(result.seats) : null,
         ...(result.regionCultures?.minority?.length ? { regionCultures: { minority: result.regionCultures.minority.map(({ level, key, culture, share }) => ({ level, key, culture, share })) } } : {}),
+        // Below ground (U-surface), only for a run that had something to do there
+        ...(result.underground ? { underground: undergroundReport(result.underground) } : {}),
         history: (result.history ?? []).map(encodeAge),
+    };
+}
+
+/**
+ * The run's result below ground in brief, as the map keeps it for the run report (see
+ * Pipeline.undergroundResult): how many places and how many people, the mines of their own, the
+ * rock country's cells, whether Mines was on, each kind's demand and what was worked, the share of
+ * gates clear and the cultures with nowhere to live. The places and mines themselves are pins.
+ */
+function undergroundReport(below) {
+    return {
+        places: below.places.length,
+        people: below.people,
+        ownMines: below.ownMines.length,
+        rockCells: below.rockCells,
+        mines: below.mines,
+        gatesClear: below.gatesClear,
+        demand: { ...below.demand },
+        worked: { ...below.worked },
+        unplaced: below.unplaced.map(({ id, name, reason }) => ({ culture: id, name, reason })),
     };
 }
 

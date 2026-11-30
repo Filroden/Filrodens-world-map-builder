@@ -428,7 +428,8 @@ test("progress runs through every stage in order, never going back", async () =>
     const pcts = reports.map((report) => report.pct);
     assert.deepEqual(pcts, [...pcts].sort((a, b) => a - b));
     assert.equal(pcts.at(-1), 100);
-    const order = FILRODENSWMB.GENERATOR.STAGES.map((stage) => stage.id);
+    // The underground run's stage is reported only when there is one (U-surface; see underground.test.mjs)
+    const order = FILRODENSWMB.GENERATOR.STAGES.map((stage) => stage.id).filter((id) => id !== "underground");
     const seen = [...new Set(reports.map((report) => report.stage))];
     assert.deepEqual(seen, order);
 });

@@ -18,6 +18,7 @@ import { applyUserRivers, uncoveredTraffic, userRoutes } from "./UserRoutes.js";
 import { routeChains } from "./RouteChains.js";
 import { placeTowns } from "./Towns.js";
 import { tierOfPopulation, tradeRounds } from "./Trade.js";
+import { belowCultures, belowTowns, placeGates, placeMines, rockCellsOf, setAside, undergroundPlan, unplacedCultures } from "./Underground.js";
 
 /**
  * The generator's run: the stages in order, with progress reports and the chance to stop.
@@ -87,7 +88,10 @@ export async function runGenerator(payload, { onProgress = null, isCancelled = (
     // The model cell under a point on the map (an event's place), or -1 off the map
     run.cellAt = (point) => modelCellAt(point, payload);
 
-    const people = cultureList(settings, payload);
+    // Which cultures live where (U-surface's case B, from REVISION_3): the surface run takes every
+    // culture but those living only underground; the underground run, before it, those living below
+    const plan = undergroundPlan(payload, settings, run.rules);
+    const people = cultureList(plan ? { ...settings, cultures: plan.surface } : settings, payload);
     // The biome each pixel shows, read in the same pass only when a culture's climate is its chosen biomes
     const shown = people.some((culture) => culture.habitat?.biomes) ? new Uint8Array(payload.elevation.length) : null;
     run.cells = await driver.step("values", () => buildModelCells({ ...payload, biome: modelBiomeRaster(payload, shown) }, settings.world, run.rules), run);
@@ -106,6 +110,10 @@ export async function runGenerator(payload, { onProgress = null, isCancelled = (
     // The map's own routes, which the run's trade may use in every age (see UserRoutes)
     run.userRoutes = run.rules.userRoutes ? userRoutes(payload.routes, run.graph) : null;
     if (run.userRoutes) applyUserRivers(run.graph, run.userRoutes.rivers);
+    // The underground run, on the Surface map's rock country, and its places' set-asides from their
+    // surface cells, before the surface run (see Underground)
+    run.below = plan?.settlements && plan.underground.length ? await runBelow(run, driver, payload, settings, plan) : null;
+    if (run.below) setAside(run.cells, run.below.places);
 
     let previous = null;
     const history = [];
@@ -137,9 +145,21 @@ export async function runGenerator(payload, { onProgress = null, isCancelled = (
     const former = before ? formerAge(run.graph, before, last, settings.nameBase) : null;
     const formerNames = former ? { towns: former.ruins, castles: former.castles } : null;
     const pastForNames = pastAges.map((age) => ({ cultures: age.cultures, towns: age.finalTrade.towns, castles: age.feedback.castles, realms: age.finalRealms }));
-    const names = await driver.step("names", () => nameEverything({ seed: settings.seed, nameBase: settings.nameBase, cultures: run.cultures, towns: finalTrade.towns, castles: feedback.castles, realms: finalRealms, former: formerNames, history: pastForNames, idNames: run.rules.idNames, cleanNames: run.rules.cleanNames }), run);
+    // The underground places' gates, away from the surface's towns, once the surface run has placed them
+    if (run.below) {
+        const started = performance.now();
+        placeGates(payload, run.below.places, finalTrade.towns.map((town) => townPoint(run, town)));
+        run.timings.gates = Math.round(performance.now() - started);
+    }
+    const belowNames = run.below ? { cultures: run.below.age.cultures, towns: run.below.places.map((place) => ({ cell: place.model, population: place.population, culture: place.culture })) } : null;
+    const names = await driver.step("names", () => nameEverything({ seed: settings.seed, nameBase: settings.nameBase, cultures: run.cultures, towns: finalTrade.towns, castles: feedback.castles, realms: finalRealms, former: formerNames, history: pastForNames, idNames: run.rules.idNames, cleanNames: run.rules.cleanNames, below: belowNames }), run);
     driver.report("names", 1);
     const result = assembleResult(run, { feedback, finalTrade, finalRealms, names });
+    if (plan) {
+        const started = performance.now();
+        undergroundResult(run, result, { plan, payload, feedback, finalRealms, names });
+        if (result.underground) run.timings.mines = Math.round(performance.now() - started);
+    }
     result.history = history.map((age, at) => namedHistory(age, names.history[at], run.cultures));
     result.ages = { asked: ages.length, run: run.agesRun };
     // What each age's events acted on (the realm, the disaster's centre), oldest first
@@ -152,7 +172,7 @@ export async function runGenerator(payload, { onProgress = null, isCancelled = (
  * One age's stages, from the age before (`previous`; none for the first). Returns the age, and how
  * the next age starts from it.
  */
-async function runAge(run, driver, { settings, people, ages, index, previous }) {
+async function runAge(run, driver, { settings, people, ages, index, previous, below = false }) {
     // The age's era and events (see AgeEvents): the age as the stages read it, the world, and the rest
     const events = ageEvents(run, ages, index, previous);
     const age = events.age;
@@ -161,7 +181,7 @@ async function runAge(run, driver, { settings, people, ages, index, previous }) 
     // The cultures the map's own regions are given hold in the present age only, as the regions
     const present = index === ages.length - 1;
     const regions = present && run.userZones ? spreadRegions(run.userRegions, list) : null;
-    const cultures = await driver.step("cultures", () => spreadCultures(run.graph, resolveCultures(list), { invader, scales: events.scales(list), regions }), run);
+    const cultures = await driver.step("cultures", () => spreadCultures(run.graph, resolveCultures(list), { invader, scales: events.scales(list), regions, below }), run);
     const common = { cultures, world: events.world, rules: run.rules };
     const userBuilt = run.userRoutes?.built ?? null;
     // The map's own regions hold in the present age only: the ages before are its history
@@ -200,6 +220,118 @@ async function runAge(run, driver, { settings, people, ages, index, previous }) 
             dominantId: Array.from(cultures.dominant, (culture) => (culture >= 0 ? (cultures.cultures[culture].id ?? null) : null)),
         }),
     };
+}
+
+/**
+ * The underground run (U-surface's case B; see Underground): the module's own stages, one age (the
+ * present's era and strife, no events), on the Surface map's rock country, with the cultures living
+ * below and the people-below rule, the map's underground pins as its seats. Null when the map has no
+ * rock country to live in (or the run no rock to read). Its places come back before their gates
+ * and names.
+ */
+async function runBelow(run, driver, payload, settings, plan) {
+    const started = performance.now();
+    const rock = rockCellsOf(payload, run.cells);
+    if (!rock) return null;
+    const graph = new CellGraph(rock.cells);
+    const list = belowCultures(plan.underground, payload);
+    const sub = { settings: { ...settings, cultures: plan.underground }, revision: run.revision, width: run.width, rules: run.rules, age: run.age, timings: {}, cells: rock.cells, graph, userZones: null, userRegions: null, userRoutes: null, targets: seatTargets(rock.cells.seats), seatsOffLand: [...rock.offRock], cellAt: () => -1 };
+    const present = { ...settings.ages.at(-1), events: [] };
+    const finished = await runAge(sub, driver.below(), { settings: sub.settings, people: list, ages: [present], index: 0, previous: null, below: true });
+    const places = belowTowns(rock, finished.age);
+    // Each place built on an underground pin is that pin (see Materialise), and what it could not honour is reported
+    const seated = places.map((place) => ({ kind: "town", cell: place.node, population: place.population }));
+    const seats = markSeatPlaces(sub, seated, new Set(), finished.age.finalTrade.towns);
+    seated.forEach((entry, index) => {
+        if (entry.seat) places[index].seat = entry.seat;
+    });
+    run.timings.underground = Math.round(performance.now() - started);
+    return { rock, age: finished.age, places, seats };
+}
+
+/** Where a surface town stands, for its distance to a gate: its shore or river pixel, else its cell's site. */
+function townPoint(run, town) {
+    const place = placeShore(run, town);
+    if (place.at) return { x: place.at[0] + 0.5, y: place.at[1] + 0.5 };
+    return { x: run.cells.x[town.cell], y: run.cells.y[town.cell] };
+}
+
+/**
+ * The run's result below ground (U-surface's case B), from REVISION_3: the underground places, each
+ * near the surface with its gate, cultures, set-aside and any mine; the mines of their own; each
+ * kind's demand and what was worked; the cultures with nowhere to live; and the share of gates
+ * clear of the surface's settlements. A surface town working a mine gains `mine`, and each place
+ * below counts towards the surface realm, duchy and county its gate stands in (never a seat).
+ * Nothing is written when the run had nothing to do below (Underground settlements off or no one
+ * below, Mines off, no one unplaced), so such a run is today's.
+ */
+function undergroundResult(run, result, { plan, payload, feedback, finalRealms, names }) {
+    const below = run.below;
+    const unplaced = unplacedCultures(plan, !!below);
+    const minesOn = plan.mines && Array.isArray(payload.deposits);
+    if (!below && !minesOn && !unplaced.length) return;
+    const cultureIds = below ? below.age.cultures.cultures.map((culture) => culture.id ?? null) : [];
+    const places = (below?.places ?? []).map((place) => {
+        const realm = finalRealms.realmOfCell[place.model];
+        const record = {
+            kind: "underground",
+            cell: place.model,
+            x: place.x,
+            y: place.y,
+            name: names.below.get(place.model) ?? "",
+            tier: place.tier,
+            population: place.population,
+            underground: true,
+            nearSurface: true,
+            gateClearKm: place.gateClearKm,
+            surfaceSetAside: place.surfaceSetAside,
+            culture: cultureIds[place.culture] ?? null,
+            cultures: place.mix.map(([culture, share]) => ({ culture: cultureIds[culture] ?? null, share: round(share, 3) })),
+            security: round(place.security, 3),
+            realm: realm >= 0 ? realm : null,
+            mine: null,
+        };
+        if (place.seat) record.seat = place.seat;
+        return record;
+    });
+    // Each counts towards the surface realm its gate stands in (Ken, 2026-11-30), never its seat
+    for (const place of places) {
+        const add = (list, unitOfCell) => {
+            const unit = unitOfCell[place.cell];
+            if (unit >= 0 && list[unit]) list[unit].population += place.population;
+        };
+        add(result.realms, finalRealms.realmOfCell);
+        add(result.duchies, finalRealms.duchyOfCell);
+        add(result.counties, finalRealms.countyOfCell);
+    }
+    const peopleBelow = places.reduce((sum, place) => sum + place.population, 0);
+    const surfaceTowns = result.places.filter((place) => place.kind === "town").map((place) => ({ cell: place.cell, ...townPoint(run, { cell: place.cell, port: place.port, navigable: place.navigable }), record: place }));
+    const mines = placeMines({ payload, enabled: minesOn, surfacePlaces: surfaceTowns, surfaceCultures: run.cultures, belowPlaces: places.map((place, index) => ({ ...place, culture: below.places[index].culture, model: place.cell, record: place })), belowCultures: below?.age.cultures ?? null, routes: result.routes, people: feedback.totalPop + peopleBelow });
+    const gateClear = FILRODENSWMB.GENERATOR.UNDERGROUND.GATE_CLEAR_KM;
+    const gated = places.filter((place) => Number.isFinite(place.gateClearKm));
+    result.underground = {
+        places,
+        ownMines: mines.own,
+        demand: Object.fromEntries(Object.entries(mines.demand).map(([kind, value]) => [kind, Math.round(value)])),
+        worked: mines.worked,
+        mines: minesOn,
+        unplaced,
+        gatesClear: gated.length ? round((100 * gated.filter((place) => place.gateClearKm >= gateClear).length) / gated.length, 1) : null,
+        people: peopleBelow,
+        rockCells: below?.rock.cells.count ?? 0,
+    };
+    if (below?.seats) result.seats = mergeSeats(result.seats, below.seats);
+}
+
+/** The surface run's seat report with the underground run's added to it (see markSeatPlaces). */
+function mergeSeats(surface, below) {
+    if (!surface) return below;
+    const merged = { used: surface.used + below.used, unhonoured: [...surface.unhonoured, ...below.unhonoured] };
+    for (const key of ["short", "givenUp"]) {
+        const list = [...(surface[key] ?? []), ...(below[key] ?? [])];
+        if (list.length) merged[key] = list;
+    }
+    return merged;
 }
 
 /** The cultures of a run (the map's, in the engine's form); with none, the default culture speaking the run's name style. */
@@ -360,6 +492,7 @@ class StageDriver {
     #agesDone = false;
 
     constructor({ onProgress, isCancelled, isStopping = () => false, pause, breathMs, ages = 1 }) {
+        this.#options = { isCancelled, pause, breathMs };
         this.breathMs = breathMs;
         this.ages = ages;
         this.isStopping = isStopping;
@@ -374,6 +507,24 @@ class StageDriver {
             before += stage.weight;
             return [stage.id, span];
         }));
+    }
+
+    #options;
+
+    /**
+     * A driver for the underground run's stages (U-surface): it pauses and cancels as this one does,
+     * and reports its whole run as this one's "underground" stage.
+     */
+    below() {
+        let reported = 0;
+        return new StageDriver({
+            ...this.#options,
+            onProgress: ({ pct }) => {
+                if (pct === reported) return;
+                reported = pct;
+                this.report("underground", pct / 100);
+            },
+        });
     }
 
     /** Runs one stage that does its work in one go (a plain function) and returns its value. */

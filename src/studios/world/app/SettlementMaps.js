@@ -1,3 +1,4 @@
+import { FILRODENSWMB } from "../../../config.js";
 import { WORLD_PARTS } from "../config.js";
 import { platform } from "../../../platform/index.js";
 import { Worlds } from "../../../kernel/worlds/Worlds.js";
@@ -508,7 +509,14 @@ export class SettlementMaps {
      * and kept (Open settlement map); a held regional world's waits for step 2b.
      */
     static pinCard(app, pin) {
-        if (!this.available(app) || !SettlementSource.isSettlement(app, pin)) return null;
+        if (!this.available(app)) return null;
+        // An underground place's settlement map comes with the Local studio's underground places
+        // (L-under): until then the button is shown, off, with the line saying so (board M5)
+        if (this.#underground(app, pin)) {
+            const line = platform.i18n.localize("FILRODENSWMB.UI.SettlementCardUnderground");
+            return { none: true, hint: line, off: line };
+        }
+        if (!SettlementSource.isSettlement(app, pin)) return null;
         const { i18n } = platform;
         const controller = this.existing(app);
         this.#ensureStates(app);
@@ -544,6 +552,13 @@ export class SettlementMaps {
             hint: UserFigures.shown(pin) === null ? i18n.format("FILRODENSWMB.UI.SettlementCardNoPopulation", { name }) : i18n.format("FILRODENSWMB.UI.SettlementCardNone", { name }),
             off: noMesh ? i18n.localize("FILRODENSWMB.UI.SettlementCardNoMesh") : null,
         };
+    }
+
+    /** Whether a pin is an underground place's (its style's tier, else its generated tier, an underground tier). */
+    static #underground(app, pin) {
+        const styles = new Map((app.uiState?.customPinStyles ?? []).map((style) => [style.id, style]));
+        const tier = styles.get(pin?.pinStyle)?.tier ?? pin?.generated?.tier ?? null;
+        return !!pin && FILRODENSWMB.GENERATOR.UNDERGROUND.TIERS.includes(tier);
     }
 
     /**

@@ -82,7 +82,8 @@ test("Show holds a row for each part of the map in today's order, Detail last, t
     const root = drawMap();
     const menu = root.querySelector('.fwmb-layer-group[data-layer-group="show"] > .fwmb-layer-menu:not(.fwmb-layer-submenu)');
     const rows = [...menu.querySelectorAll(":scope > button")].map((row) => row.dataset.showPart ?? row.dataset.layer ?? (row.dataset.action === "toggleShowSurface" ? "surface" : "?"));
-    assert.deepEqual(rows, ["terrain", "biomes", "infrastructure", "regions", "labels", "cartography", "aids", "detail", "surface"]);
+    // Mines (U-surface): the mark beside each settlement working one, after the places it marks
+    assert.deepEqual(rows, ["terrain", "biomes", "infrastructure", "mines", "regions", "labels", "cartography", "aids", "detail", "surface"]);
     for (const id of ["terrain", "biomes", "regions", "labels", "aids", "detail"]) {
         assert.equal(showRow(root, id).getAttribute("aria-haspopup"), "menu", `${id} opens a submenu`);
         assert.ok(showPanel(root, id), `${id}'s submenu is drawn`);
@@ -153,7 +154,7 @@ test("every row reads the state it switches, and each Show row its submenu's, wi
     // Show's button: the dot, since Terrain and Cartography are not wholly shown
     assert.ok(menuButton(root, "show").classList.contains("fwmb-is-partial"));
     assert.equal(menuButton(root, "visibility").classList.contains("fwmb-is-partial"), false, "Hidden off is the default, not news");
-    assert.deepEqual(showStates(viewState({ grid: false, layers: { cartography: false }, items: { relief: false } })), { terrain: "partial", biomes: "on", infrastructure: "on", regions: "on", labels: "on", cartography: "off", aids: "partial" });
+    assert.deepEqual(showStates(viewState({ grid: false, layers: { cartography: false }, items: { relief: false } })), { terrain: "partial", biomes: "on", infrastructure: "on", mines: "on", regions: "on", labels: "on", cartography: "off", aids: "partial" });
 });
 
 test("the menus' dots: Visibility while Everyone or GM only is off, Show while the content is not wholly shown (the map aids aside)", () => {

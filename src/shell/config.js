@@ -40,6 +40,8 @@ export const SHELL_CONFIG = {
         // has its own action)
         VIEW_LAYERS: [
             { id: "infrastructure", icon: "location-city", label: "FILRODENSWMB.UI.LayerInfrastructure" },
+            // A small mark beside each settlement that works a mine (U-surface), drawn with the places
+            { id: "mines", icon: "landscape", label: "FILRODENSWMB.UI.LayerMines" },
             // Regions and Labels open a menu of their levels and label styles (see ContentRows)
             { id: "regions", icon: "pentagon", label: "FILRODENSWMB.UI.LayerRegions", rows: true },
             { id: "labels", icon: "insert-text", label: "FILRODENSWMB.UI.LayerLabels", rows: true },

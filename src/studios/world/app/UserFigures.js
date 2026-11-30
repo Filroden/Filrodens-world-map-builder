@@ -1,7 +1,7 @@
 import { FILRODENSWMB } from "../../../config.js";
 
 /** Pin style tiers whose places have no people of their own to enter: castles and ruins. */
-const NO_PEOPLE = new Set(["castle", "abandonedCastle", "ruinedCapital", "ruinedCity", "ruinedLargeTown", "ruinedTown"]);
+const NO_PEOPLE = new Set(["castle", "abandonedCastle", "ruinedCapital", "ruinedCity", "ruinedLargeTown", "ruinedTown", "mine"]);
 
 /**
  * The figures a reader enters on a settlement pin (`userFigures`): today its population. The pin's

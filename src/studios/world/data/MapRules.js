@@ -89,10 +89,29 @@ const nameRoll = int(0, 1e6);
  * and whether the user has
  * edited or locked it (which a re-run reads).
  */
+/**
+ * A place's mine (U-surface): its deposit's kind, the Geology map deposit's id and richness, its
+ * stopes and the households working them.
+ */
+const MINE = obj({ kind: enumOf(["ore", "stone", "gems", "salt"]), deposit: key, richness: num(RANGE.UNIT), stopes: int(0, 1000), households: int(0, 1e6) }, { nullable: true });
+
+/**
+ * What an underground place carries (U-surface's case B, the record the Local studio's underground
+ * places will read): below ground and near the surface, how far its gate stands from the surface's
+ * settlements (km), the food its surface cell set aside for it, and any mine it works.
+ */
+const BELOW_FIELDS = Object.freeze({
+    underground: bool,
+    nearSurface: bool,
+    gateClearKm: num(RANGE.SIZE, { nullable: true }),
+    surfaceSetAside: num(RANGE.COUNT),
+    mine: MINE,
+});
+
 const GENERATED = obj(
     {
         run: { t: "key" },
-        kind: enumOf(["realm", "duchy", "county", "town", "castle", "route", "ruin", "abandonedCastle"]),
+        kind: enumOf(["realm", "duchy", "county", "town", "castle", "route", "ruin", "abandonedCastle", "underground", "mine"]),
         tier: { t: "key", nullable: true },
         sourceId: int(0),
         population: num(RANGE.COUNT, { nullable: true }),
@@ -110,6 +129,7 @@ const GENERATED = obj(
         oldRoad: bool,
         // Added by the map's own Fill in (see Infilling)
         infill: bool,
+        ...BELOW_FIELDS,
         edited: bool,
         locked: bool,
     },
@@ -135,6 +155,7 @@ const MODELLED = obj(
         capital: bool,
         fortified: bool,
         port: bool,
+        ...BELOW_FIELDS,
     },
     { nullable: true },
 );
@@ -939,7 +960,7 @@ const MODEL_RUN = obj({
     seats: obj(
         {
             used: int(0, 1e6),
-            unhonoured: list(obj({ pin: ref(), kind: enumOf(["capital", "city", "largeTown", "town", "fortifiedTown", "port", "castle", "entered"]), reason: enumOf(["noPlace", "dry", "notCapital", "water", "islet"]) })),
+            unhonoured: list(obj({ pin: ref(), kind: enumOf(["capital", "city", "largeTown", "town", "fortifiedTown", "port", "castle", "entered", "underground"]), reason: enumOf(["noPlace", "dry", "notCapital", "water", "islet", "noRock"]) })),
             // Entered populations (see UserFigures): the pins the run could not bring to their figure, and where the people given up by the others went
             short: list(obj({ pin: ref(), entered: num(RANGE.COUNT), made: num(RANGE.COUNT) })),
             givenUp: list(obj({ pin: ref(), toTowns: num(RANGE.COUNT), toCountry: num(RANGE.COUNT) })),
@@ -948,6 +969,23 @@ const MODEL_RUN = obj({
     ),
     // The cultures the map's regions were given (see RegionCultures): each region whose first culture ended up under half its people
     regionCultures: obj({ minority: list(obj({ level: enumOf(["realm", "duchy", "county"]), key: int(0), culture: ref(), share: num(RANGE.UNIT) })) }, { nullable: true }),
+    // Below ground (U-surface's case B; see ModelRun.undergroundReport): the places and mines in
+    // brief, each kind's demand and what was worked, the share of gates clear, and the cultures with
+    // nowhere to live
+    underground: obj(
+        {
+            places: int(0, 1e6),
+            people: num(RANGE.COUNT),
+            ownMines: int(0, 1e6),
+            rockCells: int(0, FILRODENSWMB.MESH.MAX_CELLS),
+            mines: bool,
+            gatesClear: num({ min: 0, max: 100 }, { nullable: true }),
+            demand: obj({ ore: num(RANGE.COUNT), stone: num(RANGE.COUNT), salt: num(RANGE.COUNT), gems: num(RANGE.COUNT) }),
+            worked: obj({ ore: num(RANGE.COUNT), stone: num(RANGE.COUNT), salt: num(RANGE.COUNT), gems: num(RANGE.COUNT) }),
+            unplaced: list(obj({ culture: ref(), name: name("FILRODENSWMB.UI.LimitKindCulture"), reason: enumOf(["off", "noRock"]) })),
+        },
+        { nullable: true },
+    ),
     // Each age before the last, in brief (see ModelRun); MapImport checks that its names run with
     // its places, castles and seats, and its arrays with the run's cells
     history: list(RUN_AGE),

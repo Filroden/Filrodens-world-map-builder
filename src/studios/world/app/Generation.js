@@ -6,6 +6,7 @@ import { materialise } from "../generator/Materialise.js";
 import { createPoliticalSet } from "../generator/MaterialiseRegions.js";
 import { panelSettings } from "../generator/GeneratorSettings.js";
 import { encodeModelRun } from "../generator/ModelRun.js";
+import { Geology } from "../layers/Geology.js";
 import { effectiveKmPerPx } from "../mesh/Schema.js";
 import { platform } from "../../../platform/index.js";
 import { DetailLevel } from "./DetailLevel.js";
@@ -99,7 +100,9 @@ export class Generation {
             }
         };
         try {
-            const result = await generateInBackground(() => this.payload(app, settings, { revision: GeneratorRevision.CURRENT, userRegions: this.userRegions(app) }), { signal, stopSignal: stop.signal, onProgress }).catch((error) => {
+            // What the run reads of the Geology map (U-surface), once it is loaded or made
+            const below = await this.belowReads(app, settings);
+            const result = await generateInBackground(() => this.payload(app, settings, { revision: GeneratorRevision.CURRENT, userRegions: this.userRegions(app), below }), { signal, stopSignal: stop.signal, onProgress }).catch((error) => {
                 if (error?.name === "AbortError") return null;
                 throw error;
             });
@@ -196,10 +199,10 @@ export class Generation {
      *     the painted influences (see Influences), which Travel's network and the Influences tool's
      *     own capacity layer leave out (neither reads them).
      */
-    static payload(app, settings = panelSettings(app.uiState.generatorSettings), { revision = GeneratorRevision.of(app.uiState), userRegions = null, influences = true } = {}) {
+    static payload(app, settings = panelSettings(app.uiState.generatorSettings), { revision = GeneratorRevision.of(app.uiState), userRegions = null, influences = true, below = null } = {}) {
         const mesh = app.meshSession.mesh;
         const { params } = MapStateManager.getDerivedMapParameters(app.uiState, app.customBiomeColors);
-        return buildGeneratorPayload({
+        const payload = buildGeneratorPayload({
             mesh,
             buffers: { elevation: app.currentElevationData, moisture: app.currentMoistureData, temperature: app.currentTemperatureData, waterMask: app.bufferWaterMask, biomeOverrides: app.currentBiomeOverrides },
             seaLevel: app.uiState.seaLevel,
@@ -208,13 +211,37 @@ export class Generation {
             biomeParams: { customBiomeRules: params.customBiomeRules, biomePalette: params.biomePalette, biomeSides: params.biomeSides },
             customBiomes: app.uiState.customBiomes ?? [],
             mapSeed: app.uiState.mapSeed,
-            settings: { seed: settings.seed || undefined, nameBase: settings.nameBase, world: settings.world, ages: settings.ages, cultures: app.uiState.cultures ?? [] },
+            settings: { seed: settings.seed || undefined, nameBase: settings.nameBase, world: settings.world, ages: settings.ages, cultures: app.uiState.cultures ?? [], ...(settings.underground ? { underground: structuredClone(settings.underground) } : {}) },
             seats: this.seats(app),
             revision,
             userRegions,
             routes: this.userRoutes(app),
             influences: influences ? this.influencePixels(app) : null,
         });
+        return below ? withBelow(payload, below) : payload;
+    }
+
+    /**
+     * What a run reads of the open world's Geology map (U-surface's case B), after waiting for it to
+     * be loaded or made (GeologyMap.ready): its rock as shown when Underground settlements is on
+     * and a culture lives below, and its deposits as shown when Mines is on. Null when it reads
+     * neither, or the world has no Geology map, so the run is as before (the run report says when
+     * a culture living only below had nowhere to live).
+     * @param {object} app
+     * @param {object} settings - The Generate panel's settings (panelSettings).
+     * @returns {Promise<{rock: (() => Uint8Array)|null, deposits: object[]|null, seed: number}|null>}
+     */
+    static async belowReads(app, settings) {
+        const reads = RunSources.geologyReads(app, settings);
+        if (!reads.rock && !reads.deposits) return null;
+        const geology = app.geology;
+        await geology?.ready?.().catch(() => {});
+        if (!geology?.exists) return null;
+        return {
+            rock: reads.rock ? () => RunSources.rockClasses(geology.made.raster) : null,
+            deposits: reads.deposits ? RunSources.depositsShown(geology.made.deposits) : null,
+            seed: Geology.seedOf(geology.file?.seed ?? ""),
+        };
     }
 
     /**
@@ -293,6 +320,8 @@ export class Generation {
             regionLabel: this.#regionLabels(app),
             output,
             userRegions,
+            // A mine of its own takes its deposit's visibility (U-surface)
+            depositVisibility: (id) => app.geology?.deposit?.(id)?.visibility ?? "all",
         });
         const owners = removal.owners.map((entry) => VectorHistory.levelOwners(entry.levelId, entry.before, entry.after));
         const merged = removal.target ? Regeneration.merge(app, removal.target, made.set) : null;
@@ -388,6 +417,7 @@ export class Generation {
             titles: { kingdom: word("FILRODENSWMB.UI.GeneratedKingdomTitle"), duchy: word("FILRODENSWMB.UI.GeneratedDuchyTitle"), county: word("FILRODENSWMB.UI.GeneratedCountyTitle") },
             castles: { castle: word("FILRODENSWMB.UI.GeneratedCastleName"), keep: word("FILRODENSWMB.UI.GeneratedKeepName"), hold: word("FILRODENSWMB.UI.GeneratedHoldName"), tower: word("FILRODENSWMB.UI.GeneratedTowerName") },
             formerCapital: word("FILRODENSWMB.UI.GeneratedFormerCapitalName"),
+            mines: { ore: word("FILRODENSWMB.UI.GeneratedMineOre"), stone: word("FILRODENSWMB.UI.GeneratedMineStone"), gems: word("FILRODENSWMB.UI.GeneratedMineGems"), salt: word("FILRODENSWMB.UI.GeneratedMineSalt") },
         };
     }
 
@@ -525,6 +555,14 @@ export class Generation {
             if (style) reset(style, fields, "Pin");
         }
     }
+}
+
+/** A payload with what the run reads of the Geology map (see Generation.belowReads): the rock a fresh copy each time, since it is transferred. */
+function withBelow(payload, below) {
+    if (below.rock) payload.rock = below.rock();
+    if (below.deposits) payload.deposits = below.deposits.map((deposit) => ({ ...deposit }));
+    payload.geologySeed = below.seed;
+    return payload;
 }
 
 /** The run's stages, in order; writing onto the map follows them under its own name. */

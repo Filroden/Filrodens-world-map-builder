@@ -1,4 +1,7 @@
+import { FILRODENSWMB } from "../../../config.js";
 import { cleanCultures } from "../generator/RegionCultures.js";
+import { culturesBelow, resolveUnderground } from "../generator/GeneratorSettings.js";
+import { GeologyTypes } from "../layers/GeologyTypes.js";
 import { Regeneration, isKept } from "./Regeneration.js";
 import { UserFigures } from "./UserFigures.js";
 
@@ -160,20 +163,68 @@ export class RunSources {
         const session = app.meshSession;
         if (!session?.mesh) return [];
         const styles = new Map((app.uiState.customPinStyles ?? []).map((style) => [style.id, style]));
+        const below = FILRODENSWMB.GENERATOR.UNDERGROUND.TIERS;
         const seats = [];
         for (const pin of app.mapPins ?? []) {
             if (pin.generated && !isKept(pin)) continue;
             const tier = styles.get(pin.pinStyle)?.tier;
             const target = UserFigures.takes(tier) ? UserFigures.population(pin) : null;
-            const kind = SEAT_KINDS.has(tier) ? tier : target !== null && target >= UserFigures.TOWN_MIN ? "entered" : null;
+            // An underground tier's pin is a seat of the underground run (U-surface), by its tier
+            const underground = below.indexOf(tier);
+            const kind = underground >= 0 ? "underground" : SEAT_KINDS.has(tier) ? tier : target !== null && target >= UserFigures.TOWN_MIN ? "entered" : null;
             if (!kind || !Number.isFinite(pin.x) || !Number.isFinite(pin.y)) continue;
             const display = session.cellAt(pin.x, pin.y);
             if (!(display >= 0)) continue;
             const seat = { cell: session.mesh.parentOf[display], kind, pin: pin.id, x: pin.x, y: pin.y, land: this.#onLand(app, display, pin) };
+            if (underground >= 0) seat.tier = underground;
             if (target !== null && kind !== "castle") seat.target = target;
             seats.push(seat);
         }
         return seats;
+    }
+
+    /**
+     * What a run reads of the Geology map (U-surface's case B; the U2 plan, §2): its rock when
+     * Underground settlements is on and a culture lives below, its deposits when Mines is on.
+     * @param {object} app
+     * @param {object} settings - The Generate panel's settings (panelSettings).
+     * @returns {{rock: boolean, deposits: boolean}}
+     */
+    static geologyReads(app, settings) {
+        const cultures = app.uiState.cultures ?? [];
+        const resolved = resolveUnderground(settings?.underground, cultures);
+        return { rock: resolved.settlements && culturesBelow(cultures).length > 0, deposits: resolved.mines };
+    }
+
+    /**
+     * The Geology map's rock as shown, as the run reads it: one byte a pixel, each pixel its
+     * built-in class, a custom rock type read as the class it behaves like (GeologyTypes.behaves).
+     * @param {Uint8Array} raster - GeologyMap's made.raster.
+     * @returns {Uint8Array}
+     */
+    static rockClasses(raster) {
+        const behaves = GeologyTypes.current.behaves;
+        const out = new Uint8Array(raster.length);
+        for (let pixel = 0; pixel < raster.length; pixel++) out[pixel] = behaves[raster[pixel]] ?? 0;
+        return out;
+    }
+
+    /**
+     * The Geology map's deposits as shown (removed ones already left out), as the run reads them:
+     * each by its id, point, the kind it behaves like (a custom type's behaviour) and its richness
+     * (a hand-placed one's own).
+     * @param {object[]} deposits - GeologyMap's made.deposits.
+     * @returns {{id: string, x: number, y: number, kind: string, richness: number}[]}
+     */
+    static depositsShown(deposits) {
+        const types = GeologyTypes.current;
+        const out = [];
+        for (const deposit of deposits ?? []) {
+            const kind = types.deposit(deposit.kind)?.behavesLike ?? null;
+            if (!kind || !Number.isFinite(deposit.x) || !Number.isFinite(deposit.y)) continue;
+            out.push({ id: String(deposit.id), x: deposit.x, y: deposit.y, kind, richness: Number.isFinite(deposit.richness) ? deposit.richness : 0 });
+        }
+        return out;
     }
 
     /**

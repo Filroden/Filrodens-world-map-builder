@@ -235,6 +235,25 @@
         <dd class="fwmb-readout">{{this.share}}</dd>
         {{/each}}
     </dl>
+    {{!-- Below ground (U-surface; board M4): the underground places, and the mines against demand --}}
+    {{#if generate.results.below.places}}
+    <div class="fwmb-subhead">{{localize "FILRODENSWMB.UI.GenerateResultsBelow"}}</div>
+    <dl class="fwmb-generate-results">
+        {{#each generate.results.below.places}}
+        <dt {{#if this.hint}}data-tooltip="{{this.hint}}"{{/if}}>{{localize this.label}}</dt>
+        <dd class="fwmb-readout">{{this.value}}</dd>
+        {{/each}}
+    </dl>
+    {{/if}}
+    {{#if generate.results.below.mines}}
+    <div class="fwmb-subhead" data-tooltip="{{localize 'FILRODENSWMB.UI.GenerateResultsMinesHint'}}">{{localize "FILRODENSWMB.UI.GenerateResultsMines"}}</div>
+    <dl class="fwmb-generate-results">
+        {{#each generate.results.below.mines}}
+        <dt>{{localize this.label}}</dt>
+        <dd class="fwmb-readout">{{this.value}}</dd>
+        {{/each}}
+    </dl>
+    {{/if}}
     {{#each generate.results.notices}}
     <div class="fwmb-generate-notice fwmb-generate-notice--list">
         <p class="fwmb-hint" data-tooltip="{{this.hint}}">{{this.text}}</p>

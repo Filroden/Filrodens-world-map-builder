@@ -14,7 +14,7 @@ import { RunInputs } from "./RunInputs.js";
 import { MapMarks } from "./MapMarks.js";
 
 /** Why a run could not build on a settlement pin as its style asked (see Pipeline.markSeatPlaces), in the order the notices list them. */
-const SEAT_REASONS = Object.freeze(["water", "islet", "dry", "notCapital", "noPlace"]);
+const SEAT_REASONS = Object.freeze(["water", "islet", "dry", "notCapital", "noPlace", "noRock"]);
 /** Each reason's notice: its heading and its tooltip. */
 const SEAT_NOTICE = Object.freeze({
     water: { heading: "FILRODENSWMB.UI.GenerateSeatWaterHeading", hint: "FILRODENSWMB.UI.GenerateSeatWaterHint" },
@@ -22,6 +22,16 @@ const SEAT_NOTICE = Object.freeze({
     dry: { heading: "FILRODENSWMB.UI.GenerateSeatDryHeading", hint: "FILRODENSWMB.UI.GenerateSeatDryHint" },
     notCapital: { heading: "FILRODENSWMB.UI.GenerateSeatNotCapitalHeading", hint: "FILRODENSWMB.UI.GenerateSeatNotCapitalHint" },
     noPlace: { heading: "FILRODENSWMB.UI.GenerateSeatNoPlaceHeading", hint: "FILRODENSWMB.UI.GenerateSeatNoPlaceHint" },
+    noRock: { heading: "FILRODENSWMB.UI.GenerateSeatNoRockHeading", hint: "FILRODENSWMB.UI.GenerateSeatNoRockHint" },
+});
+
+/** The kinds of mine Results counts, in its order, with their row's label (U-surface). */
+const MINE_KINDS = Object.freeze({ ore: "FILRODENSWMB.UI.GenerateResultMinesOre", stone: "FILRODENSWMB.UI.GenerateResultMinesStone", salt: "FILRODENSWMB.UI.GenerateResultMinesSalt", gems: "FILRODENSWMB.UI.GenerateResultMinesGems" });
+
+/** The notice for the cultures with nowhere to live, by why (U-surface). */
+const UNPLACED_NOTICE = Object.freeze({
+    off: { heading: "FILRODENSWMB.UI.GenerateUnplacedOffHeading", hint: "FILRODENSWMB.UI.GenerateUnplacedOffHint" },
+    noRock: { heading: "FILRODENSWMB.UI.GenerateUnplacedNoRockHeading", hint: "FILRODENSWMB.UI.GenerateUnplacedNoRockHint" },
 });
 
 /** What each kind of the run's fingerprint names when it has changed since (see RunInputs), in its order. */
@@ -57,7 +67,7 @@ const WORLD_FIELDS = Object.freeze([
 ]);
 
 /** The Output section's switches: the settlement tiers and the kinds of route, each with its name. */
-const PLACE_FIELDS = Object.freeze({ city: "FILRODENSWMB.UI.GeneratePlacesCity", largeTown: "FILRODENSWMB.UI.GeneratePlacesLargeTown", town: "FILRODENSWMB.UI.GeneratePlacesTown", castle: "FILRODENSWMB.UI.GeneratePlacesCastle" });
+const PLACE_FIELDS = Object.freeze({ city: "FILRODENSWMB.UI.GeneratePlacesCity", largeTown: "FILRODENSWMB.UI.GeneratePlacesLargeTown", town: "FILRODENSWMB.UI.GeneratePlacesTown", castle: "FILRODENSWMB.UI.GeneratePlacesCastle", underground: "FILRODENSWMB.UI.GeneratePlacesUnderground", ownMines: "FILRODENSWMB.UI.GeneratePlacesOwnMines" });
 const ROUTE_FIELDS = Object.freeze({ road: "FILRODENSWMB.UI.GenerateRoutesRoad", river: "FILRODENSWMB.UI.GenerateRoutesRiver", sea: "FILRODENSWMB.UI.GenerateRoutesSea" });
 
 const SECONDS_PER_MINUTE = 60;
@@ -153,8 +163,9 @@ export class GeneratePanel {
 
     /**
      * Underground settlements or Mines set Off or On (the section's buttons): kept with the map's
-     * settings from then on, so it no longer follows its default. Read by no run yet (U-surface's
-     * U2), so it marks no run out of date.
+     * settings from then on, so it no longer follows its default. A run made before is out of date
+     * when what the run would do changes (U-surface's U2: setting a value to what it already
+     * resolved to changes nothing a run reads).
      * @param {object} app
      * @param {"settlements"|"mines"} key
      * @param {boolean} on
@@ -162,9 +173,12 @@ export class GeneratePanel {
     static setUnderground(app, key, on) {
         if (!["settlements", "mines"].includes(key) || Generation.heldByParent(app) || app.viewOnly) return;
         const settings = this.settings(app);
+        const cultures = app.uiState.cultures ?? [];
+        const before = resolveUnderground(settings.underground, cultures)[key];
         settings.underground = { ...settings.underground, [key]: !!on };
         app.uiState.generatorSettings = panelSettings(settings);
         app.markDirty();
+        if (before !== !!on) app.markGeneratorStale?.();
         app.view?.render(["context"]);
     }
 
@@ -430,14 +444,56 @@ export class GeneratePanel {
         const seats = (app.mapPins ?? []).filter((pin) => pin.modelled?.run === run || (pin.generated?.run === run && isKept(pin))).length;
         if (seats > 0) rows.push(["FILRODENSWMB.UI.GenerateResultSeats", seats]);
         const population = Number(app.modelRun?.stats?.population) || 0;
+        const below = this.#belowResults(app, pins);
         return {
+            below,
             rows: rows.map(([label, value]) => ({ label, value: value.toLocaleString(platform.i18n.lang) })),
             population: population.toLocaleString(platform.i18n.lang),
             density: this.#density(population, Number(app.modelRun?.stats?.landKm2) || 0),
             cultures: this.#cultureShares(app, regions),
             // What the run did with the settlement pins (moved here from Run: UC, board U3)
-            notices: [...this.#seatNotices(app), ...this.#regionNotices(app)],
+            notices: [...this.#seatNotices(app), ...this.#regionNotices(app), ...(below?.notices ?? [])],
         };
+    }
+
+    /**
+     * What the last run made below ground (U-surface's case B; board M4), when it had anything to do
+     * there: its underground places on the map by tier, their people and the share of gates clear
+     * of the surface's settlements; with Mines on, each kind's stopes worked against the world's
+     * demand (gems by the mine) and who works them (surface towns, places below, mines of their
+     * own); and the cultures with nowhere to live, as notices. Pins deleted since are not counted.
+     * @returns {{places: {label: string, value: string}[], mines: {label: string, value: string}[]|null, notices: object[]}|null}
+     */
+    static #belowResults(app, pins) {
+        const report = app.modelRun?.underground;
+        if (!report) return null;
+        const lang = platform.i18n.lang;
+        const count = (value) => Math.round(value).toLocaleString(lang);
+        const T = FILRODENSWMB.GENERATOR.PIN_TIERS;
+        const tally = (test) => pins.filter(test).length;
+        const places = [
+            ["FILRODENSWMB.UI.GenerateResultUndergroundCities", tally((pin) => pin.generated.tier === T.undergroundCity)],
+            ["FILRODENSWMB.UI.GenerateResultUndergroundLargeTowns", tally((pin) => pin.generated.tier === T.undergroundLargeTown)],
+            ["FILRODENSWMB.UI.GenerateResultUndergroundTowns", tally((pin) => pin.generated.tier === T.undergroundTown)],
+        ].map(([label, value]) => ({ label, value: count(value) }));
+        if (report.places > 0) {
+            places.push({ label: "FILRODENSWMB.UI.GenerateResultUndergroundPeople", value: count(report.people ?? 0) });
+            if (Number.isFinite(report.gatesClear)) places.push({ label: "FILRODENSWMB.UI.GenerateResultGatesClear", value: platform.i18n.format("FILRODENSWMB.UI.GeneratePercent", { value: Math.round(report.gatesClear) }), hint: platform.i18n.format("FILRODENSWMB.UI.GenerateResultGatesClearHint", { km: FILRODENSWMB.GENERATOR.UNDERGROUND.GATE_CLEAR_KM }) });
+        }
+        const mines = report.mines
+            ? [
+                  ...Object.entries(MINE_KINDS).map(([kind, label]) => ({ label, value: platform.i18n.format("FILRODENSWMB.UI.GenerateResultMinesValue", { worked: count(report.worked?.[kind] ?? 0), demand: count(report.demand?.[kind] ?? 0) }) })),
+                  { label: "FILRODENSWMB.UI.GenerateResultMinesSurface", value: count(tally((pin) => pin.generated.kind === "town" && !!pin.generated.mine)) },
+                  { label: "FILRODENSWMB.UI.GenerateResultMinesBelow", value: count(tally((pin) => pin.generated.kind === "underground" && !!pin.generated.mine)) },
+                  { label: "FILRODENSWMB.UI.GenerateResultMinesOwn", value: count(tally((pin) => pin.generated.kind === "mine")) },
+              ]
+            : null;
+        const notices = Object.entries(UNPLACED_NOTICE).flatMap(([reason, { heading, hint }]) => {
+            const names = (report.unplaced ?? []).filter((entry) => entry.reason === reason).map((entry) => GeneratedDetails.cultureName(app, entry.culture) ?? entry.name);
+            return names.length ? [{ text: platform.i18n.localize(heading), hint: platform.i18n.localize(hint), items: names.sort((a, b) => a.localeCompare(b)) }] : [];
+        });
+        const shown = report.places > 0 || places.some((row) => row.value !== "0");
+        return { places: shown ? places : null, mines, notices };
     }
 
     /**

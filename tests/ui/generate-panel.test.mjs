@@ -308,7 +308,7 @@ test("the results count ruins, abandoned castles and old roads apart from the pr
 
 // ------------------------------------------------------------------ the Underground section (U-surface)
 
-test("the Underground section: each Off or On following its default until set, its lines counting cultures; setting one keeps it, marks no run out of date, and is refused where the map holds its parent's run", () => {
+test("the Underground section: each Off or On following its default until set, its lines counting cultures; setting one keeps it, marks a run out of date only where it changes what the run does, and is refused where the map holds its parent's run", () => {
     let stale = 0;
     const app = studio({ markGeneratorStale: () => stale++ });
     app.uiState.cultures = [{ id: "a", name: "Valefolk" }];
@@ -330,7 +330,9 @@ test("the Underground section: each Off or On following its default until set, i
     assert.equal(section.settlements.line, "FILRODENSWMB.UI.UndergroundSettlementsOffOne", "the culture living only below goes unplaced");
     assert.ok(section.settlements.quiet, "said quietly: a choice, never a warning");
     assert.equal(section.mines.line, "FILRODENSWMB.UI.UndergroundMinesOff");
-    assert.equal(stale, 0, "no run reads them yet");
+    assert.equal(stale, 2, "both changed what the run does (U2a)");
+    GeneratePanel.setUnderground(app, "mines", false);
+    assert.equal(stale, 2, "set to what it already was: nothing a run reads changed");
     GeneratePanel.setUnderground(app, "other", true);
     assert.deepEqual(app.uiState.generatorSettings.underground, { settlements: false, mines: false });
     const held = studio({ currentParentId: "parent", parentRun: { run: "p" } });

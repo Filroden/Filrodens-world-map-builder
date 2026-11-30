@@ -184,10 +184,12 @@ function byShare(a, b) {
  * @param {{invader?: number, scales?: Map<number, Float64Array>}} [options] - invader: the index of a
  *     culture invading in this age (see Pipeline's ages), which spreads at AGES.INVASION.SPREAD of
  *     the cost, taking land; scales: a culture's scale on its spreading cost per cell, by its index
- *     (a migrant or colonist finding others' land harder; see AgeEvents).
+ *     (a migrant or colonist finding others' land harder; see AgeEvents); below: an underground run
+ *     (U-surface's case B), where a people living only below holds the rock before a people of
+ *     both worlds (see belowStanding). A surface run passes none, so it is as it was.
  * @returns {CultureData}
  */
-export function spreadCultures(graph, cultures, { invader = -1, scales = null, regions = null } = {}) {
+export function spreadCultures(graph, cultures, { invader = -1, scales = null, regions = null, below = false } = {}) {
     const cells = graph.cells;
     const base = graph.costs(travelCost(graph, { portKm: portCost(cells) }));
     const land = landCells(cells);
@@ -201,8 +203,28 @@ export function spreadCultures(graph, cultures, { invader = -1, scales = null, r
     const starts = [...homelands];
     const held = regionCultures(cultures, cells, fits, land, starts, regions);
     const scaleOf = (index) => combinedScale(scales?.get(index) ?? null, held?.scales.get(index) ?? null);
-    const distances = cultures.map((_, index) => spreadCost(graph, base, fits[index], meanFits[index], starts[index], index === invader ? FILRODENSWMB.GENERATOR.AGES.INVASION.SPREAD : 1, scaleOf(index)));
-    return { cultures, homelands, homelandNotes, ...shareCells(cells, cultures, fits, distances, land, held?.given ?? null) };
+    const standing = below ? belowStanding(cultures) : null;
+    const advantageOf = (index) => (index === invader ? FILRODENSWMB.GENERATOR.AGES.INVASION.SPREAD : 1) * (standing?.spread[index] ?? 1);
+    const distances = cultures.map((_, index) => spreadCost(graph, base, fits[index], meanFits[index], starts[index], advantageOf(index), scaleOf(index)));
+    return { cultures, homelands, homelandNotes, ...shareCells(cells, cultures, fits, distances, land, held?.given ?? null, standing?.weight ?? null) };
+}
+
+/**
+ * A people's standing below ground (U-surface's case B): where peoples living only below meet
+ * peoples of both worlds, the first spread at BELOW.SPREAD of the cost (as an invader does) and the
+ * second blend into every cell at BELOW.BOTH_SHARE of their weight. Above ground the both people's
+ * homeland is the surface; below it is the newcomer. Null where only one kind lives below, so
+ * nothing changes.
+ * @returns {{spread: number[], weight: number[]}|null}
+ */
+function belowStanding(cultures) {
+    const { SPREAD, BOTH_SHARE } = FILRODENSWMB.GENERATOR.UNDERGROUND.BELOW;
+    const mixed = cultures.some((culture) => culture.dwelling === "both") && cultures.some((culture) => culture.dwelling === "underground");
+    if (!mixed) return null;
+    return {
+        spread: cultures.map((culture) => (culture.dwelling === "underground" ? SPREAD : 1)),
+        weight: cultures.map((culture) => (culture.dwelling === "both" ? BOTH_SHARE : 1)),
+    };
 }
 
 /**
@@ -454,7 +476,7 @@ function spreadCost(graph, base, fit, mean, homelands, advantage = 1, scale = nu
 }
 
 /** Shares, dominant culture and population multiplier of every land cell. */
-function shareCells(cells, cultures, fits, distances, land, given = null) {
+function shareCells(cells, cultures, fits, distances, land, given = null, weights = null) {
     const start = new Int32Array(cells.count + 1);
     const cultureList = [];
     const valueList = [];
@@ -464,7 +486,7 @@ function shareCells(cells, cultures, fits, distances, land, given = null) {
     for (const cell of land) isLand[cell] = 1;
     for (let cell = 0; cell < cells.count; cell++) {
         if (isLand[cell]) {
-            const spread = cellShares(cultures, fits, distances, cell);
+            const spread = cellShares(cultures, fits, distances, cell, weights);
             const fixed = given?.get(cell);
             const shares = fixed ? withGiven(spread, fixed) : spread;
             for (const [culture, share] of shares) {
@@ -479,8 +501,11 @@ function shareCells(cells, cultures, fits, distances, land, given = null) {
     return { shareStart: start, shareCulture: Int32Array.from(cultureList), shareValue: Float64Array.from(valueList), dominant, popMult };
 }
 
-/** One land cell's shares: the first to arrive holds it, the others blend in by how late they come. */
-function cellShares(cultures, fits, distances, cell) {
+/**
+ * One land cell's shares: the first to arrive holds it, the others blend in by how late they come,
+ * each weighted by its standing there (`standings`; none for a surface run).
+ */
+function cellShares(cultures, fits, distances, cell, standings = null) {
     const { BLEND_KM, MIN_SHARE } = FILRODENSWMB.GENERATOR.CULTURES;
     let holder = 0;
     let first = Infinity;
@@ -491,10 +516,11 @@ function cellShares(cultures, fits, distances, cell) {
         }
     });
     const weights = cultures.map((culture, index) => {
-        if (index === holder) return fits[index][cell];
+        const standing = standings ? standings[index] : 1;
+        if (index === holder) return fits[index][cell] * standing;
         const width = BLEND_KM * culture.openness * cultures[holder].openness;
         if (width <= 0 || !Number.isFinite(distances[index][cell])) return 0;
-        return fits[index][cell] * Math.exp(-(distances[index][cell] - first) / width);
+        return fits[index][cell] * standing * Math.exp(-(distances[index][cell] - first) / width);
     });
     const total = weights.reduce((sum, weight) => sum + weight, 0) || 1;
     const kept = weights.map((weight, index) => [index, weight / total]).filter(([index, share]) => share >= MIN_SHARE || index === holder);

@@ -38,6 +38,12 @@ import { FILRODENSWMB } from "../../../config.js";
  *   its drawn line passes through, in order.
  * @property {{capacity: Int8Array|null, security: Int8Array|null}|null} influences - The values
  *   painted on the map's land (see InfluenceLevels), one per pixel for each kind painted; null for none.
+ * @property {Uint8Array} [rock] - The Geology map's rock as shown, each pixel its built-in class (a
+ *   custom rock type read as the class it behaves like), only when the run reads it (U-surface:
+ *   Underground settlements on with a culture below; see Generation.belowReads).
+ * @property {{id: string, x: number, y: number, kind: string, richness: number}[]} [deposits] - The
+ *   Geology map's deposits as shown, each custom type as the kind it behaves like, only with Mines on.
+ * @property {number} [geologySeed] - The Geology map's seed, for the mines' noise (with either).
  */
 
 /**
@@ -125,7 +131,7 @@ export function riverList(riverData) {
 
 /** The buffers of a payload, to transfer rather than copy. */
 export function payloadTransfer(payload) {
-    const buffers = [payload.modelSites, payload.modelOf, payload.elevation, payload.moisture, payload.temperature, payload.waterMask, payload.biomeOverrides];
+    const buffers = [payload.modelSites, payload.modelOf, payload.elevation, payload.moisture, payload.temperature, payload.waterMask, payload.biomeOverrides, payload.rock];
     for (const river of payload.rivers.list) buffers.push(river.x, river.y, river.lake, river.flow);
     if (payload.influences) buffers.push(payload.influences.capacity, payload.influences.security);
     return [...new Set(buffers.filter(Boolean).map((array) => array.buffer))];

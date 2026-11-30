@@ -1462,6 +1462,10 @@ export const WORLD_CONFIG = {
                 marketTown: Object.freeze({ order: 5, weight: 1.2 }),
                 largeVillage: Object.freeze({ order: 5, weight: 1.1 }),
                 village: Object.freeze({ order: 5, weight: 1 }),
+                undergroundCity: Object.freeze({ order: 1, weight: 15 }),
+                undergroundLargeTown: Object.freeze({ order: 5, weight: 2.5 }),
+                undergroundTown: Object.freeze({ order: 5, weight: 1.2 }),
+                mine: Object.freeze({ order: 5, weight: 1 }),
             }),
             OTHER_PIN: Object.freeze({ order: 5, weight: 2 }),
             // Region names by their level's depth in its set: realms, then duchies, then counties
@@ -1646,6 +1650,12 @@ export const WORLD_CONFIG = {
             { tier: "ruinedTown", icon: "circle_outline_with_dot", scale: 0.6, labelSize: 0.6, labelStyle: "label-style-settlement", detailLevel: 2, labelDetailLevel: 3, color: "#ff6464", name: "FILRODENSWMB.UI.PinStyleRuinedTown" },
             { tier: "abandonedCastle", icon: "castle", scale: 0.7, labelSize: 0.7, labelStyle: "label-style-settlement", detailLevel: 2, labelDetailLevel: 3, color: "#ff6464", name: "FILRODENSWMB.UI.PinStyleAbandonedCastle" },
             { tier: "landmark", icon: "jp_landmark", scale: 0.8, labelSize: 0.8, labelStyle: "label-style-settlement", detailLevel: 2, labelDetailLevel: 2, name: "FILRODENSWMB.UI.PinStyleLandmark" },
+            // Underground places on the Surface map (U-surface's case B), each at its gate: Pinhead's
+            // cave, sized as the tier it mirrors at or below (board M3); and a mine of its own
+            { tier: "undergroundCity", icon: "cave", scale: 1.2, labelSize: 1.2, labelStyle: "label-style-settlement", detailLevel: 0, labelDetailLevel: 0, name: "FILRODENSWMB.UI.PinStyleUndergroundCity" },
+            { tier: "undergroundLargeTown", icon: "cave", scale: 0.8, labelSize: 0.8, labelStyle: "label-style-settlement", detailLevel: 1, labelDetailLevel: 2, name: "FILRODENSWMB.UI.PinStyleUndergroundLargeTown" },
+            { tier: "undergroundTown", icon: "cave", scale: 0.6, labelSize: 0.6, labelStyle: "label-style-settlement", detailLevel: 2, labelDetailLevel: 3, name: "FILRODENSWMB.UI.PinStyleUndergroundTown" },
+            { tier: "mine", icon: "mineshaft_profile", scale: 0.6, labelSize: 0.6, labelStyle: "label-style-settlement", detailLevel: 2, labelDetailLevel: 3, name: "FILRODENSWMB.UI.PinStyleMine" },
         ],
         // The colour the default styles use (unless one gives its own), and the detail levels a style may have
         DEFAULT_STYLE_COLOR: "#ffffff",
@@ -2095,7 +2105,8 @@ export const WORLD_CONFIG = {
         OUTPUT: Object.freeze({
             duchies: true,
             counties: true,
-            places: Object.freeze({ city: true, largeTown: true, town: true, castle: true }),
+            // Underground settlements and mines of their own (U-surface), as their tiers' switches
+            places: Object.freeze({ city: true, largeTown: true, town: true, castle: true, underground: true, ownMines: true }),
             routes: Object.freeze({ road: true, river: true, sea: true }),
             labels: true,
             // What the age before the present leaves (with more than one age): ruins, abandoned
@@ -2250,8 +2261,58 @@ export const WORLD_CONFIG = {
         }),
         // Peoples and realms' Underground section (U-surface): each setting absent until the user
         // sets it. Underground settlements then follows the cultures (on once one lives below),
-        // Mines takes MINES
-        UNDERGROUND: Object.freeze({ MINES: true }),
+        // Mines takes MINES. The run's case B (U2a; see Pipeline, RockCells, Mines), from the layers
+        // prototype's Y2b as Ken signed it off:
+        UNDERGROUND: Object.freeze({
+            MINES: true,
+            // Rock country as the underground run's cells (see RockCells): how well each rock class
+            // suits delving (water, sedimentary, limestone, metamorphic, granite, volcanic,
+            // alluvium); hill country from RELIEF_FROM to RELIEF_FULL metres of relief; a node from
+            // MIN_SUIT; UNDER_DENSITY people a km² at full suitability; patches of rock country
+            // within BRIDGE_KM joined; the built-in biome its cells behave as (bare rock)
+            ROCK_CELLS: Object.freeze({
+                ROCK_SUITS: Object.freeze([0, 0.15, 1, 0.8, 0.8, 0.5, 0]),
+                RELIEF_FROM: 150,
+                RELIEF_FULL: 900,
+                MIN_SUIT: 0.2,
+                UNDER_DENSITY: 10,
+                LAND_COST: 1.5,
+                BRIDGE_KM: 400,
+                BEHAVES_AS: 6,
+            }),
+            // Each underground place's town before its gate takes SET_ASIDE of its people's food
+            // from its surface cell; its gate aims for GATE_CLEAR_KM from every surface
+            // settlement, its cell scanned every GATE_STEP pixels
+            SET_ASIDE: 0.06,
+            GATE_CLEAR_KM: 25,
+            GATE_STEP: 3,
+            // A medieval world's yearly demand (kg a person: metal ores, traded building stone, rock
+            // salt; gems as one mine per GEMS_PEOPLE), fixed here, not a setting (U-surface plan, 2)
+            DEMAND: Object.freeze({ ore: 3, stone: 2, salt: 3, GEMS_PEOPLE: 10_000_000 }),
+            // Who works a deposit (see Mines): places within REACH_KM, mines of their own for
+            // deposits of OWN_RICHNESS and up within ROUTE_KM of a route; a pairing's score is
+            // richness + AFFINITY x mining affinity - NEAR x distance / reach + NOISE x (hash - 0.5),
+            // a mine of its own OWN_PENALTY below; FEW + MORE x richness stopes, each
+            // HOUSEHOLDS_PER_STOPE households and STOPE_TONNES a year
+            MINE: Object.freeze({
+                REACH_KM: 20,
+                ROUTE_KM: 15,
+                OWN_RICHNESS: 0.6,
+                AFFINITY: 0.35,
+                NEAR: 0.25,
+                NOISE: 0.15,
+                OWN_PENALTY: 0.15,
+                FEW_STOPES: 3,
+                MORE_STOPES: 21,
+                HOUSEHOLDS_PER_STOPE: 12,
+                STOPE_TONNES: 400,
+            }),
+            // Below ground, where a people living only below meets a people of both worlds, the
+            // first spreads at SPREAD of the cost and the second blends in at BOTH_SHARE of its weight
+            BELOW: Object.freeze({ SPREAD: 0.6, BOTH_SHARE: 0.5 }),
+            // The underground places' tiers (0 city, 1 large town, 2 town) as pin style tiers
+            TIERS: Object.freeze(["undergroundCity", "undergroundLargeTown", "undergroundTown"]),
+        }),
         // Cultures. With the single default culture every culture effect is neutral.
         CULTURES: Object.freeze({
             DEFAULT: Object.freeze({ name: "", color: "#8a8a8a", nameBase: "Human Generic", openness: 0.5, density: 1, habitat: Object.freeze({}) }),
@@ -2462,7 +2523,7 @@ export const WORLD_CONFIG = {
         // and the route style each transport and class takes (see ROUTES.DEFAULT_STYLES' ids).
         // Pins below LABELLED_TIERS were given a hidden label by runs before names followed the
         // detail level (see NameLevels, which shows them again once).
-        PIN_TIERS: Object.freeze({ capital: "capital", city: "city", largeTown: "largeTown", town: "town", marketTown: "marketTown", largeVillage: "largeVillage", village: "village", castle: "castle", fortifiedTown: "fortifiedTown", port: "port", ruinedCapital: "ruinedCapital", ruinedCity: "ruinedCity", ruinedLargeTown: "ruinedLargeTown", ruinedTown: "ruinedTown", abandonedCastle: "abandonedCastle" }),
+        PIN_TIERS: Object.freeze({ capital: "capital", city: "city", largeTown: "largeTown", town: "town", marketTown: "marketTown", largeVillage: "largeVillage", village: "village", castle: "castle", fortifiedTown: "fortifiedTown", port: "port", ruinedCapital: "ruinedCapital", ruinedCity: "ruinedCity", ruinedLargeTown: "ruinedLargeTown", ruinedTown: "ruinedTown", abandonedCastle: "abandonedCastle", undergroundCity: "undergroundCity", undergroundLargeTown: "undergroundLargeTown", undergroundTown: "undergroundTown", mine: "mine" }),
         LABELLED_TIERS: Object.freeze(["capital", "city"]),
         // The label style each political level's generated regions take (see LABELS.DEFAULT_STYLES)
         REGION_LABEL_STYLES: Object.freeze({ realm: "label-style-realm", duchy: "label-style-duchy", county: "label-style-county" }),
@@ -2478,6 +2539,8 @@ export const WORLD_CONFIG = {
         // The run's stages in order, each with its share of the run's time (for the progress bar)
         STAGES: Object.freeze([
             Object.freeze({ id: "values", weight: 4 }),
+            // The underground run (U-surface's case B), when there is one: its own stages, reported as one
+            Object.freeze({ id: "underground", weight: 6 }),
             Object.freeze({ id: "cultures", weight: 1 }),
             Object.freeze({ id: "towns", weight: 6 }),
             Object.freeze({ id: "trade", weight: 40 }),

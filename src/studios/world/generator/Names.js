@@ -55,9 +55,14 @@ export function nameBaseNames() {
  *     in that age.
  * @param {boolean} [context.idNames] - Each item named from a stream of its own (generator revision 2).
  * @param {boolean} [context.cleanNames] - Blocked names drawn again (generator revision 3).
- * @returns {{towns: Map<number, string>, castles: {name: string, keep: string}[], counties: string[], duchies: string[], realms: {name: string, capital: string}[], former: {towns: Map<number, string>, castles: {name: string, keep: string}[]}, history: {places: Map<number, string>, castles: {name: string, keep: string}[], realms: string[]}[]}}
+ * @param {{cultures: import("./Cultures.js").CultureData, towns: {cell: number, population: number, culture: number}[]}} [context.below] -
+ *     The underground run's places (U-surface's case B), each by its model cell on the Surface map
+ *     and its main culture in the underground run's cultures. They are named after everything
+ *     else, from streams of their own, so every other name is the same with or without them and
+ *     no name is used twice.
+ * @returns {{towns: Map<number, string>, castles: {name: string, keep: string}[], counties: string[], duchies: string[], realms: {name: string, capital: string}[], former: {towns: Map<number, string>, castles: {name: string, keep: string}[]}, history: {places: Map<number, string>, castles: {name: string, keep: string}[], realms: string[]}[], below: Map<number, string>}}
  */
-export function nameEverything({ seed, nameBase, cultures, towns, castles, realms, former = null, history = [], idNames = false, cleanNames = false }) {
+export function nameEverything({ seed, nameBase, cultures, towns, castles, realms, former = null, history = [], idNames = false, cleanNames = false, below = null }) {
     const generator = new NamesGenerator(stageRandom(seed, "names"));
     const baseAt = baseChooser(generator, nameBase, cultures, towns);
     const used = new Set();
@@ -137,7 +142,15 @@ export function nameEverything({ seed, nameBase, cultures, towns, castles, realm
         });
         historyNames[at] = { places, castles: ageCastles, realms: ageRealms };
     }
-    return { towns: townNames, castles: castleNames, counties: countyNames, duchies: duchyNames, realms: realmList, former: { towns: formerTowns, castles: formerCastles }, history: historyNames };
+    // The places below, last (U-surface): each from its own stream, keyed apart from the surface's
+    const belowNames = new Map();
+    if (below?.towns?.length) {
+        const belowBaseAt = baseChooser(generator, nameBase, below.cultures, below.towns.map((town) => ({ cell: town.cell, culture: town.culture })));
+        for (const town of [...below.towns].sort((a, b) => b.population - a.population || a.cell - b.cell)) {
+            belowNames.set(town.cell, unique(item(itemKey("under", town.cell), () => generator.getBase(belowBaseAt(town.cell))), used, fromBase(belowBaseAt(town.cell))));
+        }
+    }
+    return { towns: townNames, castles: castleNames, counties: countyNames, duchies: duchyNames, realms: realmList, former: { towns: formerTowns, castles: formerCastles }, history: historyNames, below: belowNames };
 }
 
 /**

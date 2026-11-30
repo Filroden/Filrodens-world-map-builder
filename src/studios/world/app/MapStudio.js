@@ -93,6 +93,7 @@ import { allLevels } from "../mesh/LayerTree.js";
 import { platform } from "../../../platform/index.js";
 import { StudioView } from "../../../shell/StudioView.js";
 import { syncMapControls, VIEW_LAYERS } from "../../../shell/MapControls.js";
+import { MineMarks } from "./MineMarks.js";
 import { StudioLayout } from "../../../shell/StudioLayout.js";
 import { moveAlongModes } from "../../../shell/BarFold.js";
 import { AppearanceMenu } from "../../../shell/AppearanceMenu.js";
@@ -2760,6 +2761,8 @@ export class MapStudio {
         this.canvasEngine.onLabelsPlaced = (withoutRoom) => this.#labelsPlaced(withoutRoom);
         this.canvasEngine.setLabelOverlapAvoidance(this.uiState.avoidLabelOverlaps);
         this.canvasEngine.setMapName(this.#saveName);
+        // Show › Mines (U-surface): a settlement's mine is marked only where its deposit is drawn
+        this.canvasEngine.mineMarkFor = (pin) => MineMarks.marked(this, pin);
     }
 
     /** The names with no room at the last draw (see LabelLayout), as a key that changes when they do. */

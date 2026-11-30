@@ -1,5 +1,6 @@
 import { FILRODENSWMB } from "../../../config.js";
 import { CLIMATES, climateOf } from "./CultureClimate.js";
+import { dwellingOf, miningAffinityOf } from "./GeneratorSettings.js";
 
 /**
  * The map's cultures (as the Cultures section and the culture inspector keep them) in the form the
@@ -108,7 +109,7 @@ export function modelCellAt(point, payload) {
  * @param {{width: number, height: number, modelOf: Int32Array, seaLevel: number, metresPerUnit: number}} payload
  * @returns {object[]} Each with id, name, color, nameBase, openness, density, habitat (its climate:
  *     temperature, moisture and heightM bands, or zones, or biomes; then reliefM, coast, river),
- *     homelandCells and homelandsGiven (how many points it had).
+ *     homelandCells and homelandsGiven (how many points it had), dwelling and miningAffinity.
  */
 export function engineCultures(list, payload) {
     const { FIELDS, DEFAULT } = FILRODENSWMB.GENERATOR.CULTURES;
@@ -133,6 +134,9 @@ export function engineCultures(list, payload) {
             },
             homelandCells: points.map((point) => modelCellAt(point, payload)).filter((cell) => cell >= 0),
             homelandsGiven: points.length,
+            // Where it lives and how readily it mines (U-surface), read by the underground run and the mines
+            dwelling: dwellingOf(culture),
+            miningAffinity: miningAffinityOf(culture),
         };
     });
 }

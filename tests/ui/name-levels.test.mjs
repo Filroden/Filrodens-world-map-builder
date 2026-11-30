@@ -42,6 +42,8 @@ test("the default styles name capitals and cities from World, the middling tiers
     assert.deepEqual(levels, {
         capital: 0, city: 0, largeTown: 2, town: 3, marketTown: 3, largeVillage: 4, village: 4, castle: 2, fortifiedTown: 2, port: 2, ruin: 3,
         ruinedCapital: 3, ruinedCity: 3, ruinedLargeTown: 3, ruinedTown: 3, abandonedCastle: 3, landmark: 2,
+        // Below ground (U-surface): as the tiers they mirror; a mine of its own as a ruin
+        undergroundCity: 0, undergroundLargeTown: 2, undergroundTown: 3, mine: 3,
     });
     for (const style of Object.values(byTier)) assert.ok(style.label.detailLevel >= style.detailLevel, style.tier);
 });

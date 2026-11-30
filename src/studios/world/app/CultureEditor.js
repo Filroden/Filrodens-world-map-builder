@@ -338,17 +338,16 @@ export class CultureEditor {
     }
 
     /**
-     * What Generate reads of a culture, to compare: everything but its name and colour, its names
-     * settings (read only by settlement maps' households) and its Dwelling and Mining affinity (read
-     * by no run yet), its habitat by the climate it means (an older culture's bands and the one zone
-     * they become read the same).
+     * What Generate reads of a culture, to compare: everything but its name and colour and its names
+     * settings (read only by settlement maps' households), its habitat by the climate it means (an
+     * older culture's bands and the one zone they become read the same), and its Dwelling and Mining
+     * affinity as the run reads them (U-surface's U2: an unset one and its default read the same).
      */
     static #generatorReading(culture) {
-        // Dwelling and Mining affinity are left out until the run reads them (U-surface's U2)
         const { name: _name, color: _color, names: _names, households: _households, dwelling: _dwelling, miningAffinity: _mining, habitat = {}, ...rest } = culture;
         const { mode, biomes, zones } = climateOf(habitat);
         const { relief = null, coast = 0, river = 0 } = habitat;
-        return JSON.stringify([rest, mode, biomes, zones, relief, coast, river]);
+        return JSON.stringify([rest, mode, biomes, zones, relief, coast, river, dwellingOf(culture), miningAffinityOf(culture)]);
     }
 
     /**

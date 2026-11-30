@@ -84,10 +84,13 @@ export class GeneratorRevision {
      * - idNames: whether places, castles and realms are named from streams of their own (see Names).
      * - cleanNames: whether a generated name holding a common rude word is drawn again (see
      *   NameFilter, Names, Infill); before REVISION_3 names are drawn as they were.
-     * - travelCosts: whether the Travel tool times climbs, the winds at sea and the seasons (see
+     * - underground: whether a run follows its cultures' Dwelling, with an underground run on the
+ *   Surface map's rock country before the surface run, and mines (see Underground, U-surface);
+ *   before REVISION_3 every culture lives on the surface and nothing is mined.
+ * - travelCosts: whether the Travel tool times climbs, the winds at sea and the seasons (see
      *   TravelTime.travelConditions); a run's own output does not change with it.
      * @param {number} revision
-     * @returns {{portWaterShare: number|null, fishingDensity: number, fishingScales: boolean, callKm: number|null, callShare: number, shorePins: boolean, seats: boolean, userRegions: boolean, userRoutes: boolean, idNames: boolean, cleanNames: boolean, travelCosts: boolean}}
+     * @returns {{portWaterShare: number|null, fishingDensity: number, fishingScales: boolean, callKm: number|null, callShare: number, shorePins: boolean, seats: boolean, userRegions: boolean, userRoutes: boolean, idNames: boolean, cleanNames: boolean, underground: boolean, travelCosts: boolean}}
      */
     static rules(revision) {
         const G = FILRODENSWMB.GENERATOR;
@@ -106,6 +109,9 @@ export class GeneratorRevision {
             // Fill in's villages and market towns by its in-fill cell (see Infill)
             idNames: ports,
             cleanNames: this.follows(revision, G.REVISIONS.REVISION_3),
+            // U-surface's case B: an underground run on the Surface map's rock country, and mines
+            // working the Geology map's deposits (see Underground)
+            underground: this.follows(revision, G.REVISIONS.REVISION_3),
             travelCosts: ports,
         });
     }

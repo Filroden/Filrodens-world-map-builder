@@ -28,6 +28,9 @@ import { scaleBarTick } from "../data/MapScale.js";
 import { GeologyLayer } from "./GeologyLayer.js";
 
 /** The cursor over each part of the crop box (see #getCropHitZone); anywhere else shows the crosshair. */
+/** Show › Mines' mark (U-surface): its icon, its size as a share of its pin's, and how far down and right of the pin's centre it sits, in pin widths. */
+const MINE_MARK = Object.freeze({ ICON: "mineshaft_profile", SIZE: 0.5, OFFSET: 0.5 });
+
 const CROP_ZONE_CURSORS = Object.freeze({ center: "move", tl: "nwse-resize", br: "nwse-resize", tr: "nesw-resize", bl: "nesw-resize" });
 
 /**
@@ -195,6 +198,13 @@ export class StudioCanvas {
         this.layers.infrastructure.addChild(this.layers.trade);
         this.layers.infrastructure.addChild(this.nodeContainer); // Render nodes above lines
         this.layers.infrastructure.addChild(this.pinContainer); // Render pins above nodes
+        // Show › Mines (U-surface): a small mineshaft beside each settlement working a mine, held
+        // with the places, so it goes when they do and is switched on its own
+        this.layers.mines = new PIXI.Container();
+        this.layers.infrastructure.addChild(this.layers.mines);
+        // Whether a pin's mine is marked (its deposit drawn under the Visibility filters), given by
+        // the studio, which knows the Geology map's deposits; none marks nothing
+        this.mineMarkFor = null;
 
         // Reference Image Sprite Setup
         this.referenceSprite = new PIXI.Sprite();
@@ -1759,6 +1769,7 @@ export class StudioCanvas {
         // destroyed without their textures. Destroying the texture as well would force the next
         // redraw to load and rasterise every icon again, creating fresh GPU textures each time.
         this.pinContainer.removeChildren().forEach((c) => c.destroy());
+        this.layers.mines.removeChildren().forEach((c) => c.destroy());
         this.nodeContainer.removeChildren().forEach((c) => c.destroy(true));
 
         // 1. Render Routes (Bottom Layer), from their legs on the display mesh (see #drawMeshRoute),
@@ -1803,7 +1814,23 @@ export class StudioCanvas {
             }
 
             this.pinContainer.addChild(sprite);
+            if (this.mineMarkFor?.(pin)) this.#drawMineMark(pin, size);
         });
+    }
+
+    /**
+     * Show › Mines' mark (U-surface): Pinhead's mineshaft, MINE_MARK of the pin's size, at its lower
+     * right, so it scales with the pin and the map's symbol size.
+     */
+    #drawMineMark(pin, size) {
+        const mark = new PIXI.Sprite(PIXI.Texture.from(platform.assets.url(resolvePinIconPath(MINE_MARK.ICON))));
+        mark.width = size * MINE_MARK.SIZE;
+        mark.height = size * MINE_MARK.SIZE;
+        mark.anchor.set(0.5);
+        mark.x = pin.x + size * MINE_MARK.OFFSET;
+        mark.y = pin.y + size * MINE_MARK.OFFSET;
+        if (pin.color) mark.tint = ColorMath.hexToPackedInt(pin.color);
+        this.layers.mines.addChild(mark);
     }
 
     /**

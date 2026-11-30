@@ -579,7 +579,7 @@ test("on a held regional world the Names section is read only: a choice changes 
     assert.ok(!("names" in culture(app)));
 });
 
-test("Dwelling and Mining affinity (U-surface, boards M1 and M1b): drawn, applied with no undo step, written only once left, and no run out of date until a run reads them", async () => {
+test("Dwelling and Mining affinity (U-surface, boards M1 and M1b): drawn, applied with no undo step, written only once left, and a run out of date once either changes what it reads (U2)", async () => {
     const app = await withCulture();
     const fields = form(app).elements;
     assert.deepEqual([...fields.cultureDwelling.options].map((option) => option.value), ["surface", "both", "underground"]);
@@ -595,7 +595,7 @@ test("Dwelling and Mining affinity (U-surface, boards M1 and M1b): drawn, applie
     await commitField(form(app).elements.cultureMining, "0.8");
     assert.equal(culture(app).dwelling, "underground");
     assert.equal(culture(app).miningAffinity, 0.8);
-    assert.equal(app.stale, stale, "no run reads them yet");
+    assert.equal(app.stale, stale + 2, "the run reads both (U2a)");
     assert.match(form(app).textContent, /CultureMiningEager/);
     assert.match(form(app).textContent, /CultureDwellingUndergroundHint/);
     // Back to Surface: kept as set

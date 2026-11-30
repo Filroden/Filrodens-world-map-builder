@@ -47,6 +47,8 @@ export function placeTier(place) {
  *     regions by kind (realm, duchy, county).
  * @param {object} [options.output] - What to write (see GeneratorSettings.resolveOutput): the levels
  *     below Realms, the settlement tiers, the kinds of route and whether names are shown.
+ * @param {function(string): string} [options.depositVisibility] - A Geology map deposit's visibility
+ *     by id ("all", "gm" or "none"), which a mine of its own takes (U-surface).
  * @returns {{set: object, owners: Object<string, string>, routes: object[], pins: object[]}} The
  *     political set and its levels' encoded owners (already installed in the session), the routes
  *     and the pins, for the caller to add to the map.
@@ -58,7 +60,9 @@ export function materialise(session, result, options) {
     const owners = installPolitical(session, options.layerSets, political.set, political.owners);
     const routes = buildRoutes(session, result, { runId, idFactory, styleFor: options.routeStyleFor, styleFields: options.routeStyleFields, transports: output.routes });
     const pins = buildPins(session, result, { ...options, output });
-    const seated = seatedFigures(result, options.runId);
+    // The places below ground and the mines of their own (U-surface's case B)
+    pins.push(...buildBelowPins(session, result, { ...options, output }));
+    const seated = [...seatedFigures(result, options.runId), ...seatedBelow(result, options.runId)];
     // What the age before the present left: its ruins, abandoned castles and old roads
     if (output.history) {
         pins.push(...buildFormerPins(session, result, { ...options, output }));
@@ -77,7 +81,7 @@ function seatedFigures(result, runId) {
     result.places.forEach((place, index) => {
         if (!Array.isArray(place.seat)) return;
         const town = place.kind === "town";
-        const figures = { run: runId, sourceId: index, tier: placeTier(place), population: town ? (place.population ?? null) : null, culture: cultureId(result, place.culture), ...cultureMix(result, place.mix), ...pastOf(place) };
+        const figures = { run: runId, sourceId: index, tier: placeTier(place), population: town ? (place.population ?? null) : null, culture: cultureId(result, place.culture), ...cultureMix(result, place.mix), ...pastOf(place), ...mineOf(place) };
         if (town) Object.assign(figures, { capital: !!place.capital, fortified: !!place.fortified, port: !!place.port });
         seated.push({ pins: place.seat, figures });
     });
@@ -126,7 +130,7 @@ function buildPins(session, result, { runId, idFactory, names, pinStyleFor, appl
             label: { fontSize: FILRODENSWMB.PINS.DEFAULT_SCALE },
             cell,
             nameSource: "generated",
-            generated: { run: runId, kind: place.kind, tier, sourceId: index, population: place.population ?? null, culture: cultureId(result, place.culture), ...cultureMix(result, place.mix), ...pastOf(place), edited: false, locked: false },
+            generated: { run: runId, kind: place.kind, tier, sourceId: index, population: place.population ?? null, culture: cultureId(result, place.culture), ...cultureMix(result, place.mix), ...pastOf(place), ...mineOf(place), edited: false, locked: false },
         };
         const style = pinStyleFor(tier);
         if (style) applyPinStyle(pin, style);
@@ -135,6 +139,100 @@ function buildPins(session, result, { runId, idFactory, names, pinStyleFor, appl
     });
     return pins;
 }
+
+/**
+ * The mine a place works, as its generated details keep it (U-surface): its deposit's kind, the
+ * deposit's id and richness, its stopes and the households working them; nothing for a place
+ * working none.
+ */
+function mineOf(place) {
+    const mine = place?.mine;
+    if (!mine) return {};
+    return { mine: { kind: mine.kind, deposit: mine.deposit, richness: mine.richness, stopes: mine.stopes, households: mine.households } };
+}
+
+/** An underground place's tier as a pin style tier (see UNDERGROUND.TIERS). */
+export function belowTier(place) {
+    const tiers = FILRODENSWMB.GENERATOR.UNDERGROUND.TIERS;
+    return tiers[Math.min(tiers.length - 1, Math.max(0, place.tier ?? 2))];
+}
+
+/** An underground place's own figures, as its generated details and its seat's keep them. */
+function belowFigures(place) {
+    const mix = (place.cultures ?? []).filter((entry) => entry.culture !== null).map(({ culture, share }) => ({ culture, share }));
+    return {
+        population: place.population ?? null,
+        culture: place.culture ?? null,
+        ...(mix.length ? { mix } : {}),
+        underground: true,
+        nearSurface: true,
+        gateClearKm: place.gateClearKm ?? null,
+        surfaceSetAside: place.surfaceSetAside ?? 0,
+        mine: mineOf(place).mine ?? null,
+    };
+}
+
+/** What the underground run gave each place built on an underground pin (see seatedFigures). */
+function seatedBelow(result, runId) {
+    return (result.underground?.places ?? []).filter((place) => Array.isArray(place.seat)).map((place, index) => ({ pins: place.seat, figures: { run: runId, sourceId: index, tier: belowTier(place), ...belowFigures(place) } }));
+}
+
+/**
+ * A pin for each underground place (standing at its gate, on its tier's style) and each mine of its
+ * own (at its deposit, on the Mine style), as their Output switches say. A mine of its own takes its
+ * deposit's visibility (`depositVisibility`, the Geology map's), so a GM-only deposit's mine is
+ * GM-only and a hidden one's hidden; a place working such a deposit stays visible. Each keeps its
+ * index among its kind as its sourceId.
+ */
+function buildBelowPins(session, result, { runId, idFactory, names, pinStyleFor, applyPinStyle, output, depositVisibility = () => "all" }) {
+    const below = result.underground;
+    if (!below) return [];
+    const T = FILRODENSWMB.GENERATOR.PIN_TIERS;
+    const pin = ({ x, y, cell, name, tier, visibility, generated }) => {
+        const made = {
+            id: idFactory(),
+            name,
+            description: "",
+            icon: FILRODENSWMB.PINS.DEFAULT_ICON,
+            x,
+            y,
+            scale: FILRODENSWMB.PINS.DEFAULT_SCALE,
+            color: FILRODENSWMB.PINS.DEFAULT_COLOR,
+            visibility,
+            pinStyle: null,
+            label: { fontSize: FILRODENSWMB.PINS.DEFAULT_SCALE },
+            cell,
+            nameSource: "generated",
+            generated: { run: runId, tier, ...generated, edited: false, locked: false },
+        };
+        const style = pinStyleFor(tier);
+        if (style) applyPinStyle(made, style);
+        if (!output.labels) made.label.visibility = "none";
+        return made;
+    };
+    const cellAt = (x, y, fallback) => {
+        const cell = session.cellAt?.(x, y);
+        return Number.isInteger(cell) && cell >= 0 ? cell : fallback;
+    };
+    const pins = [];
+    if (output.places.underground !== false) {
+        below.places.forEach((place, index) => {
+            if (Array.isArray(place.seat)) return;
+            const tier = belowTier(place);
+            pins.push(pin({ x: place.x, y: place.y, cell: cellAt(place.x, place.y, place.cell), name: place.name, tier, visibility: "all", generated: { kind: "underground", sourceId: index, ...belowFigures(place) } }));
+        });
+    }
+    if (output.places.ownMines !== false) {
+        below.ownMines.forEach((mine, index) => {
+            const visibility = VISIBILITY.has(depositVisibility(mine.deposit)) ? depositVisibility(mine.deposit) : "all";
+            const template = names.mines?.[mine.kind] ?? names.mines?.ore ?? "";
+            pins.push(pin({ x: mine.x, y: mine.y, cell: cellAt(mine.x, mine.y, mine.cell), name: template, tier: T.mine, visibility, generated: { kind: "mine", sourceId: index, population: null, culture: null, mine: mineOf({ mine }).mine } }));
+        });
+    }
+    return pins;
+}
+
+const VISIBILITY = new Set(["all", "gm", "none"]);
 
 /**
  * The display cell a place's pin stands on: for a place the run gave a pixel to stand at (a port's
