@@ -11,6 +11,7 @@ import { Generation } from "./Generation.js";
 import { Inspector } from "./Inspector.js";
 import { Regeneration, isKept } from "./Regeneration.js";
 import { RunInputs } from "./RunInputs.js";
+import { RunSources } from "./RunSources.js";
 import { MapMarks } from "./MapMarks.js";
 
 /** Why a run could not build on a settlement pin as its style asked (see Pipeline.markSeatPlaces), in the order the notices list them. */
@@ -43,6 +44,7 @@ const CHANGED_KINDS = Object.freeze({
     rivers: "FILRODENSWMB.UI.GenerateChangedRivers",
     features: "FILRODENSWMB.UI.GenerateChangedFeatures",
     influences: "FILRODENSWMB.UI.GenerateChangedInfluences",
+    geology: "FILRODENSWMB.UI.GenerateChangedGeology",
 });
 
 /**
@@ -112,6 +114,8 @@ export class GeneratePanel {
             runBadge: held ? "FILRODENSWMB.UI.GenerateHeldBadge" : null,
             runMark: held ? null : (MapMarks.named(MapMarks.of({ hasRun, runEdited: stale, older }))[0] ?? null),
             notices: this.#notices(app),
+            // The Geology map out of date while the run reads it (U-surface, board M2): read as it stands, with Refresh from surface…
+            geologyStale: held ? null : this.#geologyStale(app, settings),
             hasRun,
             world: WORLD_FIELDS.map(({ key, label, hint }) => {
                 const range = FILRODENSWMB.GENERATOR.WORLD[key];
@@ -308,6 +312,20 @@ export class GeneratePanel {
             notices.push({ text: platform.i18n.format(key, { name: culture.name, count: culture.homelandsLeftOut }) });
         }
         return notices;
+    }
+
+    /**
+     * Run's needs-doing line for the Geology map (U-surface; U0's §3, answer 4): shown while the run
+     * would read it (Mines on, or Underground settlements on with a culture living below) and it is
+     * out of date, with Refresh from surface…, off in view only and while the map is being made.
+     * Generate refreshes it first in any case (see GenerateGuard). Null otherwise.
+     */
+    static #geologyStale(app, settings) {
+        const geology = app.geology;
+        if (!geology?.stale) return null;
+        const reads = RunSources.geologyReads(app, settings);
+        if (!reads.rock && !reads.deposits) return null;
+        return { off: app.viewOnly ? platform.i18n.localize("FILRODENSWMB.UI.GeologyRefreshViewOnly") : null, busy: !!geology.busy };
     }
 
     /**
@@ -603,9 +621,11 @@ export class GeneratePanel {
 
     /** Generate (or Generate again): the run, then the panel redrawn with its results. */
     static async generate(app) {
-        // The guard: a map that reads another out-of-date map asks first (none does in S0; see GenerateGuard)
+        // The guard: a run that reads another map out of date asks first (the Geology map; see GenerateGuard)
         const first = await GenerateGuard.before(app, platform.i18n.localize("FILRODENSWMB.UI.LayerSurfaceFull"));
         if (first === null) return false;
+        // What it reads brought up to date first, as Generate all does it: the Geology map refreshed from the surface (never asked)
+        for (const map of first) if (map.type === "geology") await app.refreshGeologyNow?.();
         const done = await Generation.run(app);
         if (done) app.view?.render(["context"]);
         return done;

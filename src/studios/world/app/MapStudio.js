@@ -426,6 +426,7 @@ export class MapStudio {
         inspectShow(_e, t)              { InspectView.show(this, t); },
         inspectEdit(_e, t)              { InspectView.edit(this, t); },
         inspectOpenSettlementMap(_e, t) { InspectView.openSettlementMap(this, t); },
+        inspectShowSurface(_e, t)       { InspectView.showOnSurface(this, t); },
         inspectGoToRegion(_e, t)        { InspectView.goToRegion(this, t); },
     };
 
@@ -6488,7 +6489,9 @@ export class MapStudio {
         // The deposit open in the inspector is ringed on the map
         const open = Inspector.current(this);
         const chosen = open?.kind.id === "deposit" ? open.ref.id : null;
-        this.canvasEngine.showGeology(shown ? { made: this.geology.made, show: { rock, deposits, surface, chosen }, opacity } : null);
+        // The deposits the Surface map's places work are drawn in a ring (U-surface), so a mine's deposit can be found
+        const worked = shown ? MineMarks.workedDeposits(this) : null;
+        this.canvasEngine.showGeology(shown ? { made: this.geology.made, show: { rock, deposits, surface, chosen, worked }, opacity } : null);
     }
 
     /** The Show menu's Geology section changed (rock, deposits, the surface beneath and its opacity). */
@@ -6508,7 +6511,8 @@ export class MapStudio {
         this.#syncReadout();
         this.#updateHistoryButtons();
         this.view?.render(["worldbar"]);
-        if (this.activeTool === "geologySetup" || this.activeTool === GeologyRockTool.ID || this.activeTool === "worldOverview") this.view?.render(["context"]);
+        // Peoples and realms' Run says when the Geology map it reads is out of date (U-surface)
+        if (this.activeTool === "geologySetup" || this.activeTool === GeologyRockTool.ID || this.activeTool === "worldOverview" || this.activeTool === "generate") this.view?.render(["context"]);
     }
 
     /**
@@ -6582,11 +6586,32 @@ export class MapStudio {
      *     What to bring up to date besides the map (each true unless given).
      */
     geologyEdited({ panel = true, inspector = true, history = true, dirty = true } = {}) {
+        this.#mineFollowsDeposit();
         this.#drawGeology();
         if (dirty) this.markDirty();
         if (panel && (this.activeTool === GeologyRockTool.ID || this.activeTool === "geologySetup")) this.view?.render(["context"]);
         if (inspector) void Inspector.refresh(this);
         if (history) this.#updateHistoryButtons();
+    }
+
+    /**
+     * A mine of its own follows its deposit's visibility (U-surface; Ken, 2026-11-30): when a
+     * deposit edit, or its undo, changes a deposit's visibility, its mine's pin takes it. Nothing
+     * marks the run out of date for it.
+     */
+    #mineFollowsDeposit() {
+        const ids = new Set(this.geology.takeVisibilityChanged?.() ?? []);
+        if (!ids.size) return;
+        let moved = false;
+        for (const pin of this.mapPins ?? []) {
+            const id = pin.generated?.kind === "mine" ? pin.generated.mine?.deposit : null;
+            if (!ids.has(id)) continue;
+            const visibility = this.geology.deposit(id)?.visibility ?? "all";
+            if ((pin.visibility ?? "all") === visibility) continue;
+            pin.visibility = visibility;
+            moved = true;
+        }
+        if (moved) this._repaintVectors();
     }
 
     /** Whether a tool is one of a map's, on its rail by stage: not the world's, nor Worlds. */

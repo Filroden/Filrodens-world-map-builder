@@ -119,7 +119,7 @@ export class Generation {
             mark = timer.lap("The run (in the worker)", mark, belowNote);
             progress.update(MATERIALISE_STAGE, FULL);
             await nextPaint();
-            this.apply(app, result, settings.output);
+            this.apply(app, result, settings.output, { geology: !!below });
             timer.lap("Writing onto the map", mark);
             return result;
         } finally {
@@ -308,8 +308,9 @@ export class Generation {
      * @param {object} app
      * @param {object} result - A generator run.
      * @param {object} [output] - What to write (see GeneratorSettings.resolveOutput); all of it when left out.
+     * @param {{geology?: boolean}} [read] - geology: the run read the Geology map (see belowReads), so its fingerprint keeps it.
      */
-    static apply(app, result, output = {}) {
+    static apply(app, result, output = {}, { geology = false } = {}) {
         const before = VectorHistory.snapshot(app);
         if (output.defaultStyles) this.resetStyles(app);
         this.#ensureLabelStyles(app);
@@ -365,7 +366,7 @@ export class Generation {
         app.activeLayerSetId = set.id;
         app.activeLevelId = set.levels[0].id;
         // The map's own items the run read, as the run leaves them, so a later change shows it out of date
-        app.modelRun.inputs = RunInputs.of(app);
+        app.modelRun.inputs = RunInputs.of(app, { geology });
 
         VectorHistory.push(app, VectorHistory.composite([before, ...owners, VectorHistory.modelRun(modelRunBefore, app.modelRun, { before: revisionBefore, after: app.uiState.generatorRevision })]));
         // The map is shown at the detail its scale leaves room for (a view setting, so not undone with the run)

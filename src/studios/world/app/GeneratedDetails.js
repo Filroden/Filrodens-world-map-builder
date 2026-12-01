@@ -2,8 +2,10 @@ import { FILRODENSWMB } from "../../../config.js";
 import { platform } from "../../../platform/index.js";
 import { cleanUnit, formatDistance } from "../../../kernel/data/MapUnit.js";
 import { kmPerPxOf } from "../data/MapScale.js";
+import { DepositText } from "../layers/DepositText.js";
 import { ContentRows } from "./ContentRows.js";
 import { DetailLevel } from "./DetailLevel.js";
+import { MineMarks } from "./MineMarks.js";
 import { Regeneration } from "./Regeneration.js";
 import { UserFigures } from "./UserFigures.js";
 
@@ -55,6 +57,7 @@ export class GeneratedDetails {
         const generated = pin.generated ?? pin.modelled;
         const entered = UserFigures.population(pin);
         if (!generated) return journal && entered !== null ? this.#rows([["FILRODENSWMB.UI.GeneratedPopulation", this.#count(entered)]], { journal }) : null;
+        if (generated.kind === "mine") return this.#mineRows(app, pin, generated, { journal });
         const tierName = TIER_NAMES.get(generated.tier);
         const made = this.#count(generated.population);
         let people = [["FILRODENSWMB.UI.GeneratedPopulation", made]];
@@ -64,6 +67,8 @@ export class GeneratedDetails {
             ["FILRODENSWMB.UI.GeneratedPlace", tierName ? platform.i18n.localize(tierName) : null],
             ...people,
             ["FILRODENSWMB.UI.GeneratedCultures", this.#cultures(app, generated)],
+            ["FILRODENSWMB.UI.GeneratedGate", generated.underground ? this.#gate(app, generated.gateClearKm) : null],
+            ["FILRODENSWMB.UI.GeneratedMine", MineMarks.marked(app, pin) ? this.#mine(app, MineMarks.mineOf(pin)) : null],
             ["FILRODENSWMB.UI.GeneratedFormerly", this.#formerly(generated)],
             ["FILRODENSWMB.UI.GeneratedHistory", this.#history(generated)],
             ["FILRODENSWMB.UI.GeneratedFormerCapital", Number.isInteger(generated.formerCapital) ? platform.i18n.format("FILRODENSWMB.UI.GeneratedInAge", { age: generated.formerCapital }) : null],
@@ -71,6 +76,71 @@ export class GeneratedDetails {
             ["FILRODENSWMB.UI.GeneratedNameShownFrom", this.#nameLevel(app, pin)],
             ["FILRODENSWMB.UI.GeneratedNextRun", pin.generated ? this.#fate(pin) : platform.i18n.localize("FILRODENSWMB.UI.GeneratedKeptSeat")],
         ], { journal });
+    }
+
+    /**
+     * A mine of its own's rows (U-surface): what it is, the deposit it works (by the Geology map's
+     * name, else its kind's), how rich, its workings and the households working it, and what
+     * Generate again does with it. Its pin takes its deposit's visibility, so its rows show where it does.
+     */
+    static #mineRows(app, pin, generated, { journal }) {
+        const mine = generated.mine ?? null;
+        const tierName = TIER_NAMES.get(generated.tier);
+        return this.#rows([
+            ["FILRODENSWMB.UI.GeneratedPlace", tierName ? platform.i18n.localize(tierName) : null],
+            ["FILRODENSWMB.UI.GeneratedDeposit", mine ? this.#depositName(app, mine) : null],
+            ["FILRODENSWMB.UI.GeologyRichness", Number.isFinite(mine?.richness) ? DepositText.richnessText(mine.richness) : null],
+            ["FILRODENSWMB.UI.GeneratedWorkings", mine ? this.#workings(mine) : null],
+            ["FILRODENSWMB.UI.GeneratedHouseholds", mine ? this.#count(mine.households) : null],
+            ["FILRODENSWMB.UI.GeneratedShownFrom", this.#levelName(DetailLevel.ofPin(app, pin))],
+            ["FILRODENSWMB.UI.GeneratedNextRun", pin.generated ? this.#fate(pin) : null],
+        ], { journal });
+    }
+
+    /**
+     * A worked deposit's rows on the Geology map (U-surface): its mine (its workings and the
+     * households working it) and the place working it, by name and kind ("Mine of its own" for one
+     * that is its own place).
+     * @param {object} app
+     * @param {object} pin - The Surface map's pin working it.
+     * @param {object} mine - The pin's mine record.
+     * @returns {{label: string, value: string}[]}
+     */
+    static workedRows(app, pin, mine) {
+        const own = pin.generated?.kind === "mine";
+        const style = (app.uiState?.customPinStyles ?? []).find((entry) => entry.id === pin.pinStyle);
+        const kind = style?.name || (TIER_NAMES.get(pin.generated?.tier ?? pin.modelled?.tier) ? platform.i18n.localize(TIER_NAMES.get(pin.generated?.tier ?? pin.modelled?.tier)) : null);
+        const name = pin.name || platform.i18n.localize("FILRODENSWMB.UI.InspectUnnamedPin");
+        return this.#rows([
+            ["FILRODENSWMB.UI.GeneratedMine", platform.i18n.format("FILRODENSWMB.UI.GeneratedMineWorkings", { workings: this.#workings(mine), households: this.#count(mine.households) ?? "0" })],
+            ["FILRODENSWMB.UI.GeneratedWorkedBy", own ? platform.i18n.localize("FILRODENSWMB.UI.GeneratedWorkedOwn") : kind ? platform.i18n.format("FILRODENSWMB.UI.GeneratedWorkedByValue", { name, kind }) : name],
+        ]);
+    }
+
+    /** How far an underground place's gate stands from the nearest surface town, in the map's unit. */
+    static #gate(app, km) {
+        if (!Number.isFinite(km)) return null;
+        return platform.i18n.format("FILRODENSWMB.UI.GeneratedGateClear", { distance: platform.i18n.format("FILRODENSWMB.UI.InspectLength", { distance: formatDistance(km), unit: cleanUnit(app.uiState?.mapUnit) }) });
+    }
+
+    /** A place's mine: the deposit it works and its workings ("Grey Crag, 3 stopes"). */
+    static #mine(app, mine) {
+        if (!mine) return null;
+        return platform.i18n.format("FILRODENSWMB.UI.GeneratedMineValue", { deposit: this.#depositName(app, mine), workings: this.#workings(mine) });
+    }
+
+    /** The deposit a mine works, as the Geology map names it now (its own name, else its type's), else its kind's. */
+    static #depositName(app, mine) {
+        const deposit = app.geology?.deposit?.(mine.deposit) ?? null;
+        if (deposit) return DepositText.name(deposit);
+        return DepositText.typeName(mine.kind) || mine.kind;
+    }
+
+    /** A mine's workings: a gem mine, or its stopes. */
+    static #workings(mine) {
+        const stopes = Math.max(1, Math.round(mine.stopes ?? 1));
+        if (mine.kind === "gems") return platform.i18n.localize("FILRODENSWMB.UI.GeneratedGemMine");
+        return platform.i18n.format(stopes === 1 ? "FILRODENSWMB.UI.GeneratedStopesOne" : "FILRODENSWMB.UI.GeneratedStopes", { count: stopes.toLocaleString(platform.i18n.lang) });
     }
 
     /** The level a pin's name shows from, when it is later than the pin's own (null when hidden or the same). */

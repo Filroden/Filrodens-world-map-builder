@@ -4,8 +4,8 @@
     decide). With a point held (board E2): everything at it as folds in the list's order (pins,
     routes, rivers, named natural features, regions under their set's heading, the ground last),
     the first open and one open at a time (they share a name); a fold's figures, description,
-    what it lies in, and its links: Show on map, Open settlement map, Edit (not in view only, board
-    E2b). The design system's Map card.
+    what it lies in, and its links: Show on map, Show on the Surface map (a worked deposit's place,
+    U-surface), Open settlement map, Edit (not in view only, board E2b). The design system's Map card.
 --}}
 {{#if inspect.held}}
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="inspectHeld" title="FILRODENSWMB.UI.InspectHeld" count=inspect.count}}
@@ -59,6 +59,9 @@
                     {{#unless this.routes.length}}
                     <button type="button" class="fwmb-btn" data-action="inspectShow"><span class="fwmb-icon fwmb-icon--center-focus" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.InspectShowOnMap"}}</button>
                     {{/unless}}
+                    {{#if this.surfacePin}}
+                    <button type="button" class="fwmb-btn" data-action="inspectShowSurface" data-pin-id="{{this.surfacePin}}"><span class="fwmb-icon fwmb-icon--center-focus" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.InspectShowOnSurface"}}</button>
+                    {{/if}}
                     {{#if this.settlementMap}}
                     <button type="button" class="fwmb-btn" data-action="inspectOpenSettlementMap" data-settlement-id="{{this.settlementMap}}"><span class="fwmb-icon fwmb-icon--map" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.OpenSettlementMap"}}</button>
                     {{/if}}

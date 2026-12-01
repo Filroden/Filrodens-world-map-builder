@@ -345,9 +345,19 @@ export class GeologyMap {
      */
     setDepositEdits(deposits) {
         if (!this.exists) return;
+        const before = new Map(this.made.deposits.map((deposit) => [deposit.id, deposit.visibility ?? "all"]));
         this.file = { ...this.file, deposits };
         this.#merge();
         this.changed = true;
+        // The deposits whose visibility this changed, so a mine of its own can follow (see MapStudio.geologyEdited)
+        this.visibilityChanged = this.made.deposits.filter((deposit) => before.has(deposit.id) && before.get(deposit.id) !== (deposit.visibility ?? "all")).map((deposit) => deposit.id);
+    }
+
+    /** The deposits whose visibility the last deposit edit changed (read once; see setDepositEdits). */
+    takeVisibilityChanged() {
+        const ids = this.visibilityChanged ?? [];
+        this.visibilityChanged = [];
+        return ids;
     }
 
     /** A deposit shown, by id (placed or generated), or null. */

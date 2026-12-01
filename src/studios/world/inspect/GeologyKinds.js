@@ -1,6 +1,8 @@
 import { platform } from "../../../platform/index.js";
 import { GroundReading } from "../app/GroundReading.js";
+import { GeneratedDetails } from "../app/GeneratedDetails.js";
 import { lineReach } from "../app/LineReach.js";
+import { MineMarks } from "../app/MineMarks.js";
 import { DepositText } from "../layers/DepositText.js";
 import { GeologyReadout } from "../layers/GeologyReadout.js";
 import { depositSymbolPx } from "../layers/GeologyTypes.js";
@@ -14,7 +16,9 @@ import { rockOfCode } from "../layers/RockStrokes.js";
  *
  * - **A deposit** reads, on the map card, its name and its type with its richness in a word; in
  *   its fold its type, richness (the word and figure), the rock it lies in and whether it was made
- *   from the surface or placed, its description, and Edit, which opens it in Rock and deposits.
+ *   from the surface or placed, its description, and Edit, which opens it in Rock and deposits. A
+ *   deposit the Surface map's last run works (U-surface) names its mine and the place working it,
+ *   with **Show on the Surface map**, which goes there with Inspect held at the place.
  * - **The ground** reads the rock ("painted" where the paint shows) and the surface above it; in its
  *   fold the rock, what it was made as where it is painted, the surface above and the slope.
  */
@@ -28,6 +32,19 @@ const SLOPE_PLACES = 1;
 /** The deposits the map draws now (see GeologyLayer.drawnDeposits); every deposit without a canvas. */
 function drawnDeposits(app) {
     return app.canvasEngine?.geologyLayer?.drawnDeposits ?? app.geology?.made?.deposits ?? [];
+}
+
+/**
+ * The pin on the Surface map working a deposit (U-surface): a mine of its own at it, or the place
+ * (above or below) whose mine it is, while the canvas would draw that pin; else null.
+ */
+function workedBy(app, deposit) {
+    const drawn = (pin) => (app.canvasEngine?.isDrawn ? app.canvasEngine.isDrawn(pin.visibility) : pin.visibility !== "none");
+    for (const pin of app.mapPins ?? []) {
+        const mine = pin.generated?.kind === "mine" ? pin.generated.mine : MineMarks.mineOf(pin);
+        if (mine?.deposit === deposit.id && drawn(pin)) return { pin, mine };
+    }
+    return null;
 }
 
 /** How near a point must be to a deposit to read it, in map pixels: its symbol as drawn (a placed one's larger), or a line's reach. */
@@ -56,14 +73,17 @@ const DEPOSITS = Object.freeze({
     },
     fold(app, { deposit }) {
         const rock = deposit.rock ?? rockOfCode(app.geology.rockAt(deposit.x, deposit.y));
+        const worked = workedBy(app, deposit);
         return {
             rows: [
                 { label: localize("FILRODENSWMB.UI.GeologyDepositType"), value: DepositText.kindName(deposit.kind) },
                 { label: localize("FILRODENSWMB.UI.GeologyRichness"), value: DepositText.richnessText(deposit.richness) },
                 { label: localize("FILRODENSWMB.UI.GeologyIn"), value: DepositText.rockName(rock) },
                 { label: localize("FILRODENSWMB.UI.GeologyMade"), value: localize(deposit.made === "hand" ? "FILRODENSWMB.UI.GeologyMadePlaced" : "FILRODENSWMB.UI.GeologyMadeGenerated") },
+                ...(worked ? GeneratedDetails.workedRows(app, worked.pin, worked.mine) : []),
             ],
             description: deposit.description || null,
+            surfacePin: worked?.pin.id ?? null,
             edit: { kind: "deposit", id: deposit.id },
         };
     },

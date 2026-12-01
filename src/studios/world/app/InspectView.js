@@ -230,6 +230,8 @@ export class InspectView {
                 canShow: !row.ground,
                 canEdit: edit && !!fold.edit,
                 settlementMap: card?.id && (card.card || card.heldOwn) ? card.id : null,
+                // A worked deposit's place on the Surface map (U-surface), from the Geology map
+                surfacePin: app.mapType === "geology" ? (fold.surfacePin ?? null) : null,
             };
         });
         return {
@@ -257,6 +259,21 @@ export class InspectView {
         const item = routeId ? { ...entry.item, routes: entry.item.routes.filter((route) => route.id === routeId) } : entry.item;
         const points = pointsOf(entry.kind.outline(app, item));
         if (points.length) app.canvasEngine?.zoomToFeature(points);
+    }
+
+    /**
+     * Show on the Surface map (U-surface): from a worked deposit's fold on the Geology map, the
+     * Surface map in view with Inspect open there, the place working it framed and held.
+     */
+    static async showOnSurface(app, target) {
+        const id = target.closest("[data-pin-id]")?.dataset.pinId;
+        const pin = (app.mapPins ?? []).find((entry) => entry.id === id);
+        if (!pin) return;
+        await app.showMap?.();
+        if (!this.active(app)) await app.switchTool?.("inspect", { force: true });
+        const radius = FILRODENSWMB.SYMBOLS.PIN_PX * FILRODENSWMB.SYMBOLS.UNIT * 4;
+        app.canvasEngine?.zoomToFeature([{ x: pin.x - radius, y: pin.y - radius }, { x: pin.x + radius, y: pin.y + radius }]);
+        this.#reader(app)?.hold(pin.x, pin.y);
     }
 
     /** Opens the fold's settlement map (view only too). */

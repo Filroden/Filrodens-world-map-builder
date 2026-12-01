@@ -217,7 +217,8 @@ test("a run is out of date once the routes, settlement pins, Political regions o
     const app = studio();
     Generation.apply(app, await islandResult());
     const { mesh } = app.meshSession;
-    assert.deepEqual(Object.keys(app.modelRun.inputs), RunInputs.KINDS, "the run keeps a fingerprint of each");
+    // The Geology map's only when the run read it (U-surface; see underground-reading.test.mjs)
+    assert.deepEqual(Object.keys(app.modelRun.inputs), RunInputs.KINDS.filter((kind) => kind !== "geology"), "the run keeps a fingerprint of each it read");
     assert.deepEqual(RunInputs.changed(app), [], "the map as the run left it");
     assert.equal(RunInputs.stale(app), false);
     assert.equal(GeneratePanel.context(app).stale, false);

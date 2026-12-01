@@ -1,4 +1,5 @@
 import { FILRODENSWMB } from "../../../config.js";
+import { GeologyTypes } from "../layers/GeologyTypes.js";
 import { MaskSettings } from "../generation/MaskSettings.js";
 import { riverList } from "../generator/GeneratorInput.js";
 import { INFLUENCE_KINDS, NO_INFLUENCE } from "../mesh/Influences.js";
@@ -9,7 +10,7 @@ import { RunSources } from "./RunSources.js";
  * A short fingerprint of the map's own items a generator run reads, so the run can be shown out of
  * date once any of them changes, by whatever path: drawn, deleted, edited, mass edited or undone.
  *
- * Seven kinds, each hashed on its own:
+ * Eight kinds, each hashed on its own:
  * - routes: the routes the run's trade uses (see RunSources.userRoutes);
  * - seats: the settlement pins it builds on (see RunSources.seats);
  * - regions: the kept regions of the Political set it builds round (see RunSources.userRegions),
@@ -24,6 +25,10 @@ import { RunSources } from "./RunSources.js";
  *   edit to them marks a run out of date through the fingerprint alone, not through the lasting
  *   `generatorStale` flag (see MapStudio.requestTerrainUpdate), so undoing the edit clears it.
  * - influences: the values painted in the Influences tool (see Influences), by kind, cell and value.
+ * - geology: the Geology map as the run reads it (U-surface): the digest it was made from, its
+ *   painted rock, the types' behaviour and its deposits shown, each by its id, point, kind and
+ *   richness (not its name, description or visibility). Kept only by a run that read the Geology
+ *   map (Generation.belowReads), so a run that didn't, and every older run, is never marked for it.
  *
  * The fingerprint is taken once a run has been written onto the map (Generation.apply) and kept in
  * the saved run (`modelRun.inputs`). It describes the map as the run left it, not the run's own
@@ -36,14 +41,21 @@ import { RunSources } from "./RunSources.js";
  */
 export class RunInputs {
     /** The kinds, in the order they are listed. */
-    static KINDS = Object.freeze(["routes", "seats", "regions", "cultures", "rivers", "features", "influences"]);
+    static KINDS = Object.freeze(["routes", "seats", "regions", "cultures", "rivers", "features", "influences", "geology"]);
 
     /**
-     * The map's fingerprint now.
+     * The map's fingerprint now; the Geology map's only when asked for (a run that read it).
      * @param {object} app
-     * @returns {{routes: string, seats: string, regions: string, cultures: string, rivers: string, features: string, influences: string}}
+     * @param {{geology?: boolean}} [options]
+     * @returns {{routes: string, seats: string, regions: string, cultures: string, rivers: string, features: string, influences: string, geology?: string}}
      */
-    static of(app) {
+    static of(app, { geology = false } = {}) {
+        const kept = this.#of(app);
+        if (geology) kept.geology = geologyHash(app.geology);
+        return kept;
+    }
+
+    static #of(app) {
         return {
             routes: hashText(JSON.stringify(RunSources.userRoutes(app))),
             seats: hashText(JSON.stringify(RunSources.seats(app))),
@@ -73,7 +85,7 @@ export class RunInputs {
     static changed(app) {
         const saved = app.modelRun?.inputs;
         if (!saved) return [];
-        const now = this.of(app);
+        const now = this.of(app, { geology: saved.geology !== undefined });
         return this.KINDS.filter((kind) => saved[kind] !== undefined && saved[kind] !== now[kind]);
     }
 
@@ -181,6 +193,18 @@ function influencesHash(influences, kinds = INFLUENCE_KINDS) {
         for (let cell = 0; cell < levels.length; cell++) if (levels[cell] !== NO_INFLUENCE) hash.add(cell).add(levels[cell]);
     });
     return hash.hex;
+}
+
+/**
+ * The Geology map as the run reads it (see RunSources.rockClasses and depositsShown): the digest
+ * its rock was made from, the rock painted over it, what each rock and deposit type behaves like,
+ * and the deposits shown. The hash of none while the world has no Geology map.
+ */
+function geologyHash(geology) {
+    if (!geology?.exists) return new Hash().add(NO_REGION).hex;
+    const types = GeologyTypes.current;
+    const deposits = (geology.made.deposits ?? []).map((deposit) => [deposit.id, deposit.x, deposit.y, types.deposit(deposit.kind)?.behavesLike ?? deposit.kind, deposit.richness]);
+    return hashText(JSON.stringify([geology.madeFrom ?? null, geology.file?.strokes ?? [], [...types.behaves], types.deposits.map((type) => [type.key, type.behavesLike]), deposits]));
 }
 
 /** Fields of a drawn feature that do not shape the land, left out of its fingerprint. */

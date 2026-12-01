@@ -27,6 +27,23 @@ export class MineMarks {
      * @param {object} pin
      * @returns {boolean}
      */
+    /**
+     * The deposits the Surface map's places work (a place's mine, or a mine of its own), by id, for
+     * the Geology map to ring them: only those whose place the canvas would draw, so a hidden
+     * place doesn't give away that its deposit is worked.
+     * @param {object} app
+     * @returns {Set<string>}
+     */
+    static workedDeposits(app) {
+        const drawn = (pin) => (app.canvasEngine?.isDrawn ? app.canvasEngine.isDrawn(pin.visibility ?? "all") : (pin.visibility ?? "all") !== "none");
+        const worked = new Set();
+        for (const pin of app.mapPins ?? []) {
+            const mine = pin.generated?.kind === "mine" ? pin.generated.mine : this.mineOf(pin);
+            if (mine?.deposit && drawn(pin)) worked.add(mine.deposit);
+        }
+        return worked;
+    }
+
     static marked(app, pin) {
         const mine = this.mineOf(pin);
         if (!mine) return false;

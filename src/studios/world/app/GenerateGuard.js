@@ -1,5 +1,7 @@
 import { platform } from "../../../platform/index.js";
+import { panelSettings } from "../generator/GeneratorSettings.js";
 import { GenerateAll } from "./GenerateAll.js";
+import { RunSources } from "./RunSources.js";
 
 /** The client setting keeping the reader's answer once Ask each time is unticked. */
 export const GUARD_SETTING = "generateGuard";
@@ -17,9 +19,11 @@ const DIALOG_TEMPLATE = "modules/filrodens-world-map-builder/templates/world/dia
  * they were last run). **Ask each time**, at the dialogue's footer, is ticked at first; unticked,
  * the choice is kept and no longer asked (a client setting).
  *
- * No map reads another until Layers 1 adds a second map, so in S0 the decision always comes out
- * "run" and the dialogue is never shown: both are here, and tested, so Layers 1 has only to say
- * which maps a map reads (readsOf).
+ * The Surface map's run reads the Geology map (U-surface) when Mines is on, or Underground
+ * settlements is on with a culture living below. An out-of-date Geology map is never asked about
+ * (Ken, 2026-11-30): it is refreshed from the surface first, then the run goes ahead, so no one
+ * can lock themselves into running on a Geology map made from terrain that has changed. Later maps
+ * (an Underground map, a settlement map) say what they read in readsOf, and are asked about.
  */
 export class GenerateGuard {
     /** Registers the kept answer (client scope, not listed in Foundry's settings sheet). */
@@ -50,14 +54,25 @@ export class GenerateGuard {
     static decide({ reads = [], preference = "ask" }) {
         const upstream = GenerateAll.plan({ maps: reads }).run;
         if (!upstream.length) return { action: "run", chain: [] };
+        // Only the Geology map behind: refreshed first, never asked about
+        if (upstream.every((map) => map.type === "geology")) return { action: "chain", chain: upstream };
         if (preference === "chain") return { action: "chain", chain: upstream };
         if (preference === "only") return { action: "only", chain: [] };
         return { action: "ask", chain: upstream };
     }
 
-    /** The maps a map reads (S0: none; Layers 1 gives an Underground map the Surface map, and so on). */
-    static readsOf(_app) {
-        return [];
+    /**
+     * The maps the Surface map's run reads: its world's Geology map, while the run would read it
+     * (see RunSources.geologyReads), out of date or not.
+     * @param {object} app
+     * @returns {{id: string, type: string, name: string, state: "stale"|"current"}[]}
+     */
+    static readsOf(app) {
+        const geology = app.geology;
+        if (!geology?.exists) return [];
+        const reads = RunSources.geologyReads(app, panelSettings(app.uiState?.generatorSettings));
+        if (!reads.rock && !reads.deposits) return [];
+        return [{ id: "geology", type: "geology", name: platform.i18n.localize("FILRODENSWMB.UI.LayerGeologyFull"), state: geology.stale ? "stale" : "current" }];
     }
 
     /** What the dialogue reads (dialogs/generate-guard.hbs). */

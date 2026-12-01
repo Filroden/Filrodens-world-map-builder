@@ -49,6 +49,14 @@
     {{/if}}
 
     {{#if generate.held}}{{else if generate.stale}}<p class="fwmb-hint fwmb-generate-notice">{{localize "FILRODENSWMB.UI.GenerateOutOfDateHint"}}{{#if generate.staleWhat}} {{generate.staleWhat}}{{/if}}</p>{{/if}}
+    {{!-- The Geology map out of date while the run reads it (U-surface, board M2): read as it stands, never refused --}}
+    {{#if generate.geologyStale}}
+    <div class="fwmb-notice fwmb-generate-geology" role="status">
+        <span class="fwmb-notice-title"><span class="fwmb-icon fwmb-icon--warning-mark" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.MarkOutOfDate"}}</span>
+        <span>{{localize "FILRODENSWMB.UI.GenerateGeologyStale"}}</span>
+        <div class="fwmb-notice-actions"><button type="button" class="fwmb-btn"{{#if generate.geologyStale.off}} aria-disabled="true" data-tooltip="{{generate.geologyStale.off}}"{{else if generate.geologyStale.busy}} aria-disabled="true"{{else}} data-action="refreshGeology"{{/if}}><span class="fwmb-icon fwmb-icon--sync" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.RefreshFromSurface"}}</button></div>
+    </div>
+    {{/if}}
     {{#if generate.held}}{{else if generate.older}}<p class="fwmb-hint fwmb-generate-notice">{{localize "FILRODENSWMB.UI.GenerateOlderRevisionHint"}}</p>{{/if}}
     {{#each generate.notices}}
     {{#if this.items}}

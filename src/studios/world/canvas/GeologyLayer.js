@@ -13,11 +13,15 @@ const CODES = 256;
  * A deposit's symbol size and outline, in screen pixels (redrawn at each zoom, so they keep their
  * size): white for one made from the surface, gold for one placed by hand, a custom type's in its
  * own colour; a GM-only one drawn paler, as the map draws what players won't see; the one chosen
- * ringed. One placed by hand is drawn larger (DEPOSIT_SYMBOL_PX) and with a finer outline, since its
+ * ringed. A deposit a place on the Surface map works (U-surface) sits in a dark disc with a white
+ * edge (WORKED), so a mine's deposit can be found. One placed by hand is drawn larger (DEPOSIT_SYMBOL_PX) and with a finer outline, since its
  * fill is what tells it apart and at a generated deposit's size the outline leaves little of it
  * showing.
  */
 const SYMBOL = Object.freeze({ OUTLINE_PX: 1.5, PLACED_OUTLINE_PX: 1, FILL: 0xffffff, HAND_FILL: 0xffe08a, OUTLINE: 0x1a1a1a, GM_ALPHA: 0.55, RING_PX: 4, RING: 0xffffff, RING_LINE_PX: 1.5, RING_OUTLINE_PX: 3.5 });
+
+/** A worked deposit's disc: its radius as a share of the symbol's, its fill and its edge. */
+const WORKED = Object.freeze({ RADIUS: 1.8, FILL: 0x1a1a1a, FILL_ALPHA: 0.8, EDGE: 0xffffff, EDGE_PX: 1.5 });
 
 /** The wanted side of the cells deposits are thinned in (see DepositThinning), in rem: about a symbol's width and a half around it. */
 const THIN_CELL_REM = 2.5;
@@ -58,6 +62,8 @@ export class GeologyLayer {
     /** Which deposits to draw (the map's Visibility filters; see StudioCanvas.isDrawn), and the one chosen. */
     #isDrawn = () => true;
     #chosen = null;
+    /** The ids of the deposits the Surface map's places work (see MineMarks.workedDeposits). */
+    #worked = new Set();
 
     /**
      * @param {object} pixi - The PIXI namespace.
@@ -74,7 +80,7 @@ export class GeologyLayer {
     /**
      * Draws a Geology map, or clears it (null).
      * @param {{raster: Uint8Array, deposits: object[], width: number, height: number}|null} made
-     * @param {{surface: boolean, rock: boolean, deposits: boolean, isDrawn?: (visibility: string) => boolean, chosen?: string|null}} show
+     * @param {{surface: boolean, rock: boolean, deposits: boolean, isDrawn?: (visibility: string) => boolean, chosen?: string|null, worked?: Set<string>|null}} show
      */
     draw(made, show) {
         if (!made) {
@@ -99,6 +105,7 @@ export class GeologyLayer {
         this.#list = made.deposits;
         this.#isDrawn = show.isDrawn ?? (() => true);
         this.#chosen = show.chosen ?? null;
+        this.#worked = show.worked ?? new Set();
         this.setShow(show);
     }
 
@@ -226,6 +233,12 @@ export class GeologyLayer {
                 g.drawCircle(deposit.x, deposit.y, r + SYMBOL.RING_PX / this.#scale);
                 g.lineStyle(SYMBOL.RING_LINE_PX / this.#scale, SYMBOL.RING, 1);
                 g.drawCircle(deposit.x, deposit.y, r + SYMBOL.RING_PX / this.#scale);
+            }
+            if (this.#worked.has(deposit.id)) {
+                g.lineStyle(WORKED.EDGE_PX / this.#scale, WORKED.EDGE, alpha);
+                g.beginFill(WORKED.FILL, WORKED.FILL_ALPHA * alpha);
+                g.drawCircle(deposit.x, deposit.y, r * WORKED.RADIUS);
+                g.endFill();
             }
             g.lineStyle((placed ? SYMBOL.PLACED_OUTLINE_PX : SYMBOL.OUTLINE_PX) / this.#scale, SYMBOL.OUTLINE, alpha);
             g.beginFill(GeologyLayer.#fill(deposit, type), alpha);

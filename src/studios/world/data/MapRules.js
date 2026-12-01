@@ -956,7 +956,7 @@ const MODEL_RUN = obj({
     ages: obj({ asked: int(1, 100), run: int(1, 100) }),
     // The settlement pins the run built on (see Pipeline.markSeatPlaces): how many, and each it could not honour
     // A fingerprint of the map's own items the run read, as it left them (see RunInputs)
-    inputs: obj({ routes: key, seats: key, regions: key, cultures: key, rivers: key, features: key, influences: key }, { nullable: true }),
+    inputs: obj({ routes: key, seats: key, regions: key, cultures: key, rivers: key, features: key, influences: key, geology: key }, { nullable: true }),
     seats: obj(
         {
             used: int(0, 1e6),
