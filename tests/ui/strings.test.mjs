@@ -267,6 +267,8 @@ const BARE_KEYS = new Set([
     "UI.MoveAsMissing", "UI.MoveAsCurrent", "UI.LabelOwnerRegionMeta",
     // A deposit's title: its name standing as the title, its richness word after it
     "UI.GeologyDepositTitle",
+    // An Underground map's full name: the label, then its name after a mark (Sub B2a2)
+    "UI.LayerUndergroundNamed",
 ].map((key) => `FILRODENSWMB.${key}`));
 const isBare = (key) => BARE_KEYS.has(key) || BARE_PREFIXES.some((prefix) => key.startsWith(prefix));
 

@@ -26,6 +26,7 @@ import { platform } from "../../../platform/index.js";
 import { cleanUnit, formatDistance } from "../../../kernel/data/MapUnit.js";
 import { scaleBarTick } from "../data/MapScale.js";
 import { GeologyLayer } from "./GeologyLayer.js";
+import { UndergroundLayer } from "./UndergroundLayer.js";
 
 /** The cursor over each part of the crop box (see #getCropHitZone); anywhere else shows the crosshair. */
 /** Show › Mines' mark (U-surface): its icon, its size as a share of its pin's, and how far down and right of the pin's centre it sits, in pin widths. */
@@ -140,6 +141,8 @@ export class StudioCanvas {
             // The Geology map's rock and deposits (see showGeology): over the terrain, which shows
             // faded beneath it with Show the surface
             geology: new PIXI.Container(),
+            // An Underground map's caverns and tunnels (see showUnderground), as the Geology map's
+            underground: new PIXI.Container(),
             landMasks: new PIXI.Container(),
             features: new PIXI.Container(),
             infrastructure: new PIXI.Container(),
@@ -160,6 +163,8 @@ export class StudioCanvas {
         this.layers.biomeFallback.visible = false;
         this.geologyLayer = new GeologyLayer(PIXI, this.layers.geology);
         this.layers.geology.visible = false;
+        this.undergroundLayer = new UndergroundLayer(PIXI, this.layers.underground);
+        this.layers.underground.visible = false;
 
         // Region levels drawn from the display mesh (see renderRegionLevels): fills read their land
         // mask from the terrain's packed texture
@@ -266,6 +271,7 @@ export class StudioCanvas {
             this.layers.contours,
             this.layers.thematic,
             this.layers.geology,
+            this.layers.underground,
             this.layers.landMasks,
             this.layers.features,
             this.layers.regions,
@@ -1998,21 +2004,67 @@ export class StudioCanvas {
      */
     showGeology(geology) {
         this.#geology = geology;
-        const { terrain, biomeFallback, contours, thematic, landMasks, features, regions, infrastructure, travel, labels, cartography } = this.layers;
-        const surfaceLayers = [biomeFallback, contours, thematic, landMasks, features, regions, infrastructure, travel, labels, cartography];
-        for (const layer of surfaceLayers) layer.renderable = !geology;
+        if (geology && this.#underground) {
+            this.#underground = null;
+            this.layers.underground.visible = false;
+            this.undergroundLayer.draw(null);
+        }
+        this.#coverSurface();
         this.layers.geology.visible = !!geology;
         if (!geology) {
-            terrain.renderable = true;
-            terrain.alpha = 1;
             this.geologyLayer.draw(null);
             return;
         }
+        const { terrain } = this.layers;
         terrain.renderable = geology.show.surface;
         terrain.alpha = geology.show.surface ? geology.opacity : 1;
         const isDrawn = (visibility) => this.isDrawn(visibility);
         this.geologyLayer.draw({ ...geology.made, width: this.mapWidth, height: this.mapHeight }, { ...geology.show, isDrawn, surface: geology.show.surface && !this.#exportingGeology, chosen: this.#exportingGeology ? null : geology.show.chosen });
         this.geologyLayer.setScale(this.#exportingGeology ? 1 : this.stage.scale.x);
+    }
+
+    /**
+     * Shows an Underground map (Sub B2a2), or the Surface map again (null), as the Geology map is
+     * shown: its caverns, dark water and tunnels over the terrain, which shows faded beneath them
+     * (Show the surface, at its opacity) or not at all, and none of the Surface map's own layers
+     * drawn over its terrain.
+     * @param {{mask: Int32Array, network: object, frame: object, surface: boolean, opacity: number}|null} map
+     */
+    showUnderground(map) {
+        this.#underground = map;
+        if (map) this.#geology = null;
+        this.#coverSurface();
+        this.layers.underground.visible = !!map;
+        this.undergroundLayer.draw(map);
+        if (!map) return;
+        if (!this.#geology) this.geologyLayer.draw(null);
+        this.layers.geology.visible = false;
+        this.layers.terrain.renderable = map.surface;
+        this.layers.terrain.alpha = map.surface ? map.opacity : 1;
+        this.undergroundLayer.setScale(this.stage.scale.x);
+    }
+
+    /** The Underground map shown (see showUnderground), or null. */
+    #underground = null;
+
+    /** Whether an Underground map is shown. */
+    get undergroundShown() {
+        return !!this.#underground;
+    }
+
+    /**
+     * The Surface map's own layers over its terrain left out while another map is shown over it
+     * (the Geology map, an Underground map), by `renderable`, not `visible`, so the Show menu's own
+     * settings for them are kept; and its terrain as it is, once neither is.
+     */
+    #coverSurface() {
+        const covered = !!this.#geology || !!this.#underground;
+        const { terrain, biomeFallback, contours, thematic, landMasks, features, regions, infrastructure, travel, labels, cartography } = this.layers;
+        for (const layer of [biomeFallback, contours, thematic, landMasks, features, regions, infrastructure, travel, labels, cartography]) layer.renderable = !covered;
+        if (!covered) {
+            terrain.renderable = true;
+            terrain.alpha = 1;
+        }
     }
 
     /** Draws again the part of the Geology map's rock a stroke under way has painted (see GeologyLayer.refreshRock). */
@@ -3213,6 +3265,7 @@ export class StudioCanvas {
         this.homelandMarkers.redraw(this.stage.scale.x);
         this.inspectOverlay.redraw(this.stage.scale.x);
         this.geologyLayer.setScale(this.stage.scale.x);
+        this.undergroundLayer.setScale(this.stage.scale.x);
         this.onCameraMove?.();
     }
 

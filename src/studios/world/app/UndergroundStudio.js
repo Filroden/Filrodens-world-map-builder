@@ -1,0 +1,353 @@
+import { cleanUnit } from "../../../kernel/data/MapUnit.js";
+import { BAND_LIMITS, MAX_UNDERGROUND } from "../../../kernel/worlds/WorldRecord.js";
+import { platform } from "../../../platform/index.js";
+import { GeologyLayer } from "../canvas/GeologyLayer.js";
+import { RasterThumbnail } from "../canvas/RasterThumbnail.js";
+import { UndergroundLayer } from "../canvas/UndergroundLayer.js";
+import { GeologyHistory } from "../layers/GeologyHistory.js";
+import { GeologyTypes } from "../layers/GeologyTypes.js";
+import { MapMarks } from "./MapMarks.js";
+import { WorldsPanel } from "./WorldsPanel.js";
+
+const DIALOGS = "modules/filrodens-world-map-builder/templates/world/dialogs/";
+/** The Underground maps whose Map setup change is being asked about now (see UndergroundStudio.change). */
+const ASKING = new WeakSet();
+/** The Underground map's icon (Ken's pick: Material Symbols' Format image back, strata and shafts). */
+export const UNDERGROUND_ICON = "underground";
+
+/**
+ * What the World studio does with a world's Underground maps (Sub B2a2), apart from the studio's
+ * own fields: Add a map… (board Sb1), Remove… (Sb1b), Refresh from surface… and Remake caverns
+ * (Sb4b), their segments in the layer switcher (Sb2), their cards in the world overview and its
+ * inspector, and every map's thumbnail drawn from its own picture (the Geology map's too). Each
+ * change marks the world unsaved and is told to the studio (MapStudio.undergroundChanged).
+ *
+ * **Refused** in view only and where the world is held for editing elsewhere (WL), as Cut regional
+ * world… is; on a regional world (a network is built over a root world, and a regional world takes
+ * its parent's at the cut); with no Surface map; and once the world holds MAX_UNDERGROUND.
+ */
+export const UndergroundStudio = Object.freeze({
+    /**
+     * Why Add a map… can't be used now, or null when it can.
+     * @returns {{off: string|null}}
+     */
+    addState(app) {
+        const { i18n } = platform;
+        const off = app.cutOff?.();
+        if (off) return { off };
+        const underground = app.underground;
+        if (!underground) return { off: i18n.localize("FILRODENSWMB.UI.SurfaceMapNotMade") };
+        if (!isRoot(app)) return { off: i18n.localize("FILRODENSWMB.UI.AddMapRegional") };
+        if (underground.maps.length >= MAX_UNDERGROUND) return { off: i18n.format("FILRODENSWMB.UI.AddMapMost", { count: MAX_UNDERGROUND }) };
+        if (!underground.nextBand()) return { off: i18n.localize("FILRODENSWMB.UI.AddMapNoRoom") };
+        return { off: null };
+    },
+
+    /**
+     * The layer switcher's Underground segments, by depth: each by its name or number, its full
+     * name and band in its tooltip, with its marks (Out of date).
+     * @param {object} app
+     * @param {string|null} currentId - The Underground map in view, if any.
+     */
+    segments(app, currentId) {
+        const { i18n } = platform;
+        return app.underground.made.map((map) => {
+            const { short, full } = map.names;
+            const marks = MapMarks.named(MapMarks.forMap(app, map.id));
+            const markWords = marks.map((mark) => mark.label).join(", ");
+            const where = bandWords(app, map.band);
+            const tooltip = markWords ? i18n.format("FILRODENSWMB.UI.LayerUndergroundTipMarks", { map: full, band: where, marks: markWords }) : i18n.format("FILRODENSWMB.UI.LayerUndergroundTip", { map: full, band: where });
+            const current = map.id === currentId;
+            // Its segment names it short (board Sb2: "the Deeps", "Underground 2"); menus and tooltips in full
+            return { id: map.id, mapId: map.id, icon: UNDERGROUND_ICON, full, short, segmentName: short, current, action: current ? null : "showLayer", marks, markWords, tooltip };
+        });
+    },
+
+    /**
+     * Add a map… (board Sb1): the kinds (the Underground map; the Aerial map off, coming later), a
+     * name and the band, drawn against the world's other bands and refused where it overlaps. Once
+     * added, the map is made and shown, and the world is unsaved.
+     */
+    async add(app) {
+        const { i18n } = platform;
+        if (UndergroundStudio.addState(app).off || app.viewOnly) return;
+        const number = app.underground.nextNumber();
+        const band = app.underground.nextBand();
+        const placeholder = i18n.format("FILRODENSWMB.UI.LayerUndergroundNumbered", { number });
+        const content = await platform.templates.render(`${DIALOGS}add-map.hbs`, {
+            placeholder,
+            nameHint: i18n.format("FILRODENSWMB.UI.AddMapNameHint", { name: placeholder }),
+            top: band.top,
+            bottom: band.bottom,
+            unit: cleanUnit(app.uiState?.mapUnit),
+            limits: { min: BAND_LIMITS.TOP_KM, max: BAND_LIMITS.BOTTOM_KM, step: 0.1 },
+            bands: app.underground.ordered.map((map) => ({ name: map.names.full, band: bandWords(app, map.band) })),
+            bandHint: i18n.localize(app.underground.maps.length ? "FILRODENSWMB.UI.AddMapBandHintNext" : "FILRODENSWMB.UI.AddMapBandHint"),
+        });
+        const read = (form) => ({ name: form.querySelector('[name="name"]')?.value ?? "", band: { top: Number(form.querySelector('[name="top"]')?.value), bottom: Number(form.querySelector('[name="bottom"]')?.value) } });
+        const answer = await platform.dialogs.choose({
+            classes: ["fwmb", "fwmb-add-map-dialog"],
+            title: i18n.format("FILRODENSWMB.UI.AddMapTitle", { world: app.world?.name || app.currentSaveName || i18n.localize("FILRODENSWMB.UI.UnnamedWorld") }),
+            content,
+            buttons: [
+                { action: "cancel", label: i18n.localize("FILRODENSWMB.UI.Cancel"), callback: () => null },
+                { action: "add", label: i18n.localize("FILRODENSWMB.UI.AddMapConfirm"), icon: "fwmb-icon fwmb-icon--add", default: true, callback: (form) => read(form.closest?.("dialog") ?? form) },
+            ],
+            onRender: (element) => bindBandCheck(app, element, null, '[data-overlay-action="add"]'),
+            dismissed: null,
+        });
+        if (!answer || app.underground.bandRefusal(answer.band)) return;
+        await app.startWork?.(i18n.localize("FILRODENSWMB.UI.AddMapMaking"));
+        let map;
+        try {
+            map = await app.underground.add(answer);
+        } finally {
+            app.endWork?.();
+        }
+        if (!map) {
+            platform.notify.warn(i18n.localize("FILRODENSWMB.UI.AddMapFailed"));
+            return;
+        }
+        app.showUnsaved?.();
+        app.undergroundChanged();
+        await app.showLayer(map.id);
+    },
+
+    /**
+     * Remove… (Map setup, the overview's inspector; board Sb1b): asks first, naming what goes with
+     * it, offering Export world first… (the world as last saved, so the map can be brought back by
+     * importing it). Removed from the open world now, and from the store at the next save; can't
+     * be undone (closing without saving keeps it).
+     */
+    async remove(app, id) {
+        const { i18n } = platform;
+        const map = app.underground.find(id);
+        if (!map || app.viewOnly) return;
+        const content = await platform.templates.render(`${DIALOGS}remove-map.hbs`, { world: app.world?.name || i18n.localize("FILRODENSWMB.UI.UnnamedWorld"), saved: !!app.world });
+        const buttons = [
+            { action: "cancel", label: i18n.localize("FILRODENSWMB.UI.Cancel"), callback: () => "cancel" },
+            { action: "remove", label: i18n.localize("FILRODENSWMB.UI.RemoveMapConfirm"), icon: "fwmb-icon fwmb-icon--delete", tone: "negative", callback: () => "remove" },
+        ];
+        // The world as saved, exported first: only once it has been saved
+        if (app.world && app.currentSaveId) buttons.unshift({ action: "export", label: i18n.localize("FILRODENSWMB.UI.RemoveMapExportFirst"), icon: "fwmb-icon fwmb-icon--file-export", start: true, callback: () => "export" });
+        for (;;) {
+            const answer = await platform.dialogs.choose({ classes: ["fwmb", "fwmb-remove-map-dialog"], title: i18n.format("FILRODENSWMB.UI.RemoveMapTitle", { map: map.names.full }), content, buttons, dismissed: "cancel" });
+            if (answer === "export") {
+                await app.exportWorldFile?.();
+                continue;
+            }
+            if (answer !== "remove") return;
+            break;
+        }
+        const shown = app.undergroundShown === map;
+        app.underground.remove(map.id);
+        app.showUnsaved?.();
+        if (shown) await app.showMap();
+        app.undergroundChanged();
+    },
+
+    /** Refresh from surface… (Map setup, the overview's inspector; board Sb4b): asks first, then refreshes. */
+    async refresh(app, id) {
+        const { i18n } = platform;
+        const map = app.underground.find(id);
+        if (!map?.stale || map.busy || app.viewOnly) return;
+        const ok = await platform.dialogs.confirm({
+            title: i18n.format("FILRODENSWMB.UI.UndergroundRefreshTitle", { map: map.names.full }),
+            content: await platform.templates.render(`${DIALOGS}refresh-underground.hbs`, {}),
+            confirmLabel: i18n.localize("FILRODENSWMB.UI.UndergroundRefresh"),
+            confirmIcon: "fwmb-icon fwmb-icon--sync",
+            destructive: false,
+        });
+        if (ok) await UndergroundStudio.refreshNow(app, id);
+    },
+
+    /**
+     * Makes an Underground map again from the surface as it is now, without asking (Generate all,
+     * whose dialogue named it, and Refresh from surface once confirmed). One undo step on it.
+     * @returns {Promise<boolean>} Whether it was refreshed.
+     */
+    async refreshNow(app, id) {
+        const map = app.underground.find(id);
+        if (!map?.stale || map.busy || app.viewOnly) return false;
+        await app.startWork?.(platform.i18n.localize("FILRODENSWMB.UI.UndergroundRefreshing"));
+        try {
+            const done = await map.refresh();
+            if (!done) return false;
+            GeologyHistory.push(map, { type: "refresh", snapshot: done.before, label: { key: "FILRODENSWMB.UI.UndergroundUndoRefresh", values: {} } });
+            app.showUnsaved?.();
+            app.undergroundChanged();
+            return true;
+        } finally {
+            app.endWork?.();
+        }
+    },
+
+    /**
+     * A Map setup field changed (see UndergroundPanel): a new name is kept at once; a new band,
+     * setting or seed asks to Remake caverns (board Sb4b), then remakes them, one undo step. Answered
+     * no, or refused (a band that overlaps), the panel shows the map as it was.
+     * @param {object} app
+     * @param {string} id
+     * @param {{name?: string, band?: object, settings?: object, seed?: string}} changes
+     */
+    async change(app, id, changes) {
+        const map = app.underground.find(id);
+        if (!map || map.busy || app.viewOnly || ASKING.has(map)) return;
+        const back = () => app.view?.render(["context"]);
+        // One change asked about at a time (a field's change can fire again as the dialogue takes focus)
+        ASKING.add(map);
+        try {
+            await UndergroundStudio.applyChange(app, map, changes, back);
+        } finally {
+            ASKING.delete(map);
+        }
+    },
+
+    /** A Map setup change, once it is the only one being asked about (see change). */
+    async applyChange(app, map, changes, back) {
+        const { i18n } = platform;
+        const remakes = changes.band || changes.settings || changes.seed !== undefined;
+        if (remakes) {
+            if (map.carried || !map.makeable) return back();
+            if (changes.band && app.underground.bandRefusal(changes.band, map.id)) {
+                platform.notify.warn(bandRefusalLine(app, app.underground.bandRefusal(changes.band, map.id)));
+                return back();
+            }
+            const ok = await platform.dialogs.confirm({
+                title: i18n.format("FILRODENSWMB.UI.RemakeCavernsTitle", { map: map.names.full }),
+                content: await platform.templates.render(`${DIALOGS}remake-caverns.hbs`, {}),
+                confirmLabel: i18n.localize("FILRODENSWMB.UI.RemakeCaverns"),
+                confirmIcon: "fwmb-icon fwmb-icon--sync",
+                destructive: false,
+            });
+            if (!ok) return back();
+        }
+        if (remakes) await app.startWork?.(i18n.localize("FILRODENSWMB.UI.RemakingCaverns"));
+        try {
+            const done = await map.remake(changes);
+            if (!done) return back();
+            GeologyHistory.push(map, { type: "refresh", snapshot: done.before, label: { key: remakes ? "FILRODENSWMB.UI.UndergroundUndoRemake" : "FILRODENSWMB.UI.UndergroundUndoRename", values: {} } });
+            app.showUnsaved?.();
+            app.undergroundChanged();
+        } finally {
+            if (remakes) app.endWork?.();
+        }
+    },
+
+    /**
+     * The open world's Underground maps as the overview's cards and its inspector show them: what
+     * it is (its band and number), when it was made from the surface, its marks, when it was saved
+     * with its revision, and Refresh from surface… and Remove….
+     * @param {object} app
+     * @param {string|null} [selected] - The card chosen (WorldRecord.names).
+     */
+    cards(app, selected = null) {
+        return (app.underground?.made ?? []).map((map) => ({ ...UndergroundStudio.card(app, map), selected: !!selected && (selected === map.id || (map.mapId && selected === map.mapId)) }));
+    },
+
+    /** One Underground map as its overview card and the inspector show it. */
+    card(app, map) {
+        const { i18n } = platform;
+        const record = (app.world?.maps ?? []).find((each) => each.id && each.id === map.mapId) ?? null;
+        const saved = Date.parse(record?.savedAt ?? "");
+        const madeAt = Date.parse(map.file.madeAt ?? "");
+        const summary = map.summary;
+        const off = app.viewOnly ? app.viewOnlyHint?.() : null;
+        return {
+            id: map.id,
+            icon: UNDERGROUND_ICON,
+            go: "showLayer",
+            mapId: map.id,
+            name: map.names.full,
+            thumbnail: UndergroundStudio.thumbnail(map),
+            meta: i18n.format("FILRODENSWMB.UI.OverviewUndergroundMeta", { band: bandWords(app, map.band), number: map.number }),
+            detail: map.carried ? i18n.localize("FILRODENSWMB.UI.OverviewUndergroundCarried") : Number.isFinite(madeAt) ? i18n.format("FILRODENSWMB.UI.OverviewUndergroundMade", { when: WorldsPanel.savedLabel(madeAt) }) : null,
+            holds: summary ? i18n.format("FILRODENSWMB.UI.OverviewUndergroundHolds", { caverns: summary.caverns.toLocaleString(i18n.lang), tunnels: (summary.tunnels.main + summary.tunnels.side).toLocaleString(i18n.lang) }) : null,
+            saved: [Number.isFinite(saved) ? WorldsPanel.savedLabel(saved) : i18n.localize("FILRODENSWMB.UI.OverviewNotSaved"), record?.revision ? i18n.format("FILRODENSWMB.UI.WorldMapRevision", { revision: record.revision }) : null].filter(Boolean).join(" · "),
+            marks: MapMarks.named(MapMarks.forMap(app, map.id)),
+            refresh: map.stale ? { off, action: "refreshUnderground" } : null,
+            remove: { off },
+        };
+    },
+
+    /**
+     * An Underground map's thumbnail: its floor drawn as its picture is, with no surface beneath,
+     * at most THUMBNAIL_SIDE on its long side, kept until the map changes (its stamp).
+     * @param {object} map - An UndergroundMap.
+     * @returns {string|null} A data URL.
+     */
+    thumbnail(map) {
+        if (!map?.exists) return null;
+        const kept = map.drawnThumbnail;
+        if (kept?.stamp === map.stamp) return kept.url;
+        const { width, height } = map.frame();
+        const url = RasterThumbnail.of(UndergroundLayer.pixels(map.mask, map.network, false), width, height);
+        map.drawnThumbnail = { stamp: map.stamp, url };
+        return url;
+    },
+
+    /**
+     * The Geology map's thumbnail (B2a1's finding: it had none): its rock drawn as its picture is,
+     * with water in its colour, kept until its rock or the world's types change.
+     * @returns {string|null} A data URL.
+     */
+    geologyThumbnail(app) {
+        const geology = app.geology;
+        if (!geology?.exists) return null;
+        const raster = geology.made.raster;
+        const types = GeologyTypes.current;
+        const kept = geology.drawnThumbnail;
+        if (kept?.raster === raster && kept.types === types) return kept.url;
+        const url = RasterThumbnail.of(GeologyLayer.pixels(raster, false, types), app.mapWidth, app.mapHeight);
+        geology.drawnThumbnail = { raster, types, url };
+        return url;
+    },
+});
+
+/** Whether the open world is a root world, over which a network can be built (see Realm.coversRoot). */
+function isRoot(app) {
+    const world = app.uiState?.world ?? null;
+    if (!world) return true;
+    const zoom = Number(world.zoom) > 0 ? Number(world.zoom) : 1;
+    const rootW = Number(world.rootW) > 0 ? Number(world.rootW) : app.mapWidth / zoom;
+    const rootH = Number(world.rootH) > 0 ? Number(world.rootH) : app.mapHeight / zoom;
+    return !(Number(world.originX) || 0) && !(Number(world.originY) || 0) && Math.abs(app.mapWidth / zoom - rootW) < 1 && Math.abs(app.mapHeight / zoom - rootH) < 1;
+}
+
+/** "0.5 to 2 km down", in the map's unit. */
+export function bandWords(app, band) {
+    const { i18n } = platform;
+    const number = (value) => value.toLocaleString(i18n.lang, { maximumFractionDigits: 2 });
+    return i18n.format("FILRODENSWMB.UI.UndergroundBandDown", { top: number(band.top), bottom: number(band.bottom), unit: cleanUnit(app.uiState?.mapUnit) });
+}
+
+/** Why a band was refused, in words (see UndergroundMaps.bandRefusal). */
+export function bandRefusalLine(app, refusal) {
+    const { i18n } = platform;
+    if (!refusal) return null;
+    if (refusal.reason === "overlap") return i18n.format("FILRODENSWMB.UI.BandOverlaps", { map: refusal.map.names.full, band: bandWords(app, refusal.map.band) });
+    return i18n.format("FILRODENSWMB.UI.BandLimits", { top: BAND_LIMITS.TOP_KM, bottom: BAND_LIMITS.BOTTOM_KM, thick: BAND_LIMITS.MIN_KM, unit: cleanUnit(app.uiState?.mapUnit) });
+}
+
+/**
+ * Checks the band as it is typed (Add a map…, board Sb1b): the refusal said under the fields and
+ * the action off while the band can't be given.
+ */
+function bindBandCheck(app, element, exceptId, actionSelector) {
+    const root = element?.closest?.("dialog") ?? element;
+    const top = root?.querySelector?.('[name="top"]');
+    const bottom = root?.querySelector?.('[name="bottom"]');
+    const line = root?.querySelector?.("[data-band-refusal]");
+    const action = root?.querySelector?.(actionSelector);
+    if (!top || !bottom) return;
+    const sync = () => {
+        const refusal = app.underground.bandRefusal({ top: Number(top.value), bottom: Number(bottom.value) }, exceptId);
+        if (line) {
+            line.textContent = bandRefusalLine(app, refusal) ?? "";
+            line.hidden = !refusal;
+        }
+        if (action) action.disabled = !!refusal;
+    };
+    root.addEventListener("input", sync);
+    sync();
+}

@@ -61,7 +61,7 @@ test("the rail holds the stages in order (the optional one last), then the occas
     );
 });
 
-test("the Geology map's rail is its Map setup, Rock and deposits, Export and Inspect; Worlds, the occasional tools and the world's rail are on both maps (Layers 1)", () => {
+test("the Geology map's rail is its Map setup, Rock and deposits, Export and Inspect; Worlds, the occasional tools and the world's rail are on every map (Layers 1, Sub B2a2)", () => {
     assert.deepEqual(
         railOf("geology").map((stage) => [stage.id, stage.tools]),
         [
@@ -72,7 +72,7 @@ test("the Geology map's rail is its Map setup, Rock and deposits, Export and Ins
     );
     assert.equal(TOOLS.geologySetup.next.tool, "geologyRock", "Map setup's Next leads to Rock and deposits");
     assert.equal(TOOLS.geologyRock.icon, "landslide");
-    for (const id of ["manage", "reference", "worldOverview", "worldSetup", "worldGenerateAll", "worldCut"]) assert.deepEqual([...TOOLS[id].mapTypes], ["surface", "geology"], `${id} is on both maps`);
+    for (const id of ["manage", "reference", "worldOverview", "worldSetup", "worldGenerateAll", "worldCut"]) assert.deepEqual([...TOOLS[id].mapTypes], ["surface", "geology", "underground"], `${id} is on every map`);
     // Switching map keeps the tool where the other map has it, else its stage's first (decision 21)
     assert.equal(WORLD_DEFINITION.toolForMapType("export", "geology"), "export");
     assert.equal(WORLD_DEFINITION.toolForMapType("terrain", "geology"), "geologySetup");
@@ -81,8 +81,20 @@ test("the Geology map's rail is its Map setup, Rock and deposits, Export and Ins
     assert.equal(WORLD_DEFINITION.toolForMapType("geologySetup", "surface"), "scene");
 });
 
+test("an Underground map's rail is its Map setup (Sub B2a2a); switching to one keeps Worlds and the world's tools", () => {
+    assert.deepEqual(
+        railOf("underground").map((stage) => [stage.id, stage.tools]),
+        [["shape", ["undergroundSetup"]]],
+    );
+    assert.equal(WORLD_DEFINITION.toolForMapType("terrain", "underground"), "undergroundSetup");
+    assert.equal(WORLD_DEFINITION.toolForMapType("geologyRock", "underground"), "undergroundSetup");
+    assert.equal(WORLD_DEFINITION.toolForMapType("manage", "underground"), "manage");
+    assert.equal(WORLD_DEFINITION.toolForMapType("undergroundSetup", "surface"), "scene");
+    assert.deepEqual(WORLD_DEFINITION.mapControlsFor("underground"), { menus: ["show"], show: ["aids", "otherMaps", "otherMapsOpacity"] });
+});
+
 test("every tool on the rail has an icon with a mask and a name in en.json, and a panel", () => {
-    const railTools = [...STAGES.flatMap((stage) => stage.tools), ...railOf("geology").flatMap((stage) => stage.tools), ...OCCASIONAL.filter((entry) => entry.tool).map((entry) => entry.tool), "manage"];
+    const railTools = [...STAGES.flatMap((stage) => stage.tools), ...railOf("geology").flatMap((stage) => stage.tools), ...railOf("underground").flatMap((stage) => stage.tools), ...OCCASIONAL.filter((entry) => entry.tool).map((entry) => entry.tool), "manage"];
     for (const id of railTools) {
         const tool = TOOLS[id];
         assert.ok(tool, `${id} is registered`);

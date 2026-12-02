@@ -65,7 +65,7 @@ test("Generate all runs what needs doing, lists what could be generated apart an
     assert.deepEqual(plan.current.map((each) => each.id), ["sky"]);
     assert.deepEqual(plan.held, ["Westmarch"]);
     const box = await render("world/dialogs/generate-all.hbs", GenerateAll.context(plan));
-    assert.deepEqual([...box.querySelectorAll(".fwmb-steps li")].map((item) => item.textContent.trim()), ["rock · GenerateAllGeologyStale", "deeps · GenerateAllStale"]);
+    assert.deepEqual([...box.querySelectorAll(".fwmb-steps li")].map((item) => item.textContent.trim()), ["rock · GenerateAllGeologyStale", "deeps · GenerateAllGeologyStale"]);
     const could = [...box.querySelectorAll('.fwmb-generate-could input[name="generateAlso"]')];
     assert.deepEqual(could.map((input) => [input.value, input.checked]), [["land", false]], "listed apart, its box unticked");
     assert.match(box.textContent, /GenerateAllUpToDate sky/);

@@ -72,6 +72,9 @@ import { RegionPainter } from "./RegionPainter.js";
 import { GeologyHistory } from "../layers/GeologyHistory.js";
 import { GeologyReadout } from "../layers/GeologyReadout.js";
 import { GeologyRockTool } from "../layers/GeologyRockTool.js";
+import { UndergroundMaps } from "../layers/UndergroundMaps.js";
+import { UndergroundPanel } from "../layers/UndergroundPanel.js";
+import { UndergroundStudio } from "./UndergroundStudio.js";
 import { InfluencePainter } from "./InfluencePainter.js";
 import { InfluenceView } from "./InfluenceView.js";
 import { Inspector } from "./Inspector.js";
@@ -340,7 +343,11 @@ export class MapStudio {
         showGeology()                   { this.showGeology(); },
         showLayer(_e, t)                { this.showLayer(t.dataset.mapId); },
         refreshGeology()                { this.refreshGeology(); },
-        toggleShowSurface()             { if (this.mapType === MAP_TYPES.GEOLOGY) this.#setGeologyView({ surface: !this.geology.view.surface }); },
+        toggleShowSurface()             { if (this.mapType === MAP_TYPES.GEOLOGY) this.#setGeologyView({ surface: !this.geology.view.surface }); else if (this.undergroundShown) this.#setUndergroundView({ surface: !this.undergroundShown.view.surface }); },
+        // Sub B2a2: Add a map…, an Underground map's Remove…, Refresh from surface… and its Map setup
+        addMap()                        { UndergroundStudio.add(this); },
+        removeUnderground(_e, t)        { UndergroundStudio.remove(this, t.dataset.mapId ?? this.mapId); },
+        refreshUnderground(_e, t)       { UndergroundStudio.refresh(this, t.dataset.mapId ?? this.mapId); },
         toggleGeologyPart(_e, t)        { this.#setGeologyView({ [t.dataset.part]: !this.geology.view[t.dataset.part] }); },
         setGeologyMode(_e, t)           { this.#modeChosen(GeologyRockTool.setMode(this, t.dataset.mode)); },
         geologyChooseDeposit(e, t)      { if (!MapStudio.#fromRowControl(e, t)) GeologyRockTool.choose(this, MapStudio.#rowId(t)); },
@@ -606,6 +613,9 @@ export class MapStudio {
         // The world's Geology map: made from the Surface map's digest, then left as made until
         // Refresh from surface (see GeologyMap)
         this.geology = new GeologyMap(this);
+        // The world's Underground maps (Sub B2a2): each made from the same digest, a band below the
+        // datum with its caverns and tunnels, then left as made until Refresh from surface
+        this.underground = new UndergroundMaps(this);
         // The world's rock and deposit types in use, from its settings (see GeologyTypes): every
         // editor writes a new list, so they are made again only when one changes
         GeologyTypes.from(() => ({ rocks: this.uiState?.customRocks, deposits: this.uiState?.customDeposits, colors: this.uiState?.geologyColors }));
@@ -938,14 +948,22 @@ export class MapStudio {
     }
 
     /**
-     * Whether the open world has changes that are not saved: its Surface map's or settings', or its
-     * settlement maps' (kept, changed or deleted since the last save; see SettlementMaps).
+     * Whether the open world has changes that are not saved: its Surface map's or settings', its
+     * settlement maps' (kept, changed or deleted since the last save; see SettlementMaps), or its
+     * Underground maps' (added, changed or removed; see UndergroundMaps), which leave the Surface
+     * map's own revision as it is.
      */
     get isDirty() {
         // A world open view only has nothing to save: what changes in it (an Explore tool's view,
         // what its opening works out again) is never written
         if (this.viewOnly) return false;
-        return this.#dirty || !!SettlementMaps.existing(this)?.isDirty;
+        return this.#dirty || !!SettlementMaps.existing(this)?.isDirty || !!this.underground?.changed;
+    }
+
+    /** The world's unsaved state shown again (its title and Save world), after an Underground map changes. */
+    showUnsaved() {
+        this.#showTitle();
+        this.#showDirty();
     }
 
     // ------------------------------------------------------------------ one window per world (WL)
@@ -1491,9 +1509,11 @@ export class MapStudio {
         const world = { id: "world", icon: "public", full: worldName, short: worldName, tooltip: i18n.localize("FILRODENSWMB.UI.LayerWorldHint"), current: inWorld && !inSettlement, action: inWorld && !inSettlement ? null : "showWorld" };
         const onMap = !inWorld && !inWorlds && !inSettlement;
         const onGeology = onMap && this.mapType === MAP_TYPES.GEOLOGY;
+        const onUnderground = onMap && !!this.undergroundShown;
+        const onSurface = onMap && !onGeology && !onUnderground;
         // Each map's segment goes by its id (Sub B2a1); the Surface map not made yet is made from Map setup (showMap)
         const surfaceId = this.#surface.id;
-        const surface = { id: surfaceId, mapId: surfaceId, icon: unmade ? "add" : "landscape", full: i18n.localize("FILRODENSWMB.UI.LayerSurfaceFull"), short: i18n.localize("FILRODENSWMB.UI.LayerSurface"), current: onMap && !onGeology, action: onMap && !onGeology ? null : unmade || noWorld ? "showMap" : "showLayer", unmade };
+        const surface = { id: surfaceId, mapId: surfaceId, icon: unmade ? "add" : "landscape", full: i18n.localize("FILRODENSWMB.UI.LayerSurfaceFull"), short: i18n.localize("FILRODENSWMB.UI.LayerSurface"), current: onSurface, action: onSurface ? null : unmade || noWorld ? "showMap" : "showLayer", unmade };
         // Its marks (MapMarks): icons on the segment, the words in its tooltip and the folded menu
         surface.marks = unmade || noWorld ? [] : MapMarks.named(MapMarks.forMap(this, surfaceId, { regionalStale: !!this.world?.held && this.#staleLines.length > 0 }));
         surface.markWords = surface.marks.map((mark) => mark.label).join(", ");
@@ -1508,17 +1528,23 @@ export class MapStudio {
             Object.assign(surface, { action: null, disabled: true, tooltip: off });
         }
         const geology = this.#geologySegment({ noWorld, creating, unmade, current: onGeology });
-        const current = inWorld && !inSettlement ? world : onGeology ? geology : surface;
+        // Its Underground maps by depth (Sub B2a2; board Sb2), each by its name or number
+        const underground = noWorld || creating || unmade ? [] : UndergroundStudio.segments(this, onUnderground ? this.#undergroundId : null);
+        const shownUnderground = underground.find((segment) => segment.current) ?? null;
+        const current = inWorld && !inSettlement ? world : onGeology ? geology : (shownUnderground ?? surface);
+        const add = UndergroundStudio.addState(this);
         return {
             name,
             nameMenuLabel: i18n.format("FILRODENSWMB.UI.WorldNameMenuHint", { name }),
             saved: !!this.#surface.savedId,
             dirty: this.isDirty,
             saveLabel: this.#saveLabel(),
-            layers: [world, surface, geology],
+            layers: [world, surface, geology, ...underground],
             current,
             layerMenuLabel: i18n.format("FILRODENSWMB.UI.LayerMenuHint", { map: current.full }),
-            addMap: notBuilt(i18n.localize("FILRODENSWMB.UI.AddMap")),
+            // Add a map… (Sub B2a2): off, with why, where a map can't be added
+            addMap: add.off ?? i18n.localize("FILRODENSWMB.UI.AddMapHint"),
+            addOff: !!add.off,
             settlementMaps: notBuilt(i18n.localize("FILRODENSWMB.UI.SettlementMaps")),
             // The world's settlement maps (L-surface): a searchable menu, naming the one open
             settlements: noWorld || creating ? null : SettlementMaps.menuContext(this),
@@ -2254,6 +2280,7 @@ export class MapStudio {
             if (this.activeTool === "travel") context.travel = TravelView.context(this);
             if (this.activeTool === "inspect") context.inspect = InspectView.context(this);
             if (this.activeTool === "geologySetup") context.geologySetup = GeologyPanel.context(this);
+        if (this.activeTool === UndergroundPanel.TOOL) context.undergroundSetup = UndergroundPanel.context(this);
             if (this.activeTool === GeologyRockTool.ID) context.geologyRock = GeologyRockTool.panel(this);
             if (this.activeTool === "influences") context.influences = InfluenceView.context(this);
             // The climate is the world's: a held regional world reads its parent's, read only
@@ -2716,7 +2743,8 @@ export class MapStudio {
         }
         // Show the surface's opacity beneath the Geology map: live while it is dragged
         if (target.matches("[data-surface-opacity]")) {
-            this.#setGeologyView({ opacity: Number(target.value) });
+            if (this.undergroundShown) this.#setUndergroundView({ opacity: Number(target.value) });
+            else this.#setGeologyView({ opacity: Number(target.value) });
             return;
         }
         // The thematic layer's opacity, in the map controls: live while it is dragged
@@ -2732,6 +2760,8 @@ export class MapStudio {
         if (target.closest("[data-panel-ui]")) return;
         // The Generate panel's settings (see GeneratePanel), and the Travel tool's speeds
         if (GeneratePanel.handleInput(this, event)) return;
+        // An Underground map's Map setup: its name, band and cavern settings (Sub B2a2)
+        if (UndergroundPanel.handleInput(this, event)) return;
         if (TravelView.handleInput(this, event)) return;
 
         if (event.type === "change" && target.matches('file-picker[name="referenceImage"]')) {
@@ -2895,8 +2925,8 @@ export class MapStudio {
      * icons' page (S0 step 4c-1), which has no canvas but whose changes are undo steps of the map.
      */
     #updateHistoryButtons() {
-        // The Geology map's undo is its own, each button naming its next step
-        if (this.#onGeologyMap()) {
+        // The Geology map's undo is its own, each button naming its next step; so is an Underground map's
+        if (this.#onGeologyMap() || this.#onUndergroundMap()) {
             this.#updateGeologyHistoryButtons();
             return;
         }
@@ -2928,13 +2958,17 @@ export class MapStudio {
      */
     #updateGeologyHistoryButtons() {
         const i18n = platform.i18n;
+        // The Geology map's, or the Underground map's in view (named, as several can be)
+        const underground = this.#onUndergroundMap();
+        const owner = underground ?? this.geology;
         const named = (direction, step) => {
             if (!step) return i18n.localize(direction === "undo" ? "FILRODENSWMB.UI.Undo" : "FILRODENSWMB.UI.Redo");
             const what = i18n.format(step.label.key, step.label.values ?? {});
+            if (underground) return i18n.format(direction === "undo" ? "FILRODENSWMB.UI.UndergroundUndoNamed" : "FILRODENSWMB.UI.UndergroundRedoNamed", { map: underground.names.full, what });
             return i18n.format(direction === "undo" ? "FILRODENSWMB.UI.GeologyUndoNamed" : "FILRODENSWMB.UI.GeologyRedoNamed", { what });
         };
         for (const [direction, isUndo] of [["undo", true], ["redo", false]]) {
-            const step = GeologyHistory.next(this.geology, isUndo);
+            const step = GeologyHistory.next(owner, isUndo);
             for (const button of this.root.querySelectorAll(`[data-action="${direction}Brush"]`)) {
                 button.disabled = !step || this.viewOnly;
                 button.dataset.tooltip = named(direction, step);
@@ -4470,10 +4504,11 @@ export class MapStudio {
             threeD: !!this.scene3D,
             thematic,
             // The controls the map type in view registers (see the definition's mapControls)
-            mapControls: this.definition.mapControlsFor(this.mapType === MAP_TYPES.GEOLOGY && this.geology.exists ? MAP_TYPES.GEOLOGY : MAP_TYPES.SURFACE),
+            mapControls: this.definition.mapControlsFor(this.#controlsType()),
+            // Show the surface and its opacity: the Geology map's, or the Underground map's in view
             geology: {
-                shown: this.mapType === MAP_TYPES.GEOLOGY && this.geology.exists,
-                ...this.geology.view,
+                shown: (this.mapType === MAP_TYPES.GEOLOGY && this.geology.exists) || !!this.undergroundShown?.exists,
+                ...(this.undergroundShown?.exists ? { rock: true, deposits: true, ...this.undergroundShown.view } : this.geology.view),
                 tooltip: platform.i18n.localize("FILRODENSWMB.UI.ShowTheSurfaceHint"),
                 offLine: platform.i18n.localize("FILRODENSWMB.UI.ShowTheSurfaceOff"),
             },
@@ -4482,6 +4517,13 @@ export class MapStudio {
         syncMapControls(this.root, state, detailName, (percent) => platform.i18n.format("FILRODENSWMB.UI.SymbolSizeAutoValue", { percent }));
         // Thematic views' button grows and shrinks with the view's name; the controls may fold differently
         this.#layout?.update();
+    }
+
+    /** The map type whose map controls show: the one in view once it is made, else the Surface map's. */
+    #controlsType() {
+        if (this.mapType === MAP_TYPES.GEOLOGY && this.geology.exists) return MAP_TYPES.GEOLOGY;
+        if (this.undergroundShown?.exists) return MAP_TYPES.UNDERGROUND;
+        return MAP_TYPES.SURFACE;
     }
 
     /**
@@ -5585,7 +5627,7 @@ export class MapStudio {
         const maps = this.world?.maps ?? [];
         const kept = (maps.find((map) => map.id && map.id === this.currentSaveId) ?? maps.find((map) => map.type === MAP_TYPES.SURFACE))?.thumbnail ?? null;
         // On the Geology map the canvas shows its rock: the Surface map's thumbnail is drawn on the Surface map only
-        const drawable = !this.canvasEngine?.geologyShown;
+        const drawable = !this.canvasEngine?.geologyShown && !this.canvasEngine?.undergroundShown;
         const thumbnail = (changed || !kept) && drawable ? (this.canvasEngine?.thumbnail?.() ?? kept) : kept;
         return { ...(thumbnail ? { thumbnail } : {}), run: !!(modelRun || payload?.parentRun), older: GeneratorRevision.isOlder(payload) };
     }
@@ -5609,10 +5651,16 @@ export class MapStudio {
         const settlements = settlementsOpen ? await settlementsOpen.changes(this.shell?.registry?.get("local")?.page) : {};
         // The Geology map, once made (an older world's is made as it opens, and waited for here)
         const geology = this.surfaceMade ? await this.geology.saveEntry({ asNew: asNew || createsNewMap }) : null;
+        // Its thumbnail drawn from its rock (Sub B2a2: every map has one), kept while it is unchanged
+        if (geology) geology.card.thumbnail = UndergroundStudio.geologyThumbnail(this) ?? undefined;
+        // Its Underground maps, each with its thumbnail (Sub B2a2), and those removed since the last save
+        const underground = this.surfaceMade ? await this.underground.saveEntries({ asNew: asNew || createsNewMap, thumbnail: (map) => UndergroundStudio.thumbnail(map) }) : [];
         const surfaceEntry = { id: createsNewMap ? null : this.currentSaveId, type: MAP_TYPES.SURFACE, data: mapData, owners, modelRun, summary: payload, changed: this.#dirty || createsNewMap, card: { ...this.#mapCard(payload, modelRun, this.#dirty || createsNewMap), ...this.geology.surfaceCard() } };
         // Every map the world holds, each found again in the result by its place in the list (Sub
         // B2a1: by entry, not by type); a world with no maps saves its settings alone (board N3)
-        const entries = this.surfaceMade ? [surfaceEntry, ...(geology ? [geology] : [])] : [];
+        // The Underground map in view, found again after the save by its number, as its id changes
+        const shownNumber = this.#undergroundNumber();
+        const entries = this.surfaceMade ? [surfaceEntry, ...(geology ? [geology] : []), ...underground.map(({ entry }) => entry)] : [];
         const result = await Worlds.save({
             world: this.world,
             name: this.currentSaveName,
@@ -5620,6 +5668,7 @@ export class MapStudio {
             maps: entries,
             datum: this.geology.worldDatum,
             settlements,
+            removed: this.underground.removed,
             asNew: asNew && !!this.world,
             // A held world writes only its own World setup, so only that can change its revision
             settingsChanged: opened ? WorldRecord.changedGroups(this.world?.held ? { setup: opened.setup } : opened, this.world?.held ? { setup: settings.setup } : settings).length > 0 : undefined,
@@ -5628,6 +5677,11 @@ export class MapStudio {
         if (!result) return null;
         const savedId = (entry) => (entry ? (result.maps[entries.indexOf(entry)]?.id ?? null) : null);
         this.geology.saved(savedId(geology));
+        for (const { map, entry } of underground) map.saved(savedId(entry));
+        this.underground.saved();
+        // An Underground map in view keeps its place under its saved id
+        const shown = underground.find(({ map }) => map.number === shownNumber);
+        if (shown) this.#undergroundId = shown.map.id;
         // The regional worlds it holds learn whether it changed inside their crops (rule 1)
         const mapId = savedId(this.surfaceMade ? surfaceEntry : null);
         if (mapId && (this.#dirty || createsNewMap) && !asNew && (await this.#updateChildFingerprints(result.world, mapId))) {
@@ -5796,6 +5850,8 @@ export class MapStudio {
      */
     #previewActionBounds(direction) {
         if (!this.canvasEngine) return;
+        // An Underground map's steps cover the whole map: nothing to outline
+        if (this.#onUndergroundMap()) return;
         // On the Geology map, a stroke's area, named as the button names it
         if (this.#onGeologyMap()) {
             const step = GeologyHistory.next(this.geology, direction === "undo");
@@ -6031,6 +6087,15 @@ export class MapStudio {
      * tried, so a single Undo or Redo always changes something while anything is left.
      */
     async #processHistoryStep(isUndo) {
+        // An Underground map keeps its own history too (Sub B2a2): Refresh from surface and Remake caverns
+        const underground = this.#onUndergroundMap();
+        if (underground) {
+            if (!this.viewOnly && !underground.busy && GeologyHistory.step(underground, isUndo)) {
+                this.showUnsaved();
+                this.undergroundChanged();
+            }
+            return;
+        }
         // The Geology map keeps its own history: Undo and Redo step it while it is in view
         if (this.#onGeologyMap()) {
             GeologyRockTool.cancel(this);
@@ -6470,7 +6535,21 @@ export class MapStudio {
      * @returns {string}
      */
     get mapId() {
+        if (this.mapType === MAP_TYPES.UNDERGROUND) return this.#undergroundId;
         return this.mapType === MAP_TYPES.GEOLOGY ? this.#geologyId() : this.document.id;
+    }
+
+    /** Which of the world's Underground maps is in view (or was last), by its id (Sub B2a2). */
+    #undergroundId = null;
+
+    /** The number of the Underground map in view, which a save leaves as it is while its id changes. */
+    #undergroundNumber() {
+        return this.underground.find(this.#undergroundId)?.number ?? null;
+    }
+
+    /** The Underground map in view (see UndergroundMap), or null on any other map. */
+    get undergroundShown() {
+        return this.mapType === MAP_TYPES.UNDERGROUND ? this.underground.find(this.#undergroundId) : null;
     }
 
     /** The Geology map's id in the open world (see mapId). */
@@ -6480,8 +6559,9 @@ export class MapStudio {
 
     /**
      * The open world's maps, by id, in the layer switcher's order (WorldRecord.MAP_ORDER): its
-     * Surface map once made, then its Geology map once it exists. Each is `{ id, type }`, with the
-     * document holding a map of the Surface map's kind (the Geology map is an overlay of its own).
+     * Surface map once made, then its Geology map once it exists, then its Underground maps by depth.
+     * Each is `{ id, type }`, with the document holding a map of the Surface map's kind (the Geology
+     * map is an overlay of its own, and an Underground map's `map` its UndergroundMap).
      * None with no world open.
      * @returns {Array<{id: string, type: string, document?: MapDocument}>}
      */
@@ -6489,6 +6569,8 @@ export class MapStudio {
         if (!this.worldOpen || !this.surfaceMade) return [];
         const maps = [{ id: this.#surface.id, type: MAP_TYPES.SURFACE, document: this.#surface }];
         if (this.geology.exists) maps.push({ id: this.#geologyId(), type: MAP_TYPES.GEOLOGY });
+        // Its Underground maps by depth, once made (Sub B2a2), each an overlay of its own (see UndergroundMap)
+        for (const map of this.underground.made) maps.push({ id: map.id, type: MAP_TYPES.UNDERGROUND, map });
         return maps;
     }
 
@@ -6507,6 +6589,16 @@ export class MapStudio {
         const map = this.worldMap(id);
         if (!map) return;
         if (map.document && map.document !== this.document) this.document = map.document;
+        if (map.type === MAP_TYPES.UNDERGROUND) {
+            const other = this.mapType === MAP_TYPES.UNDERGROUND && this.#undergroundId !== map.id;
+            this.#undergroundId = map.id;
+            // From one Underground map to another: the same tools, the map in view drawn again
+            if (other && !this.inWorld && !this.inSettlement && this.activeTool !== "manage") {
+                Inspector.close(this);
+                this.#setMapType(MAP_TYPES.UNDERGROUND);
+                return this.view?.render(["worldbar", "toolbar", "context"]);
+            }
+        }
         return this.#showMapOfType(map.type);
     }
 
@@ -6546,6 +6638,7 @@ export class MapStudio {
     #setMapType(type) {
         this.mapType = type;
         this.#drawGeology();
+        this.#drawUnderground();
         this.#syncMapControls();
         this.#syncReadout();
         this.#updateHistoryButtons();
@@ -6562,6 +6655,43 @@ export class MapStudio {
         // The deposits the Surface map's places work are drawn in a ring (U-surface), so a mine's deposit can be found
         const worked = shown ? MineMarks.workedDeposits(this) : null;
         this.canvasEngine.showGeology(shown ? { made: this.geology.made, show: { rock, deposits, surface, chosen, worked }, opacity } : null);
+    }
+
+    /**
+     * Draws the Underground map in view on the canvas (Sub B2a2), or none: its caverns and tunnels
+     * over the faded surface (Show the surface, at its opacity) or over nothing.
+     */
+    #drawUnderground() {
+        if (!this.canvasEngine?.showUnderground) return;
+        const map = this.undergroundShown;
+        if (!map?.exists) {
+            if (this.canvasEngine.undergroundShown) this.canvasEngine.showUnderground(null);
+            return;
+        }
+        this.canvasEngine.showUnderground({ mask: map.mask, network: map.network, frame: map.frame(), surface: map.view.surface, opacity: map.view.opacity, stamp: map.stamp });
+    }
+
+    /** The Show menu's Show the surface and its opacity on the Underground map in view. */
+    #setUndergroundView(change) {
+        const map = this.undergroundShown;
+        if (!map) return;
+        Object.assign(map.view, change);
+        this.#drawUnderground();
+        this.#syncMapControls();
+    }
+
+    /**
+     * Told when the world's Underground maps change (opened, added, removed, refreshed, remade, or
+     * their out-of-date state moved with the surface's digest): the map in view drawn again (the
+     * Surface map, if it is gone), the layer switcher's marks, the panel and Undo and Redo.
+     */
+    undergroundChanged() {
+        if (this.mapType === MAP_TYPES.UNDERGROUND && !this.undergroundShown?.exists) this.#setMapType(MAP_TYPES.SURFACE);
+        else this.#drawUnderground();
+        this.#syncMapControls();
+        this.#updateHistoryButtons();
+        this.view?.render(["worldbar"]);
+        if (this.activeTool === UndergroundPanel.TOOL || this.activeTool === "worldOverview" || this.activeTool === "manage") this.view?.render(["context"]);
     }
 
     /** The Show menu's Geology section changed (rock, deposits, the surface beneath and its opacity). */
@@ -6581,8 +6711,9 @@ export class MapStudio {
         this.#syncReadout();
         this.#updateHistoryButtons();
         this.view?.render(["worldbar"]);
-        // Peoples and realms' Run says when the Geology map it reads is out of date (U-surface)
-        if (this.activeTool === "geologySetup" || this.activeTool === GeologyRockTool.ID || this.activeTool === "worldOverview" || this.activeTool === "generate") this.view?.render(["context"]);
+        // Peoples and realms' Run says when the Geology map it reads is out of date (U-surface); an
+        // Underground map is out of date by the same digest (Sub B2a2)
+        if (this.activeTool === "geologySetup" || this.activeTool === GeologyRockTool.ID || this.activeTool === UndergroundPanel.TOOL || this.activeTool === "worldOverview" || this.activeTool === "generate") this.view?.render(["context"]);
     }
 
     /**
@@ -6637,6 +6768,11 @@ export class MapStudio {
         }
     }
 
+    /** Refreshes an Underground map without asking (Generate all; see UndergroundStudio.refreshNow). */
+    refreshUndergroundNow(id) {
+        return UndergroundStudio.refreshNow(this, id);
+    }
+
     /** The information bar reads the map type in view (see map.hbs's data-reading). */
     #syncReadout() {
         const readout = this.root?.querySelector(".fwmb-canvas-readout");
@@ -6646,6 +6782,11 @@ export class MapStudio {
     /** Whether the Geology map is the map in view (its own history is the one Undo and Redo step). */
     #onGeologyMap() {
         return this.mapType === MAP_TYPES.GEOLOGY && !this.inWorld && !this.inSettlement && this.activeTool !== "manage";
+    }
+
+    /** The Underground map in view, whose own history Undo and Redo step (Sub B2a2), or null. */
+    #onUndergroundMap() {
+        return !this.inWorld && !this.inSettlement && this.activeTool !== "manage" ? this.undergroundShown : null;
     }
 
     /**
@@ -6697,7 +6838,7 @@ export class MapStudio {
         // By the card's map id (Sub B2a1); the Surface map's when it names none of the world's
         const map = this.worldMap(event?.target?.closest?.("[data-map]")?.dataset.map) ?? this.worldMap(this.#surface.id);
         const id = map?.id ?? this.#surface.id;
-        if (event?.detail === 2) return map?.type === MAP_TYPES.GEOLOGY ? this.showLayer(id) : this.showMap();
+        if (event?.detail === 2) return map?.type === MAP_TYPES.GEOLOGY || map?.type === MAP_TYPES.UNDERGROUND ? this.showLayer(id) : this.showMap();
         return Inspector.open(this, WorldMapCard, { id }, { keepFocus: true });
     }
 
@@ -7620,6 +7761,9 @@ export class MapStudio {
             const fingerprint = CropFingerprint.of(this, { crop: plan.cropBox, width: plan.targetWidth, align });
             const base = await Blobs.pack(RegionalExtractor.cutBase(payload, owners));
             const geology = GeologyCut.file(GeologyCut.of(this.geology, plan), payload.seed ?? this.uiState.mapSeed);
+            // Its Underground maps: each its parent's network whole, with its band and seed (Sub B2a2)
+            await this.underground.ready();
+            const underground = this.underground.filesForCut();
 
             const { settings, mapData } = WorldSettings.split(payload);
             const result = await Worlds.save({
@@ -7633,6 +7777,8 @@ export class MapStudio {
                     { id: null, type: MAP_TYPES.SURFACE, data: mapData, owners, modelRun: null, summary: payload, changed: true, card: { run: !!payload.parentRun, older: GeneratorRevision.isOlder(payload) } },
                     // Its Geology map: the parent's edits inside the crop, made when the world first opens
                     { id: null, type: MAP_TYPES.GEOLOGY, data: geology, changed: true, card: { madeFrom: null }, blobs: [], page: null },
+                    // Carried, so never out of date by the regional world's own surface (plan §3, question 6)
+                    ...underground.map((file) => ({ id: null, type: MAP_TYPES.UNDERGROUND, data: file, changed: true, card: { number: file.number, band: file.band, ...(file.name ? { name: file.name } : {}) }, blobs: [], page: null })),
                 ],
             });
             const mapId = result?.maps.find((map) => map.type === MAP_TYPES.SURFACE)?.id ?? result?.maps[0]?.id;
@@ -8292,6 +8438,10 @@ export class MapStudio {
             // frame (MapSerializer.readFrame, before its first await), so the Geology map is never
             // made at the frame of the world open before (or the default 1000 by 1000)
             this.geology.open(world);
+            // Its Underground maps likewise (Sub B2a2), each mask made at the same frame
+            this.#undergroundId = null;
+            if (!thumbnailOnly) this.underground.open(world);
+            else this.underground.reset();
             await this.#ingestMapPayload(payload, owners, modelRun, { report: announce && !thumbnailOnly });
             // The settings as loaded (the defaults a load fills in included): a save that leaves
             // them so does not raise their revision. Nothing below changes them.
@@ -8404,6 +8554,8 @@ export class MapStudio {
         this.#creatingWorld = false;
         this.isDirty = false;
         this.geology.reset();
+        this.underground.reset();
+        this.#undergroundId = null;
         this.#setMapType(MAP_TYPES.SURFACE);
         this.#mapTool = "scene";
         this.#worldTool = "worldOverview";
@@ -8538,6 +8690,25 @@ export class MapStudio {
             const number = (value) => Number(value).toLocaleString(i18n.lang);
             size.textContent = i18n.format("FILRODENSWMB.UI.UnmadeFrameSize", { width: number(width), height: number(height), distance: Number.isFinite(km) ? number(km) : "?", unit: cleanUnit(this.uiState.mapUnit) });
         }
+    }
+
+    /** The world exported as last saved, for Remove…'s Export world first (Sub B2a2; see _onExportOpenWorld). */
+    exportWorldFile() {
+        return this._onExportOpenWorld();
+    }
+
+    /** The processing overlay over a piece of work another part of the studio runs (UndergroundStudio): shown, then hidden. */
+    startWork(message) {
+        return this.#startProcessing(message);
+    }
+
+    endWork() {
+        this.#endProcessing();
+    }
+
+    /** Why the world can't be changed here while it is open view only (WL), in words. */
+    viewOnlyHint() {
+        return this.#viewOnlyLine();
     }
 
     /** Export world (the world bar's name menu): the open world as last saved, in a world file (see MapTransfer). */

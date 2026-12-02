@@ -1,0 +1,39 @@
+{{!--
+    Add a map… (boards Sb1 and Sb1b): the kinds of map (the Underground map; the Aerial map off,
+    coming later), its name (optional, with the name it goes by without one) and its band, in the
+    map's unit, with the world's other bands listed; a band that overlaps one of them, or lies
+    outside the limits, is refused under the fields (see UndergroundStudio's band check).
+--}}
+<div class="fwmb-dialog-content fwmb-add-map">
+    {{!-- The kinds as the module's choice cards (the guard's dialogue's): the Aerial map off --}}
+    <div class="fwmb-choices" role="radiogroup" aria-label="{{localize 'FILRODENSWMB.UI.AddMapKind'}}">
+        <label class="fwmb-choice" aria-checked="true">
+            <input type="radio" name="kind" value="underground" class="fwmb-visually-hidden" checked />
+            <span class="fwmb-radio" aria-hidden="true"></span>
+            <span class="fwmb-choice-text"><b><span class="fwmb-icon fwmb-icon--underground" aria-hidden="true"></span> {{localize "FILRODENSWMB.UI.LayerUndergroundFull"}}</b><span class="fwmb-hint">{{localize "FILRODENSWMB.UI.AddMapUndergroundHint"}}</span></span>
+        </label>
+        <label class="fwmb-choice fwmb-add-map-kind--off" aria-checked="false" aria-disabled="true" data-tooltip="{{localize 'FILRODENSWMB.UI.AddMapAerialLater'}}">
+            <input type="radio" name="kind" value="aerial" class="fwmb-visually-hidden" disabled />
+            <span class="fwmb-radio" aria-hidden="true"></span>
+            <span class="fwmb-choice-text"><b><span class="fwmb-icon fwmb-icon--public" aria-hidden="true"></span> {{localize "FILRODENSWMB.UI.LayerAerialFull"}}</b><span class="fwmb-hint">{{localize "FILRODENSWMB.UI.AddMapAerialHint"}}</span></span>
+        </label>
+    </div>
+    <div class="fwmb-form-group">
+        <label for="fwmb-add-map-name">{{localize "FILRODENSWMB.UI.Name"}}</label>
+        <div class="fwmb-form-fields"><input type="text" id="fwmb-add-map-name" name="name" placeholder="{{placeholder}}" maxlength="60" /></div>
+    </div>
+    <p class="fwmb-hint">{{nameHint}}</p>
+    <div class="fwmb-underground-pair">
+        <label class="fwmb-underground-field"><span>{{localize "FILRODENSWMB.UI.UndergroundBandTop"}}</span>
+            <span class="fwmb-underground-value"><input type="number" name="top" value="{{top}}" min="{{limits.min}}" max="{{limits.max}}" step="{{limits.step}}" /><span class="fwmb-unit">{{unit}}</span></span></label>
+        <label class="fwmb-underground-field"><span>{{localize "FILRODENSWMB.UI.UndergroundBandBottom"}}</span>
+            <span class="fwmb-underground-value"><input type="number" name="bottom" value="{{bottom}}" min="{{limits.min}}" max="{{limits.max}}" step="{{limits.step}}" /><span class="fwmb-unit">{{unit}}</span></span></label>
+    </div>
+    {{#if bands.length}}
+    <ul class="fwmb-add-map-bands" aria-label="{{localize 'FILRODENSWMB.UI.AddMapBandsTaken'}}">
+        {{#each bands}}<li><span class="fwmb-icon fwmb-icon--underground" aria-hidden="true"></span>{{this.name}} · {{this.band}}</li>{{/each}}
+    </ul>
+    {{/if}}
+    <p class="fwmb-add-map-refusal" role="alert" data-band-refusal hidden></p>
+    <p class="fwmb-hint">{{bandHint}}</p>
+</div>

@@ -1,8 +1,10 @@
 import { Digest } from "./Digest.js";
 import { Geology } from "./Geology.js";
+import { Noise } from "./Noise.js";
+import { Realm } from "./Realm.js";
 
 /**
- * The surface digest and the Geology map as jobs: plain data in, plain data out, so the generation
+ * The surface digest, the Geology map and an Underground map's network as jobs: plain data in, plain data out, so the generation
  * worker (GenerationWorker.js) and the main thread (when no worker can be used) run exactly the
  * same code and give the same answer.
  */
@@ -38,5 +40,28 @@ export class LayerJobs {
         if (!digest) throw new Error("the Geology map's digest can't be read");
         const { generated, raster, deposits, boundaries } = Geology.make({ digest, frame, seed, paint, behaves });
         return { generated, raster, deposits, boundaries, summary: Geology.summary(raster, deposits) };
+    }
+
+    /**
+     * An Underground map's network and its cavern mask (Sub B2a2). Given a digest's record, the
+     * network is made from it over the root world (see Realm.build); given a network (a saved one,
+     * or a regional world's carried from its parent), only its mask is made, at the map's frame.
+     * @param {object} input
+     * @param {object} [input.record] - The digest's saved record, to make the network from.
+     * @param {object} [input.network] - A network made already.
+     * @param {object} input.frame - The world's frame (see Frame.of).
+     * @param {{top: number, bottom: number}} [input.band] - Its band (to make the network).
+     * @param {string} [input.seed] - Its seed's text (see Noise.seedOf; to make the network).
+     * @param {object} [input.settings] - Cavern spacing, size and Loops (to make the network).
+     * @returns {{network: object, mask: Int32Array}}
+     */
+    static network({ record = null, network = null, frame, band, seed, settings }) {
+        let made = network;
+        if (!made) {
+            const digest = Digest.unpack(record);
+            if (!digest) throw new Error("the Underground map's digest can't be read");
+            made = Realm.build({ digest, frame, band, seed: Noise.seedOf(seed ?? ""), settings });
+        }
+        return { network: made, mask: Realm.mask(made, frame) };
     }
 }

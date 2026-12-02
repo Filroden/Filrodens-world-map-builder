@@ -16,6 +16,8 @@ const MARKS = Object.freeze({
     older: Object.freeze({ kind: "older", icon: "history", label: "FILRODENSWMB.UI.MarkOlderGenerator" }),
     // The Geology map: the Surface map has moved on since it was made (see GeologyMap)
     geologyStale: Object.freeze({ kind: "stale", icon: "warning-mark", label: "FILRODENSWMB.UI.MarkOutOfDate" }),
+    // An Underground map: the same, by the digest its caverns were made from (see UndergroundMap)
+    undergroundStale: Object.freeze({ kind: "stale", icon: "warning-mark", label: "FILRODENSWMB.UI.MarkOutOfDate" }),
     // The world it belongs to: a held regional world whose parent changed what it shows (S0 step 5)
     regionalStale: Object.freeze({ kind: "stale", icon: "sync", label: "FILRODENSWMB.UI.MarkRegionalOutOfDate" }),
 });
@@ -29,13 +31,14 @@ export const MapMarks = Object.freeze({
     /**
      * The marks for a map's state, most pressing first. A map with no run has none for it (see
      * couldBeDone). Pure.
-     * @param {{hasRun?: boolean, runEdited?: boolean, older?: boolean, regionalStale?: boolean, geologyStale?: boolean}} state
+     * @param {{hasRun?: boolean, runEdited?: boolean, older?: boolean, regionalStale?: boolean, geologyStale?: boolean, undergroundStale?: boolean}} state
      * @returns {Array<{kind: string, icon: string, label: string}>} labels as localisation keys
      */
     of(state) {
         const marks = [];
         if (state.regionalStale) marks.push(MARKS.regionalStale);
         if (state.geologyStale) marks.push(MARKS.geologyStale);
+        if (state.undergroundStale) marks.push(MARKS.undergroundStale);
         if (state.hasRun) {
             if (state.runEdited) marks.push(MARKS.runEdited);
             if (state.older) marks.push(MARKS.older);
@@ -80,6 +83,8 @@ export const MapMarks = Object.freeze({
         const map = app.worldMap?.(id) ?? null;
         if (!map) return [];
         if (map.type === "geology") return this.of({ geologyStale: !!app.geology?.stale });
+        // An Underground map (Sub B2a2): Out of date by its own digest; it has no run until B3
+        if (map.type === "underground") return this.of({ undergroundStale: !!map.map?.stale });
         // The run read is the document in view's (B2a1 has the Surface map's alone)
         return this.of(this.state(app, { regionalStale }));
     },

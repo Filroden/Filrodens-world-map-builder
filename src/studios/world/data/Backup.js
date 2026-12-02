@@ -20,6 +20,8 @@ import { WorldSettings } from "./WorldSettings.js";
  *                          the manifest's `settlements` naming the worlds that have them
  *     geology/<worldId>.json  a world's Geology map's file (see GeologyFile), the manifest's
  *                          `geology` naming the worlds that have one; its digest is among the blobs
+ *     underground/<worldId>.json  a world's Underground maps' files (see UndergroundFile), the
+ *                          manifest's `underground` naming the worlds that have any (Sub B2a2)
  *
  * Format 2 (v5) holds the world records, and each map without its world's settings; format 1 (4.3,
  * and the migration's JSON backup) holds maps only, each with its settings. Both are read: a map is
@@ -56,12 +58,13 @@ export class Backup {
      * @param {Map<string, Uint8Array>} [options.blobs] - The blobs their records name, by hash.
      * @param {Map<string, object[]>} [options.settlements] - Each world's settlement maps, by its id.
      * @param {Map<string, object>} [options.geology] - Each world's Geology map's file, by its id.
+     * @param {Map<string, object[]>} [options.underground] - Each world's Underground maps' files, by its id (Sub B2a2).
      * @param {"foundry"|"web"} options.app
      * @param {string} options.version - The module's version.
      * @param {Date} [options.exportedAt]
      * @returns {Uint8Array}
      */
-    static pack({ maps, assets, worlds = [], blobs = new Map(), settlements = new Map(), geology = new Map(), app, version, exportedAt = new Date() }) {
+    static pack({ maps, assets, worlds = [], blobs = new Map(), settlements = new Map(), geology = new Map(), underground = new Map(), app, version, exportedAt = new Date() }) {
         const manifest = {
             format: Backup.FORMAT,
             exportedAt: exportedAt.toISOString(),
@@ -73,10 +76,12 @@ export class Backup {
             assets: [...assets].map(([hash, { type }]) => ({ hash, type })),
             settlements: [...settlements.keys()],
             geology: [...geology.keys()],
+            underground: [...underground.keys()],
         };
         const entries = { [MANIFEST]: strToU8(JSON.stringify(manifest, null, 2)) };
         for (const [worldId, records] of settlements) entries[`${SETTLEMENTS}${worldId}.json`] = strToU8(JSON.stringify(records));
         for (const [worldId, file] of geology) entries[`${GEOLOGY}${worldId}.json`] = strToU8(JSON.stringify(file));
+        for (const [worldId, files] of underground) entries[`${UNDERGROUND}${worldId}.json`] = strToU8(JSON.stringify(files));
         for (const { id, file } of maps) entries[`${MAPS}${id}.json`] = strToU8(JSON.stringify(file));
         // Images and blobs are already compressed, so they are stored as they are
         for (const [hash, { type, bytes }] of assets) entries[`${ASSETS}${hash}.${IMAGE_TYPES[type].extension}`] = [bytes, { level: 0 }];
@@ -156,6 +161,13 @@ export class Backup {
                 const bytes = typeof hash === "string" && BLOB_HASH.test(hash) && manifest.blobs.includes(hash) ? (entries[`${BLOBS}${hash}.gz`] ?? null) : null;
                 return { file: parsed, bytes };
             },
+            // A world's Underground maps' files as the backup holds them, unchecked (UndergroundTransfer.attach checks each)
+            undergroundOf: (worldId) => {
+                const file = Sanitize.isId(worldId) && manifest.underground.includes(worldId) ? entries[`${UNDERGROUND}${worldId}.json`] : null;
+                if (!file) return [];
+                const list = parseJson(file, "damaged");
+                return Array.isArray(list) ? list : [];
+            },
         };
     }
 }
@@ -166,13 +178,14 @@ const ASSETS = "assets/";
 const BLOBS = "blobs/";
 const SETTLEMENTS = "settlements/";
 const GEOLOGY = "geology/";
+const UNDERGROUND = "underground/";
 const DATE_LENGTH = 10;
 /** Map JSON compresses well; this is fflate's default level. */
 const JSON_LEVEL = 6;
 const ASSET_EXTENSIONS = Object.values(IMAGE_TYPES).map((type) => type.extension);
 /** The only entry names a backup may hold (folders' own entries aside). */
-const ENTRY_NAMES = [new RegExp(`^${MANIFEST.replace(".", "\\.")}$`), /^maps\/[A-Za-z0-9_-]{1,64}\.json$/, new RegExp(`^assets\\/[0-9a-f]{32}\\.(?:${ASSET_EXTENSIONS.join("|")})$`), /^blobs\/[0-9a-f]{32}\.gz$/, /^settlements\/[A-Za-z0-9_-]{1,64}\.json$/, /^geology\/[A-Za-z0-9_-]{1,64}\.json$/];
-const FOLDER_ENTRIES = new Set([MAPS, ASSETS, BLOBS, SETTLEMENTS, GEOLOGY]);
+const ENTRY_NAMES = [new RegExp(`^${MANIFEST.replace(".", "\\.")}$`), /^maps\/[A-Za-z0-9_-]{1,64}\.json$/, new RegExp(`^assets\\/[0-9a-f]{32}\\.(?:${ASSET_EXTENSIONS.join("|")})$`), /^blobs\/[0-9a-f]{32}\.gz$/, /^settlements\/[A-Za-z0-9_-]{1,64}\.json$/, /^geology\/[A-Za-z0-9_-]{1,64}\.json$/, /^underground\/[A-Za-z0-9_-]{1,64}\.json$/];
+const FOLDER_ENTRIES = new Set([MAPS, ASSETS, BLOBS, SETTLEMENTS, GEOLOGY, UNDERGROUND]);
 
 /** Every entry looked at before any is inflated; the zip is refused if any breaks the rules. */
 function unpack(bytes, limits) {
@@ -254,6 +267,7 @@ function readJson(bytes) {
         blobBytes: () => null,
         settlementsOf: () => [],
         geologyOf: () => null,
+        undergroundOf: () => [],
     };
 }
 
@@ -277,7 +291,8 @@ function readManifest(bytes) {
     const blobs = tree.format === Backup.FORMAT && Array.isArray(tree.blobs) ? tree.blobs.filter((hash) => typeof hash === "string" && BLOB_HASH.test(hash)) : [];
     const settlements = tree.format === Backup.FORMAT && Array.isArray(tree.settlements) ? tree.settlements.filter((id) => Sanitize.isId(id)) : [];
     const geology = tree.format === Backup.FORMAT && Array.isArray(tree.geology) ? tree.geology.filter((id) => Sanitize.isId(id)) : [];
-    return { ...tree, maps, worlds, blobs, assets, settlements, geology };
+    const underground = tree.format === Backup.FORMAT && Array.isArray(tree.underground) ? tree.underground.filter((id) => Sanitize.isId(id)) : [];
+    return { ...tree, maps, worlds, blobs, assets, settlements, geology, underground };
 }
 
 /**

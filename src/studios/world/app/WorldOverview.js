@@ -6,6 +6,7 @@ import { MapMarks } from "./MapMarks.js";
 import { WorldEditor, WorldsPanel } from "./WorldsPanel.js";
 import { SettlementMaps } from "./SettlementMaps.js";
 import { GenerateAll } from "./GenerateAll.js";
+import { UndergroundStudio } from "./UndergroundStudio.js";
 
 /** The engines' short names, as World setup and Worlds name them. */
 const ENGINES = Object.freeze({
@@ -61,7 +62,9 @@ export class WorldOverview {
             relatedHint: i18n.format("FILRODENSWMB.UI.OverviewCutFromHint", { name }),
             line: WorldOverview.line(app, dirtyGroups),
             // A world with no maps yet offers to make its Surface map (board N3)
-            maps: app.surfaceMade === false ? [] : [surfaceCard, geologyCard].filter(Boolean),
+            maps: app.surfaceMade === false ? [] : [surfaceCard, geologyCard, ...(app.underground ? UndergroundStudio.cards(app, inspected.worldMap) : [])].filter(Boolean),
+            // Add a map… (Sub B2a2; board Sb1): off, with why, where a map can't be added
+            add: { off: UndergroundStudio.addState(app).off },
             // Made in the tab holding a world open view only (WL)
             makeOff: app.viewOnly ? (app.cutOff?.() ?? null) : null,
             regional,
@@ -130,7 +133,8 @@ export class WorldOverview {
             icon: "strata",
             go: "showGeology",
             name: i18n.localize("FILRODENSWMB.UI.LayerGeologyFull"),
-            thumbnail: null,
+            // Drawn from its rock (Sub B2a2; B2a1's finding: it had none)
+            thumbnail: UndergroundStudio.geologyThumbnail(app),
             meta: Number.isFinite(madeAt) ? i18n.format("FILRODENSWMB.UI.OverviewGeologyMade", { when: WorldsPanel.savedLabel(madeAt) }) : i18n.localize("FILRODENSWMB.UI.OverviewGeologyMadeNow"),
             detail: summary ? i18n.format("FILRODENSWMB.UI.OverviewGeologyHolds", { deposits: summary.deposits.toLocaleString(i18n.lang) }) : null,
             saved: [
@@ -163,6 +167,9 @@ export class WorldOverview {
         const document = app.worldMaps?.().find((map) => map.type === "surface")?.document ?? null;
         const kept = document?.drawnThumbnail;
         if (kept?.key === key && kept.url) return kept.url;
+        // While another map is drawn over the Surface map's terrain (the Geology map, an Underground
+        // map), the canvas can't draw the Surface map: its card keeps the one it has (Sub B2a2)
+        if (app.canvasEngine?.geologyShown || app.canvasEngine?.undergroundShown) return null;
         const url = app.canvasEngine?.thumbnail?.() ?? null;
         if (url && document) document.drawnThumbnail = { key, url };
         return url;
@@ -228,7 +235,10 @@ export const WorldMapCard = Object.freeze({
     find: (app, ref) => {
         if (!app.inWorld) return null;
         if (WorldRecord.names(ref.id, { id: app.currentSaveId ?? null, type: "surface" })) return WorldOverview.surface(app);
-        return WorldRecord.names(ref.id, { id: app.geology?.mapId ?? null, type: "geology" }) ? WorldOverview.geology(app) : null;
+        if (WorldRecord.names(ref.id, { id: app.geology?.mapId ?? null, type: "geology" })) return WorldOverview.geology(app);
+        // An Underground map, by its id (its unsaved one, from its number, before its first save)
+        const underground = app.underground?.find(ref.id);
+        return underground?.exists ? UndergroundStudio.card(app, underground) : null;
     },
     header: (app, map) => ({ title: map.name, subtitle: app.world?.name || platform.i18n.localize("FILRODENSWMB.UI.OverviewUnsaved"), swatch: null }),
     context: (_app, map) => ({ map }),
@@ -237,5 +247,9 @@ export const WorldMapCard = Object.freeze({
         showMap: (app) => app.showMap(),
         showGeology: (app) => app.showGeology(),
         refreshGeology: (app) => app.refreshGeology(),
+        // An Underground map's (Sub B2a2), by its id
+        showLayer: (app, map) => app.showLayer(map.mapId),
+        refreshUnderground: (app, map) => UndergroundStudio.refresh(app, map.mapId),
+        removeUnderground: (app, map) => UndergroundStudio.remove(app, map.mapId),
     },
 });

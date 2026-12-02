@@ -9,6 +9,9 @@
  * panels tagged read only). Reference image is an occasional tool (no stage); Worlds has no stage
  * either and opens from the world bar's name menu.
  *
+ * An Underground map's rail (Sub B2a2) is its Map setup: its band and cavern settings, Refresh from
+ * surface and Remove; Worlds, Reference image and the world's own rail are offered on every map type.
+ *
  * The Geology map's rail is its Map setup (what it is made from, and Refresh from surface), Rock and
  * deposits (painting rock and placing, changing and removing deposits), Export, and Inspect in
  * Explore. Worlds, Reference image and the world's own rail are offered on both map types, so they
@@ -31,7 +34,10 @@ import { SURFACE_INSPECT } from "./inspect/SurfaceKinds.js";
 
 const SURFACE = ["surface"];
 const GEOLOGY = ["geology"];
+const UNDERGROUND = ["underground"];
 const BOTH = ["surface", "geology"];
+/** Every map type: the tools a world's every map offers (Worlds, Reference image, the world's own). */
+const ALL = ["surface", "geology", "underground"];
 
 /**
  * A tool on the Surface map, in Create unless said. Its lede (S0 step 6) is the sentence under its
@@ -44,7 +50,7 @@ const next = (toolId, reason) => ({ tool: toolId, reason });
 export const WORLD_DEFINITION = defineStudio({
     id: "world",
     label: "FILRODENSWMB.UI.StudioWorld",
-    mapTypes: BOTH,
+    mapTypes: ALL,
     // The panel's header numbers each stage's tools in order ("Shape · 2 of 4") except Populate's,
     // which are worked in any order; Explore's tools are outside the order of work (no Next leads
     // to them)
@@ -82,27 +88,30 @@ export const WORLD_DEFINITION = defineStudio({
         tool("geologySetup", "shape", "grid-on", "FILRODENSWMB.UI.ToolCreateMap", { mapTypes: GEOLOGY, next: next("geologyRock", "FILRODENSWMB.UI.NextReasonGeologySetup") }),
         // Rock and deposits: painting rock as strokes, and placing, changing and removing deposits (see GeologyRockTool)
         tool("geologyRock", "shape", "landslide", "FILRODENSWMB.UI.ToolGeologyRock", { mapTypes: GEOLOGY, next: next("export", "FILRODENSWMB.UI.NextReasonGeologyRock"), stateWord: { paint: "painting", erase: "painting", place: "placing" } }),
+        // An Underground map's Map setup (Sub B2a2): its band, its cavern settings, Refresh from
+        // surface and Remove; its Export and Inspect come in B2a2b
+        tool("undergroundSetup", "shape", "grid-on", "FILRODENSWMB.UI.ToolCreateMap", { mapTypes: UNDERGROUND, lede: "FILRODENSWMB.UI.LedeUndergroundSetup" }),
         tool("inspect", "explore", "info", "FILRODENSWMB.UI.ToolInspect", { mode: "explore", mapTypes: BOTH }),
         tool("history", "explore", "history", "FILRODENSWMB.UI.ToolHistory", { mode: "explore" }),
         tool("travel", "explore", "travel-explore", "FILRODENSWMB.UI.ToolTravel", { mode: "explore" }),
         // The map shown in 3D, with no panel; any other tool goes back to the flat map
         tool("threeD", "explore", "three-d", "FILRODENSWMB.UI.ThreeDView", { mode: "explore", lede: null }),
-        tool("reference", null, "image", "FILRODENSWMB.UI.ToolReference", { mapTypes: BOTH }),
-        tool("manage", null, "folder-open", "FILRODENSWMB.UI.ToolManage", { lede: null, mapTypes: BOTH }),
+        tool("reference", null, "image", "FILRODENSWMB.UI.ToolReference", { mapTypes: ALL }),
+        tool("manage", null, "folder-open", "FILRODENSWMB.UI.ToolManage", { lede: null, mapTypes: ALL }),
         // The world's own (S0 step 4), on the world's rail (see WorldEditors)
-        tool("worldOverview", "worldSettings", "public", "FILRODENSWMB.UI.WorldOverview", { lede: null, mapTypes: BOTH }),
-        tool("worldSetup", "worldSettings", "tune", "FILRODENSWMB.UI.WorldSetup", { lede: null, mapTypes: BOTH }),
-        tool("worldCultures", "worldSettings", "groups", "FILRODENSWMB.UI.WorldCultures", { lede: null, mapTypes: BOTH }),
-        tool("worldAges", "worldSettings", "history", "FILRODENSWMB.UI.WorldAges", { lede: null, mapTypes: BOTH }),
+        tool("worldOverview", "worldSettings", "public", "FILRODENSWMB.UI.WorldOverview", { lede: null, mapTypes: ALL }),
+        tool("worldSetup", "worldSettings", "tune", "FILRODENSWMB.UI.WorldSetup", { lede: null, mapTypes: ALL }),
+        tool("worldCultures", "worldSettings", "groups", "FILRODENSWMB.UI.WorldCultures", { lede: null, mapTypes: ALL }),
+        tool("worldAges", "worldSettings", "history", "FILRODENSWMB.UI.WorldAges", { lede: null, mapTypes: ALL }),
         // Styles and icons keeps its v4.3 id (library): it left the map's rail for the world's
-        tool("library", "worldSettings", "palette", "FILRODENSWMB.UI.ToolLibrary", { lede: null, mapTypes: BOTH }),
-        tool("worldBiomes", "worldSettings", "forest", "FILRODENSWMB.UI.WorldBiomes", { lede: null, mapTypes: BOTH }),
-        tool("worldGeology", "worldSettings", "strata", "FILRODENSWMB.UI.WorldGeology", { lede: null, mapTypes: BOTH }),
+        tool("library", "worldSettings", "palette", "FILRODENSWMB.UI.ToolLibrary", { lede: null, mapTypes: ALL }),
+        tool("worldBiomes", "worldSettings", "forest", "FILRODENSWMB.UI.WorldBiomes", { lede: null, mapTypes: ALL }),
+        tool("worldGeology", "worldSettings", "strata", "FILRODENSWMB.UI.WorldGeology", { lede: null, mapTypes: ALL }),
         // Generate all acts at once (its dialogue), with no panel of its own
-        { ...tool("worldGenerateAll", "worldWhole", "run", "FILRODENSWMB.UI.GenerateAll", { lede: null, mapTypes: BOTH }), act: "generateAll" },
+        { ...tool("worldGenerateAll", "worldWhole", "run", "FILRODENSWMB.UI.GenerateAll", { lede: null, mapTypes: ALL }), act: "generateAll" },
         // Cut regional world… (S0 step 5; board W7): the crop on the Surface map's canvas, beside
         // the world's rail, with its panel
-        tool("worldCut", "worldWhole", "crop", "FILRODENSWMB.UI.CutRegionalWorld", { mapTypes: BOTH }),
+        tool("worldCut", "worldWhole", "crop", "FILRODENSWMB.UI.CutRegionalWorld", { mapTypes: ALL }),
     ],
     // The occasional tools: the Appearance menu (the reader's colour theme, see AppearanceMenu)
     // sits among them, and on the web the full-screen toggle (shown only where the host can go
@@ -122,6 +131,8 @@ export const WORLD_DEFINITION = defineStudio({
     mapControls: {
         surface: { menus: ["visibility", "show", "thematic"], show: ["surface", "aids", "detail", "otherMaps"] },
         geology: { menus: ["visibility", "show"], show: ["geology", "aids", "otherMaps", "otherMapsOpacity"] },
+        // An Underground map's Show: the map aids and the surface beneath (Sub B2a2a; its own parts come in B2a2b)
+        underground: { menus: ["show"], show: ["aids", "otherMaps", "otherMapsOpacity"] },
     },
     // What each map type's Report holds as its legend (see MapLegends)
     legend: { surface: SURFACE_LEGEND, geology: GEOLOGY_LEGEND },

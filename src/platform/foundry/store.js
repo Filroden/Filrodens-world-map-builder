@@ -576,7 +576,7 @@ export async function saveWorld(record) {
 }
 
 /** The map types' names on a world's page. */
-const MAP_TYPE_LABELS = Object.freeze({ surface: "FILRODENSWMB.JOURNAL.WorldMapSurface", geology: "FILRODENSWMB.JOURNAL.WorldMapGeology" });
+const MAP_TYPE_LABELS = Object.freeze({ surface: "FILRODENSWMB.JOURNAL.WorldMapSurface", geology: "FILRODENSWMB.JOURNAL.WorldMapGeology", underground: "FILRODENSWMB.JOURNAL.WorldMapUnderground" });
 
 /**
  * A world journal's readable page (templates/world/world-summary.hbs): its maps, the world it was

@@ -158,10 +158,13 @@ export class Worlds {
      *     The settlement maps kept or changed since the last save (each its record, its card and,
      *     for Foundry, its readable page `{name, html}`), and the ids of those deleted. The others
      *     are left as they are (Save as copies them).
+     * @param {string[]} [options.removed] - The ids of maps removed from the world since it was
+     *     saved (an Underground map's Remove…, Sub B2a2): dropped from its record and deleted from
+     *     the store. A world's Surface map is never removed so; Save as leaves them behind.
      * @returns {Promise<{world: object, maps: Array<{id: string, type: string, from: string|null}>, settlements: Array<{from: string, id: string}>}|null>}
      *     The maps in the order given, each with its saved id and the id it was given (`from`).
      */
-    static async save({ world, name, settings, maps, asNew = false, settingsChanged = undefined, regional = undefined, settlements = {}, datum = null }) {
+    static async save({ world, name, settings, maps, asNew = false, settingsChanged = undefined, regional = undefined, settlements = {}, datum = null, removed = [] }) {
         const stamp = Worlds.now();
         const fresh = !world || asNew;
         if (!fresh && (await Worlds.refused([world.id], "Saving the world"))) return null;
@@ -169,6 +172,11 @@ export class Worlds {
             ? WorldRecord.create({ id: Worlds.newWorldId(), name, parentWorldId: world?.parentWorldId ?? null, held: world?.held === true })
             : structuredClone(world);
         if (fresh && world) record.regional = structuredClone(world.regional ?? null);
+        // The maps removed since the last save: never the Surface map, and only maps the world holds
+        const surfaceIds = new Set((record.maps ?? []).filter((map) => map.type === MAP_TYPES.SURFACE).map((map) => map.id));
+        const dropped = new Set((Array.isArray(removed) ? removed : []).filter((id) => typeof id === "string" && !surfaceIds.has(id)));
+        // Save as copies the maps given; a removed map goes with neither the copy nor its record
+        if (dropped.size) record.maps = (record.maps ?? []).filter((map) => !dropped.has(map.id));
         if (regional !== undefined) record.regional = structuredClone(regional);
         record.name = name;
         record.datum = WorldRecord.datumOf(record) ?? (Number.isFinite(datum) ? datum : null);
@@ -217,6 +225,8 @@ export class Worlds {
         record.settlements = plan.cards;
 
         if (!(await platform.store.saveWorld(record))) return null;
+        // Once the record no longer names them, so a failed save never leaves it naming a map deleted
+        if (!fresh) for (const id of dropped) if (!savedMaps.some((map) => map.id === id)) await platform.store.deleteSavedMap(id);
         for (const { record: entry, page } of plan.writes) if (!(await platform.store.saveSettlementMap(record.id, entry, page))) return null;
         if (!fresh) for (const id of plan.deletes) await platform.store.deleteSettlementMap(record.id, id);
         WorldAccess.tell(fresh ? "created" : "saved", record.id);

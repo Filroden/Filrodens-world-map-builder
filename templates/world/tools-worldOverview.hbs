@@ -6,7 +6,7 @@
     goes to the map or opens the regional world. Cut regional world… opens the crop (S0 step 5),
     off with why when the Surface map cannot be cut from; a held regional world says what it was
     cut from, why it is Out of date, and offers Cut again…. Parts a later track builds are drawn in
-    their places, disabled: Add a map (Layers 1). Its settlement maps are a table (L-surface, board
+    their places: Add a map… (Sub B2a2). Its settlement maps are a table (L-surface, board
     L4). Bringing the world up to date (step 4b, board L4b): a notice at the head of the In
     group, only when something needs doing, listing what Generate all would bring up to date in its
     order (a box scrolling past five names) with Generate all…; under it, a quiet "Could be done" box
@@ -52,7 +52,8 @@
                 {{!-- A world with no maps yet (board N3): its Surface map is made from its Map setup --}}
                 <button type="button" class="fwmb-card fwmb-card--add fwmb-card--make"{{#if overview.makeOff}} aria-disabled="true" data-tooltip="{{overview.makeOff}}"{{else}} data-action="goToMapTool" data-tool="scene"{{/if}}><span class="fwmb-icon fwmb-icon--landscape" aria-hidden="true"></span><span class="fwmb-card-title">{{localize "FILRODENSWMB.UI.MakeTheSurfaceMap"}}</span><span class="fwmb-card-meta">{{localize "FILRODENSWMB.UI.MakeTheSurfaceMapHint"}}</span></button>
                 {{/each}}
-                <button type="button" class="fwmb-card fwmb-card--add" aria-disabled="true" data-tooltip="{{localize 'FILRODENSWMB.UI.OverviewAddMapLater'}}"><span class="fwmb-icon fwmb-icon--add" aria-hidden="true"></span><span class="fwmb-card-title">{{localize "FILRODENSWMB.UI.AddMap"}}</span><span class="fwmb-card-meta">{{localize "FILRODENSWMB.UI.OverviewAddMapKinds"}}</span></button>
+                {{!-- Add a map… (Sub B2a2; board Sb1): off, with why, where a map can't be added --}}
+                <button type="button" class="fwmb-card fwmb-card--add"{{#if overview.add.off}} aria-disabled="true" data-tooltip="{{overview.add.off}}"{{else}} data-action="addMap"{{/if}}><span class="fwmb-icon fwmb-icon--add" aria-hidden="true"></span><span class="fwmb-card-title">{{localize "FILRODENSWMB.UI.AddMap"}}</span><span class="fwmb-card-meta">{{localize "FILRODENSWMB.UI.OverviewAddMapKinds"}}</span></button>
             </div>
         </div>
 

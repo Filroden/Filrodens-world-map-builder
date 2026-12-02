@@ -1,0 +1,76 @@
+{{!--
+    An Underground map's Map setup (tool id "undergroundSetup"; see UndergroundPanel; boards Sb4 and
+    Sb4b): whether it is up to date with the Surface map, with Refresh from surface… when it is not
+    (off in view only, its tooltip saying why), or that its caverns are its parent's (a regional
+    world); its name, its band and its cavern settings, each with a hint saying what it changes (a
+    change of any but the name asks to Remake caverns); what it was made from and what it holds;
+    and Remove this map….
+--}}
+{{#if undergroundSetup.making}}
+<p class="fwmb-hint fwmb-geology-making">{{undergroundSetup.line}}</p>
+{{else}}
+{{#if undergroundSetup.carried}}
+<p class="fwmb-hint fwmb-geology-making fwmb-underground-carried">{{undergroundSetup.carried}}</p>
+{{else if undergroundSetup.stale}}
+<div class="fwmb-notice fwmb-underground-stale" role="status">
+    <span class="fwmb-notice-title"><span class="fwmb-icon fwmb-icon--warning-mark" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.MarkOutOfDate"}}</span>
+    <span>{{localize "FILRODENSWMB.UI.UndergroundStaleLine"}}</span>
+    <div class="fwmb-notice-actions">
+        <button type="button" class="fwmb-btn fwmb-btn--primary"{{#if undergroundSetup.off}} aria-disabled="true" data-tooltip="{{undergroundSetup.off}}"{{else}}{{#if undergroundSetup.busy}} aria-disabled="true"{{else}} data-action="refreshUnderground" data-map-id="{{undergroundSetup.id}}"{{/if}}{{/if}}><span class="fwmb-icon fwmb-icon--sync" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.RefreshFromSurface"}}</button>
+    </div>
+</div>
+{{else}}
+<div class="fwmb-geology-ok fwmb-underground-ok" role="status"><span class="fwmb-icon fwmb-icon--check" aria-hidden="true"></span><span>{{localize "FILRODENSWMB.UI.UndergroundUpToDate"}}</span></div>
+{{/if}}
+
+{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="undergroundMap" title="FILRODENSWMB.UI.UndergroundSection" badge="FILRODENSWMB.UI.UndergroundSectionBadge"}}
+    <div class="fwmb-form-group">
+        <label for="fwmb-underground-name">{{localize "FILRODENSWMB.UI.Name"}}</label>
+        <div class="fwmb-form-fields">
+            <input type="text" id="fwmb-underground-name" data-underground-field="name" value="{{undergroundSetup.name}}" placeholder="{{undergroundSetup.placeholder}}" maxlength="60"{{#if undergroundSetup.readOnly}} disabled{{/if}} />
+        </div>
+    </div>
+    <p class="fwmb-hint">{{undergroundSetup.numberLine}}</p>
+
+    <fieldset class="fwmb-underground-band"{{#if undergroundSetup.readOnly}} disabled{{/if}}>
+        <legend>{{localize "FILRODENSWMB.UI.UndergroundBand"}}</legend>
+        <div class="fwmb-underground-pair">
+            <label class="fwmb-underground-field"><span>{{localize "FILRODENSWMB.UI.UndergroundBandTop"}}</span>
+                <span class="fwmb-underground-value"><input type="number" data-underground-field="top" value="{{undergroundSetup.band.top}}" min="{{undergroundSetup.band.min}}" max="{{undergroundSetup.band.max}}" step="{{undergroundSetup.band.step}}" /><span class="fwmb-unit">{{undergroundSetup.band.unit}}</span></span></label>
+            <label class="fwmb-underground-field"><span>{{localize "FILRODENSWMB.UI.UndergroundBandBottom"}}</span>
+                <span class="fwmb-underground-value"><input type="number" data-underground-field="bottom" value="{{undergroundSetup.band.bottom}}" min="{{undergroundSetup.band.min}}" max="{{undergroundSetup.band.max}}" step="{{undergroundSetup.band.step}}" /><span class="fwmb-unit">{{undergroundSetup.band.unit}}</span></span></label>
+        </div>
+        <p class="fwmb-hint">{{localize "FILRODENSWMB.UI.UndergroundBandHint"}}</p>
+    </fieldset>
+
+    <fieldset class="fwmb-underground-settings"{{#if undergroundSetup.readOnly}} disabled{{/if}}>
+        {{#each undergroundSetup.settings}}
+        <label class="fwmb-underground-field"><span>{{this.label}}</span>
+            <span class="fwmb-underground-value"><input type="number" data-underground-field="{{this.key}}" value="{{this.value}}" min="{{this.min}}" max="{{this.max}}" step="{{this.step}}" />{{#if this.unit}}<span class="fwmb-unit">{{this.unit}}</span>{{/if}}</span></label>
+        <p class="fwmb-hint">{{this.hint}}</p>
+        {{/each}}
+        <label class="fwmb-underground-field"><span>{{localize "FILRODENSWMB.UI.UndergroundSeed"}}</span>
+            <span class="fwmb-underground-value"><input type="text" data-underground-field="seed" value="{{undergroundSetup.seed}}" maxlength="200" /></span></label>
+        <p class="fwmb-hint">{{localize "FILRODENSWMB.UI.UndergroundSeedHint"}}</p>
+    </fieldset>
+{{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
+
+{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="undergroundMadeFrom" title="FILRODENSWMB.UI.UndergroundMadeFrom"}}
+    <dl class="fwmb-geology-made">
+        {{#each undergroundSetup.madeFrom}}<dt>{{this.label}}</dt><dd>{{this.value}}</dd>{{/each}}
+    </dl>
+{{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
+
+{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="undergroundHolds" title="FILRODENSWMB.UI.UndergroundHolds"}}
+    <dl class="fwmb-geology-made">
+        {{#each undergroundSetup.holds}}<dt>{{this.label}}</dt><dd>{{this.value}}</dd>{{/each}}
+    </dl>
+{{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
+
+{{#unless undergroundSetup.carried}}
+<div class="fwmb-underground-remove">
+    <button type="button" class="fwmb-btn fwmb-btn--wide"{{#if undergroundSetup.off}} aria-disabled="true" data-tooltip="{{undergroundSetup.off}}"{{else}} data-action="removeUnderground" data-map-id="{{undergroundSetup.id}}"{{/if}}><span class="fwmb-icon fwmb-icon--delete" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.RemoveThisMap"}}</button>
+    <p class="fwmb-hint">{{undergroundSetup.removeLine}}</p>
+</div>
+{{/unless}}
+{{/if}}

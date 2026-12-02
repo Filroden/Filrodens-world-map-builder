@@ -15,6 +15,8 @@ const MARKS = Object.freeze({
     older: Object.freeze({ kind: "older", icon: "history", label: "FILRODENSWMB.UI.MarkOlderGenerator" }),
     // Its Geology map: the Surface map has moved on since it was made
     geologyStale: Object.freeze({ kind: "stale", icon: "warning-mark", label: "FILRODENSWMB.UI.MarkGeologyOutOfDate" }),
+    // One of its Underground maps, likewise (Sub B2a2)
+    undergroundStale: Object.freeze({ kind: "stale", icon: "warning-mark", label: "FILRODENSWMB.UI.MarkUndergroundOutOfDate" }),
     // A held regional world whose parent changed what it shows (RegionalRecord.staleness, S0 step 5)
     stale: Object.freeze({ kind: "stale", icon: "sync", label: "FILRODENSWMB.UI.MarkOutOfDate" }),
     // Open for editing in another tab or window (WL): Worlds' own, from the host's locks
@@ -315,7 +317,15 @@ export class WorldsPanel {
 const MAP_ROWS = Object.freeze({
     surface: Object.freeze({ icon: "landscape", label: "FILRODENSWMB.UI.LayerSurfaceFull" }),
     geology: Object.freeze({ icon: "strata", label: "FILRODENSWMB.UI.LayerGeologyFull" }),
+    // Named by its card (its name, or its number; see UndergroundFile.names)
+    underground: Object.freeze({ icon: "underground", label: "FILRODENSWMB.UI.LayerUndergroundFull" }),
 });
+
+/** An Underground map's name on its card: its own, or "Underground map <number>" (see UndergroundFile.names). */
+function undergroundName(card) {
+    const { i18n } = platform;
+    return card.name ? i18n.format("FILRODENSWMB.UI.LayerUndergroundNamed", { name: card.name }) : i18n.format("FILRODENSWMB.UI.LayerUndergroundFullNumbered", { number: card.number ?? 1 });
+}
 
 export const WorldEditor = Object.freeze({
     /**
@@ -333,7 +343,7 @@ export const WorldEditor = Object.freeze({
             .map((map) => ({
                 id: map.id ?? null,
                 icon: MAP_ROWS[map.type].icon,
-                name: i18n.localize(MAP_ROWS[map.type].label),
+                name: map.type === "underground" ? undergroundName(map) : i18n.localize(MAP_ROWS[map.type].label),
                 could: map.type === "surface" && world.noRun ? i18n.localize("FILRODENSWMB.UI.NoRunYetLower") : null,
                 mark: stale(map) ? { ...MARKS.geologyStale, label: i18n.localize("FILRODENSWMB.UI.MarkOutOfDate") } : null,
             }));

@@ -88,7 +88,7 @@ test("a world file this version cannot read is refused", () => {
     refusal({ ...write(), world: null }, "damaged");
     refusal({ ...write(), maps: [] }, "damaged");
     refusal({ ...write(), maps: [{ type: "geology", file: {} }] }, "damaged");
-    refusal({ ...write(), maps: new Array(17).fill(write().maps[0]) }, "damaged");
+    refusal({ ...write(), maps: new Array(33).fill(write().maps[0]) }, "damaged");
     refusal({ format: "other" }, "notMap");
 });
 
@@ -100,4 +100,14 @@ test("map types this version does not know are passed over, and a damaged icon l
     assert.equal(read.maps.length, 1);
     assert.deepEqual(read.maps[0].file.pinIcons, []);
     assert.deepEqual(read.disabledIcons, []);
+});
+
+test("a world file carries its Underground maps' files, and reading it hands them back to be checked (Sub B2a2)", () => {
+    const deeps = { version: 1, number: 1, name: "the Deeps", band: { top: 0.5, bottom: 2 }, network: null };
+    const written = write({ underground: [deeps, { ...deeps, number: 2, name: "", band: { top: 2, bottom: 3 } }] });
+    assert.deepEqual(written.maps.map((each) => [each.id, each.type]), [["m1", "surface"], ["m1-underground-1", "underground"], ["m1-underground-2", "underground"]]);
+    const read = WorldFile.read(JSON.parse(JSON.stringify(written)));
+    assert.equal(read.maps.length, 1, "the Surface map alone is a map file");
+    assert.deepEqual(read.underground.map((each) => each.number), [1, 2]);
+    assert.deepEqual(WorldFile.read(JSON.parse(JSON.stringify(write()))).underground, [], "none when it has none");
 });

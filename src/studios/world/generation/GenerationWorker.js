@@ -118,6 +118,12 @@ function geology(input) {
     return { value: result, transfer: [...new Set([result.generated.buffer, result.raster.buffer])] };
 }
 
-const TASKS = { detailRows, topographyRows, surfaceTextureRows, climateRows, paintRows, buildMesh, generate, travelGraph, infill, capacity, digest, geology };
+/** An Underground map's network and cavern mask (see LayerJobs.network): the mask moved back, not copied. */
+function network(input) {
+    const result = LayerJobs.network(input);
+    return { value: result, transfer: [result.mask.buffer] };
+}
+
+const TASKS = { detailRows, topographyRows, surfaceTextureRows, climateRows, paintRows, buildMesh, generate, travelGraph, infill, capacity, digest, geology, network };
 
 serveTasks(TASKS);

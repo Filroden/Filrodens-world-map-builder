@@ -46,13 +46,29 @@ export const WORLD_GROUPS = Object.freeze(["setup", "cultures", "ages", "nameSty
 export const LINKED_GROUPS = Object.freeze(WORLD_GROUPS.filter((group) => group !== "setup"));
 
 /**
- * The map types a world can hold: its Surface map, and its Geology map, made from the Surface
- * map's digest (every world has one once its Surface map is made).
+ * The map types a world can hold: its Surface map; its Geology map, made from the Surface map's
+ * digest (every world has one once its Surface map is made); and its Underground maps (Sub B2a2),
+ * each a band below the datum with its caverns and tunnels made from the same digest, as many as
+ * the user adds.
  */
-export const MAP_TYPES = Object.freeze({ SURFACE: "surface", GEOLOGY: "geology" });
+export const MAP_TYPES = Object.freeze({ SURFACE: "surface", GEOLOGY: "geology", UNDERGROUND: "underground" });
 
-/** The order a world's maps are listed in (the layer switcher's, Worlds' and the overview's). */
-export const MAP_ORDER = Object.freeze([MAP_TYPES.SURFACE, MAP_TYPES.GEOLOGY]);
+/**
+ * The order a world's maps are listed in (the layer switcher's, Worlds' and the overview's): by
+ * type, and Underground maps by depth, the top band first (see orderedMaps).
+ */
+export const MAP_ORDER = Object.freeze([MAP_TYPES.SURFACE, MAP_TYPES.GEOLOGY, MAP_TYPES.UNDERGROUND]);
+
+/**
+ * The bands an Underground map can hold, in km below the datum (plan §3, question 4): each between
+ * 0.2 and 10 km down and at least 0.2 km thick, and no two of a world's overlapping.
+ */
+export const BAND_LIMITS = Object.freeze({ TOP_KM: 0.2, BOTTOM_KM: 10, MIN_KM: 0.2 });
+
+/** The most Underground maps a world holds, and so the highest number one is given. */
+export const MAX_UNDERGROUND = 16;
+/** The longest name an Underground map is given. */
+export const MAX_MAP_NAME = 60;
 
 /**
  * The map types a world holds once at most (Sub B2a1): today's two. A map of one of these is
@@ -109,7 +125,38 @@ export class WorldRecord {
         if (typeof card.savedAt === "string" && card.savedAt.length <= 40 && Number.isFinite(Date.parse(card.savedAt))) out.savedAt = card.savedAt;
         if (BLOB_HASH.test(card.digest ?? "")) out.digest = card.digest;
         if (BLOB_HASH.test(card.madeFrom ?? "")) out.madeFrom = card.madeFrom;
+        // An Underground map's number, its name (when given) and its band (Sub B2a2)
+        if (Number.isInteger(card.number) && card.number >= 1 && card.number <= MAX_UNDERGROUND) out.number = card.number;
+        if (typeof card.name === "string" && card.name.trim()) out.name = card.name.trim().slice(0, MAX_MAP_NAME);
+        const band = WorldRecord.band(card.band);
+        if (band) out.band = band;
         return out;
+    }
+
+    /**
+     * A band read safely (see BAND_LIMITS), its depths kept to the metre, or null when it is not one.
+     * @param {*} band
+     * @returns {{top: number, bottom: number}|null}
+     */
+    static band(band) {
+        if (!band || typeof band !== "object") return null;
+        const top = Math.round(Number(band.top) * 1000) / 1000;
+        const bottom = Math.round(Number(band.bottom) * 1000) / 1000;
+        if (!Number.isFinite(top) || !Number.isFinite(bottom)) return null;
+        // A thousandth's slack, so a band entered at the limits in another unit still reads
+        const slack = 1e-3;
+        if (top < BAND_LIMITS.TOP_KM - slack || bottom > BAND_LIMITS.BOTTOM_KM + slack || bottom - top < BAND_LIMITS.MIN_KM - slack) return null;
+        return { top, bottom };
+    }
+
+    /**
+     * Whether two bands overlap (touching is not overlapping: one may start where another ends).
+     * @param {{top: number, bottom: number}} a
+     * @param {{top: number, bottom: number}} b
+     * @returns {boolean}
+     */
+    static bandsOverlap(a, b) {
+        return a.top < b.bottom - 1e-6 && b.top < a.bottom - 1e-6;
     }
 
     /**
@@ -125,8 +172,20 @@ export class WorldRecord {
     }
 
     /**
+     * Whether any of a world's Underground maps is out of date: made from a digest the Surface map
+     * no longer gives (see mapStale). A held regional world's are carried from its parent, so
+     * their cards name no digest and they never are.
+     * @param {object} world
+     * @returns {boolean}
+     */
+    static undergroundStale(world) {
+        const maps = Array.isArray(world?.maps) ? world.maps : [];
+        return maps.some((map) => map?.type === MAP_TYPES.UNDERGROUND && cardStale(maps, map));
+    }
+
+    /**
      * Whether one of a world's maps, by id, is out of date by its card: a map made from the Surface
-     * map's digest (today the Geology map) whose digest has moved on since (Sub B2a1: marks by map).
+     * map's digest (the Geology map, an Underground map) whose digest has moved on since (Sub B2a1: marks by map).
      * False for a map that isn't made from the digest, and when either digest is not known.
      * @param {object} world
      * @param {string} mapId
@@ -184,8 +243,11 @@ export class WorldRecord {
         const seen = new Set();
         const listed = [];
         for (const type of MAP_ORDER) {
-            for (const map of maps) {
-                if (map?.type !== type || (map.id && seen.has(map.id))) continue;
+            const ofType = maps.filter((map) => map?.type === type);
+            // Underground maps by depth, the top band first, then by number (Sub B2a2)
+            if (type === MAP_TYPES.UNDERGROUND) ofType.sort(byDepth);
+            for (const map of ofType) {
+                if (map.id && seen.has(map.id)) continue;
                 if (map.id) seen.add(map.id);
                 listed.push(map);
                 if (SINGLE_TYPES.has(type)) break;
@@ -243,7 +305,8 @@ export class WorldRecord {
     /**
      * A world's state marks, as Worlds shows them (one set everywhere): `held` (a regional world
      * reading its parent's settings), `older` (its Surface map made with an older generator),
-     * `geologyStale` (its Geology map out of date), and, given every world, `stale` (a held
+     * `geologyStale` (its Geology map out of date), `undergroundStale` (one of its Underground maps
+     * out of date, Sub B2a2), and, given every world, `stale` (a held
      * regional world Out of date, see RegionalRecord.staleness). A Surface map with no run yet is
      * not a mark: nothing is behind, and the card says it as a fact (see noRun).
      * @param {object} world
@@ -257,6 +320,8 @@ export class WorldRecord {
         // An older generator matters to a map it has run on
         if (surface?.older && surface.run !== false) marks.push("older");
         if (WorldRecord.geologyStale(world)) marks.push("geologyStale");
+        // Any of its Underground maps behind the Surface map (Sub B2a2), counted once for the world
+        if (WorldRecord.undergroundStale(world)) marks.push("undergroundStale");
         if (byId && RegionalRecord.staleness(world, byId).length) marks.push("stale");
         return marks;
     }
@@ -364,6 +429,16 @@ export class WorldRecord {
     static changedGroups(a, b) {
         return WORLD_GROUPS.filter((group) => stableJson(a?.[group] ?? null) !== stableJson(b?.[group] ?? null));
     }
+}
+
+/**
+ * Two Underground maps' cards in depth order: the shallower band's top first, then the lower
+ * number; a card whose band can't be read goes last. Stable for equal cards.
+ */
+function byDepth(a, b) {
+    const top = (card) => WorldRecord.band(card?.band)?.top ?? Number.POSITIVE_INFINITY;
+    const number = (card) => (Number.isInteger(card?.number) ? card.number : Number.POSITIVE_INFINITY);
+    return top(a) - top(b) || number(a) - number(b) || 0;
 }
 
 /** Whether a map made from the Surface map's digest has fallen behind it, by the two cards (see mapStale). */

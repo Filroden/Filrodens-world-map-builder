@@ -74,7 +74,10 @@ export class GenerateAll {
         const settlements = SettlementMaps.forGenerateAll(app, { compute }).map((map) => ({ ...map, name: i18n.format("FILRODENSWMB.UI.GenerateAllSettlementName", { name: map.name }) }));
         // Each by its id in the world (Sub B2a1; WorldRecord.openId), its type saying how it is run
         const geology = app.geology?.exists ? [{ id: WorldRecord.openId("geology", app.geology.mapId ?? null), type: "geology", name: i18n.localize("FILRODENSWMB.UI.LayerGeologyFull"), state: app.geology.stale ? "stale" : "current" }] : [];
-        return [...geology, { id: WorldRecord.openId("surface", app.currentSaveId ?? null), type: "surface", name: i18n.localize("FILRODENSWMB.UI.LayerSurfaceFull"), state }, ...settlements];
+        // Its Underground maps (Sub B2a2), refreshed when out of date; one carried from a regional
+        // world's parent never is. Their runs come in B3, so none could be generated
+        const underground = (app.underground?.made ?? []).map((map) => ({ id: map.id, type: "underground", name: map.names.full, state: map.stale ? "stale" : "current" }));
+        return [...geology, { id: WorldRecord.openId("surface", app.currentSaveId ?? null), type: "surface", name: i18n.localize("FILRODENSWMB.UI.LayerSurfaceFull"), state }, ...underground, ...settlements];
     }
 
     /** The names of the regional worlds this world holds, which Generate all leaves out. */
@@ -97,7 +100,7 @@ export class GenerateAll {
     });
 
     static #line(map) {
-        const key = map.type === "geology" && map.state === "stale" ? "geology" : map.state;
+        const key = (map.type === "geology" || map.type === "underground") && map.state === "stale" ? "geology" : map.state;
         return platform.i18n.localize(this.#LINES[key] ?? this.#LINES.stale);
     }
 
@@ -228,6 +231,11 @@ export class GenerateAll {
             if (map.type === "geology") {
                 // Refreshed without asking again: Generate all's dialogue named it
                 if (await app.refreshGeologyNow?.()) ran = true;
+                continue;
+            }
+            // An Underground map refreshed, without asking again (Sub B2a2)
+            if (map.type === "underground") {
+                if (await app.refreshUndergroundNow?.(map.id)) ran = true;
                 continue;
             }
             // The Surface map, the one open; later map types are opened in turn

@@ -331,3 +331,20 @@ test("Back up all writes format 2; the migration's JSON backup stays format 1 an
     assert.equal(read.mapFile("mapAAAAAAAAAAAAA").seed, savedMap().seed);
     assert.equal(read.blobBytes("e".repeat(32)), null);
 });
+
+test("a backup carries each world's Underground maps' files, read back unchecked for UndergroundTransfer (Sub B2a2)", () => {
+    const top = savedMap({ id: "mapTopAAAAAAAAAA" });
+    const files = [{ version: 1, number: 1, band: { top: 0.5, bottom: 2 } }];
+    const bytes = Backup.pack({
+        maps: [{ id: "mapTopAAAAAAAAAA", name: "Top", parentId: null, file: { name: "Top", ...WorldSettings.split(top).mapData } }],
+        assets: new Map(),
+        worlds: [WorldRecord.create({ id: "worldTopAAAAAAAA", name: "Top", maps: [{ id: "mapTopAAAAAAAAAA", type: "surface" }] })],
+        underground: new Map([["worldTopAAAAAAAA", files]]),
+        app: "web",
+        version: "5.0.0",
+    });
+    const backup = Backup.read(bytes);
+    assert.deepEqual(backup.undergroundOf("worldTopAAAAAAAA"), files);
+    assert.deepEqual(backup.undergroundOf("worldOtherAAAAAA"), [], "none for a world without any");
+    assert.deepEqual(backup.undergroundOf("../manifest"), []);
+});
