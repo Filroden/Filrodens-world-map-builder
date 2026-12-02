@@ -1,4 +1,5 @@
 import { platform } from "../../../platform/index.js";
+import { WorldRecord } from "../../../kernel/worlds/WorldRecord.js";
 import { panelSettings } from "../generator/GeneratorSettings.js";
 import { GenerateAll } from "./GenerateAll.js";
 import { RunSources } from "./RunSources.js";
@@ -72,7 +73,7 @@ export class GenerateGuard {
         if (!geology?.exists) return [];
         const reads = RunSources.geologyReads(app, panelSettings(app.uiState?.generatorSettings));
         if (!reads.rock && !reads.deposits) return [];
-        return [{ id: "geology", type: "geology", name: platform.i18n.localize("FILRODENSWMB.UI.LayerGeologyFull"), state: geology.stale ? "stale" : "current" }];
+        return [{ id: WorldRecord.openId("geology", geology.mapId ?? null), type: "geology", name: platform.i18n.localize("FILRODENSWMB.UI.LayerGeologyFull"), state: geology.stale ? "stale" : "current" }];
     }
 
     /** What the dialogue reads (dialogs/generate-guard.hbs). */

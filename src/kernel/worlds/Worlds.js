@@ -1,5 +1,5 @@
 import { platform } from "../../platform/index.js";
-import { MAP_TYPES, WorldRecord } from "./WorldRecord.js";
+import { MAP_TYPES, SINGLE_TYPES, WorldRecord } from "./WorldRecord.js";
 import { RegionalRecord } from "./RegionalRecord.js";
 import { WorldAccess } from "./WorldAccess.js";
 
@@ -158,7 +158,8 @@ export class Worlds {
      *     The settlement maps kept or changed since the last save (each its record, its card and,
      *     for Foundry, its readable page `{name, html}`), and the ids of those deleted. The others
      *     are left as they are (Save as copies them).
-     * @returns {Promise<{world: object, maps: Array<{id: string, type: string}>, settlements: Array<{from: string, id: string}>}|null>}
+     * @returns {Promise<{world: object, maps: Array<{id: string, type: string, from: string|null}>, settlements: Array<{from: string, id: string}>}|null>}
+     *     The maps in the order given, each with its saved id and the id it was given (`from`).
      */
     static async save({ world, name, settings, maps, asNew = false, settingsChanged = undefined, regional = undefined, settlements = {}, datum = null }) {
         const stamp = Worlds.now();
@@ -204,8 +205,8 @@ export class Worlds {
             record.regional = RegionalRecord.remap(record.regional, renamed);
         }
         // Each map's card (WorldRecord.mapCard): as the save gives it, else as the world held it
-        const held = new Map((record.maps ?? []).map((entry) => [entry.type, entry]));
-        record.maps = mergeMaps(record.maps, savedMaps.map(({ id, type, card, revision, savedAt }) => ({ ...WorldRecord.mapCard({ ...(card ?? held.get(type)), revision, savedAt }), id, type })));
+        // (by id, Sub B2a1: a world may hold several maps of a type)
+        record.maps = mergeMaps(record.maps, savedMaps.map(({ id, type, from, card, revision, savedAt }) => ({ ...WorldRecord.mapCard({ ...(card ?? heldEntry(record.maps, { id: from, type })), revision, savedAt }), id, type, from })));
         // With the cards in place, so a Geology map keeps the digest its card names
         for (const map of savedMaps) await Worlds.#keepBlobs(record, map.id);
 
@@ -219,7 +220,8 @@ export class Worlds {
         for (const { record: entry, page } of plan.writes) if (!(await platform.store.saveSettlementMap(record.id, entry, page))) return null;
         if (!fresh) for (const id of plan.deletes) await platform.store.deleteSettlementMap(record.id, id);
         WorldAccess.tell(fresh ? "created" : "saved", record.id);
-        return { world: record, maps: savedMaps.map(({ id, type }) => ({ id, type })), settlements: plan.ids };
+        // Each map saved in the order given, with the id it had before (null for its first save)
+        return { world: record, maps: savedMaps.map(({ id, type, from }) => ({ id, type, from })), settlements: plan.ids };
     }
 
     /**
@@ -520,9 +522,28 @@ export class Worlds {
     }
 }
 
-/** A world's map list with the maps just saved in it (by type: a world has one map of each type), in the listed order. */
+/**
+ * The entry a world held for a map being saved: by the id the save was given, or, on its first
+ * save (no id), the world's map of its type when the world holds one of that type at most.
+ */
+function heldEntry(maps, { id, type }) {
+    const list = maps ?? [];
+    const byId = id ? list.find((map) => map.id === id) : undefined;
+    return byId ?? (SINGLE_TYPES.has(type) ? list.find((map) => map.type === type) : undefined);
+}
+
+/**
+ * A world's map list with the maps just saved in it, in the listed order (Sub B2a1: by id). A
+ * saved map takes the place of the entry it was saved over (heldEntry: its id before, or on a first
+ * save the one map of its type); any other is added.
+ */
 function mergeMaps(current, saved) {
-    const byType = new Map((current ?? []).map((map) => [map.type, map]));
-    for (const map of saved) byType.set(map.type, map);
-    return WorldRecord.orderedMaps({ maps: [...byType.values()] });
+    const maps = [...(current ?? [])];
+    for (const { from, ...map } of saved) {
+        const entry = heldEntry(maps, { id: from, type: map.type }) ?? maps.find((each) => each.id === map.id);
+        const at = entry ? maps.indexOf(entry) : -1;
+        if (at === -1) maps.push(map);
+        else maps[at] = map;
+    }
+    return WorldRecord.orderedMaps({ maps });
 }

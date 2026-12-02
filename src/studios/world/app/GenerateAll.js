@@ -1,4 +1,5 @@
 import { platform } from "../../../platform/index.js";
+import { WorldRecord } from "../../../kernel/worlds/WorldRecord.js";
 import { Generation } from "./Generation.js";
 import { RunInputs } from "./RunInputs.js";
 import { SettlementMaps } from "./SettlementMaps.js";
@@ -71,8 +72,9 @@ export class GenerateAll {
         const { i18n } = platform;
         const state = !app.modelRun ? "noRun" : RunInputs.stale(app) ? "stale" : "current";
         const settlements = SettlementMaps.forGenerateAll(app, { compute }).map((map) => ({ ...map, name: i18n.format("FILRODENSWMB.UI.GenerateAllSettlementName", { name: map.name }) }));
-        const geology = app.geology?.exists ? [{ id: "geology", type: "geology", name: i18n.localize("FILRODENSWMB.UI.LayerGeologyFull"), state: app.geology.stale ? "stale" : "current" }] : [];
-        return [...geology, { id: "surface", type: "surface", name: i18n.localize("FILRODENSWMB.UI.LayerSurfaceFull"), state }, ...settlements];
+        // Each by its id in the world (Sub B2a1; WorldRecord.openId), its type saying how it is run
+        const geology = app.geology?.exists ? [{ id: WorldRecord.openId("geology", app.geology.mapId ?? null), type: "geology", name: i18n.localize("FILRODENSWMB.UI.LayerGeologyFull"), state: app.geology.stale ? "stale" : "current" }] : [];
+        return [...geology, { id: WorldRecord.openId("surface", app.currentSaveId ?? null), type: "surface", name: i18n.localize("FILRODENSWMB.UI.LayerSurfaceFull"), state }, ...settlements];
     }
 
     /** The names of the regional worlds this world holds, which Generate all leaves out. */
@@ -211,10 +213,18 @@ export class GenerateAll {
         sync();
     }
 
-    /** Runs the chosen maps in order: the Geology map refreshed, the Surface map's run, then the settlement maps. */
+    /**
+     * Runs the chosen maps in order: the Geology map refreshed, the Surface map's run, then the
+     * settlement maps. Each of the world's maps is found by its id (Sub B2a1), and run as its type
+     * says; one the open world no longer holds is passed over.
+     */
     static async #runChosen(app, answer) {
         let ran = false;
-        for (const map of answer.maps) {
+        const open = (map) => (app.worldMap ? app.worldMap(map.id) : map);
+        for (const chosen of answer.maps) {
+            if (chosen.type === "settlement") continue;
+            const map = open(chosen);
+            if (!map) continue;
             if (map.type === "geology") {
                 // Refreshed without asking again: Generate all's dialogue named it
                 if (await app.refreshGeologyNow?.()) ran = true;

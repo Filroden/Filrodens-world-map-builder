@@ -1,5 +1,6 @@
 import { Worlds } from "../../../kernel/worlds/Worlds.js";
 import { WorldAccess } from "../../../kernel/worlds/WorldAccess.js";
+import { WorldRecord } from "../../../kernel/worlds/WorldRecord.js";
 import { Inspector } from "./Inspector.js";
 import { WorldThumbnails } from "./WorldThumbnails.js";
 import { ListQuery } from "./ListQuery.js";
@@ -325,14 +326,16 @@ export const WorldEditor = Object.freeze({
      */
     maps(world) {
         const { i18n } = platform;
-        const stale = (world.marks ?? []).includes("geologyStale");
+        // Each map's own mark, by its id (Sub B2a1): a map made from the digest, behind it
+        const stale = (map) => (map.id ? WorldRecord.mapStale(world, map.id) : (world.marks ?? []).includes("geologyStale") && map.type === "geology");
         return (world.maps ?? [])
             .filter((map) => MAP_ROWS[map.type])
             .map((map) => ({
+                id: map.id ?? null,
                 icon: MAP_ROWS[map.type].icon,
                 name: i18n.localize(MAP_ROWS[map.type].label),
                 could: map.type === "surface" && world.noRun ? i18n.localize("FILRODENSWMB.UI.NoRunYetLower") : null,
-                mark: map.type === "geology" && stale ? { ...MARKS.geologyStale, label: i18n.localize("FILRODENSWMB.UI.MarkOutOfDate") } : null,
+                mark: stale(map) ? { ...MARKS.geologyStale, label: i18n.localize("FILRODENSWMB.UI.MarkOutOfDate") } : null,
             }));
     },
 

@@ -66,6 +66,24 @@ export const MapMarks = Object.freeze({
         };
     },
 
+    /**
+     * One of the open world's maps' marks, by its id (Sub B2a1; see MapStudio.worldMaps), so the
+     * layer switcher and the overview mark each map they list: the Geology map Out of date when the
+     * surface has moved on, a map of the Surface map's kind by its run (see state). None for an id
+     * that names none of the world's maps.
+     * @param {object} app
+     * @param {string} id
+     * @param {{regionalStale?: boolean}} [options] - Whether the world is a held regional world Out of date.
+     * @returns {Array<{kind: string, icon: string, label: string}>}
+     */
+    forMap(app, id, { regionalStale = false } = {}) {
+        const map = app.worldMap?.(id) ?? null;
+        if (!map) return [];
+        if (map.type === "geology") return this.of({ geologyStale: !!app.geology?.stale });
+        // The run read is the document in view's (B2a1 has the Surface map's alone)
+        return this.of(this.state(app, { regionalStale }));
+    },
+
     /** Marks with their labels localised, for a template. */
     named(marks) {
         return marks.map((mark) => ({ ...mark, label: platform.i18n.localize(mark.label) }));

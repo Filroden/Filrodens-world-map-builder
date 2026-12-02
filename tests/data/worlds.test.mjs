@@ -308,3 +308,19 @@ test("Out of date (S0 step 5): the mark given every world, and the tree's reason
     assert.deepEqual(westmarch.stale.map((reason) => [reason.rule, reason.parentName]), [["crop", "Aethoria"]]);
     assert.deepEqual(WorldRecord.marks(await Worlds.get(child.world.id)), ["held"], "no stale mark without every world to read");
 });
+
+test("Sub B2a1: a save names each map by the id it was given, and the world's list keeps each by id", async () => {
+    const A = "a".repeat(32);
+    const geology = (extra = {}) => ({ id: null, type: "geology", data: { version: 1 }, changed: true, card: { madeFrom: A }, ...extra });
+    const first = await Worlds.save({ world: null, name: "Aethoria", settings: SETTINGS, maps: [surface(undefined, { card: { digest: A, run: false } }), geology()] });
+    assert.deepEqual(first.maps.map(({ type, from }) => [type, from]), [["surface", null], ["geology", null]], "in the order given, each with the id it had");
+    const [surfaceId, geologyId] = first.maps.map((map) => map.id);
+    assert.deepEqual(first.world.maps.map(({ id, type }) => [id, type]), [[surfaceId, "surface"], [geologyId, "geology"]]);
+    // Saved again under their ids, the Geology map unchanged and with no card: it keeps the one held
+    const again = await Worlds.save({ world: first.world, name: "Aethoria", settings: SETTINGS, maps: [surface(undefined, { id: surfaceId, changed: false }), geology({ id: geologyId, changed: false, card: undefined })] });
+    assert.deepEqual(again.maps.map(({ id, from }) => [id, from]), [[surfaceId, surfaceId], [geologyId, geologyId]]);
+    assert.deepEqual(again.world.maps.map(({ id, type, madeFrom }) => [id, type, madeFrom ?? null]), [[surfaceId, "surface", null], [geologyId, "geology", A]], "the Geology map's card kept by its id");
+    // A world saved before with its Geology map unknown to the studio (no id given): the one map of its type is replaced, never doubled
+    const third = await Worlds.save({ world: again.world, name: "Aethoria", settings: SETTINGS, maps: [surface(undefined, { id: surfaceId, changed: false }), geology()] });
+    assert.equal(third.world.maps.filter((map) => map.type === "geology").length, 1);
+});

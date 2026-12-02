@@ -54,6 +54,13 @@ export const MAP_TYPES = Object.freeze({ SURFACE: "surface", GEOLOGY: "geology" 
 /** The order a world's maps are listed in (the layer switcher's, Worlds' and the overview's). */
 export const MAP_ORDER = Object.freeze([MAP_TYPES.SURFACE, MAP_TYPES.GEOLOGY]);
 
+/**
+ * The map types a world holds once at most (Sub B2a1): today's two. A map of one of these is
+ * found by its type where no id is known yet (its first save), and listed once; a type a world can
+ * hold several of (B2a2's Underground maps) is always found by id.
+ */
+export const SINGLE_TYPES = Object.freeze(new Set([MAP_TYPES.SURFACE, MAP_TYPES.GEOLOGY]));
+
 /** A settlement map's type (the Local studio's): part of its world, not one of its `maps`. */
 export const SETTLEMENT_TYPE = "settlement";
 
@@ -114,9 +121,45 @@ export class WorldRecord {
      */
     static geologyStale(world) {
         const maps = Array.isArray(world?.maps) ? world.maps : [];
-        const surface = WorldRecord.mapCard(maps.find((map) => map?.type === MAP_TYPES.SURFACE));
-        const geology = WorldRecord.mapCard(maps.find((map) => map?.type === MAP_TYPES.GEOLOGY));
-        return !!(surface.digest && geology.madeFrom && surface.digest !== geology.madeFrom);
+        return maps.some((map) => map?.type === MAP_TYPES.GEOLOGY && cardStale(maps, map));
+    }
+
+    /**
+     * Whether one of a world's maps, by id, is out of date by its card: a map made from the Surface
+     * map's digest (today the Geology map) whose digest has moved on since (Sub B2a1: marks by map).
+     * False for a map that isn't made from the digest, and when either digest is not known.
+     * @param {object} world
+     * @param {string} mapId
+     * @returns {boolean}
+     */
+    static mapStale(world, mapId) {
+        const maps = Array.isArray(world?.maps) ? world.maps : [];
+        const map = mapId ? maps.find((each) => each?.id === mapId) : null;
+        return !!map && cardStale(maps, map);
+    }
+
+    /**
+     * A map's id in its open world (Sub B2a1): its saved id, or, until its first save, its type,
+     * which names it while a world holds one of that type (SINGLE_TYPES). A saved id is never a
+     * type's name, so the two never meet.
+     * @param {string} type
+     * @param {string|null} [savedId]
+     * @returns {string}
+     */
+    static openId(type, savedId = null) {
+        return savedId || type;
+    }
+
+    /**
+     * Whether a reference to a map (an id the studio gave it, see openId) names a map: by its id,
+     * or, for a type a world holds once, by its type, as it was named before its first save (so a
+     * card chosen before a save is still found after it).
+     * @param {string} ref
+     * @param {{id?: string|null, type: string}} map
+     * @returns {boolean}
+     */
+    static names(ref, map) {
+        return !!ref && !!map && (ref === WorldRecord.openId(map.type, map.id) || (SINGLE_TYPES.has(map.type) && ref === map.type));
     }
 
     /**
@@ -130,14 +173,25 @@ export class WorldRecord {
     }
 
     /**
-     * A world's maps in their listed order (MAP_ORDER), each once by type; a type this version
-     * doesn't know is left out.
+     * A world's maps in their listed order (MAP_ORDER by type; maps of one type in the order the
+     * record keeps them), each once by id, and a type a world holds once (SINGLE_TYPES) only once;
+     * a type this version doesn't know is left out.
      * @param {object} world
      * @returns {object[]}
      */
     static orderedMaps(world) {
         const maps = Array.isArray(world?.maps) ? world.maps : [];
-        return MAP_ORDER.map((type) => maps.find((map) => map?.type === type)).filter(Boolean);
+        const seen = new Set();
+        const listed = [];
+        for (const type of MAP_ORDER) {
+            for (const map of maps) {
+                if (map?.type !== type || (map.id && seen.has(map.id))) continue;
+                if (map.id) seen.add(map.id);
+                listed.push(map);
+                if (SINGLE_TYPES.has(type)) break;
+            }
+        }
+        return listed;
     }
 
     /**
@@ -310,6 +364,14 @@ export class WorldRecord {
     static changedGroups(a, b) {
         return WORLD_GROUPS.filter((group) => stableJson(a?.[group] ?? null) !== stableJson(b?.[group] ?? null));
     }
+}
+
+/** Whether a map made from the Surface map's digest has fallen behind it, by the two cards (see mapStale). */
+function cardStale(maps, map) {
+    if (!map || map.type === MAP_TYPES.SURFACE) return false;
+    const surface = WorldRecord.mapCard(maps.find((each) => each?.type === MAP_TYPES.SURFACE));
+    const card = WorldRecord.mapCard(map);
+    return !!(surface.digest && card.madeFrom && surface.digest !== card.madeFrom);
 }
 
 /** JSON with every object's keys in order, so two equal values always compare equal. */

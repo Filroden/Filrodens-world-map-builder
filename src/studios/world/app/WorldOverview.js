@@ -1,4 +1,5 @@
 import { Worlds } from "../../../kernel/worlds/Worlds.js";
+import { WorldRecord } from "../../../kernel/worlds/WorldRecord.js";
 import { platform } from "../../../platform/index.js";
 import { Inspector } from "./Inspector.js";
 import { MapMarks } from "./MapMarks.js";
@@ -35,9 +36,11 @@ export class WorldOverview {
         await WorldsPanel.load(app);
         const node = world ? WorldsPanel.find(app, world.id) : null;
         const inspected = Inspector.inspected(app);
-        const surfaceCard = { ...WorldOverview.surface(app), selected: inspected.worldMap === "surface" };
+        // Each map's card by its id in the world (Sub B2a1); the one in the inspector is chosen
+        const surface = WorldOverview.surface(app);
+        const surfaceCard = { ...surface, selected: WorldRecord.names(inspected.worldMap, { id: surface.id, type: "surface" }) };
         const geology = WorldOverview.geology(app);
-        const geologyCard = geology ? { ...geology, selected: inspected.worldMap === "geology" } : null;
+        const geologyCard = geology ? { ...geology, selected: WorldRecord.names(inspected.worldMap, { id: geology.id, type: "geology" }) } : null;
 
         const regional = (node?.children ?? []).map((child) => ({
             id: child.id,
@@ -83,12 +86,15 @@ export class WorldOverview {
      */
     static surface(app) {
         const { i18n } = platform;
-        const map = app.world?.maps?.find((each) => each.type === "surface") ?? null;
+        // Its card in the world record by its saved id, else (not saved yet, or a world record
+        // without ids) the world's one Surface map
+        const id = WorldRecord.openId("surface", app.currentSaveId ?? null);
+        const map = WorldOverview.#card(app, id, "surface");
         const state = MapMarks.state(app);
         const saved = Date.parse(map?.savedAt ?? "");
         const could = MapMarks.couldBeDone(state, { held: !!app.world?.held });
         return {
-            id: "surface",
+            id,
             icon: "landscape",
             go: "showMap",
             name: i18n.localize("FILRODENSWMB.UI.LayerSurfaceFull"),
@@ -114,12 +120,13 @@ export class WorldOverview {
         const geology = app.geology;
         if (!geology?.exists) return null;
         const { i18n } = platform;
-        const map = app.world?.maps?.find((each) => each.type === "geology") ?? null;
+        const id = WorldRecord.openId("geology", geology.mapId ?? null);
+        const map = WorldOverview.#card(app, id, "geology");
         const saved = Date.parse(map?.savedAt ?? "");
         const madeAt = Date.parse(geology.file?.madeAt ?? "");
         const summary = geology.summary;
         return {
-            id: "geology",
+            id,
             icon: "strata",
             go: "showGeology",
             name: i18n.localize("FILRODENSWMB.UI.LayerGeologyFull"),
@@ -135,20 +142,29 @@ export class WorldOverview {
         };
     }
 
-    /** The Surface map's thumbnail as it is now, by the map and its change stamp. */
-    static #drawn = new WeakMap();
+    /**
+     * One of the open world's maps' entry in its world record, by its id there (Sub B2a1), else
+     * the world's one map of its type (a map not saved yet has its type as its id; see
+     * WorldRecord.names); null when the record holds neither.
+     */
+    static #card(app, id, type) {
+        const maps = app.world?.maps ?? [];
+        return maps.find((each) => each.id && each.id === id) ?? maps.find((each) => each.type === type) ?? null;
+    }
 
     /**
      * The Surface map drawn as it is now, kept until the map changes again (its surfaceStamp):
      * drawing it reads the whole map back from the GPU, so the overview does not draw it again on
-     * each render while only a settlement map changed (L-surface step 4b).
+     * each render while only a settlement map changed (L-surface step 4b). Kept on the Surface
+     * map's document (Sub B2a1, RF's carried rule: no longer in a WeakMap keyed on the studio).
      */
     static #drawnThumbnail(app) {
         const key = `${app.currentSaveId ?? ""}:${app.surfaceStamp ?? ""}`;
-        const kept = WorldOverview.#drawn.get(app);
+        const document = app.worldMaps?.().find((map) => map.type === "surface")?.document ?? null;
+        const kept = document?.drawnThumbnail;
         if (kept?.key === key && kept.url) return kept.url;
         const url = app.canvasEngine?.thumbnail?.() ?? null;
-        if (url) WorldOverview.#drawn.set(app, { key, url });
+        if (url && document) document.drawnThumbnail = { key, url };
         return url;
     }
 
@@ -208,10 +224,11 @@ export class WorldOverview {
 export const WorldMapCard = Object.freeze({
     id: "worldMap",
     template: "modules/filrodens-world-map-builder/templates/world/parts/inspector-world-map.hbs",
+    // By the map's id in the world (Sub B2a1), or its type when chosen before its first save
     find: (app, ref) => {
         if (!app.inWorld) return null;
-        if (ref.id === "surface") return WorldOverview.surface(app);
-        return ref.id === "geology" ? WorldOverview.geology(app) : null;
+        if (WorldRecord.names(ref.id, { id: app.currentSaveId ?? null, type: "surface" })) return WorldOverview.surface(app);
+        return WorldRecord.names(ref.id, { id: app.geology?.mapId ?? null, type: "geology" }) ? WorldOverview.geology(app) : null;
     },
     header: (app, map) => ({ title: map.name, subtitle: app.world?.name || platform.i18n.localize("FILRODENSWMB.UI.OverviewUnsaved"), swatch: null }),
     context: (_app, map) => ({ map }),

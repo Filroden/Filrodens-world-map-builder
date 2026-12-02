@@ -23,6 +23,7 @@ import { MapReport } from "./MapReport.js";
 import { GroundReading } from "./GroundReading.js";
 import { InspectView } from "./InspectView.js";
 import { TerrainBuffers } from "./TerrainBuffers.js";
+import { MapDocument } from "./MapDocument.js";
 import { MapSerializer } from "./MapSerializer.js";
 import { MapDialogManager } from "./MapDialogManager.js";
 import { MassEdit } from "./MassEdit.js";
@@ -337,6 +338,7 @@ export class MapStudio {
         showWorld()                     { this.showWorld(); },
         showMap()                       { this.showMap(); },
         showGeology()                   { this.showGeology(); },
+        showLayer(_e, t)                { this.showLayer(t.dataset.mapId); },
         refreshGeology()                { this.refreshGeology(); },
         toggleShowSurface()             { if (this.mapType === MAP_TYPES.GEOLOGY) this.#setGeologyView({ surface: !this.geology.view.surface }); },
         toggleGeologyPart(_e, t)        { this.#setGeologyView({ [t.dataset.part]: !this.geology.view[t.dataset.part] }); },
@@ -468,8 +470,12 @@ export class MapStudio {
     /** The save under way, or null (see saveCurrentMap). */
     #activeSave = null;
 
-    /** The open map's saved id and name (null for a map never saved), and whether it has unsaved changes (see the accessors below). */
-    #saveId = null;
+    /**
+     * The world's Surface map's document (Sub B2a1; see the constructor), which keeps its saved id;
+     * the open map's saved name (null for a map never saved); and whether it has unsaved changes
+     * (see the accessors below).
+     */
+    #surface = null;
     #saveName = null;
     #dirty = false;
 
@@ -588,7 +594,14 @@ export class MapStudio {
         this.definition = shell?.definition ?? WORLD_DEFINITION;
         // Settlement maps arriving with a world (a file, a backup) are read by the Local studio's rules
         MapTransfer.local = shell?.registry?.get("local") ?? MapTransfer.local;
-        // The map type in view: the world's Surface map, or its Geology map (see showGeology)
+        // The open world's map documents (Sub B2a1; see MapDocument): what belongs to each of its
+        // maps of the Surface map's kind. Its Surface map's, the one so far, is kept for the
+        // studio's life and emptied when another world opens (see #clearMap). The studio's working
+        // fields (mapPins, the buffers, the run, the history) read the one in view, `document`.
+        this.#surface = new MapDocument({ type: MAP_TYPES.SURFACE });
+        this.document = this.#surface;
+        // The map type in view: the world's Surface map, or its Geology map (see showGeology);
+        // which of the world's maps it is, by id, is mapId
         this.mapType = MAP_TYPES.SURFACE;
         // The world's Geology map: made from the Surface map's digest, then left as made until
         // Refresh from surface (see GeologyMap)
@@ -613,8 +626,8 @@ export class MapStudio {
         this.mapWidth = FILRODENSWMB.DEFAULTS.MAP_WIDTH;
         this.mapHeight = FILRODENSWMB.DEFAULTS.MAP_HEIGHT;
 
-        // The map's rasters and buffers, each still read and set under its own name on the studio (see TerrainBuffers)
-        this.terrain = new TerrainBuffers();
+        // The map's rasters and buffers (the document's TerrainBuffers, made with it), each still
+        // read and set under its own name on the studio (see TerrainBuffers)
         this.baseElevationData = null;
         this.currentElevationData = null;
         this.currentBiomeOverrides = null;
@@ -855,12 +868,12 @@ export class MapStudio {
 
     /** The saved map's id, or null for a map that has never been saved. */
     get currentSaveId() {
-        return this.#saveId;
+        return this.#surface.savedId;
     }
 
     set currentSaveId(id) {
-        if (id === this.#saveId) return;
-        this.#saveId = id;
+        if (id === this.#surface.savedId) return;
+        this.#surface.savedId = id;
         this.#showTitle();
         // The world bar names the world and offers Export world once it is saved
         this.view?.render(["worldbar"]);
@@ -1478,9 +1491,11 @@ export class MapStudio {
         const world = { id: "world", icon: "public", full: worldName, short: worldName, tooltip: i18n.localize("FILRODENSWMB.UI.LayerWorldHint"), current: inWorld && !inSettlement, action: inWorld && !inSettlement ? null : "showWorld" };
         const onMap = !inWorld && !inWorlds && !inSettlement;
         const onGeology = onMap && this.mapType === MAP_TYPES.GEOLOGY;
-        const surface = { id: "surface", icon: unmade ? "add" : "landscape", full: i18n.localize("FILRODENSWMB.UI.LayerSurfaceFull"), short: i18n.localize("FILRODENSWMB.UI.LayerSurface"), current: onMap && !onGeology, action: onMap && !onGeology ? null : "showMap", unmade };
+        // Each map's segment goes by its id (Sub B2a1); the Surface map not made yet is made from Map setup (showMap)
+        const surfaceId = this.#surface.id;
+        const surface = { id: surfaceId, mapId: surfaceId, icon: unmade ? "add" : "landscape", full: i18n.localize("FILRODENSWMB.UI.LayerSurfaceFull"), short: i18n.localize("FILRODENSWMB.UI.LayerSurface"), current: onMap && !onGeology, action: onMap && !onGeology ? null : unmade || noWorld ? "showMap" : "showLayer", unmade };
         // Its marks (MapMarks): icons on the segment, the words in its tooltip and the folded menu
-        surface.marks = unmade || noWorld ? [] : MapMarks.named(MapMarks.of(MapMarks.state(this, { regionalStale: !!this.world?.held && this.#staleLines.length > 0 })));
+        surface.marks = unmade || noWorld ? [] : MapMarks.named(MapMarks.forMap(this, surfaceId, { regionalStale: !!this.world?.held && this.#staleLines.length > 0 }));
         surface.markWords = surface.marks.map((mark) => mark.label).join(", ");
         this.#surfaceMarksDrawn = surface.markWords;
         surface.tooltip = unmade ? i18n.localize("FILRODENSWMB.UI.LayerSurfaceUnmade") : surface.markWords ? i18n.format("FILRODENSWMB.UI.LayerWithMarks", { map: surface.full, marks: surface.markWords }) : surface.full;
@@ -1497,7 +1512,7 @@ export class MapStudio {
         return {
             name,
             nameMenuLabel: i18n.format("FILRODENSWMB.UI.WorldNameMenuHint", { name }),
-            saved: !!this.#saveId,
+            saved: !!this.#surface.savedId,
             dirty: this.isDirty,
             saveLabel: this.#saveLabel(),
             layers: [world, surface, geology],
@@ -1528,10 +1543,11 @@ export class MapStudio {
     #geologySegment({ noWorld, creating, unmade, current }) {
         const { i18n } = platform;
         const full = i18n.localize("FILRODENSWMB.UI.LayerGeologyFull");
-        const segment = { id: "geology", icon: "strata", full, short: i18n.localize("FILRODENSWMB.UI.LayerGeology"), current, action: current ? null : "showGeology", marks: [] };
+        const id = this.#geologyId();
+        const segment = { id, mapId: id, icon: "strata", full, short: i18n.localize("FILRODENSWMB.UI.LayerGeology"), current, action: current ? null : "showLayer", marks: [] };
         if (noWorld || creating || unmade) return { ...segment, action: null, disabled: true, tooltip: i18n.localize(unmade ? "FILRODENSWMB.UI.LayerGeologyUnmade" : noWorld ? "FILRODENSWMB.UI.NoWorldOpenHint" : "FILRODENSWMB.UI.CreatingWorldHint") };
         if (!this.geology.exists) return { ...segment, action: null, disabled: true, tooltip: i18n.localize("FILRODENSWMB.UI.GeologyMaking") };
-        segment.marks = this.geology.stale ? MapMarks.named(MapMarks.of({ geologyStale: true })) : [];
+        segment.marks = MapMarks.named(MapMarks.forMap(this, id));
         segment.markWords = segment.marks.map((mark) => mark.label).join(", ");
         segment.tooltip = segment.markWords ? i18n.format("FILRODENSWMB.UI.LayerWithMarks", { map: full, marks: segment.markWords }) : full;
         return segment;
@@ -1962,8 +1978,8 @@ export class MapStudio {
         if (!this.#isOpen) return;
         const { i18n, frame } = platform;
         let title = i18n.localize("FILRODENSWMB.UI.ControlTitle");
-        if (this.#saveId) {
-            const id = this.#saveId.slice(0, frame.idLength);
+        if (this.#surface.savedId) {
+            const id = this.#surface.savedId.slice(0, frame.idLength);
             title = i18n.format("FILRODENSWMB.UI.WindowTitleMap", { title, name: this.#saveName ?? "", id });
         }
         if (this.isDirty) title = i18n.format("FILRODENSWMB.UI.WindowTitleUnsaved", { title });
@@ -5565,7 +5581,9 @@ export class MapStudio {
      * the map changed or has none yet, whether it has a run, whether an older generator made it.
      */
     #mapCard(payload, modelRun, changed) {
-        const kept = this.world?.maps?.find((map) => map.type === MAP_TYPES.SURFACE)?.thumbnail ?? null;
+        // Its entry in the world record, by its saved id (Sub B2a1), else the world's one Surface map
+        const maps = this.world?.maps ?? [];
+        const kept = (maps.find((map) => map.id && map.id === this.currentSaveId) ?? maps.find((map) => map.type === MAP_TYPES.SURFACE))?.thumbnail ?? null;
         // On the Geology map the canvas shows its rock: the Surface map's thumbnail is drawn on the Surface map only
         const drawable = !this.canvasEngine?.geologyShown;
         const thumbnail = (changed || !kept) && drawable ? (this.canvasEngine?.thumbnail?.() ?? kept) : kept;
@@ -5592,12 +5610,14 @@ export class MapStudio {
         // The Geology map, once made (an older world's is made as it opens, and waited for here)
         const geology = this.surfaceMade ? await this.geology.saveEntry({ asNew: asNew || createsNewMap }) : null;
         const surfaceEntry = { id: createsNewMap ? null : this.currentSaveId, type: MAP_TYPES.SURFACE, data: mapData, owners, modelRun, summary: payload, changed: this.#dirty || createsNewMap, card: { ...this.#mapCard(payload, modelRun, this.#dirty || createsNewMap), ...this.geology.surfaceCard() } };
+        // Every map the world holds, each found again in the result by its place in the list (Sub
+        // B2a1: by entry, not by type); a world with no maps saves its settings alone (board N3)
+        const entries = this.surfaceMade ? [surfaceEntry, ...(geology ? [geology] : [])] : [];
         const result = await Worlds.save({
             world: this.world,
             name: this.currentSaveName,
             settings,
-            // A world with no maps saves its settings alone (board N3)
-            maps: this.surfaceMade ? [surfaceEntry, ...(geology ? [geology] : [])] : [],
+            maps: entries,
             datum: this.geology.worldDatum,
             settlements,
             asNew: asNew && !!this.world,
@@ -5606,9 +5626,10 @@ export class MapStudio {
             regional,
         });
         if (!result) return null;
-        this.geology.saved(result.maps.find((map) => map.type === MAP_TYPES.GEOLOGY)?.id ?? null);
+        const savedId = (entry) => (entry ? (result.maps[entries.indexOf(entry)]?.id ?? null) : null);
+        this.geology.saved(savedId(geology));
         // The regional worlds it holds learn whether it changed inside their crops (rule 1)
-        const mapId = result.maps.find((map) => map.type === MAP_TYPES.SURFACE)?.id ?? null;
+        const mapId = savedId(this.surfaceMade ? surfaceEntry : null);
         if (mapId && (this.#dirty || createsNewMap) && !asNew && (await this.#updateChildFingerprints(result.world, mapId))) {
             await platform.store.saveWorld(result.world);
             // The regional worlds it holds read their Out of date from these (WL)
@@ -6441,15 +6462,64 @@ export class MapStudio {
         return this.openWorldTool(this.#worldTool);
     }
 
+    /**
+     * Which of the open world's maps is in view, by its id in the world (Sub B2a1;
+     * WorldRecord.openId): its saved id, or its type until it is first saved. Beside `mapType`,
+     * which says what kind of map it is: lists, saves, marks and switching go by the id, what a map
+     * offers (its tools, controls, Inspect kinds, legend) by the type.
+     * @returns {string}
+     */
+    get mapId() {
+        return this.mapType === MAP_TYPES.GEOLOGY ? this.#geologyId() : this.document.id;
+    }
+
+    /** The Geology map's id in the open world (see mapId). */
+    #geologyId() {
+        return WorldRecord.openId(MAP_TYPES.GEOLOGY, this.geology.mapId ?? null);
+    }
+
+    /**
+     * The open world's maps, by id, in the layer switcher's order (WorldRecord.MAP_ORDER): its
+     * Surface map once made, then its Geology map once it exists. Each is `{ id, type }`, with the
+     * document holding a map of the Surface map's kind (the Geology map is an overlay of its own).
+     * None with no world open.
+     * @returns {Array<{id: string, type: string, document?: MapDocument}>}
+     */
+    worldMaps() {
+        if (!this.worldOpen || !this.surfaceMade) return [];
+        const maps = [{ id: this.#surface.id, type: MAP_TYPES.SURFACE, document: this.#surface }];
+        if (this.geology.exists) maps.push({ id: this.#geologyId(), type: MAP_TYPES.GEOLOGY });
+        return maps;
+    }
+
+    /** One of the open world's maps by its id (see worldMaps; WorldRecord.names), or null. */
+    worldMap(id) {
+        return this.worldMaps().find((map) => WorldRecord.names(id, map)) ?? null;
+    }
+
+    /**
+     * One of the world's maps in the layer switcher, by its id (Sub B2a1): its rail, on the tool
+     * last open on a map, or kept from the map left where this one offers it (see toolForMapType).
+     * A map not made yet, or not one of the world's, is not shown.
+     * @param {string} id
+     */
+    showLayer(id) {
+        const map = this.worldMap(id);
+        if (!map) return;
+        if (map.document && map.document !== this.document) this.document = map.document;
+        return this.#showMapOfType(map.type);
+    }
+
     /** The Surface map in the layer switcher: its rail, on the tool last open there (or kept from the Geology map). */
     showMap() {
+        this.document = this.#surface;
         return this.#showMapOfType(MAP_TYPES.SURFACE);
     }
 
     /** The Geology map in the layer switcher, once made: its rail, keeping the tool where that map offers it (see toolForMapType). */
     showGeology() {
         if (!this.geology.exists) return;
-        return this.#showMapOfType(MAP_TYPES.GEOLOGY);
+        return this.showLayer(this.#geologyId());
     }
 
     /**
@@ -6624,9 +6694,11 @@ export class MapStudio {
      * click goes to the map, as a world's card in Worlds opens the world.
      */
     #selectMapCard(event) {
-        const map = event?.target?.closest?.("[data-map]")?.dataset.map === "geology" ? "geology" : "surface";
-        if (event?.detail === 2) return map === "geology" ? this.showGeology() : this.showMap();
-        return Inspector.open(this, WorldMapCard, { id: map }, { keepFocus: true });
+        // By the card's map id (Sub B2a1); the Surface map's when it names none of the world's
+        const map = this.worldMap(event?.target?.closest?.("[data-map]")?.dataset.map) ?? this.worldMap(this.#surface.id);
+        const id = map?.id ?? this.#surface.id;
+        if (event?.detail === 2) return map?.type === MAP_TYPES.GEOLOGY ? this.showLayer(id) : this.showMap();
+        return Inspector.open(this, WorldMapCard, { id }, { keepFocus: true });
     }
 
     /**
@@ -6942,7 +7014,7 @@ export class MapStudio {
 
     /** Keeps the open world's map tool for the session (see #mapTool). */
     #rememberMapTool() {
-        const id = this.world?.id ?? this.#saveId;
+        const id = this.world?.id ?? this.#surface.savedId;
         if (id && id === this.#mapToolWorldId && this.#mapTool) this.#worldMapTools.set(id, this.#mapTool);
     }
 
@@ -6951,7 +7023,7 @@ export class MapStudio {
      * now, else Map setup (Ken, 2026-11-20: a world with a run no longer opens on History).
      */
     async #openWorldOnItsTool() {
-        this.#mapToolWorldId = this.world?.id ?? this.#saveId;
+        this.#mapToolWorldId = this.world?.id ?? this.#surface.savedId;
         const kept = this.#worldMapTools.get(this.#mapToolWorldId);
         const offered = (tool) => this.#isMapTool(tool) && this.definition.offers(tool, this.mapType) && this.#viewOffers(tool) && (!this.viewOnly || this.#explorable(tool));
         if (this.viewOnly && !offered(kept) && !offered(this.activeTool) && !offered(this.#mapTool)) {
@@ -8470,9 +8542,9 @@ export class MapStudio {
 
     /** Export world (the world bar's name menu): the open world as last saved, in a world file (see MapTransfer). */
     async _onExportOpenWorld() {
-        if (!this.#saveId) return;
+        if (!this.#surface.savedId) return;
         if (this.isDirty) platform.notify.info(platform.i18n.localize("FILRODENSWMB.UI.ExportWorldSavedOnly"));
-        await MapTransfer.exportMap(this.#saveId, this.#saveName ?? this.world?.name ?? "");
+        await MapTransfer.exportMap(this.#surface.savedId, this.#saveName ?? this.world?.name ?? "");
     }
 
     /**
@@ -9431,5 +9503,7 @@ export class MapStudio {
     }
 }
 
-// The buffers' old names on the studio, onto its TerrainBuffers (RF2)
+// The map's old names on the studio, onto the document in view (Sub B2a1), and through its
+// `terrain` the buffers' onto its TerrainBuffers (RF2)
+MapDocument.expose(MapStudio);
 TerrainBuffers.expose(MapStudio);
