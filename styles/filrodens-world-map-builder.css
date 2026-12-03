@@ -11286,7 +11286,8 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
 }
 /* An Underground map's Map setup (Sub B2a2; board Sb4) and Add a map… (board Sb1): its band's Top
    and Bottom side by side, each number with the map's unit outside its field (as fwmb-unit does);
-   its settings one under another, each with the hint saying what it changes */
+   in Map setup its settings are the panels' range rows one under another (shared-range.hbs), each
+   saying what it changes on its info icon */
 .fwmb-underground-band,
 .fwmb-underground-settings {
     display: flex;
@@ -11326,9 +11327,12 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
     flex: 1;
     min-width: 0;
 }
-.fwmb-underground-settings .fwmb-hint,
-.fwmb-underground-band .fwmb-hint {
-    margin: 0 0 0.25rem;
+/* Remake caverns… under the settings (the Surface map's Make again), with a band's refusal over it */
+.fwmb-underground-refusal {
+    margin-block-start: 0.5rem;
+}
+.fwmb .fwmb-btn.fwmb-underground-remake {
+    margin-block-start: 0.5rem;
 }
 .fwmb-underground-remove {
     display: flex;

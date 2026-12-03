@@ -7,6 +7,9 @@
  * Closing goes through the shell first: its studio may ask about unsaved changes, and the window
  * only closes once it agrees.
  *
+ * Escape belongs to the studio: Foundry's own Escape (closing the window on top, as a keypress)
+ * never closes it (Ken, 2026-12-03). Its close button and Foundry's other ways still do.
+ *
  * The studio sets the window's title (the open map and whether it has unsaved changes) through
  * the platform's frame service, which passes it to the window attached to it (see setTitle).
  */
@@ -89,8 +92,12 @@ export class StudioWindow extends HandlebarsApplicationMixin(ApplicationV2) {
         if (this.window?.title) this.window.title.textContent = text;
     }
 
-    /** Closes the window once the studio agrees (it may ask about unsaved changes first). */
+    /**
+     * Closes the window once the studio agrees (it may ask about unsaved changes first). Not by a
+     * keypress (`closeKey`, Foundry's Escape): Escape is the studio's own, for its tools and menus.
+     */
     async close(options) {
+        if (options?.closeKey) return this;
         if (this.shell) {
             if (!(await this.shell.canClose())) return;
             this.shell.destroy();

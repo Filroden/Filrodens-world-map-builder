@@ -348,6 +348,8 @@ export class MapStudio {
         addMap()                        { UndergroundStudio.add(this); },
         removeUnderground(_e, t)        { UndergroundStudio.remove(this, t.dataset.mapId ?? this.mapId); },
         refreshUnderground(_e, t)       { UndergroundStudio.refresh(this, t.dataset.mapId ?? this.mapId); },
+        randomizeUndergroundSeed(_e, t) { UndergroundStudio.randomizeSeed(this, t.dataset.mapId ?? this.mapId); },
+        remakeCaverns(_e, t)            { UndergroundStudio.remake(this, t.dataset.mapId ?? this.mapId); },
         toggleGeologyPart(_e, t)        { this.#setGeologyView({ [t.dataset.part]: !this.geology.view[t.dataset.part] }); },
         setGeologyMode(_e, t)           { this.#modeChosen(GeologyRockTool.setMode(this, t.dataset.mode)); },
         geologyChooseDeposit(e, t)      { if (!MapStudio.#fromRowControl(e, t)) GeologyRockTool.choose(this, MapStudio.#rowId(t)); },
@@ -6646,7 +6648,7 @@ export class MapStudio {
 
     /** Draws the Geology map on the canvas while it is in view, or the Surface map alone. */
     #drawGeology() {
-        if (!this.canvasEngine?.showGeology) return;
+        if (!this.#isOpen || !this.canvasEngine?.showGeology) return;
         const shown = this.mapType === MAP_TYPES.GEOLOGY && this.geology.exists;
         const { rock, deposits, surface, opacity } = this.geology.view;
         // The deposit open in the inspector is ringed on the map
@@ -6686,6 +6688,7 @@ export class MapStudio {
      * Surface map, if it is gone), the layer switcher's marks, the panel and Undo and Redo.
      */
     undergroundChanged() {
+        if (!this.#isOpen) return;
         if (this.mapType === MAP_TYPES.UNDERGROUND && !this.undergroundShown?.exists) this.#setMapType(MAP_TYPES.SURFACE);
         else this.#drawUnderground();
         this.#syncMapControls();
@@ -6706,6 +6709,8 @@ export class MapStudio {
      * the surface's digest. Its mark in the layer switcher, its panel and its picture follow.
      */
     geologyChanged() {
+        // A digest that finishes after the studio closed has nothing left to draw on
+        if (!this.#isOpen) return;
         if (this.mapType === MAP_TYPES.GEOLOGY && !this.geology.exists) this.#setMapType(MAP_TYPES.SURFACE);
         else this.#drawGeology();
         this.#syncReadout();
@@ -7248,6 +7253,8 @@ export class MapStudio {
         // 2. Setup new state
         MapStateManager.getMapParameters(this);
         this.activeTool = newTool;
+        // Cut regional world… crops the world, so it always shows the Surface map (Sub B2a2)
+        this.#cutShowsSurface(newTool);
 
         // 3. Delegate UI & Canvas updates
         this.#ensureToolLayerVisible(newTool);
@@ -7638,11 +7645,35 @@ export class MapStudio {
     /** The tool Cut regional world… was opened from, which Cancel and Escape go back to. */
     #cutReturn = null;
 
+    /** The map type in view as Cut regional world… opened over the Geology or an Underground map, drawn again as it closes. */
+    #cutFromType = null;
+
+    /**
+     * Cut regional world… crops the world, so the Surface map is drawn while it is open, whichever
+     * map was in view as it opened (the Geology map, an Underground map); that map is drawn again
+     * as the cut closes, if it is still there.
+     */
+    #cutShowsSurface(tool) {
+        if (tool === "worldCut") {
+            if (this.mapType === MAP_TYPES.SURFACE) return;
+            this.#cutFromType ??= this.mapType;
+            this.#setMapType(MAP_TYPES.SURFACE);
+            return;
+        }
+        const type = this.#cutFromType;
+        if (!type) return;
+        this.#cutFromType = null;
+        const there = type === MAP_TYPES.GEOLOGY ? this.geology.exists : !!this.underground.find(this.#undergroundId)?.exists;
+        if (there) this.#setMapType(type);
+    }
+
     /** Cancel (the panel's foot, the bar, Escape): back to the world page or map tool the cut was opened from. */
     async #cancelCut() {
         if (this.activeTool !== "worldCut") return;
         const back = this.#cutReturn && this.#cutReturn !== "worldCut" ? this.#cutReturn : "worldOverview";
         this.#cutReturn = null;
+        // The map in view as the cut opened comes back first, so a map tool returns on it
+        this.#cutShowsSurface(back);
         if (this.#isMapTool(back)) return this.goToMapTool(back);
         return this.switchTool(back);
     }

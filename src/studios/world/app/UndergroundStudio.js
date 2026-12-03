@@ -6,6 +6,7 @@ import { RasterThumbnail } from "../canvas/RasterThumbnail.js";
 import { UndergroundLayer } from "../canvas/UndergroundLayer.js";
 import { GeologyHistory } from "../layers/GeologyHistory.js";
 import { GeologyTypes } from "../layers/GeologyTypes.js";
+import { UndergroundFile } from "../layers/UndergroundFile.js";
 import { MapMarks } from "./MapMarks.js";
 import { WorldsPanel } from "./WorldsPanel.js";
 
@@ -146,6 +147,25 @@ export const UndergroundStudio = Object.freeze({
         app.undergroundChanged();
     },
 
+    /** Randomize beside the seed (Map setup): a new seed in the draft, made by Remake caverns…. */
+    randomizeSeed(app, id) {
+        const map = app.underground.find(id);
+        if (!map || map.busy || app.viewOnly || map.carried || !map.makeable) return;
+        map.redraft({ seed: UndergroundFile.randomSeed() });
+        app.view?.render(["context"]);
+    },
+
+    /**
+     * Remake caverns… (Map setup): the draft's band, settings and seed made, asked first (board
+     * Sb4b), one undo step. Answered no, the draft is kept.
+     */
+    remake(app, id) {
+        const map = app.underground.find(id);
+        if (!map?.drafting) return;
+        const { band, settings, seed } = map.drafted;
+        return UndergroundStudio.change(app, id, { band, settings, seed });
+    },
+
     /** Refresh from surface… (Map setup, the overview's inspector; board Sb4b): asks first, then refreshes. */
     async refresh(app, id) {
         const { i18n } = platform;
@@ -183,9 +203,9 @@ export const UndergroundStudio = Object.freeze({
     },
 
     /**
-     * A Map setup field changed (see UndergroundPanel): a new name is kept at once; a new band,
-     * setting or seed asks to Remake caverns (board Sb4b), then remakes them, one undo step. Answered
-     * no, or refused (a band that overlaps), the panel shows the map as it was.
+     * A Map setup change: a new name, kept at once (see UndergroundPanel), or Remake caverns…'s
+     * band, settings and seed, asked first (board Sb4b) and remade, one undo step. Answered no, or
+     * refused (a band that overlaps), the map stays as it was, its draft kept.
      * @param {object} app
      * @param {string} id
      * @param {{name?: string, band?: object, settings?: object, seed?: string}} changes

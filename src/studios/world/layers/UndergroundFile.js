@@ -73,14 +73,25 @@ export class UndergroundFile {
     }
 
     /**
-     * The seed text a new Underground map is given: the world's Surface map's seed and its number,
-     * so the first Underground map of a world is the same every time (plan §4).
+     * The seed a new Underground map is given: the world's Surface map's seed and its number
+     * ("P0JBVA-1", as board Sb4 shows it), so the first Underground map of a world is the same every
+     * time (plan §4). Not its name: renaming a map never moves its caverns.
      * @param {string} mapSeed
      * @param {number} number
      * @returns {string}
      */
     static seedFor(mapSeed, number) {
-        return `${mapSeed ?? ""}:underground:${number}`;
+        return `${mapSeed ?? ""}-${number}`;
+    }
+
+    /**
+     * A new seed for Randomize (Map setup): six letters and digits, as the Surface map's.
+     * @returns {string}
+     */
+    static randomSeed() {
+        // Math.random() is enough here: a seed only needs to differ from map to map, and nothing
+        // depends on it being unpredictable (as MapStudio's own)
+        return Math.random().toString(36).substring(2, 8).toUpperCase(); // NOSONAR
     }
 
     /**

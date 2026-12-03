@@ -30,7 +30,8 @@ function p0Made() {
     const record = Digest.record(Digest.build(surface, surface.seaLevel), { faults: Geology.faultsOf(mapData.tectonicFaults), plates: null });
     const digest = Digest.unpack(record);
     const frame = Frame.of(mapData);
-    const seedText = UndergroundFile.seedFor(mapData.seed, 1);
+    // The probe's seed text, kept so its figures stay the baseline (a new map's seed is "P0JBVA-1" since B2a2)
+    const seedText = `${mapData.seed}:underground:1`;
     const seed = Noise.seedOf(seedText);
     const started = performance.now();
     const network = Realm.build({ digest, frame, band: BAND, seed });
@@ -173,7 +174,7 @@ test("names: its own, or Underground and its number; the seed from the world's a
     const format = (key, values) => `${key.split(".").at(-1)}:${Object.values(values).join(",")}`;
     assert.deepEqual(UndergroundFile.names({ name: "", number: 2 }, format), { short: "LayerUndergroundNumbered:2", full: "LayerUndergroundFullNumbered:2" });
     assert.deepEqual(UndergroundFile.names({ name: "the Deeps", number: 1 }, format), { short: "the Deeps", full: "LayerUndergroundNamed:the Deeps" });
-    assert.equal(UndergroundFile.seedFor("P0JBVA", 3), "P0JBVA:underground:3");
+    assert.equal(UndergroundFile.seedFor("P0JBVA", 3), "P0JBVA-3");
 });
 
 test("arriving files are each checked: one that can't be read, a repeated number or an overlapping band left out", async () => {

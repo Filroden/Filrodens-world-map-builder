@@ -1,19 +1,25 @@
 import { cleanUnit } from "../../../kernel/data/MapUnit.js";
 import { BAND_LIMITS } from "../../../kernel/worlds/WorldRecord.js";
 import { platform } from "../../../platform/index.js";
-import { UndergroundStudio, bandWords } from "../app/UndergroundStudio.js";
+import { UndergroundStudio, bandRefusalLine, bandWords } from "../app/UndergroundStudio.js";
+import { REALM_DEFAULTS } from "./Realm.js";
 import { SETTING_LIMITS } from "./UndergroundFile.js";
 
 /** The fields of Map setup that remake the caverns, and what each changes in the file. */
 const SETTINGS = Object.freeze(["spacingKm", "sizeKm", "loops"]);
+/** The range rows' names: the prefix, then the setting (so the studio's own settings never read them). */
+const FIELD_PREFIX = "underground.";
 /** Percent, for the open floor's share. */
 const PERCENT = 100;
 
 /**
  * An Underground map's Map setup (templates/world/tools-undergroundSetup.hbs; boards Sb4 and Sb4b):
  * whether it is up to date with the Surface map (and Refresh from surface… when it is not); its
- * name, band, Cavern spacing, Cavern size, Loops and seed, each saying in plain words what it
- * changes (Ken, 2026-12-02), a change of any but the name asking to Remake caverns; what it was
+ * name and Map seed (with Randomize), band, and Cavern spacing, Cavern size and Loops as range rows,
+ * the band and each setting saying in plain words what it changes on its info icon's tooltip (Ken,
+ * 2026-12-02; the name and seed with none, as on the other setups, 2026-12-03); a new
+ * name kept at once, the rest held in the map's draft until Remake caverns… makes them, as the
+ * Surface map's Make again does (Ken, 2026-12-02); what it was
  * made from and what it holds; and Remove this map…. Read only in view only (WL), and on a regional
  * world, whose caverns are its parent's.
  */
@@ -36,7 +42,11 @@ export class UndergroundPanel {
         const lang = i18n.lang;
         const number = (value, digits = 0) => value.toLocaleString(lang, { maximumFractionDigits: digits });
         const madeAt = Date.parse(map.file.madeAt ?? "");
-        const field = (key, label, hint, unitShown = null) => ({ key, value: map.file.settings[key], min: SETTING_LIMITS[key].min, max: SETTING_LIMITS[key].max, step: SETTING_LIMITS[key].step, unit: unitShown, label: i18n.localize(label), hint: i18n.localize(hint) });
+        // A range row each (shared-range.hbs): its label and hint as keys, the partial localises them
+        // Shown as drafted: Map setup's changes wait for Remake caverns… (Ken, 2026-12-02)
+        const drafted = map.drafted;
+        const refusal = map.draft.band ? app.underground.bandRefusal(map.draft.band, map.id) : null;
+        const field = (key, label, hint, unitShown = null) => ({ key, name: `${FIELD_PREFIX}${key}`, value: drafted.settings[key], min: SETTING_LIMITS[key].min, max: SETTING_LIMITS[key].max, step: SETTING_LIMITS[key].step, unit: unitShown, label, hint, resetTo: String(REALM_DEFAULTS[key]) });
         return {
             id: map.id,
             stale: map.stale,
@@ -47,15 +57,20 @@ export class UndergroundPanel {
             off: app.viewOnly ? app.viewOnlyHint?.() : null,
             name: map.file.name,
             placeholder: map.names.short,
-            numberLine: i18n.format("FILRODENSWMB.UI.UndergroundNumberLine", { number: map.number }),
-            band: { top: map.band.top, bottom: map.band.bottom, unit, min: BAND_LIMITS.TOP_KM, max: BAND_LIMITS.BOTTOM_KM, step: 0.1 },
+            band: { top: drafted.band.top, bottom: drafted.band.bottom, unit, min: BAND_LIMITS.TOP_KM, max: BAND_LIMITS.BOTTOM_KM, step: 0.1 },
             settings: [
                 // Each with what it changes, in plain words (Ken, 2026-12-02)
                 field("spacingKm", "FILRODENSWMB.UI.UndergroundSpacing", "FILRODENSWMB.UI.UndergroundSpacingHint", unit),
                 field("sizeKm", "FILRODENSWMB.UI.UndergroundSize", "FILRODENSWMB.UI.UndergroundSizeHint", unit),
                 field("loops", "FILRODENSWMB.UI.UndergroundLoops", "FILRODENSWMB.UI.UndergroundLoopsHint"),
             ],
-            seed: map.file.seed,
+            seed: drafted.seed,
+            // Remake caverns…: off until something is changed, or while a drafted band overlaps another
+            remake: {
+                off: readOnly || map.busy || !map.drafting || !!refusal,
+                tooltip: refusal ? bandRefusalLine(app, refusal) : map.drafting ? i18n.localize("FILRODENSWMB.UI.RemakeCavernsLine") : i18n.localize("FILRODENSWMB.UI.RemakeCavernsUnchanged"),
+                refusal: refusal ? bandRefusalLine(app, refusal) : null,
+            },
             madeFrom: [
                 { label: i18n.localize("FILRODENSWMB.UI.UndergroundMadeFrom"), value: map.carried ? i18n.localize("FILRODENSWMB.UI.UndergroundMadeFromParent") : map.stale && Number.isFinite(madeAt) ? i18n.format("FILRODENSWMB.UI.UndergroundMadeFromWhen", { when: new Date(madeAt).toLocaleString(lang, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) }) : i18n.localize("FILRODENSWMB.UI.UndergroundMadeFromNow") },
                 { label: i18n.localize("FILRODENSWMB.UI.UndergroundEdits"), value: i18n.localize("FILRODENSWMB.UI.UndergroundEditsNone") },
@@ -83,15 +98,18 @@ export class UndergroundPanel {
      */
     static handleInput(app, event) {
         const target = event.target;
-        const key = target?.dataset?.undergroundField;
+        // A field of its own (data-underground-field), or one of its range rows, named for it
+        const key = target?.dataset?.undergroundField ?? (target?.name?.startsWith(FIELD_PREFIX) ? target.name.slice(FIELD_PREFIX.length) : null);
         if (!key) return false;
         if (event.type !== "change") return true;
         const map = app.undergroundShown;
         if (!map) return true;
         const value = target.value;
         const changes = UndergroundPanel.#changes(map, key, value);
-        if (changes) UndergroundStudio.change(app, map.id, changes);
-        else app.view?.render(["context"]);
+        // A new name is kept at once; the rest wait in the draft for Remake caverns…
+        if (changes?.name !== undefined) UndergroundStudio.change(app, map.id, changes);
+        else if (changes && !map.carried && map.makeable && !app.viewOnly) map.redraft(changes);
+        app.view?.render(["context"]);
         return true;
     }
 
@@ -101,7 +119,7 @@ export class UndergroundPanel {
         if (key === "seed") return String(value ?? "").trim() ? { seed: String(value).trim() } : null;
         const number = Number(value);
         if (!Number.isFinite(number)) return null;
-        if (key === "top" || key === "bottom") return { band: { ...map.band, [key]: number } };
+        if (key === "top" || key === "bottom") return { band: { ...map.drafted.band, [key]: number } };
         // Held to the setting's range, so a value typed past it takes its nearest, never the default
         if (SETTINGS.includes(key)) return { settings: { [key]: Math.min(SETTING_LIMITS[key].max, Math.max(SETTING_LIMITS[key].min, number)) } };
         return null;

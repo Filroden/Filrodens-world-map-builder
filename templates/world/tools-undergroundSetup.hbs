@@ -2,8 +2,9 @@
     An Underground map's Map setup (tool id "undergroundSetup"; see UndergroundPanel; boards Sb4 and
     Sb4b): whether it is up to date with the Surface map, with Refresh from surface… when it is not
     (off in view only, its tooltip saying why), or that its caverns are its parent's (a regional
-    world); its name, its band and its cavern settings, each with a hint saying what it changes (a
-    change of any but the name asks to Remake caverns); what it was made from and what it holds;
+    world); its name and Map seed, its band and its cavern settings, the band and settings each with a
+    hint saying what it changes on its info icon; a new name kept at once, the rest waiting for Remake caverns…; what
+    it was made from and what it holds;
     and Remove this map….
 --}}
 {{#if undergroundSetup.making}}
@@ -30,29 +31,44 @@
             <input type="text" id="fwmb-underground-name" data-underground-field="name" value="{{undergroundSetup.name}}" placeholder="{{undergroundSetup.placeholder}}" maxlength="60"{{#if undergroundSetup.readOnly}} disabled{{/if}} />
         </div>
     </div>
-    <p class="fwmb-hint">{{undergroundSetup.numberLine}}</p>
+    {{!-- Map seed under the name, with Randomize, as the Surface map's (made by Remake caverns…); neither
+         with a hint, as on the other setups (Ken, 2026-12-03) --}}
+    <div class="fwmb-form-group">
+        <label for="fwmb-underground-seed">{{localize "FILRODENSWMB.UI.MapSeed"}}</label>
+        <div class="fwmb-form-fields">
+            <input type="text" id="fwmb-underground-seed" data-underground-field="seed" value="{{undergroundSetup.seed}}" maxlength="200"{{#if undergroundSetup.readOnly}} disabled{{/if}} />
+            <button type="button" class="fwmb-btn fwmb-btn--square"{{#if undergroundSetup.readOnly}} aria-disabled="true"{{else}} data-action="randomizeUndergroundSeed" data-map-id="{{undergroundSetup.id}}"{{/if}} aria-label="{{localize 'FILRODENSWMB.UI.Randomize'}}" data-tooltip="{{localize 'FILRODENSWMB.UI.Randomize'}}">
+                <i class="fwmb-icon fwmb-icon--shuffle"></i>
+            </button>
+        </div>
+    </div>
 
     <fieldset class="fwmb-underground-band"{{#if undergroundSetup.readOnly}} disabled{{/if}}>
-        <legend>{{localize "FILRODENSWMB.UI.UndergroundBand"}}</legend>
+        <legend>{{localize "FILRODENSWMB.UI.UndergroundBand"}} <i class="fwmb-icon fwmb-icon--info" data-tooltip="{{localize 'FILRODENSWMB.UI.UndergroundBandHint'}}"></i></legend>
         <div class="fwmb-underground-pair">
             <label class="fwmb-underground-field"><span>{{localize "FILRODENSWMB.UI.UndergroundBandTop"}}</span>
                 <span class="fwmb-underground-value"><input type="number" data-underground-field="top" value="{{undergroundSetup.band.top}}" min="{{undergroundSetup.band.min}}" max="{{undergroundSetup.band.max}}" step="{{undergroundSetup.band.step}}" /><span class="fwmb-unit">{{undergroundSetup.band.unit}}</span></span></label>
             <label class="fwmb-underground-field"><span>{{localize "FILRODENSWMB.UI.UndergroundBandBottom"}}</span>
                 <span class="fwmb-underground-value"><input type="number" data-underground-field="bottom" value="{{undergroundSetup.band.bottom}}" min="{{undergroundSetup.band.min}}" max="{{undergroundSetup.band.max}}" step="{{undergroundSetup.band.step}}" /><span class="fwmb-unit">{{undergroundSetup.band.unit}}</span></span></label>
         </div>
-        <p class="fwmb-hint">{{localize "FILRODENSWMB.UI.UndergroundBandHint"}}</p>
     </fieldset>
 
-    <fieldset class="fwmb-underground-settings"{{#if undergroundSetup.readOnly}} disabled{{/if}}>
+    {{!-- Cavern spacing, Cavern size and Loops as the panels' range rows, each hint on its info icon,
+          held in the map's draft until Remake caverns… (see UndergroundPanel) --}}
+    <div class="fwmb-underground-settings">
         {{#each undergroundSetup.settings}}
-        <label class="fwmb-underground-field"><span>{{this.label}}</span>
-            <span class="fwmb-underground-value"><input type="number" data-underground-field="{{this.key}}" value="{{this.value}}" min="{{this.min}}" max="{{this.max}}" step="{{this.step}}" />{{#if this.unit}}<span class="fwmb-unit">{{this.unit}}</span>{{/if}}</span></label>
-        <p class="fwmb-hint">{{this.hint}}</p>
+        {{> "modules/filrodens-world-map-builder/templates/shell/parts/shared-range.hbs" name=this.name label=this.label hint=this.hint value=this.value min=this.min max=this.max step=this.step unitText=this.unit resetTo=this.resetTo disabled=../undergroundSetup.readOnly}}
         {{/each}}
-        <label class="fwmb-underground-field"><span>{{localize "FILRODENSWMB.UI.UndergroundSeed"}}</span>
-            <span class="fwmb-underground-value"><input type="text" data-underground-field="seed" value="{{undergroundSetup.seed}}" maxlength="200" /></span></label>
-        <p class="fwmb-hint">{{localize "FILRODENSWMB.UI.UndergroundSeedHint"}}</p>
-    </fieldset>
+    </div>
+
+    {{!-- Remake caverns…: the band, settings and seed above made at once, as the Surface map's Make
+          again (Ken, 2026-12-02); off until one is changed, or while the band overlaps another --}}
+    {{#unless undergroundSetup.readOnly}}
+    {{#if undergroundSetup.remake.refusal}}<p class="fwmb-add-map-refusal fwmb-underground-refusal" role="alert">{{undergroundSetup.remake.refusal}}</p>{{/if}}
+    <button type="button" class="fwmb-btn fwmb-btn--wide fwmb-underground-remake"{{#if undergroundSetup.remake.off}} aria-disabled="true"{{else}} data-action="remakeCaverns" data-map-id="{{undergroundSetup.id}}"{{/if}} data-tooltip="{{undergroundSetup.remake.tooltip}}">
+        <i class="fwmb-icon fwmb-icon--sync" aria-hidden="true"></i> {{localize "FILRODENSWMB.UI.RemakeCavernsButton"}}
+    </button>
+    {{/unless}}
 {{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
 
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="undergroundMadeFrom" title="FILRODENSWMB.UI.UndergroundMadeFrom"}}

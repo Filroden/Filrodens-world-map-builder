@@ -54,6 +54,37 @@ export class UndergroundMap {
         this.stamp = 0;
         /** Its thumbnail as last drawn, by stamp (see thumbnail). */
         this.drawnThumbnail = null;
+        /**
+         * Map setup's changes not made yet (its band, settings and seed), held until Remake caverns…
+         * makes them, so several can be changed first (Ken, 2026-12-02); never saved.
+         */
+        this.draft = {};
+    }
+
+    /** What the file would be with Map setup's draft (see draft): the band, settings and seed shown. */
+    get drafted() {
+        const draft = this.draft;
+        return { band: draft.band ?? this.file.band, settings: { ...this.file.settings, ...(draft.settings ?? {}) }, seed: draft.seed ?? this.file.seed };
+    }
+
+    /** Whether the draft differs from the map as made (Remake caverns… is on). */
+    get drafting() {
+        const now = this.drafted;
+        return JSON.stringify([now.band, now.settings, now.seed]) !== JSON.stringify([this.file.band, this.file.settings, this.file.seed]);
+    }
+
+    /**
+     * Changes the draft: a band, settings or a seed; a value the map already has is dropped from it.
+     * @param {{band?: object, settings?: object, seed?: string}} changes
+     */
+    redraft(changes) {
+        const next = { ...this.draft, ...changes, settings: { ...(this.draft.settings ?? {}), ...(changes.settings ?? {}) } };
+        const draft = {};
+        if (next.band && JSON.stringify(next.band) !== JSON.stringify(this.file.band)) draft.band = next.band;
+        const settings = Object.fromEntries(Object.entries(next.settings).filter(([key, value]) => value !== this.file.settings[key]));
+        if (Object.keys(settings).length) draft.settings = settings;
+        if (next.seed !== undefined && next.seed !== this.file.seed) draft.seed = next.seed;
+        this.draft = draft;
     }
 
     #app;
@@ -211,6 +242,8 @@ export class UndergroundMap {
             this.restore(before);
             return null;
         }
+        // Made: nothing is left to remake
+        this.draft = {};
         this.changed = true;
         return { before };
     }

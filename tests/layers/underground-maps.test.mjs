@@ -49,8 +49,8 @@ test("added with the lowest free number and the next band, refused where a band 
     const first = await maps.add({ band: maps.nextBand() });
     assert.equal(first.number, 1);
     assert.equal(first.id, "underground-1", "an id from its number before its first save");
-    assert.equal(first.file.seed, "P0JBVA:underground:1");
-    assert.equal(first.network.nodes.length, 477);
+    assert.equal(first.file.seed, "P0JBVA-1");
+    assert.equal(first.network.nodes.length, 509); // seed "P0JBVA-1" (the probe's "P0JBVA:underground:1" gave 477)
     assert.ok(first.exists && !first.stale && first.changed);
     assert.deepEqual(maps.nextBand(), { top: 2, bottom: 3.5 }, "below the deepest, as thick as it");
     assert.equal(await maps.add({ band: { top: 1.5, bottom: 3 } }), null, "a band that overlaps");
@@ -106,6 +106,29 @@ test("out of date once the surface moves on; Refresh and Remake caverns each one
     assert.equal(await map.remake({ name: "the Deeps" }), null, "nothing changed");
 });
 
+test("Map setup's changes wait in the draft until Remake caverns… makes them all at once", { skip: SURFACE_SKIP }, async () => {
+    const app = await studio();
+    const map = await app.underground.add({ band: { top: 0.5, bottom: 2 } });
+    const made = Realm.fingerprint(map.network);
+    assert.equal(map.drafting, false);
+    map.redraft({ settings: { loops: 0.6 } });
+    map.redraft({ seed: "another" });
+    map.redraft({ band: { top: 1, bottom: 2.5 } });
+    assert.equal(map.drafting, true);
+    assert.equal(Realm.fingerprint(map.network), made, "nothing remade yet");
+    assert.deepEqual(map.drafted, { band: { top: 1, bottom: 2.5 }, settings: { ...map.file.settings, loops: 0.6 }, seed: "another" });
+    // A value set back to the map's own is dropped from the draft
+    map.redraft({ band: { top: 0.5, bottom: 2 } });
+    assert.equal(map.draft.band, undefined);
+    // Made at once: one remake, the draft emptied
+    await map.remake(map.drafted);
+    assert.notEqual(Realm.fingerprint(map.network), made);
+    assert.equal(map.file.seed, "another");
+    assert.equal(map.file.settings.loops, 0.6);
+    assert.deepEqual(map.draft, {});
+    assert.equal(map.drafting, false);
+});
+
 test("saved with the world, opened again the same; removing one names it for the next save", { skip: SURFACE_SKIP }, async () => {
     const app = await studio();
     const first = await app.underground.add({ band: { top: 0.5, bottom: 2 } });
@@ -145,7 +168,7 @@ test("a regional world's Underground maps are carried: never out of date, never 
     await parent.underground.add({ band: { top: 0.5, bottom: 2 } });
     const [file] = parent.underground.filesForCut();
     assert.equal(file.madeFrom, null);
-    assert.equal(file.network.nodes.length, 477, "its parent's network whole");
+    assert.equal(file.network.nodes.length, 509, "its parent's network whole");
     const world = { zoom: 4, originX: 600, originY: 400, rootW: 2000, rootH: 1600 };
     const app = await studio({ world });
     app.mapWidth = 800;
