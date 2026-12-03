@@ -145,7 +145,7 @@ test("what an area holds: exactly the kinds of the pixels inside it, through its
 });
 
 test("each map type registers its report's legend", () => {
-    for (const type of ["surface", "geology"]) assert.equal(typeof WORLD_DEFINITION.legendFor(type).open, "function");
+    for (const type of ["surface", "geology", "underground"]) assert.equal(typeof WORLD_DEFINITION.legendFor(type).open, "function");
     const base = { id: "t", label: "T", mapTypes: ["a"], stages: [{ id: "s", label: "S" }], tools: [] };
     assert.equal(defineStudio(base).legendFor("a"), null, "a map type left out has none");
     assert.throws(() => defineStudio({ ...base, legend: { b: { open() {} } } }), /map type/);
@@ -190,4 +190,46 @@ test("the Geology map's legend: the rock types and the deposits drawn in the are
     assert.deepEqual(GEOLOGY_LEGEND.open(geologyApp({ filters: { all: true, gm: true, none: true } })).describe({ x: 0, y: 0, width: 40, height: 20 }).sections[1].entries.length, 3, "Hidden shown: its deposit too");
     const noRock = GEOLOGY_LEGEND.open(geologyApp({ view: { rock: false } })).describe({ x: 0, y: 0, width: 40, height: 20 });
     assert.deepEqual(noRock.sections.map((section) => section.entries.length), [2], "rock not shown: no Rock section");
+});
+
+const { platform } = await import("../../src/platform/index.js");
+const { UNDERGROUND_LEGEND } = await import("../../src/studios/world/app/MapLegends.js");
+const { UndergroundFloor } = await import("../../src/studios/world/layers/UndergroundFloor.js");
+
+/**
+ * A 40 × 20 Underground map: a damp dry cavern on the left (Fungus forest), an underground sea on
+ * the right deep enough to keep a shore inside its wall, rock between.
+ */
+function undergroundApp(view = {}) {
+    const width = 40;
+    const height = 20;
+    const mask = new Int32Array(width * height).fill(-1);
+    for (let y = 2; y < 18; y++) {
+        for (let x = 2; x < 14; x++) mask[y * width + x] = 0;
+        for (let x = 22; x < 38; x++) mask[y * width + x] = 1;
+    }
+    const network = { nodes: [{ kind: "cavern", moisture: 0.8 }, { kind: "sea" }] };
+    const floor = UndergroundFloor.of({ mask, network, width, height });
+    return { mapWidth: width, mapHeight: height, undergroundShown: { floor: () => floor, view: { caverns: true, water: true, tunnels: true, ...view } } };
+}
+
+test("an Underground map's legend (Sub B2a2b2a): the floor's biomes and shores, then dark water, in the area and through Show", () => {
+    const { i18n } = platform;
+    const whole = UNDERGROUND_LEGEND.open(undergroundApp()).describe({ x: 0, y: 0, width: 40, height: 20 });
+    const labels = whole.sections.map((section) => [section.title, section.entries.map((entry) => entry.label)]);
+    const name = (key) => i18n.localize(FILRODENSWMB.UNDERGROUND[key[0]][key[1]]?.label ?? key);
+    const fungus = i18n.localize(FILRODENSWMB.UNDERGROUND.BIOMES.find((biome) => biome.key === "fungusForest").label);
+    assert.deepEqual(labels, [
+        [i18n.localize("FILRODENSWMB.UI.UndergroundFloorLegend"), [fungus, name(["SHORES", "sea"])]],
+        [i18n.localize("FILRODENSWMB.UI.UndergroundDarkWater"), [name(["WATER", "sea"])]],
+    ]);
+    assert.equal(whole.sections[0].entries[0].kind, "swatch");
+    assert.equal(whole.sections[0].entries[0].colour, "#8f7bb8", "the draft table's colour");
+    const left = UNDERGROUND_LEGEND.open(undergroundApp()).describe({ x: 0, y: 0, width: 16, height: 20 });
+    assert.deepEqual(left.sections.map((section) => section.entries.length), [1], "only what the area shows: the dry cavern");
+    const noCaverns = UNDERGROUND_LEGEND.open(undergroundApp({ caverns: false })).describe({ x: 0, y: 0, width: 40, height: 20 });
+    assert.deepEqual(noCaverns.sections.map((section) => section.entries.map((entry) => entry.label)), [[name(["WATER", "sea"])]], "Caverns off: no floor, the sea's shore drawn as the sea");
+    const noWater = UNDERGROUND_LEGEND.open(undergroundApp({ water: false })).describe({ x: 0, y: 0, width: 40, height: 20 });
+    assert.deepEqual(noWater.sections.map((section) => section.entries.length), [2], "Dark water off: only the floor (the shore ring is floor)");
+    assert.deepEqual(UNDERGROUND_LEGEND.open({ mapWidth: 4, mapHeight: 4, undergroundShown: null }).describe({ x: 0, y: 0, width: 4, height: 4 }), { sections: [] }, "no Underground map in view, no legend");
 });

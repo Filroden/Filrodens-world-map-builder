@@ -199,6 +199,8 @@ export class UndergroundFile {
         if (!KINDS.has(node.kind) || !Number.isFinite(node.rockM) || Math.abs(node.rockM) > MAX_ROCK_M) return null;
         const out = { id: node.id, i: node.i, j: node.j, x: node.x, y: node.y, radiusKm: node.radiusKm, kind: node.kind, rockM: Math.round(node.rockM) };
         if (node.waterTable === true && node.kind === "lake") out.waterTable = true;
+        // The seepage above a dry cavern (Sub B2a2b2a), 0 to 1; a cavern saved before it has none
+        if (node.kind === "cavern" && Number.isFinite(node.moisture) && node.moisture >= 0 && node.moisture <= 1) out.moisture = node.moisture;
         return out;
     }
 

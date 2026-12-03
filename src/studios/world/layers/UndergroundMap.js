@@ -1,10 +1,12 @@
 import { MAP_TYPES } from "../../../kernel/worlds/WorldRecord.js";
 import { platform } from "../../../platform/index.js";
 import { GenerationWorkers } from "../tools/GenerationWorkers.js";
+import { Digest } from "./Digest.js";
 import { Frame } from "./Frame.js";
 import { LayerJobs } from "./LayerJobs.js";
 import { Realm } from "./Realm.js";
 import { UndergroundFile } from "./UndergroundFile.js";
+import { UndergroundFloor } from "./UndergroundFloor.js";
 
 /** How strongly the surface shows beneath the caverns, at first (Show the surface's opacity; board Sb4). */
 const DEFAULT_SURFACE_OPACITY = 0.35;
@@ -48,8 +50,11 @@ export class UndergroundMap {
         /** Its own undo steps and those undone (see GeologyHistory). */
         this.history = [];
         this.redo = [];
-        /** What it shows for the session: the surface beneath it, at an opacity (a guide only). */
-        this.view = { surface: true, opacity: DEFAULT_SURFACE_OPACITY };
+        /**
+         * What it shows for the session: its own parts (Show's Caverns, Dark water and Tunnels; Sub
+         * B2a2b2a), and the surface beneath it at an opacity (a guide only).
+         */
+        this.view = { caverns: true, water: true, tunnels: true, surface: true, opacity: DEFAULT_SURFACE_OPACITY };
         /** Raised whenever what it draws changes, so its picture and thumbnail are drawn again. */
         this.stamp = 0;
         /** Its thumbnail as last drawn, by stamp (see thumbnail). */
@@ -88,6 +93,40 @@ export class UndergroundMap {
     }
 
     #app;
+    /** Its floor as last made, with the mask and network it was made from (see floor). */
+    #floor = null;
+
+    /**
+     * Its floor at the world's frame (see UndergroundFloor): what lies at each pixel and how far it
+     * is from the cavern's wall, made once for each mask. A dry cavern made before its network kept
+     * the seepage above it reads it from the digest the Surface map gives now.
+     * @returns {object|null} Null while the map is not made.
+     */
+    floor() {
+        if (!this.exists) return null;
+        const kept = this.#floor;
+        if (kept?.mask === this.mask && kept.network === this.network) return kept.floor;
+        const { width, height } = this.frame();
+        const floor = UndergroundFloor.of({ mask: this.mask, network: this.network, width, height, moistureOf: this.#moistureNow() });
+        this.#floor = { mask: this.mask, network: this.network, floor };
+        return floor;
+    }
+
+    /** The seepage above a cavern from the digest the Surface map gives now, or null with none. */
+    #moistureNow() {
+        let digest;
+        return (node) => {
+            const record = this.#app.geology?.surface?.record;
+            if (!record) return null;
+            try {
+                digest ??= Digest.unpack(record);
+            } catch {
+                return null;
+            }
+            const zoom = this.frame().zoom;
+            return Digest.sample(digest, node.x * zoom, node.y * zoom).moisture;
+        };
+    }
 
     /** Its type: what it offers (its tools, its controls). */
     get type() {

@@ -90,7 +90,8 @@ test("an Underground map's rail is its Map setup (Sub B2a2a); switching to one k
     assert.equal(WORLD_DEFINITION.toolForMapType("geologyRock", "underground"), "undergroundSetup");
     assert.equal(WORLD_DEFINITION.toolForMapType("manage", "underground"), "manage");
     assert.equal(WORLD_DEFINITION.toolForMapType("undergroundSetup", "surface"), "scene");
-    assert.deepEqual(WORLD_DEFINITION.mapControlsFor("underground"), { menus: ["show"], show: ["aids", "otherMaps", "otherMapsOpacity"] });
+    // Its Show menu: its own parts (Caverns, Dark water, Tunnels; Sub B2a2b2a), the map aids and the surface beneath
+    assert.deepEqual(WORLD_DEFINITION.mapControlsFor("underground"), { menus: ["show"], show: ["underground", "aids", "otherMaps", "otherMapsOpacity"] });
 });
 
 test("every tool on the rail has an icon with a mask and a name in en.json, and a panel", () => {

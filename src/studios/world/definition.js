@@ -11,6 +11,8 @@
  *
  * An Underground map's rail (Sub B2a2) is its Map setup: its band and cavern settings, Refresh from
  * surface and Remove; Worlds, Reference image and the world's own rail are offered on every map type.
+ * Its Show menu holds its caverns, dark water and tunnels, the map aids and the surface beneath, and
+ * its legend lists its floor's biomes and dark water (Sub B2a2b2a).
  *
  * The Geology map's rail is its Map setup (what it is made from, and Refresh from surface), Rock and
  * deposits (painting rock and placing, changing and removing deposits), Export, and Inspect in
@@ -28,7 +30,7 @@
  * Parts a later step builds are drawn in their places, disabled, with a tooltip (`later`).
  */
 import { defineStudio } from "../../shell/StudioRegistry.js";
-import { GEOLOGY_LEGEND, SURFACE_LEGEND } from "./app/MapLegends.js";
+import { GEOLOGY_LEGEND, SURFACE_LEGEND, UNDERGROUND_LEGEND } from "./app/MapLegends.js";
 import { GEOLOGY_INSPECT } from "./inspect/GeologyKinds.js";
 import { SURFACE_INSPECT } from "./inspect/SurfaceKinds.js";
 
@@ -131,9 +133,10 @@ export const WORLD_DEFINITION = defineStudio({
     mapControls: {
         surface: { menus: ["visibility", "show", "thematic"], show: ["surface", "aids", "detail", "otherMaps"] },
         geology: { menus: ["visibility", "show"], show: ["geology", "aids", "otherMaps", "otherMapsOpacity"] },
-        // An Underground map's Show: the map aids and the surface beneath (Sub B2a2a; its own parts come in B2a2b)
-        underground: { menus: ["show"], show: ["aids", "otherMaps", "otherMapsOpacity"] },
+        // An Underground map's Show: its caverns, dark water and tunnels (Sub B2a2b2a), the map
+        // aids and the surface beneath
+        underground: { menus: ["show"], show: ["underground", "aids", "otherMaps", "otherMapsOpacity"] },
     },
     // What each map type's Report holds as its legend (see MapLegends)
-    legend: { surface: SURFACE_LEGEND, geology: GEOLOGY_LEGEND },
+    legend: { surface: SURFACE_LEGEND, geology: GEOLOGY_LEGEND, underground: UNDERGROUND_LEGEND },
 });

@@ -100,6 +100,8 @@ export const REALM = Object.freeze({
 const DRAW = Object.freeze({ JITTER_X: 1, JITTER_Y: 2, KEEP: 3, SIZE_A: 4, SIZE_B: 5, LOOP: 6 });
 /** The wall noise's seed offsets: the two warps and the edge's wander. */
 const WALL = Object.freeze({ WARP_X: 1, WARP_Y: 2, EDGE: 3 });
+/** A dry cavern's seepage is kept to the hundredth (see #cavernAt). */
+const MOISTURE_STEPS = 100;
 
 export class Realm {
     /**
@@ -175,6 +177,9 @@ export class Realm {
         const radiusKm = Realm.#radiusOf({ sizeKm, normal, cover, kind, lakeNear: above.lakeNear, table });
         const node = { id: `c${i}_${j}`, i, j, x, y, radiusKm: +radiusKm.toFixed(3), kind, rockM: Math.round(rockM) };
         if (kind === "lake" && !above.lakeNear) node.waterTable = true;
+        // The seepage above a dry cavern (the digest's moisture), kept so its floor's biome stays
+        // as made until the caverns are (Sub B2a2b2a; see UndergroundFloor)
+        if (kind === "cavern") node.moisture = Math.round(above.moisture * MOISTURE_STEPS) / MOISTURE_STEPS;
         return node;
     }
 

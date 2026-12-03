@@ -59,7 +59,7 @@ export const MODES = Object.freeze(["create", "explore"]);
  *
  * @typedef {object} MapControlsDefinition
  * @property {string[]} menus - The menus shown, in the template's order ("visibility", "show", "thematic").
- * @property {string[]} show - The Show menu's parts shown ("surface", "geology", "aids", "detail", "otherMaps", …).
+ * @property {string[]} show - The Show menu's parts shown ("surface", "geology", "underground", "aids", "detail", "otherMaps", …).
  */
 
 /**

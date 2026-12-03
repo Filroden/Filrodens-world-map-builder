@@ -4,6 +4,7 @@ import { AreaKinds } from "../../../kernel/export/AreaKinds.js";
 import { GeologyLayer } from "../canvas/GeologyLayer.js";
 import { ProceduralEngine } from "../generation/ProceduralEngine.js";
 import { GeologyTypes } from "../layers/GeologyTypes.js";
+import { UndergroundFloor } from "../layers/UndergroundFloor.js";
 import { ThematicSource } from "../thematic/ThematicData.js";
 import { CultureMarkers } from "./CultureMarkers.js";
 import { GroundReading } from "./GroundReading.js";
@@ -177,3 +178,37 @@ function depositEntries(types, deposits, area) {
         .filter((type) => generated.has(type.key))
         .map((type) => ({ kind: "symbol", glyph: type.symbol, colour: type.hex ?? (generated.get(type.key) ? DEPOSIT_FILL.generated : DEPOSIT_FILL.hand), label: type.name }));
 }
+
+// ------------------------------------------------------------------ an Underground map
+
+/**
+ * An Underground map's legend (Sub B2a2b2a): the floor's biomes and shores the area shows (Caverns
+ * in the Show menu), then its dark water (Dark water), each in its colour, in the floor's order (see
+ * UndergroundFloor.kinds). Tunnels are drawn as lines, not areas, and are named by Inspect.
+ */
+export const UNDERGROUND_LEGEND = Object.freeze({
+    open(app) {
+        const { i18n } = platform;
+        const map = app.undergroundShown ?? null;
+        const floor = map?.floor?.() ?? null;
+        const show = { caverns: map?.view?.caverns !== false, water: map?.view?.water !== false };
+        const kinds = later(() => (floor ? new AreaKinds({ width: floor.width, height: floor.height }, (x, y) => UndergroundFloor.shownKind(floor.classes[y * floor.width + x], show) || null) : null));
+        return {
+            describe(area) {
+                if (!floor || !kinds()) return { sections: [] };
+                const found = kinds().in(area);
+                const entries = (group) =>
+                    UndergroundFloor.kinds
+                        .map((kind, index) => ({ kind, index }))
+                        .filter(({ kind, index }) => kind.group === group && found.has(index))
+                        .map(({ kind }) => ({ kind: "swatch", colour: kind.colour, label: i18n.localize(kind.label) }));
+                const sections = [];
+                const floorEntries = entries("floor");
+                if (floorEntries.length) sections.push({ title: i18n.localize("FILRODENSWMB.UI.UndergroundFloorLegend"), entries: floorEntries });
+                const waterEntries = entries("water");
+                if (waterEntries.length) sections.push({ title: i18n.localize("FILRODENSWMB.UI.UndergroundDarkWater"), entries: waterEntries });
+                return { sections };
+            },
+        };
+    },
+});

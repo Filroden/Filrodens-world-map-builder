@@ -353,6 +353,7 @@ export class MapStudio {
         randomizeUndergroundSeed(_e, t) { UndergroundStudio.randomizeSeed(this, t.dataset.mapId ?? this.mapId); },
         remakeCaverns(_e, t)            { UndergroundStudio.remake(this, t.dataset.mapId ?? this.mapId); },
         toggleGeologyPart(_e, t)        { this.#setGeologyView({ [t.dataset.part]: !this.geology.view[t.dataset.part] }); },
+        toggleUndergroundPart(_e, t)    { const map = this.undergroundShown; if (map) this.#setUndergroundView({ [t.dataset.part]: !map.view[t.dataset.part] }); },
         setGeologyMode(_e, t)           { this.#modeChosen(GeologyRockTool.setMode(this, t.dataset.mode)); },
         geologyChooseDeposit(e, t)      { if (!MapStudio.#fromRowControl(e, t)) GeologyRockTool.choose(this, MapStudio.#rowId(t)); },
         geologyZoomDeposit(_e, t)       { GeologyRockTool.zoomToDeposit(this, t.dataset.id); },
@@ -4530,6 +4531,8 @@ export class MapStudio {
                 tooltip: platform.i18n.localize("FILRODENSWMB.UI.ShowTheSurfaceHint"),
                 offLine: platform.i18n.localize("FILRODENSWMB.UI.ShowTheSurfaceOff"),
             },
+            // The Underground map in view's own parts (Sub B2a2b2a), headed by its full name
+            underground: this.undergroundShown?.exists ? { ...this.undergroundShown.view, title: this.undergroundShown.names.full } : null,
         };
         const detailName = (level) => platform.i18n.localize(FILRODENSWMB.DETAIL.LEVELS.find((choice) => choice.value === level).label);
         syncMapControls(this.root, state, detailName, (percent) => platform.i18n.format("FILRODENSWMB.UI.SymbolSizeAutoValue", { percent }));
@@ -6676,8 +6679,9 @@ export class MapStudio {
     }
 
     /**
-     * Draws the Underground map in view on the canvas (Sub B2a2), or none: its caverns and tunnels
-     * over the faded surface (Show the surface, at its opacity) or over nothing.
+     * Draws the Underground map in view on the canvas (Sub B2a2), or none: its floor, dark water and
+     * tunnels as Show's parts have them (Sub B2a2b2a), over the faded surface (Show the surface, at
+     * its opacity) or over nothing.
      */
     #drawUnderground() {
         if (!this.canvasEngine?.showUnderground) return;
@@ -6686,10 +6690,11 @@ export class MapStudio {
             if (this.canvasEngine.undergroundShown) this.canvasEngine.showUnderground(null);
             return;
         }
-        this.canvasEngine.showUnderground({ mask: map.mask, network: map.network, frame: map.frame(), surface: map.view.surface, opacity: map.view.opacity, stamp: map.stamp });
+        const { caverns, water, tunnels, surface, opacity } = map.view;
+        this.canvasEngine.showUnderground({ floor: map.floor(), network: map.network, frame: map.frame(), surface, opacity, show: { caverns, water, tunnels }, stamp: map.stamp });
     }
 
-    /** The Show menu's Show the surface and its opacity on the Underground map in view. */
+    /** The Show menu's parts on the Underground map in view: Caverns, Dark water, Tunnels, Show the surface and its opacity. */
     #setUndergroundView(change) {
         const map = this.undergroundShown;
         if (!map) return;

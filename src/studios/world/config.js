@@ -968,6 +968,42 @@ export const WORLD_CONFIG = {
             PALETTE: Object.freeze(["#1b9e77", "#d95f02", "#7570b3", "#e7298a", "#66a61e", "#e6ab02", "#a6761d", "#666666"]),
         }),
     }),
+    // An Underground map's floor (Sub B2a2b2a; see UndergroundFloor), fixed here until B2b moves its
+    // biomes into the world's Biomes table. The biomes are the layers prototype's draft table
+    // (layer-cells.mjs' UNDERGROUND_BIOMES): a dry cavern's floor by the seepage above it (the
+    // digest's moisture, 0 to 1), the dry floor beside dark water a shore. Dark water is a cavern
+    // flooded under a lake or the water table (a dark lake) or under the sea (an underground sea)
+    UNDERGROUND: Object.freeze({
+        // A dry cavern's floor, the first whose moisture range holds the seepage above it; Lichen
+        // floor where none does (a cavern made before its seepage was kept, with no digest to read)
+        BIOMES: Object.freeze([
+            Object.freeze({ key: "fungusForest", label: "FILRODENSWMB.UI.UndergroundBiomeFungusForest", colour: "#8f7bb8", moisture: Object.freeze([0.6, 1]) }),
+            Object.freeze({ key: "lichenFloor", label: "FILRODENSWMB.UI.UndergroundBiomeLichenFloor", colour: "#a9a27a", moisture: Object.freeze([0.35, 0.6]) }),
+            Object.freeze({ key: "crystalCavern", label: "FILRODENSWMB.UI.UndergroundBiomeCrystalCavern", colour: "#9cc3cf", moisture: Object.freeze([0, 0.35]) }),
+        ]),
+        FALLBACK_BIOME: "lichenFloor",
+        // The dry floor beside dark water, by the water it lies beside
+        SHORES: Object.freeze({
+            lake: Object.freeze({ key: "lakeShore", label: "FILRODENSWMB.UI.UndergroundBiomeLakeShore", colour: "#6e9fb8" }),
+            sea: Object.freeze({ key: "seaShore", label: "FILRODENSWMB.UI.UndergroundBiomeSeaShore", colour: "#5a7fa8" }),
+        }),
+        // Dark water's two kinds (a cavern's kind in its network, see Realm)
+        WATER: Object.freeze({
+            lake: Object.freeze({ key: "darkLake", label: "FILRODENSWMB.UI.UndergroundDarkLake", colour: "#355d7a" }),
+            sea: Object.freeze({ key: "darkSea", label: "FILRODENSWMB.UI.UndergroundDarkSea", colour: "#22405e" }),
+        }),
+        // The rock between the caverns
+        ROCK: "#26221e",
+        // The floor's low relief, from each pixel's distance to the cavern's wall: the floor rises
+        // from the wall over RISE_PX, lit from the north-west (LIGHT, the share a slope facing the
+        // light brightens or one facing away darkens), and WALL_SHADE darker at the wall itself;
+        // dark water deepens towards its middle, DEPTH_SHADE darker at RISE_PX from its edge
+        RELIEF: Object.freeze({ RISE_PX: 4, LIGHT: 0.55, WALL_SHADE: 0.25, DEPTH_SHADE: 0.3 }),
+        // Shores: dry floor within SHORE_PX of dark water; and inside dark water at least
+        // SHORE_MIN_DEPTH_PX deep at its middle, the ring within SHORE_PX of its wall
+        SHORE_PX: 1.5,
+        SHORE_MIN_DEPTH_PX: 4,
+    }),
     // The map controls' Detail menu (see DetailLevel): a level shows every pin and region level at
     // or below it. Pins take theirs from their style (PINS.DEFAULT_STYLES) and a Political set's
     // levels from their place in it (Realms, Duchies, Counties). Routes are shown at every level

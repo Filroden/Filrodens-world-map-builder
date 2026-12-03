@@ -125,6 +125,34 @@ test("each map type shows the map controls it registers (the World studio's mapC
     assert.ok(!menuButton(root, "show").classList.contains("fwmb-is-partial"), "a Surface map layer off is not the Geology map's news");
 });
 
+test("an Underground map's Show (Sub B2a2b2a): its own Caverns, Dark water and Tunnels under its name, the map aids and Show the surface; the dot while one is off", () => {
+    const root = drawMap();
+    const menu = root.querySelector('.fwmb-layer-group[data-layer-group="show"] > .fwmb-layer-menu:not(.fwmb-layer-submenu)');
+    const hidden = (element) => element.classList.contains("fwmb-hidden");
+    const part = menu.querySelector('[data-map-part="underground"]');
+    assert.deepEqual([...part.querySelectorAll('[data-action="toggleUndergroundPart"]')].map((row) => row.dataset.part), ["caverns", "water", "tunnels"]);
+    const geology = { shown: true, rock: true, deposits: true, surface: true, opacity: 0.35, tooltip: "hint", offLine: "off" };
+    const state = (view) => viewState({ mapControls: WORLD_DEFINITION.mapControlsFor("underground"), geology, underground: { caverns: true, water: true, tunnels: true, title: "Underground map: the Deeps", ...view } });
+
+    syncMapControls(root, state({}), detailName);
+    assert.ok(!hidden(part));
+    assert.ok(hidden(menu.querySelector('[data-map-part="geology"]')), "the Geology map's parts are its own");
+    assert.ok(hidden(showRow(root, "terrain")));
+    assert.ok(!hidden(showRow(root, "aids")));
+    assert.equal(part.querySelector("[data-underground-title]").textContent, "Underground map: the Deeps", "headed by the map's full name");
+    assert.equal(menu.querySelector('[data-action="toggleShowSurface"]').getAttribute("aria-checked"), "true");
+    assert.ok(!menuButton(root, "show").classList.contains("fwmb-is-partial"));
+
+    syncMapControls(root, state({ water: false }), detailName);
+    assert.equal(part.querySelector('[data-part="water"]').getAttribute("aria-checked"), "false");
+    assert.equal(part.querySelector('[data-part="caverns"]').getAttribute("aria-checked"), "true");
+    assert.ok(menuButton(root, "show").classList.contains("fwmb-is-partial"), "a part off: the dot");
+
+    // On the Surface map the Underground map's parts are hidden, whatever its view
+    syncMapControls(root, viewState({ mapControls: WORLD_DEFINITION.mapControlsFor("surface"), underground: null }), detailName);
+    assert.ok(hidden(part));
+});
+
 test("every map part of the template is registered by some map type, and every part registered is drawn", () => {
     const root = drawMap();
     const drawn = new Set([...root.querySelectorAll("[data-map-part]")].map((element) => element.dataset.mapPart));

@@ -99,7 +99,7 @@
                 {{!-- Show: the Surface map's parts (Terrain and Biomes, their layers,
                      MapStudio.#TERRAIN_LAYER_GROUPS; Places and routes, Regions and Labels, their
                      tiers and styles, ContentRows; Cartography), the Geology map's (its rock and
-                     deposits), Map aids (contours, grid, reference image), Detail (how much is
+                     deposits), an Underground map's (its caverns, dark water and tunnels), Map aids (contours, grid, reference image), Detail (how much is
                      shown), and the other maps shown beneath (Show the surface, with its opacity).
                      Each part is marked with its id (data-map-part), and each map type shows only
                      the parts it registers (the World studio's definition, mapControls; see
@@ -118,6 +118,21 @@
                             </button>
                             <button type="button" role="menuitemcheckbox" aria-checked="true" data-action="toggleGeologyPart" data-part="deposits">
                                 <span class="fwmb-layer-check" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.GeologyDeposits"}}
+                            </button>
+                            <div class="fwmb-layer-menu-sep" role="separator"></div>
+                        </div>
+                        {{!-- An Underground map's own parts (Sub B2a2b2a; board Sb4), headed by the
+                             map's full name (MapControls.syncUnderground) --}}
+                        <div class="fwmb-show-underground" role="none" data-map-part="underground">
+                            <div class="fwmb-layer-menu-label" role="presentation" data-underground-title>{{localize "FILRODENSWMB.UI.UndergroundSection"}}</div>
+                            <button type="button" role="menuitemcheckbox" aria-checked="true" data-action="toggleUndergroundPart" data-part="caverns">
+                                <span class="fwmb-layer-check" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.UndergroundCaverns"}}
+                            </button>
+                            <button type="button" role="menuitemcheckbox" aria-checked="true" data-action="toggleUndergroundPart" data-part="water">
+                                <span class="fwmb-layer-check" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.UndergroundDarkWater"}}
+                            </button>
+                            <button type="button" role="menuitemcheckbox" aria-checked="true" data-action="toggleUndergroundPart" data-part="tunnels">
+                                <span class="fwmb-layer-check" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.UndergroundTunnels"}}
                             </button>
                             <div class="fwmb-layer-menu-sep" role="separator"></div>
                         </div>

@@ -3,10 +3,10 @@ import { BAND_LIMITS, MAX_UNDERGROUND } from "../../../kernel/worlds/WorldRecord
 import { platform } from "../../../platform/index.js";
 import { GeologyLayer } from "../canvas/GeologyLayer.js";
 import { RasterThumbnail } from "../canvas/RasterThumbnail.js";
-import { UndergroundLayer } from "../canvas/UndergroundLayer.js";
 import { GeologyHistory } from "../layers/GeologyHistory.js";
 import { GeologyTypes } from "../layers/GeologyTypes.js";
 import { UndergroundFile } from "../layers/UndergroundFile.js";
+import { UndergroundFloor } from "../layers/UndergroundFloor.js";
 import { BandGauge } from "./BandGauge.js";
 import { MapMarks } from "./MapMarks.js";
 import { WorldsPanel } from "./WorldsPanel.js";
@@ -300,7 +300,8 @@ export const UndergroundStudio = Object.freeze({
     },
 
     /**
-     * An Underground map's thumbnail: its floor drawn as its picture is, with no surface beneath,
+     * An Underground map's thumbnail: its floor drawn as its picture is (its biomes, relief and dark
+     * water, every part shown), with no surface beneath,
      * at most THUMBNAIL_SIDE on its long side, kept until the map changes (its stamp).
      * @param {object} map - An UndergroundMap.
      * @returns {string|null} A data URL.
@@ -309,8 +310,8 @@ export const UndergroundStudio = Object.freeze({
         if (!map?.exists) return null;
         const kept = map.drawnThumbnail;
         if (kept?.stamp === map.stamp) return kept.url;
-        const { width, height } = map.frame();
-        const url = RasterThumbnail.of(UndergroundLayer.pixels(map.mask, map.network, false), width, height);
+        const floor = map.floor();
+        const url = RasterThumbnail.of(UndergroundFloor.pixels(floor), floor.width, floor.height);
         map.drawnThumbnail = { stamp: map.stamp, url };
         return url;
     },

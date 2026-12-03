@@ -64,9 +64,10 @@ export function menuDots(state) {
     const shows = (part) => !state.mapControls || state.mapControls.show.includes(part);
     const rows = shows("surface") ? showStates(state) : {};
     const geologyOff = shows("geology") && !!state.geology && (!state.geology.rock || !state.geology.deposits);
+    const undergroundOff = shows("underground") && !!state.underground && UNDERGROUND_PARTS.some((part) => !state.underground[part]);
     return {
         visibility: !state.viewFilters.all || !state.viewFilters.gm,
-        show: geologyOff || Object.entries(rows).some(([id, value]) => id !== "aids" && value !== "on"),
+        show: geologyOff || undergroundOff || Object.entries(rows).some(([id, value]) => id !== "aids" && value !== "on"),
     };
 }
 
@@ -101,6 +102,8 @@ export function syncRegistered(root, controls) {
  *   symbol size rows (see SymbolScale.choices), Auto first.
  * @param {{fill: string|null, rows: {id: string, disabled: boolean, title: string}[], opacity: number, note: string}} [state.thematic] - The
  *   thematic views' menu (see ThematicView.controlState).
+ * @param {{caverns: boolean, water: boolean, tunnels: boolean, title: string}|null} [state.underground] - The
+ *   Underground map in view's own parts of Show, and its full name heading them.
  * @param {{menus: string[], show: string[]}} [state.mapControls] - The menus and Show's parts the
  *   map type in view registers (see syncRegistered).
  * @param {(level: number) => string} detailName - The name of a detail level, at Show's Detail row's end.
@@ -119,6 +122,7 @@ export function syncMapControls(root, state, detailName, autoLabel = (percent) =
     if (state.thematic) syncThematic(root, state.thematic);
     syncRegistered(root, state.mapControls);
     syncGeology(root, state.geology ?? null);
+    syncUnderground(root, state.underground ?? null);
 
     // Detail: one level chosen, named at the end of Show's Detail row
     each('[data-action="setDetailLevel"]', (row) => row.setAttribute("aria-checked", String(Number(row.dataset.detailLevel) === state.detailLevel)));
@@ -174,6 +178,21 @@ function syncGeology(root, geology) {
         input.disabled = !shown || !geology.surface;
         RangeDisplay.sync(input);
     });
+}
+
+/** An Underground map's own parts of Show (Sub B2a2b2a). */
+const UNDERGROUND_PARTS = Object.freeze(["caverns", "water", "tunnels"]);
+
+/**
+ * An Underground map's parts of Show (Caverns, Dark water and Tunnels) as they are, headed by the
+ * map's full name.
+ *
+ * @param {ParentNode} root
+ * @param {{caverns: boolean, water: boolean, tunnels: boolean, title: string}|null} underground
+ */
+function syncUnderground(root, underground) {
+    root.querySelectorAll('[data-action="toggleUndergroundPart"]').forEach((element) => setOn(element, !!underground?.[element.dataset.part]));
+    if (underground?.title) root.querySelectorAll("[data-underground-title]").forEach((element) => (element.textContent = underground.title));
 }
 
 /**
