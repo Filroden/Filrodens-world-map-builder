@@ -160,6 +160,29 @@ export class WorldRecord {
     }
 
     /**
+     * The free depths between bands (Sub B2a2b1, the depth gauge): every gap between the limits
+     * (BAND_LIMITS) that no band takes, top first, each saying whether a band fits in it (at least
+     * BAND_LIMITS.MIN_KM thick). Bands touching leave no gap between them.
+     * @param {{top: number, bottom: number}[]} bands - The bands taken.
+     * @returns {{top: number, bottom: number, usable: boolean}[]}
+     */
+    static freeBands(bands) {
+        const taken = (bands ?? []).filter(Boolean).map((band) => ({ top: Number(band.top), bottom: Number(band.bottom) })).sort((a, b) => a.top - b.top);
+        const gaps = [];
+        const metre = (value) => Math.round(value * 1000) / 1000;
+        let at = BAND_LIMITS.TOP_KM;
+        const close = (to) => {
+            if (to - at > 1e-6) gaps.push({ top: metre(at), bottom: metre(to), usable: to - at >= BAND_LIMITS.MIN_KM - 1e-6 });
+        };
+        for (const band of taken) {
+            close(Math.min(band.top, BAND_LIMITS.BOTTOM_KM));
+            at = Math.max(at, band.bottom);
+        }
+        close(BAND_LIMITS.BOTTOM_KM);
+        return gaps;
+    }
+
+    /**
      * Whether a world's Geology map is out of date: the digest its Surface map gave when last saved
      * differs from the one the Geology map was made from. False when either is not known (a world
      * saved before it had a Geology map, or one whose Surface map is not made yet).

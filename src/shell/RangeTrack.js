@@ -8,6 +8,12 @@
  * - **Keys** (`stepKey`): the arrow keys move a handle one step, Page Up and Page Down ten, Home
  *   and End to the track's ends.
  *
+ * A track runs along one **axis** (Sub B2a2b1): across (`"x"`, the default: left to right, the value
+ * growing to the right) or down (`"y"`: top to bottom, the value growing downward, as a depth below
+ * the datum does). A drag reads the pointer along the axis; on a downward track Arrow Down and Page
+ * Down move a handle deeper (a larger value), the opposite of a track across, so the axis decides
+ * the sign.
+ *
  * A **band field** (the `shell/parts/range-band.hbs` partial) is a form field built on them: its value
  * is a hidden input (`lo,hi`, named as the field), so a form reads it as any other field, and it
  * sends `change` when a drag ends, a key moves a handle, a quick pick is chosen or a double-click
@@ -37,15 +43,18 @@ export class RangeTrack {
      * @param {number} [options.max] - The track's end value.
      * @param {function(number): void} options.set - Called with each new value (the caller clamps against the other end and redraws).
      * @param {function(): void} [options.onEnd] - Called once the pointer is let go.
+     * @param {"x"|"y"} [options.axis] - Across (left to right) or down (top to bottom).
      */
-    static dragEdge(event, handle, track, { min = 0, max = 1, set, onEnd = () => {} }) {
+    static dragEdge(event, handle, track, { min = 0, max = 1, set, onEnd = () => {}, axis = "x" }) {
         event.preventDefault();
         handle.setPointerCapture?.(event.pointerId);
         const view = handle.ownerDocument?.defaultView ?? globalThis;
         const onMove = (moveEvent) => {
             const rect = track.getBoundingClientRect();
-            if (rect.width <= 0) return;
-            const share = clamp((moveEvent.clientX - rect.left) / rect.width, 0, 1);
+            const length = axis === "y" ? rect.height : rect.width;
+            if (length <= 0) return;
+            const along = axis === "y" ? moveEvent.clientY - rect.top : moveEvent.clientX - rect.left;
+            const share = clamp(along / length, 0, 1);
             set(min + share * (max - min));
         };
         const onUp = (upEvent) => {
@@ -62,23 +71,26 @@ export class RangeTrack {
      * A handle's value after a key, or null for a key that does not move it.
      * @param {KeyboardEvent} event
      * @param {number} value
-     * @param {{min: number, max: number, step: number}} range
+     * @param {{min: number, max: number, step: number, axis?: "x"|"y", pageStep?: number}} range
      * @returns {number|null}
      */
-    static stepKey(event, value, { min, max, step }) {
+    static stepKey(event, value, { min, max, step, axis = "x", pageStep = step * PAGE_STEPS }) {
+        // Down a downward track is a larger value; down a track across, a smaller one
+        const down = axis === "y" ? 1 : -1;
         const moves = {
             ArrowLeft: -step,
-            ArrowDown: -step,
+            ArrowDown: down * step,
             ArrowRight: step,
-            ArrowUp: step,
-            PageDown: -step * PAGE_STEPS,
-            PageUp: step * PAGE_STEPS,
+            ArrowUp: -down * step,
+            PageDown: down * pageStep,
+            PageUp: -down * pageStep,
         };
         if (event.key === "Home") return min;
         if (event.key === "End") return max;
         if (!(event.key in moves)) return null;
-        // Tracks run left to right in every language (as the sliders do), so the arrows do too
-        return clamp(value + moves[event.key], min, max);
+        // Tracks run left to right in every language (as the sliders do), so the arrows do too;
+        // rounded so steps of a hundredth stay hundredths
+        return clamp(Number((value + moves[event.key]).toFixed(6)), min, max);
     }
 
     // ------------------------------------------------------------------ band fields

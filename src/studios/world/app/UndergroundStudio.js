@@ -7,6 +7,7 @@ import { UndergroundLayer } from "../canvas/UndergroundLayer.js";
 import { GeologyHistory } from "../layers/GeologyHistory.js";
 import { GeologyTypes } from "../layers/GeologyTypes.js";
 import { UndergroundFile } from "../layers/UndergroundFile.js";
+import { BandGauge } from "./BandGauge.js";
 import { MapMarks } from "./MapMarks.js";
 import { WorldsPanel } from "./WorldsPanel.js";
 
@@ -40,6 +41,7 @@ export const UndergroundStudio = Object.freeze({
         if (!underground) return { off: i18n.localize("FILRODENSWMB.UI.SurfaceMapNotMade") };
         if (!isRoot(app)) return { off: i18n.localize("FILRODENSWMB.UI.AddMapRegional") };
         if (underground.maps.length >= MAX_UNDERGROUND) return { off: i18n.format("FILRODENSWMB.UI.AddMapMost", { count: MAX_UNDERGROUND }) };
+        // No free depth a band fits in, above or below the world's bands (the depth gauge offers every one)
         if (!underground.nextBand()) return { off: i18n.localize("FILRODENSWMB.UI.AddMapNoRoom") };
         return { off: null };
     },
@@ -60,7 +62,8 @@ export const UndergroundStudio = Object.freeze({
             const tooltip = markWords ? i18n.format("FILRODENSWMB.UI.LayerUndergroundTipMarks", { map: full, band: where, marks: markWords }) : i18n.format("FILRODENSWMB.UI.LayerUndergroundTip", { map: full, band: where });
             const current = map.id === currentId;
             // Its segment names it short (board Sb2: "the Deeps", "Underground 2"); menus and tooltips in full
-            return { id: map.id, mapId: map.id, icon: UNDERGROUND_ICON, full, short, segmentName: short, current, action: current ? null : "showLayer", marks, markWords, tooltip };
+            // Its band and type for the map stack (Sub B2a2b1), which draws it to scale
+            return { id: map.id, mapId: map.id, type: "underground", band: map.band, icon: UNDERGROUND_ICON, full, short, segmentName: short, current, action: current ? null : "showLayer", marks, markWords, tooltip };
         });
     },
 
@@ -78,14 +81,14 @@ export const UndergroundStudio = Object.freeze({
         const content = await platform.templates.render(`${DIALOGS}add-map.hbs`, {
             placeholder,
             nameHint: i18n.format("FILRODENSWMB.UI.AddMapNameHint", { name: placeholder }),
-            top: band.top,
-            bottom: band.bottom,
-            unit: cleanUnit(app.uiState?.mapUnit),
-            limits: { min: BAND_LIMITS.TOP_KM, max: BAND_LIMITS.BOTTOM_KM, step: 0.1 },
-            bands: app.underground.ordered.map((map) => ({ name: map.names.full, band: bandWords(app, map.band) })),
+            // The depth gauge (Sub B2a2b1; board Sb9 C): the world's bands, its free slots and the band offered
+            gauge: BandGauge.context(app, { band, name: placeholder, input: { name: "band" } }),
             bandHint: i18n.localize(app.underground.maps.length ? "FILRODENSWMB.UI.AddMapBandHintNext" : "FILRODENSWMB.UI.AddMapBandHint"),
         });
-        const read = (form) => ({ name: form.querySelector('[name="name"]')?.value ?? "", band: { top: Number(form.querySelector('[name="top"]')?.value), bottom: Number(form.querySelector('[name="bottom"]')?.value) } });
+        const read = (form) => {
+            const [top, bottom] = (form.querySelector('[name="band"]')?.value ?? "").split(",").map(Number);
+            return { name: form.querySelector('[name="name"]')?.value ?? "", band: { top, bottom } };
+        };
         const answer = await platform.dialogs.choose({
             classes: ["fwmb", "fwmb-add-map-dialog"],
             title: i18n.format("FILRODENSWMB.UI.AddMapTitle", { world: app.world?.name || app.currentSaveName || i18n.localize("FILRODENSWMB.UI.UnnamedWorld") }),
@@ -94,7 +97,10 @@ export const UndergroundStudio = Object.freeze({
                 { action: "cancel", label: i18n.localize("FILRODENSWMB.UI.Cancel"), callback: () => null },
                 { action: "add", label: i18n.localize("FILRODENSWMB.UI.AddMapConfirm"), icon: "fwmb-icon fwmb-icon--add", default: true, callback: (form) => read(form.closest?.("dialog") ?? form) },
             ],
-            onRender: (element) => bindBandCheck(app, element, null, '[data-overlay-action="add"]'),
+            onRender: (element) => {
+                BandGauge.bind(element?.closest?.("dialog") ?? element);
+                bindBandCheck(app, element, null, '[data-overlay-action="add"]', placeholder);
+            },
             dismissed: null,
         });
         if (!answer || app.underground.bandRefusal(answer.band)) return;
@@ -233,9 +239,12 @@ export const UndergroundStudio = Object.freeze({
                 platform.notify.warn(bandRefusalLine(app, app.underground.bandRefusal(changes.band, map.id)));
                 return back();
             }
+            // A band moved past another map (Ken, 2026-12-03): the map's place by depth changes,
+            // and the question says so, naming the maps it passes
+            const passed = changes.band ? passedMaps(app, map, changes.band) : [];
             const ok = await platform.dialogs.confirm({
                 title: i18n.format("FILRODENSWMB.UI.RemakeCavernsTitle", { map: map.names.full }),
-                content: await platform.templates.render(`${DIALOGS}remake-caverns.hbs`, {}),
+                content: await platform.templates.render(`${DIALOGS}remake-caverns.hbs`, { reorder: passed.length ? i18n.format("FILRODENSWMB.UI.RemakeCavernsReorder", { maps: passed.map((other) => `“${other.names.full}”`).join(", ") }) : null }),
                 confirmLabel: i18n.localize("FILRODENSWMB.UI.RemakeCaverns"),
                 confirmIcon: "fwmb-icon fwmb-icon--sync",
                 destructive: false,
@@ -334,6 +343,21 @@ function isRoot(app) {
     return !(Number(world.originX) || 0) && !(Number(world.originY) || 0) && Math.abs(app.mapWidth / zoom - rootW) < 1 && Math.abs(app.mapHeight / zoom - rootH) < 1;
 }
 
+/**
+ * The world's other Underground maps a band moved to passes (Map setup's band moved past another
+ * map, Sub B2a2b1): those between its old place and its new one, top first.
+ * @returns {object[]}
+ */
+export function passedMaps(app, map, band) {
+    const eps = 1e-9;
+    const down = band.top > map.band.top;
+    return app.underground.ordered.filter((other) => {
+        if (other.id === map.id) return false;
+        // Moving down, a map between the old band's bottom and the new one's top; moving up, the reverse
+        return down ? other.band.top >= map.band.bottom - eps && other.band.bottom <= band.top + eps : other.band.bottom <= map.band.top + eps && other.band.top >= band.bottom - eps;
+    });
+}
+
 /** "0.5 to 2 km down", in the map's unit. */
 export function bandWords(app, band) {
     const { i18n } = platform;
@@ -350,24 +374,30 @@ export function bandRefusalLine(app, refusal) {
 }
 
 /**
- * Checks the band as it is typed (Add a map…, board Sb1b): the refusal said under the fields and
- * the action off while the band can't be given.
+ * Checks the band as it is changed (Add a map…, board Sb1b): the refusal said under the gauge and
+ * the action off while the band can't be given. The gauge never draws a band that overlaps or
+ * lies outside the limits (Sub B2a2b1), so this is a guard only. The band's row on the gauge takes
+ * the name as it is typed, or the one it goes by without one.
  */
-function bindBandCheck(app, element, exceptId, actionSelector) {
+function bindBandCheck(app, element, exceptId, actionSelector, placeholder) {
     const root = element?.closest?.("dialog") ?? element;
-    const top = root?.querySelector?.('[name="top"]');
-    const bottom = root?.querySelector?.('[name="bottom"]');
+    const band = root?.querySelector?.('[name="band"]');
+    const name = root?.querySelector?.('[name="name"]');
     const line = root?.querySelector?.("[data-band-refusal]");
     const action = root?.querySelector?.(actionSelector);
-    if (!top || !bottom) return;
+    if (!band) return;
     const sync = () => {
-        const refusal = app.underground.bandRefusal({ top: Number(top.value), bottom: Number(bottom.value) }, exceptId);
+        const [top, bottom] = band.value.split(",").map(Number);
+        const refusal = app.underground.bandRefusal({ top, bottom }, exceptId);
         if (line) {
             line.textContent = bandRefusalLine(app, refusal) ?? "";
             line.hidden = !refusal;
         }
         if (action) action.disabled = !!refusal;
+        const shown = root.querySelector("[data-gauge-band] .fwmb-map-stack-name");
+        if (shown && name) shown.textContent = name.value.trim() || placeholder;
     };
     root.addEventListener("input", sync);
+    root.addEventListener("change", sync);
     sync();
 }

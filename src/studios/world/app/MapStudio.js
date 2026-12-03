@@ -28,6 +28,8 @@ import { MapSerializer } from "./MapSerializer.js";
 import { MapDialogManager } from "./MapDialogManager.js";
 import { MassEdit } from "./MassEdit.js";
 import { bindDropdownMenus, positionPopoverMenu } from "../../../shell/dropdowns.js";
+import { BandGauge } from "./BandGauge.js";
+import { MapStack } from "./MapStack.js";
 import { getPinIconPickerList, getBuiltinPinIconList, getCustomPinIconList, getPinIconLabel, usePinIcons, currentPinIcons } from "../../../kernel/data/pinIcons.js";
 import { RegionalExtractor } from "./RegionalExtractor.js";
 import { ParentRunRecovery } from "./ParentRunRecovery.js";
@@ -1535,6 +1537,11 @@ export class MapStudio {
         const shownUnderground = underground.find((segment) => segment.current) ?? null;
         const current = inWorld && !inSettlement ? world : onGeology ? geology : (shownUnderground ?? surface);
         const add = UndergroundStudio.addState(this);
+        // The map stack (Sub B2a2b1; board Sb10 B and C): the stack button's popover and the folded
+        // switcher's menu, every map by height and depth, choosing one switching to it
+        const stack = MapStack.context(this, [{ ...surface, type: "surface" }, { ...geology, type: "geology" }, ...underground], { menu: true });
+        // Folded, the bar names the map in view, or, from the world's tools, the one they go back to
+        const mapInView = current === world ? (this.mapType === MAP_TYPES.GEOLOGY ? geology : (this.mapType === MAP_TYPES.UNDERGROUND ? underground.find((segment) => segment.id === this.#undergroundId) : null) ?? surface) : current;
         return {
             name,
             nameMenuLabel: i18n.format("FILRODENSWMB.UI.WorldNameMenuHint", { name }),
@@ -1543,7 +1550,14 @@ export class MapStudio {
             saveLabel: this.#saveLabel(),
             layers: [world, surface, geology, ...underground],
             current,
-            layerMenuLabel: i18n.format("FILRODENSWMB.UI.LayerMenuHint", { map: current.full }),
+            world,
+            stack,
+            stackTitle: i18n.format("FILRODENSWMB.UI.StackTitle", { world: name }),
+            stackLabel: i18n.localize("FILRODENSWMB.UI.StackButtonHint"),
+            // Nothing to switch to with no world open, nor while one is being made
+            stackOff: noWorld || creating ? i18n.localize(noWorld ? "FILRODENSWMB.UI.NoWorldOpenHint" : "FILRODENSWMB.UI.CreatingWorldHint") : null,
+            folded: { map: mapInView, current: mapInView === current && current !== world && !inWorlds && !inSettlement },
+            layerMenuLabel: i18n.format("FILRODENSWMB.UI.LayerMenuHint", { map: mapInView.full }),
             // Add a map… (Sub B2a2): off, with why, where a map can't be added
             addMap: add.off ?? i18n.localize("FILRODENSWMB.UI.AddMapHint"),
             addOff: !!add.off,
@@ -2586,6 +2600,8 @@ export class MapStudio {
         root.addEventListener("focusin", (event) => this.#nameUnsaved(event));
         root.addEventListener("pointerout", (event) => this.#togglePreviewFallback(event, false));
         ListReorder.bind(root, (list, id, to) => this.#moveListItem(list, id, to));
+        // The depth gauge in an Underground map's Map setup (Sub B2a2b1): its grips and slots
+        BandGauge.bind(root);
         bindDropdownMenus(root);
     }
 
@@ -6975,7 +6991,9 @@ export class MapStudio {
     #openSettlementList() {
         const root = this.root;
         const own = root?.querySelector(".fwmb-worldbar-settlements.fwmb-dropdown");
-        const button = own?.getClientRects().length ? own.querySelector(":scope > .fwmb-barbtn") : root?.querySelector(".fwmb-layers-menu > .fwmb-barbtn");
+        // Folded away from the bar: under the map stack, in its popover (fold 3) or the folded switcher's menu (folds 4 and 5)
+        const folded = [...(root?.querySelectorAll(".fwmb-layers-map > .fwmb-barbtn, .fwmb-layers-stack > .fwmb-barbtn") ?? [])].find((each) => each.getClientRects().length);
+        const button = own?.getClientRects().length ? own.querySelector(":scope > .fwmb-barbtn") : folded;
         if (!button) return;
         button.focus();
         requestAnimationFrame(() => own?.querySelector("[data-settlement-search]")?.focus({ preventScroll: true }));

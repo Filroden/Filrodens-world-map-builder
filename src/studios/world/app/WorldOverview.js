@@ -7,6 +7,7 @@ import { WorldEditor, WorldsPanel } from "./WorldsPanel.js";
 import { SettlementMaps } from "./SettlementMaps.js";
 import { GenerateAll } from "./GenerateAll.js";
 import { UndergroundStudio } from "./UndergroundStudio.js";
+import { MapStack } from "./MapStack.js";
 
 /** The engines' short names, as World setup and Worlds name them. */
 const ENGINES = Object.freeze({
@@ -53,6 +54,16 @@ export class WorldOverview {
             selected: inspected.world === child.id,
         }));
 
+        const undergroundCards = app.underground ? UndergroundStudio.cards(app, inspected.worldMap) : [];
+        // The map stack beside the cards (Sub B2a2b1; board Sb10 A): a map chosen there selects its
+        // card and inspector, as a card does; the card chosen takes the secondary accent
+        const stackOf = (card, type) => {
+            if (!card) return null;
+            const underground = type === "underground" ? app.underground.find(card.mapId) : null;
+            return { id: card.id, type, icon: card.icon, name: card.name, short: underground?.names.short, current: !!card.selected, marks: card.marks, band: underground?.band ?? null };
+        };
+        const stack = app.surfaceMade === false ? null : MapStack.context(app, [stackOf(surfaceCard, "surface"), stackOf(geologyCard, "geology"), ...undergroundCards.map((card) => stackOf(card, "underground"))].filter(Boolean), { select: true });
+
         const name = world?.name || i18n.localize("FILRODENSWMB.UI.UnnamedWorld");
         return {
             title: world?.name || i18n.localize("FILRODENSWMB.UI.OverviewUnsaved"),
@@ -62,7 +73,8 @@ export class WorldOverview {
             relatedHint: i18n.format("FILRODENSWMB.UI.OverviewCutFromHint", { name }),
             line: WorldOverview.line(app, dirtyGroups),
             // A world with no maps yet offers to make its Surface map (board N3)
-            maps: app.surfaceMade === false ? [] : [surfaceCard, geologyCard, ...(app.underground ? UndergroundStudio.cards(app, inspected.worldMap) : [])].filter(Boolean),
+            maps: app.surfaceMade === false ? [] : [surfaceCard, geologyCard, ...undergroundCards].filter(Boolean),
+            stack,
             // Add a map… (Sub B2a2; board Sb1): off, with why, where a map can't be added
             add: { off: UndergroundStudio.addState(app).off },
             // Made in the tab holding a world open view only (WL)

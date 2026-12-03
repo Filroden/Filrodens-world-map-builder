@@ -1,0 +1,56 @@
+{{!--
+    The map stack (Sub B2a2b1; boards Sb9 C and Sb10): every map of the world from top to bottom,
+    the Underground maps to scale below the datum. See MapStack (the picker) and BandGauge (the
+    depth gauge).
+
+    Parameters (hash arguments):
+      stack: MapStack.context (a picker: the overview's, the world bar's popover, the folded
+          switcher's menu, where `stack.menu` makes its rows menu items) or BandGauge.context (the
+          depth gauge in Add a map… and Map setup: the world's other bands, free slots to choose,
+          the band with its two grips and its hidden input)
+
+    Rows below the datum are placed by --at and --size (their top and height down the depths, as
+    percentages of the depth to 10). The gauge's band and grips are moved in place while dragged.
+--}}
+{{#*inline "stackRow"}}
+<button type="button" class="fwmb-map-stack-row fwmb-map-stack-row--map{{#if row.current}} fwmb-is-current{{/if}}{{#if row.thin}} fwmb-map-stack-row--thin{{/if}}"{{#if menu}} role="menuitemradio" aria-checked="{{#if row.current}}true{{else}}false{{/if}}"{{else}} aria-current="{{#if row.current}}true{{else}}false{{/if}}"{{/if}}{{#if row.disabled}} aria-disabled="true"{{/if}}{{#if row.action}} data-action="{{row.action}}"{{/if}}{{#if row.mapId}} data-map-id="{{row.mapId}}"{{/if}}{{#if row.map}} data-map="{{row.map}}"{{/if}} aria-label="{{row.tooltip}}" data-tooltip="{{row.tooltip}}"{{#if row.at}} style="--at: {{row.at}}; --size: {{row.size}};"{{/if}}>
+    <span class="fwmb-icon fwmb-icon--{{row.icon}}" aria-hidden="true"></span>
+    <span class="fwmb-map-stack-name">{{row.name}}</span>
+    {{#each row.marks}}<span class="fwmb-layer-mark fwmb-state-mark--{{this.kind}}" aria-hidden="true"><span class="fwmb-icon fwmb-icon--{{this.icon}}"></span></span>{{/each}}
+    <span class="fwmb-map-stack-where">{{row.where}}</span>
+</button>
+{{/inline}}
+<div class="fwmb-map-stack{{#if stack.gauge}} fwmb-map-stack--gauge{{else}} fwmb-map-stack--picker{{/if}}{{#if stack.menu}} fwmb-map-stack--menu{{/if}}" role="group" aria-label="{{stack.label}}"{{#if stack.gauge}} data-band-gauge data-slot-top="{{stack.slot.top}}" data-slot-bottom="{{stack.slot.bottom}}" data-unit="{{stack.unit}}"{{#if stack.disabled}} data-disabled{{/if}}{{/if}}>
+    {{#if stack.gauge}}
+    <span class="fwmb-map-stack-note">{{stack.aboveNote}}</span>
+    {{else}}
+    <span class="fwmb-map-stack-row fwmb-map-stack-row--later" aria-disabled="true" data-tooltip="{{stack.aerial.tooltip}}"><span class="fwmb-icon fwmb-icon--{{stack.aerial.icon}}" aria-hidden="true"></span><span class="fwmb-map-stack-name">{{stack.aerial.name}}</span><span class="fwmb-map-stack-where">{{stack.aerial.where}}</span></span>
+    {{#each stack.above}}{{> stackRow row=this menu=../stack.menu}}{{/each}}
+    {{/if}}
+    <div class="fwmb-map-stack-datum" aria-hidden="true"><span>{{localize "FILRODENSWMB.UI.StackDatum"}}</span></div>
+    {{#unless stack.gauge}}{{#each stack.under}}{{> stackRow row=this menu=../stack.menu}}{{/each}}{{/unless}}
+    <div class="fwmb-map-stack-depths" data-band-track>
+        {{#each stack.ticks}}<span class="fwmb-map-stack-km" style="--at: {{this.at}};" aria-hidden="true">{{this.label}}</span>{{/each}}
+        {{#each stack.rows}}
+        {{#if (eq this.kind "map")}}{{> stackRow row=this menu=../stack.menu}}
+        {{else if (eq this.kind "slot")}}
+        <button type="button" class="fwmb-map-stack-row fwmb-map-stack-row--slot{{#if this.thin}} fwmb-map-stack-row--thin{{/if}}" data-gauge-slot="{{this.slot}}" aria-pressed="{{#if this.on}}true{{else}}false{{/if}}"{{#if ../stack.disabled}} disabled{{/if}} aria-label="{{this.tooltip}}" data-tooltip="{{this.tooltip}}" style="--at: {{this.at}}; --size: {{this.size}};"><span class="fwmb-map-stack-where">{{this.label}}</span></button>
+        {{else if (eq this.kind "taken")}}
+        <span class="fwmb-map-stack-row fwmb-map-stack-row--taken{{#if this.thin}} fwmb-map-stack-row--thin{{/if}}" role="img" aria-label="{{this.tooltip}}" data-tooltip="{{this.tooltip}}" style="--at: {{this.at}}; --size: {{this.size}};"><span class="fwmb-icon fwmb-icon--{{this.icon}}" aria-hidden="true"></span><span class="fwmb-map-stack-name">{{this.name}}</span><span class="fwmb-map-stack-where">{{this.where}}</span></span>
+        {{else}}
+        <span class="fwmb-map-stack-row fwmb-map-stack-row--hatch" role="img" aria-label="{{this.tooltip}}" data-tooltip="{{this.tooltip}}" style="--at: {{this.at}}; --size: {{this.size}};"></span>
+        {{/if}}
+        {{/each}}
+        {{#if stack.gauge}}
+        <div class="fwmb-map-stack-row fwmb-map-stack-row--band" data-gauge-band style="--at: {{stack.band.at}}; --size: {{stack.band.size}};">
+            <span class="fwmb-icon fwmb-icon--underground" aria-hidden="true"></span>
+            <span class="fwmb-map-stack-name">{{stack.band.name}}</span>
+            <output class="fwmb-map-stack-where" data-gauge-reading>{{stack.band.reading}}</output>
+        </div>
+        <span class="fwmb-map-stack-grip" role="slider" tabindex="{{#if stack.disabled}}-1{{else}}0{{/if}}" aria-orientation="vertical" data-band-edge="0" aria-label="{{localize 'FILRODENSWMB.UI.GaugeTop'}}" aria-valuemin="{{stack.slot.top}}" aria-valuemax="{{stack.slot.bottom}}" aria-valuenow="{{stack.band.top}}" aria-valuetext="{{stack.band.topText}}"{{#if stack.disabled}} aria-disabled="true"{{/if}} data-tooltip="{{localize 'FILRODENSWMB.UI.GaugeGripHint'}}" style="--at: {{stack.band.topAt}};"></span>
+        <span class="fwmb-map-stack-grip fwmb-map-stack-grip--bottom" role="slider" tabindex="{{#if stack.disabled}}-1{{else}}0{{/if}}" aria-orientation="vertical" data-band-edge="1" aria-label="{{localize 'FILRODENSWMB.UI.GaugeBottom'}}" aria-valuemin="{{stack.slot.top}}" aria-valuemax="{{stack.slot.bottom}}" aria-valuenow="{{stack.band.bottom}}" aria-valuetext="{{stack.band.bottomText}}"{{#if stack.disabled}} aria-disabled="true"{{/if}} data-tooltip="{{localize 'FILRODENSWMB.UI.GaugeGripHint'}}" style="--at: {{stack.band.bottomAt}};"></span>
+        <input type="hidden" data-gauge-value{{#if stack.input.name}} name="{{stack.input.name}}"{{/if}}{{#if stack.input.field}} data-underground-field="{{stack.input.field}}"{{/if}} value="{{stack.band.top}},{{stack.band.bottom}}" />
+        {{/if}}
+    </div>
+</div>
+{{#if stack.hint}}<p class="fwmb-hint fwmb-map-stack-hint">{{stack.hint}}</p>{{/if}}

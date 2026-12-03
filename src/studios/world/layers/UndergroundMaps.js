@@ -119,8 +119,23 @@ export class UndergroundMaps {
         if (!deepest) return { ...FIRST_BAND };
         const thick = deepest.bottom - deepest.top;
         const top = deepest.bottom;
-        if (top + BAND_LIMITS.MIN_KM > BAND_LIMITS.BOTTOM_KM + 1e-6) return null;
-        return { top, bottom: Math.min(BAND_LIMITS.BOTTOM_KM, Math.round((top + thick) * 1000) / 1000) };
+        if (top + BAND_LIMITS.MIN_KM <= BAND_LIMITS.BOTTOM_KM + 1e-6) return { top, bottom: Math.min(BAND_LIMITS.BOTTOM_KM, Math.round((top + thick) * 1000) / 1000) };
+        // No room below the deepest (Sub B2a2b1): the first free depth above it, as thick as the
+        // deepest where it fits, else the whole of it
+        const slot = this.freeSlots().find((gap) => gap.usable);
+        if (!slot) return null;
+        return { top: slot.top, bottom: Math.min(slot.bottom, Math.round((slot.top + thick) * 1000) / 1000) };
+    }
+
+    /**
+     * The free depths between the world's bands (WorldRecord.freeBands), the depth gauge's slots
+     * (Sub B2a2b1): in Map setup a map's own band is free for itself, so the depths either side of
+     * it are one slot.
+     * @param {string|null} [exceptId] - The map whose own band counts as free.
+     * @returns {{top: number, bottom: number, usable: boolean}[]}
+     */
+    freeSlots(exceptId = null) {
+        return WorldRecord.freeBands(this.maps.filter((map) => map.id !== exceptId).map((map) => map.band));
     }
 
     /**

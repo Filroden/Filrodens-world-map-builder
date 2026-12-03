@@ -1,6 +1,8 @@
 {{!--
     Remake caverns' confirmation (board Sb4b): a new band, cavern setting or seed makes an
     Underground map's caverns and tunnels again from the Surface map, one undo step on the map.
+    A band moved past another map says so (Sub B2a2b1): the map's place by depth changes.
 --}}
 <p>{{localize "FILRODENSWMB.UI.RemakeCavernsLine"}}</p>
+{{#if reorder}}<p class="fwmb-remake-reorder"><span class="fwmb-icon fwmb-icon--warning-mark" aria-hidden="true"></span>{{reorder}}</p>{{/if}}
 <p>{{localize "FILRODENSWMB.UI.UndergroundRefreshUndo"}}</p>

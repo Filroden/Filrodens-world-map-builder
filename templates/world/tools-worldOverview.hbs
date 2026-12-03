@@ -13,7 +13,8 @@
     when something could be done that nothing requires (a first run, settlement maps for pins), never
     counted, with a plain Peoples and realms button; Generate again on each of the world's own Out of
     date rows (off, with why, while that map's export draws: L-surface step 5). Its maps' cards: the
-    Surface map's, and the Geology map's once made. See WorldOverview.
+    Surface map's, the Geology map's once made and each Underground map's, with the map stack
+    beside them (Sub B2a2b1). See WorldOverview.
 --}}
 <div class="fwmb-overview">
     <section class="fwmb-world-group" aria-labelledby="fwmb-overview-in">
@@ -37,6 +38,10 @@
         {{/if}}
         <div class="fwmb-overview-group">
             <div class="fwmb-section-title">{{localize "FILRODENSWMB.UI.OverviewMaps"}} <span class="fwmb-badge fwmb-badge--count">{{overview.maps.length}}</span></div>
+            {{!-- The map stack beside the cards (Sub B2a2b1; board Sb10 A): every map by height and
+                 depth, a map chosen there choosing its card --}}
+            <div class="fwmb-overview-maps{{#if overview.stack}} fwmb-overview-maps--stack{{/if}}">
+            {{#if overview.stack}}{{> "modules/filrodens-world-map-builder/templates/world/parts/map-stack.hbs" stack=overview.stack}}{{/if}}
             <div class="fwmb-cards fwmb-overview-cards">
                 {{#each overview.maps}}
                 <button type="button" class="fwmb-card" data-action="selectMapCard" data-map="{{this.id}}" aria-current="{{#if this.selected}}true{{else}}false{{/if}}" aria-label="{{this.name}}">
@@ -54,6 +59,7 @@
                 {{/each}}
                 {{!-- Add a map… (Sub B2a2; board Sb1): off, with why, where a map can't be added --}}
                 <button type="button" class="fwmb-card fwmb-card--add"{{#if overview.add.off}} aria-disabled="true" data-tooltip="{{overview.add.off}}"{{else}} data-action="addMap"{{/if}}><span class="fwmb-icon fwmb-icon--add" aria-hidden="true"></span><span class="fwmb-card-title">{{localize "FILRODENSWMB.UI.AddMap"}}</span><span class="fwmb-card-meta">{{localize "FILRODENSWMB.UI.OverviewAddMapKinds"}}</span></button>
+            </div>
             </div>
         </div>
 

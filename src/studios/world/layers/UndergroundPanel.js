@@ -1,6 +1,6 @@
 import { cleanUnit } from "../../../kernel/data/MapUnit.js";
-import { BAND_LIMITS } from "../../../kernel/worlds/WorldRecord.js";
 import { platform } from "../../../platform/index.js";
+import { BandGauge } from "../app/BandGauge.js";
 import { UndergroundStudio, bandRefusalLine, bandWords } from "../app/UndergroundStudio.js";
 import { REALM_DEFAULTS } from "./Realm.js";
 import { SETTING_LIMITS } from "./UndergroundFile.js";
@@ -15,7 +15,7 @@ const PERCENT = 100;
 /**
  * An Underground map's Map setup (templates/world/tools-undergroundSetup.hbs; boards Sb4 and Sb4b):
  * whether it is up to date with the Surface map (and Refresh from surface… when it is not); its
- * name and Map seed (with Randomize), band, and Cavern spacing, Cavern size and Loops as range rows,
+ * name and Map seed (with Randomize), its band on the depth gauge (BandGauge, Sub B2a2b1), and Cavern spacing, Cavern size and Loops as range rows,
  * the band and each setting saying in plain words what it changes on its info icon's tooltip (Ken,
  * 2026-12-02; the name and seed with none, as on the other setups, 2026-12-03); a new
  * name kept at once, the rest held in the map's draft until Remake caverns… makes them, as the
@@ -57,7 +57,8 @@ export class UndergroundPanel {
             off: app.viewOnly ? app.viewOnlyHint?.() : null,
             name: map.file.name,
             placeholder: map.names.short,
-            band: { top: drafted.band.top, bottom: drafted.band.bottom, unit, min: BAND_LIMITS.TOP_KM, max: BAND_LIMITS.BOTTOM_KM, step: 0.1 },
+            // The depth gauge (Sub B2a2b1; board Sb9 C): its own band free for itself, written to the draft
+            gauge: BandGauge.context(app, { band: drafted.band, name: map.names.short, exceptId: map.id, input: { field: "band" }, disabled: readOnly }),
             settings: [
                 // Each with what it changes, in plain words (Ken, 2026-12-02)
                 field("spacingKm", "FILRODENSWMB.UI.UndergroundSpacing", "FILRODENSWMB.UI.UndergroundSpacingHint", unit),
@@ -117,9 +118,13 @@ export class UndergroundPanel {
     static #changes(map, key, value) {
         if (key === "name") return { name: String(value ?? "") };
         if (key === "seed") return String(value ?? "").trim() ? { seed: String(value).trim() } : null;
+        // The depth gauge's band, "top,bottom" (Sub B2a2b1)
+        if (key === "band") {
+            const [top, bottom] = String(value ?? "").split(",").map(Number);
+            return Number.isFinite(top) && Number.isFinite(bottom) ? { band: { top, bottom } } : null;
+        }
         const number = Number(value);
         if (!Number.isFinite(number)) return null;
-        if (key === "top" || key === "bottom") return { band: { ...map.drafted.band, [key]: number } };
         // Held to the setting's range, so a value typed past it takes its nearest, never the default
         if (SETTINGS.includes(key)) return { settings: { [key]: Math.min(SETTING_LIMITS[key].max, Math.max(SETTING_LIMITS[key].min, number)) } };
         return null;

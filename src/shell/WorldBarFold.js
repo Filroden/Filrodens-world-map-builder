@@ -8,8 +8,9 @@ import { foldLevel } from "./BarFold.js";
  * - 0: Open world and Save as beside Save world, and full map names;
  * - 1: Open world and Save as go into the world name menu (Ken, 2026-11-19);
  * - 2: short names;
- * - 3: Settlement maps leaves the bar for the layer menu;
- * - 4: the layer switcher becomes one menu button naming the map;
+ * - 3: Settlement maps leaves the bar, for the map stack's popover (Sub B2a2b1);
+ * - 4: the layer switcher becomes World and one menu button naming the map in view, its menu the
+ *   map stack with Settlement maps under it, and the + (Sub B2a2b1; board Sb10 C);
  * - 5: the world name ellipsises.
  *
  * Save world, the mode switch and World never fold. The template draws every form and the

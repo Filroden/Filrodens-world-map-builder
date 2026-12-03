@@ -56,6 +56,7 @@ Hooks.once("init", async () => {
         "modules/filrodens-world-map-builder/templates/world/tools-geologyRock.hbs",
         "modules/filrodens-world-map-builder/templates/world/tools-undergroundSetup.hbs",
         "modules/filrodens-world-map-builder/templates/world/parts/geology-deposit-row.hbs",
+        "modules/filrodens-world-map-builder/templates/world/parts/map-stack.hbs",
         "modules/filrodens-world-map-builder/templates/world/parts/toolbar-geologyRock.hbs",
         "modules/filrodens-world-map-builder/templates/world/tools-features.hbs",
         "modules/filrodens-world-map-builder/templates/world/tools-influences.hbs",

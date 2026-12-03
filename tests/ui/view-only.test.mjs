@@ -30,7 +30,7 @@ const handlebars = Handlebars.create();
 registerHelpers(handlebars, i18n);
 const PREFIX = "modules/filrodens-world-map-builder/templates/";
 const templates = createWebTemplates({ handlebars, prefix: PREFIX, fetchText: async (path) => readFileSync(join(ROOT, "templates", path), "utf8") });
-await templates.load(["world/tools-manage.hbs", "world/parts/inspector-world.hbs", "shell/worldbar.hbs", "shell/parts/page-head.hbs"]);
+await templates.load(["world/parts/map-stack.hbs", "world/tools-manage.hbs", "world/parts/inspector-world.hbs", "shell/worldbar.hbs", "shell/parts/page-head.hbs"]);
 
 let next = 0;
 const newId = () => `id${String(++next).padStart(4, "0")}`;

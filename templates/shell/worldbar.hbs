@@ -9,8 +9,15 @@
 
     - 0: Open world and Save as beside Save world, full map names; 1: those two go into the name
       menu (fwmb-fold-menu items show only once folded); 2: short names; 3: Settlement maps leaves
-      the bar for the layer menu; 4: the layer switcher becomes one menu button naming the map;
-      5: the world name ellipsises.
+      the bar, for the map stack's popover; 4: the layer switcher becomes World, the map in view
+      (its menu the map stack) and the +; 5: the world name ellipsises.
+
+    The map stack (Sub B2a2b1; board Sb10 B and C; world/parts/map-stack.hbs): every map by height
+    and depth. While the switcher is segments (folds 0 to 3), a stack button after its + opens it as
+    a popover, on every map, with Settlement maps under it at fold 3 (where they leave the bar);
+    where the switcher becomes one menu (folds 4 and 5), the bar shows World and the map in view,
+    whose menu is the stack with Settlement maps under it, and the +. Choosing a map switches to
+    it, as a segment does.
 
     Beside the name: View only on a world another tab or window holds for editing (WL); Out of date
     on a held regional world whose parent changed what it shows, and Back to while a regional
@@ -25,6 +32,20 @@
     and Explore off.
     See MapStudio's #worldBarContext.
 --}}
+{{#*inline "stackSettlements"}}
+    {{#if worldBar.settlements.enabled}}
+    <div class="fwmb-stack-settlements" role="group" aria-label="{{localize 'FILRODENSWMB.UI.SettlementMaps'}}">
+        <span class="fwmb-menu-heading">{{localize "FILRODENSWMB.UI.SettlementMaps"}}</span>
+        {{#each worldBar.settlements.rows}}
+        <button type="button" role="menuitemradio" aria-checked="{{#if this.current}}true{{else}}false{{/if}}" data-action="openSettlementMap" data-settlement-id="{{this.id}}"><span class="fwmb-icon fwmb-icon--location-city" aria-hidden="true"></span> {{this.name}}<span class="fwmb-menu-note"> · {{this.meta}}</span>{{#each this.marks}} <span class="fwmb-state-mark fwmb-state-mark--{{this.kind}}"><span class="fwmb-icon fwmb-icon--{{this.icon}}" aria-hidden="true"></span>{{this.label}}</span>{{/each}}</button>
+        {{/each}}
+    </div>
+    {{else}}
+    <div class="fwmb-stack-settlements" role="group" aria-label="{{localize 'FILRODENSWMB.UI.SettlementMaps'}}">
+        <button type="button" role="menuitem" aria-disabled="true" data-tooltip="{{#if worldBar.settlements.tooltip}}{{worldBar.settlements.tooltip}}{{else}}{{worldBar.settlementMaps}}{{/if}}"><span class="fwmb-icon fwmb-icon--location-city" aria-hidden="true"></span> {{localize "FILRODENSWMB.UI.SettlementMaps"}}</button>
+    </div>
+    {{/if}}
+{{/inline}}
 <header aria-label="{{localize 'FILRODENSWMB.UI.WorldBar'}}" data-fold="{{worldBar.fold}}">
     <div class="fwmb-dropdown fwmb-worldbar-menu" tabindex="-1">
         <button type="button" class="fwmb-world-menu" aria-haspopup="menu" aria-label="{{worldBar.nameMenuLabel}}" data-tooltip="{{worldBar.nameMenuLabel}}">
@@ -102,26 +123,49 @@
         </button>
     </div>
 
-    {{!-- The layer switcher as one menu naming the map (folds 3 and 4), Settlement maps in it --}}
-    <div class="fwmb-dropdown fwmb-layers-menu" tabindex="-1">
-        <button type="button" class="fwmb-barbtn fwmb-layer--menu" aria-haspopup="menu" aria-label="{{worldBar.layerMenuLabel}}" data-tooltip="{{worldBar.layerMenuLabel}}">
-            <span class="fwmb-icon fwmb-icon--{{worldBar.current.icon}}" aria-hidden="true"></span>
-            {{worldBar.current.full}}
+    {{!-- The map stack's button (Sub B2a2b1; board Sb10 B), after the switcher's +, while the
+         switcher is segments: the stack as a popover, Settlement maps under it at fold 3 --}}
+    {{#if worldBar.stackOff}}
+    <button type="button" class="fwmb-barbtn fwmb-layers-stack fwmb-layers-stack--off" aria-disabled="true" aria-label="{{worldBar.stackLabel}}" data-tooltip="{{worldBar.stackOff}}">
+        <span class="fwmb-icon fwmb-icon--list-arrow" aria-hidden="true"></span>
+        <span class="fwmb-caret" aria-hidden="true"></span>
+    </button>
+    {{else}}
+    <div class="fwmb-dropdown fwmb-layers-stack" tabindex="-1">
+        <button type="button" class="fwmb-barbtn" aria-haspopup="menu" aria-label="{{worldBar.stackLabel}}" data-tooltip="{{worldBar.stackLabel}}">
+            <span class="fwmb-icon fwmb-icon--list-arrow" aria-hidden="true"></span>
             <span class="fwmb-caret" aria-hidden="true"></span>
         </button>
-        <div class="fwmb-dropdown-menu" role="menu" aria-label="{{localize 'FILRODENSWMB.UI.LayerSwitcher'}}">
-            {{#each worldBar.layers}}
-            <button type="button" role="menuitemradio" aria-checked="{{#if this.current}}true{{else}}false{{/if}}"{{#if this.disabled}} aria-disabled="true"{{/if}}{{#if this.action}} data-action="{{this.action}}"{{/if}}{{#if this.mapId}} data-map-id="{{this.mapId}}"{{/if}} data-tooltip="{{this.tooltip}}"><span class="fwmb-icon fwmb-icon--{{this.icon}}" aria-hidden="true"></span> {{this.full}}{{#if this.markWords}}<span class="fwmb-menu-note"> · {{this.markWords}}</span>{{/if}}</button>
-            {{/each}}
-            <button type="button" role="menuitem"{{#if worldBar.addOff}} aria-disabled="true"{{else}} data-action="addMap"{{/if}} data-tooltip="{{worldBar.addMap}}"><span class="fwmb-icon fwmb-icon--add" aria-hidden="true"></span> {{localize "FILRODENSWMB.UI.AddMapMenu"}}</button>
-            {{#if worldBar.settlements.enabled}}
-            {{#each worldBar.settlements.rows}}
-            <button type="button" role="menuitemradio" class="{{#if @first}}fwmb-menu-item--separated{{/if}}" aria-checked="{{#if this.current}}true{{else}}false{{/if}}" data-action="openSettlementMap" data-settlement-id="{{this.id}}"><span class="fwmb-icon fwmb-icon--location-city" aria-hidden="true"></span> {{this.name}}<span class="fwmb-menu-note"> · {{this.meta}}</span>{{#each this.marks}} <span class="fwmb-state-mark fwmb-state-mark--{{this.kind}}"><span class="fwmb-icon fwmb-icon--{{this.icon}}" aria-hidden="true"></span>{{this.label}}</span>{{/each}}</button>
-            {{/each}}
-            {{else}}
-            <button type="button" role="menuitem" class="fwmb-menu-item--separated" aria-disabled="true" data-tooltip="{{#if worldBar.settlements.tooltip}}{{worldBar.settlements.tooltip}}{{else}}{{worldBar.settlementMaps}}{{/if}}"><span class="fwmb-icon fwmb-icon--location-city" aria-hidden="true"></span> {{localize "FILRODENSWMB.UI.SettlementMaps"}}</button>
-            {{/if}}
+        <div class="fwmb-dropdown-menu fwmb-stack-menu" role="menu" aria-label="{{worldBar.stackTitle}}">
+            <span class="fwmb-menu-heading">{{worldBar.stackTitle}}</span>
+            {{> "modules/filrodens-world-map-builder/templates/world/parts/map-stack.hbs" stack=worldBar.stack}}
+            <p class="fwmb-hint fwmb-stack-hint">{{localize "FILRODENSWMB.UI.StackSwitchHint"}}</p>
+            {{> stackSettlements}}
         </div>
+    </div>
+    {{/if}}
+
+    {{!-- The switcher folded (folds 4 and 5; board Sb10 C): World, the map in view (the one the
+         world's tools go back to) whose menu is the stack with Settlement maps under it, and the + --}}
+    <div class="fwmb-layers-menu">
+        <button type="button" class="fwmb-barbtn fwmb-layers-world{{#if worldBar.world.current}} fwmb-is-current{{/if}}"{{#if worldBar.world.disabled}} aria-disabled="true"{{/if}}{{#if worldBar.world.action}} data-action="{{worldBar.world.action}}"{{/if}} aria-pressed="{{#if worldBar.world.current}}true{{else}}false{{/if}}" aria-label="{{worldBar.world.full}}" data-tooltip="{{worldBar.world.tooltip}}">
+            <span class="fwmb-icon fwmb-icon--public" aria-hidden="true"></span>{{worldBar.world.full}}
+        </button>
+        <div class="fwmb-dropdown fwmb-layers-map" tabindex="-1">
+            <button type="button" class="fwmb-barbtn fwmb-layer--menu{{#if worldBar.folded.current}} fwmb-is-current{{/if}}" aria-haspopup="menu" aria-label="{{worldBar.layerMenuLabel}}" data-tooltip="{{worldBar.layerMenuLabel}}">
+                <span class="fwmb-icon fwmb-icon--{{worldBar.folded.map.icon}}" aria-hidden="true"></span>
+                {{worldBar.folded.map.full}}
+                {{#each worldBar.folded.map.marks}}<span class="fwmb-layer-mark fwmb-state-mark--{{this.kind}}" aria-hidden="true"><span class="fwmb-icon fwmb-icon--{{this.icon}}"></span></span>{{/each}}
+                <span class="fwmb-caret" aria-hidden="true"></span>
+            </button>
+            <div class="fwmb-dropdown-menu fwmb-stack-menu" role="menu" aria-label="{{localize 'FILRODENSWMB.UI.LayerSwitcher'}}">
+                {{> "modules/filrodens-world-map-builder/templates/world/parts/map-stack.hbs" stack=worldBar.stack}}
+                {{> stackSettlements}}
+            </div>
+        </div>
+        <button type="button" class="fwmb-barbtn fwmb-barbtn--icon fwmb-layers-add"{{#if worldBar.addOff}} aria-disabled="true"{{else}} data-action="addMap"{{/if}} aria-label="{{worldBar.addMap}}" data-tooltip="{{worldBar.addMap}}">
+            <span class="fwmb-icon fwmb-icon--add" aria-hidden="true"></span>
+        </button>
     </div>
 
     {{!-- Settlement maps (L-surface; board L3; leaves the bar at fold 3, for the layer menu): a

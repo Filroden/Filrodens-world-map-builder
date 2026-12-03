@@ -1,8 +1,10 @@
 {{!--
     Add a map… (boards Sb1 and Sb1b): the kinds of map (the Underground map; the Aerial map off,
-    coming later), its name (optional, with the name it goes by without one) and its band, in the
-    map's unit, with the world's other bands listed; a band that overlaps one of them, or lies
-    outside the limits, is refused under the fields (see UndergroundStudio's band check).
+    coming later), its name (optional, with the name it goes by without one) and its band on the
+    depth gauge (Sub B2a2b1; board Sb9 C, no Top and Bottom fields): the world's other bands drawn
+    and named, a free slot chosen and the band's grips dragged or keyed, in the map's unit. A band
+    the gauge can't draw is never offered, so the refusal under it is a guard only (see
+    UndergroundStudio's band check).
 --}}
 <div class="fwmb-dialog-content fwmb-add-map">
     {{!-- The kinds as the module's choice cards (the guard's dialogue's): the Aerial map off --}}
@@ -23,17 +25,7 @@
         <div class="fwmb-form-fields"><input type="text" id="fwmb-add-map-name" name="name" placeholder="{{placeholder}}" maxlength="60" /></div>
     </div>
     <p class="fwmb-hint">{{nameHint}}</p>
-    <div class="fwmb-underground-pair">
-        <label class="fwmb-underground-field"><span>{{localize "FILRODENSWMB.UI.UndergroundBandTop"}}</span>
-            <span class="fwmb-underground-value"><input type="number" name="top" value="{{top}}" min="{{limits.min}}" max="{{limits.max}}" step="{{limits.step}}" /><span class="fwmb-unit">{{unit}}</span></span></label>
-        <label class="fwmb-underground-field"><span>{{localize "FILRODENSWMB.UI.UndergroundBandBottom"}}</span>
-            <span class="fwmb-underground-value"><input type="number" name="bottom" value="{{bottom}}" min="{{limits.min}}" max="{{limits.max}}" step="{{limits.step}}" /><span class="fwmb-unit">{{unit}}</span></span></label>
-    </div>
-    {{#if bands.length}}
-    <ul class="fwmb-add-map-bands" aria-label="{{localize 'FILRODENSWMB.UI.AddMapBandsTaken'}}">
-        {{#each bands}}<li><span class="fwmb-icon fwmb-icon--underground" aria-hidden="true"></span>{{this.name}} · {{this.band}}</li>{{/each}}
-    </ul>
-    {{/if}}
+    {{> "modules/filrodens-world-map-builder/templates/world/parts/map-stack.hbs" stack=gauge}}
     <p class="fwmb-add-map-refusal" role="alert" data-band-refusal hidden></p>
     <p class="fwmb-hint">{{bandHint}}</p>
 </div>

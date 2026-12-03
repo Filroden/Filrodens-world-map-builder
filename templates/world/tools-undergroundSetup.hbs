@@ -2,8 +2,8 @@
     An Underground map's Map setup (tool id "undergroundSetup"; see UndergroundPanel; boards Sb4 and
     Sb4b): whether it is up to date with the Surface map, with Refresh from surface… when it is not
     (off in view only, its tooltip saying why), or that its caverns are its parent's (a regional
-    world); its name and Map seed, its band and its cavern settings, the band and settings each with a
-    hint saying what it changes on its info icon; a new name kept at once, the rest waiting for Remake caverns…; what
+    world); its name and Map seed, its band on the depth gauge (its hint under it) and its cavern settings,
+    each setting with a hint saying what it changes on its info icon; a new name kept at once, the rest waiting for Remake caverns…; what
     it was made from and what it holds;
     and Remove this map….
 --}}
@@ -43,15 +43,13 @@
         </div>
     </div>
 
-    <fieldset class="fwmb-underground-band"{{#if undergroundSetup.readOnly}} disabled{{/if}}>
-        <legend>{{localize "FILRODENSWMB.UI.UndergroundBand"}} <i class="fwmb-icon fwmb-icon--info" data-tooltip="{{localize 'FILRODENSWMB.UI.UndergroundBandHint'}}"></i></legend>
-        <div class="fwmb-underground-pair">
-            <label class="fwmb-underground-field"><span>{{localize "FILRODENSWMB.UI.UndergroundBandTop"}}</span>
-                <span class="fwmb-underground-value"><input type="number" data-underground-field="top" value="{{undergroundSetup.band.top}}" min="{{undergroundSetup.band.min}}" max="{{undergroundSetup.band.max}}" step="{{undergroundSetup.band.step}}" /><span class="fwmb-unit">{{undergroundSetup.band.unit}}</span></span></label>
-            <label class="fwmb-underground-field"><span>{{localize "FILRODENSWMB.UI.UndergroundBandBottom"}}</span>
-                <span class="fwmb-underground-value"><input type="number" data-underground-field="bottom" value="{{undergroundSetup.band.bottom}}" min="{{undergroundSetup.band.min}}" max="{{undergroundSetup.band.max}}" step="{{undergroundSetup.band.step}}" /><span class="fwmb-unit">{{undergroundSetup.band.unit}}</span></span></label>
-        </div>
-    </fieldset>
+    {{!-- The band on the depth gauge (Sub B2a2b1; board Sb9 C): no Top and Bottom fields, the hint
+          under it; its own band free for itself, a slot chosen or a grip moved written to the
+          draft, so nothing is remade until Remake caverns… --}}
+    <div class="fwmb-underground-band">
+        <span class="fwmb-underground-band-title">{{localize "FILRODENSWMB.UI.UndergroundBand"}}</span>
+        {{> "modules/filrodens-world-map-builder/templates/world/parts/map-stack.hbs" stack=undergroundSetup.gauge}}
+    </div>
 
     {{!-- Cavern spacing, Cavern size and Loops as the panels' range rows, each hint on its info icon,
           held in the map's draft until Remake caverns… (see UndergroundPanel) --}}

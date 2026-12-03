@@ -128,6 +128,11 @@
 .fwmb-icon--link-vertical {
     --fwmb-mask: url("../assets/icons/swap_vertical_circle.svg");
 }
+/* The map stack's button after the layer switcher's + (Material Symbols' List arrow, Ken's pick,
+   Sub B2a2b1): the world's maps listed down by depth */
+.fwmb-icon--list-arrow {
+    --fwmb-mask: url("../assets/icons/list_arrow.svg");
+}
 /* Rock and deposits, on the Geology map's rail (Material Symbols' Landslide) */
 .fwmb-icon--landslide {
     --fwmb-mask: url("../assets/icons/landslide.svg");
@@ -11284,10 +11289,9 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
     text-align: end;
     color: var(--fwmb-text-primary);
 }
-/* An Underground map's Map setup (Sub B2a2; board Sb4) and Add a map… (board Sb1): its band's Top
-   and Bottom side by side, each number with the map's unit outside its field (as fwmb-unit does);
-   in Map setup its settings are the panels' range rows one under another (shared-range.hbs), each
-   saying what it changes on its info icon */
+/* An Underground map's Map setup (Sub B2a2; board Sb4): its band on the depth gauge (Sub B2a2b1,
+   see the map stack below), then its settings, the panels' range rows one under another
+   (shared-range.hbs), each saying what it changes on its info icon */
 .fwmb-underground-band,
 .fwmb-underground-settings {
     display: flex;
@@ -11298,34 +11302,10 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
     padding: 0;
     border: 0;
 }
-.fwmb-underground-band legend {
-    padding: 0;
+.fwmb-underground-band-title {
     font-size: 0.75rem;
     font-weight: 600;
     color: var(--fwmb-text-secondary);
-}
-.fwmb-underground-pair {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.5rem;
-}
-.fwmb-underground-field {
-    display: flex;
-    flex-direction: column;
-    gap: 0.1875rem;
-    min-width: 0;
-    font-size: 0.75rem;
-    color: var(--fwmb-text-secondary);
-}
-.fwmb-underground-value {
-    display: flex;
-    align-items: center;
-    gap: 0.375rem;
-    min-width: 0;
-}
-.fwmb-underground-value input {
-    flex: 1;
-    min-width: 0;
 }
 /* Remake caverns… under the settings (the Surface map's Make again), with a band's refusal over it */
 .fwmb-underground-refusal {
@@ -11360,22 +11340,6 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
 /* The Aerial map, off until a later update */
 .fwmb-add-map-kind--off {
     opacity: 0.55;
-}
-.fwmb-add-map-bands {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    font-size: 0.75rem;
-    color: var(--fwmb-text-muted);
-}
-.fwmb-add-map-bands li {
-    display: flex;
-    margin: 0;
-    align-items: center;
-    gap: 0.375rem;
 }
 .fwmb-add-map-refusal {
     margin: 0;
@@ -11504,4 +11468,318 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
 .fwmb-geology-symbol-choice:has(input:focus-visible) {
     outline: 2px solid var(--fwmb-accent-secondary);
     outline-offset: 1px;
+}
+
+/* --- THE MAP STACK (Sub B2a2b1; boards Sb9 C and Sb10; world/parts/map-stack.hbs) ---
+   Every map from top to bottom: the Aerial map dashed, the Surface map, the datum's line, the
+   Geology map, then the Underground maps to scale, 0 to 10 below the datum, each placed by --at and
+   --size (percentages of the depths). The map in view (or the card chosen) in the secondary accent,
+   as the switcher's current segment. As the depth gauge, the world's other bands solid, the depths
+   no band can take hatched, the free slots dashed buttons, and the band with its two grips. Set in
+   full against the menus' and the hosts' button rules. */
+.fwmb .fwmb-map-stack {
+    --fwmb-stack-depth: 16rem;
+    --fwmb-stack-scale: 2.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
+    padding: 0.5rem 0.5rem 0.75rem;
+    border: 1px solid var(--fwmb-border-main);
+    border-radius: 8px;
+    background: linear-gradient(var(--fwmb-bg-panel), var(--fwmb-bg-raised));
+    box-sizing: border-box;
+    font-size: 0.75rem;
+    color: var(--fwmb-text-muted);
+}
+.fwmb .fwmb-map-stack--menu {
+    --fwmb-stack-depth: 15rem;
+}
+.fwmb .fwmb-map-stack--gauge {
+    --fwmb-stack-depth: 21rem;
+}
+.fwmb .fwmb-map-stack .fwmb-map-stack-row {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    width: auto;
+    height: 1.75rem;
+    min-height: 0;
+    margin: 0 0 0 var(--fwmb-stack-scale);
+    padding: 0 0.5rem;
+    border: 1px solid var(--fwmb-border-strong);
+    border-radius: 5px;
+    background: var(--fwmb-bg-selected);
+    box-shadow: none;
+    box-sizing: border-box;
+    overflow: hidden;
+    color: var(--fwmb-text-primary);
+    font: 400 0.75rem/1 var(--fwmb-font-ui);
+    text-align: start;
+    white-space: nowrap;
+}
+.fwmb .fwmb-map-stack .fwmb-map-stack-row[role]::before {
+    content: none;
+}
+.fwmb .fwmb-map-stack .fwmb-map-stack-row .fwmb-icon {
+    flex: none;
+    width: 0.875rem;
+    height: 0.875rem;
+}
+.fwmb .fwmb-map-stack .fwmb-map-stack-name {
+    flex: 0 0 auto;
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+/* Where a map lies gives way first, so its name stays whole */
+.fwmb .fwmb-map-stack .fwmb-map-stack-where {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-inline-start: auto;
+    padding: 0;
+    font: 500 0.6875rem/1 var(--fwmb-font-readout);
+    color: var(--fwmb-text-muted);
+}
+.fwmb .fwmb-map-stack button.fwmb-map-stack-row--map {
+    cursor: pointer;
+}
+.fwmb .fwmb-map-stack button.fwmb-map-stack-row--map:hover {
+    background: var(--fwmb-bg-hover);
+    border-color: var(--fwmb-accent-secondary);
+}
+.fwmb .fwmb-map-stack .fwmb-map-stack-row.fwmb-is-current {
+    border: 2px solid var(--fwmb-accent-secondary);
+    background: color-mix(in srgb, var(--fwmb-accent-secondary) 16%, var(--fwmb-bg-panel));
+    font-weight: 700;
+}
+.fwmb .fwmb-map-stack .fwmb-map-stack-row.fwmb-is-current > .fwmb-icon {
+    color: var(--fwmb-accent-secondary);
+}
+.fwmb .fwmb-map-stack .fwmb-map-stack-row[aria-disabled="true"] {
+    opacity: 0.55;
+    cursor: default;
+}
+.fwmb .fwmb-map-stack .fwmb-map-stack-row--later {
+    border-style: dashed;
+    background: transparent;
+    color: var(--fwmb-text-muted);
+}
+.fwmb .fwmb-map-stack .fwmb-map-stack-datum {
+    position: relative;
+    height: 0;
+    margin: 0.75rem 0 0.375rem;
+    border-block-start: 1px dashed var(--fwmb-text-muted);
+}
+.fwmb .fwmb-map-stack .fwmb-map-stack-datum span {
+    position: absolute;
+    inset-inline-start: 0;
+    top: -0.875rem;
+    font: 600 0.625rem/1 var(--fwmb-font-readout);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--fwmb-text-muted);
+}
+.fwmb .fwmb-map-stack--gauge .fwmb-map-stack-datum {
+    margin-block-start: 1rem;
+}
+.fwmb .fwmb-map-stack .fwmb-map-stack-note {
+    font-size: 0.6875rem;
+    color: var(--fwmb-text-muted);
+}
+.fwmb .fwmb-map-stack .fwmb-map-stack-depths {
+    position: relative;
+    height: var(--fwmb-stack-depth);
+    margin-block-start: 0.25rem;
+}
+.fwmb .fwmb-map-stack .fwmb-map-stack-km {
+    position: absolute;
+    inset-inline-start: 0;
+    top: var(--at);
+    transform: translateY(-50%);
+    font: 500 0.6875rem/1 var(--fwmb-font-readout);
+    color: var(--fwmb-text-muted);
+}
+.fwmb .fwmb-map-stack .fwmb-map-stack-depths > .fwmb-map-stack-row {
+    position: absolute;
+    inset-inline: var(--fwmb-stack-scale) 0;
+    top: var(--at);
+    height: var(--size);
+    margin: 0;
+    padding-block: 0;
+}
+.fwmb .fwmb-map-stack .fwmb-map-stack-row--thin > :not(.fwmb-icon) {
+    display: none;
+}
+.fwmb .fwmb-map-stack .fwmb-map-stack-row--hatch {
+    border: 0;
+    border-radius: 0;
+    background: repeating-linear-gradient(135deg, var(--fwmb-bg-raised) 0 0.25rem, var(--fwmb-border-main) 0.25rem 0.3125rem);
+}
+.fwmb .fwmb-map-stack .fwmb-map-stack-row--taken {
+    color: var(--fwmb-text-secondary);
+}
+.fwmb .fwmb-map-stack .fwmb-map-stack-row--slot {
+    justify-content: center;
+    border: 1px dashed var(--fwmb-border-strong);
+    background: transparent;
+    color: var(--fwmb-text-secondary);
+    cursor: pointer;
+}
+.fwmb .fwmb-map-stack .fwmb-map-stack-row--slot .fwmb-map-stack-where {
+    margin: 0;
+    color: inherit;
+}
+.fwmb .fwmb-map-stack .fwmb-map-stack-row--slot:hover {
+    border-color: var(--fwmb-accent-secondary);
+    background: var(--fwmb-bg-hover);
+    color: var(--fwmb-text-primary);
+}
+.fwmb .fwmb-map-stack .fwmb-map-stack-row--slot[aria-pressed="true"] {
+    border: 2px solid var(--fwmb-accent-secondary);
+    background: color-mix(in srgb, var(--fwmb-accent-secondary) 8%, transparent);
+    cursor: default;
+}
+.fwmb .fwmb-map-stack .fwmb-map-stack-row--slot[aria-pressed="true"] .fwmb-map-stack-where {
+    visibility: hidden;
+}
+.fwmb .fwmb-map-stack .fwmb-map-stack-row--slot:disabled {
+    cursor: default;
+    opacity: 0.55;
+}
+.fwmb .fwmb-map-stack .fwmb-map-stack-row--band {
+    z-index: 1;
+    border: 2px solid var(--fwmb-accent-secondary);
+    background: color-mix(in srgb, var(--fwmb-accent-secondary) 22%, var(--fwmb-bg-panel));
+    font-weight: 700;
+    pointer-events: none;
+}
+.fwmb .fwmb-map-stack .fwmb-map-stack-row--band > .fwmb-icon {
+    color: var(--fwmb-accent-secondary);
+}
+.fwmb .fwmb-map-stack .fwmb-map-stack-row--band .fwmb-map-stack-where {
+    color: var(--fwmb-text-primary);
+}
+/* A grip: a line across the band's top or bottom, with a tab to take hold of, the two tabs apart
+   so a thin band's grips never sit on each other */
+.fwmb .fwmb-map-stack .fwmb-map-stack-grip {
+    position: absolute;
+    z-index: 2;
+    inset-inline: var(--fwmb-stack-scale) 0;
+    top: var(--at);
+    height: 0.875rem;
+    margin-block-start: -0.4375rem;
+    background: linear-gradient(var(--fwmb-accent-secondary), var(--fwmb-accent-secondary)) center / 100% 0.1875rem no-repeat;
+    cursor: ns-resize;
+    touch-action: none;
+    outline: none;
+}
+.fwmb .fwmb-map-stack .fwmb-map-stack-grip::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    inset-inline-start: 30%;
+    width: 1.5rem;
+    height: 0.5rem;
+    margin: -0.25rem 0 0 -0.75rem;
+    border-radius: 3px;
+    background: var(--fwmb-accent-secondary);
+}
+.fwmb .fwmb-map-stack .fwmb-map-stack-grip--bottom::after {
+    inset-inline-start: 70%;
+}
+.fwmb .fwmb-map-stack .fwmb-map-stack-grip:focus-visible::after {
+    box-shadow: 0 0 0 2px var(--fwmb-bg-panel), 0 0 0 4px var(--fwmb-border-focus);
+}
+.fwmb .fwmb-map-stack[data-disabled] .fwmb-map-stack-grip {
+    cursor: default;
+    opacity: 0.55;
+}
+.fwmb .fwmb-map-stack-hint {
+    margin: 0.25rem 0 0;
+}
+/* The overview: the stack beside the map cards, above them where the page is narrow */
+.fwmb .fwmb-overview-maps--stack {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.75rem;
+}
+.fwmb .fwmb-overview-maps--stack > .fwmb-map-stack {
+    flex: 0 1 17rem;
+    min-width: 14rem;
+}
+.fwmb .fwmb-overview-maps--stack > .fwmb-overview-cards {
+    flex: 1 1 26rem;
+    min-width: 0;
+}
+/* The world bar: the stack's button after the switcher's +, its popover, and the switcher folded
+   (folds 4 and 5): World, the map in view (its menu the stack) and the + */
+.fwmb-worldbar .fwmb-layers-stack {
+    flex: none;
+}
+.fwmb-worldbar .fwmb-layers-stack > .fwmb-barbtn,
+.fwmb-worldbar .fwmb-barbtn.fwmb-layers-stack {
+    gap: 0.25rem;
+    padding: 0 0.5rem;
+}
+.fwmb-worldbar .fwmb-dropdown-menu.fwmb-stack-menu {
+    width: 21rem;
+    max-height: min(40rem, 80vh);
+    overflow-y: auto;
+    gap: 0.375rem;
+    padding: 0.5rem;
+}
+.fwmb .fwmb-stack-menu .fwmb-stack-hint {
+    margin: 0;
+}
+.fwmb .fwmb-stack-settlements {
+    display: flex;
+    flex-direction: column;
+    padding-block-start: 0.25rem;
+    border-block-start: 1px solid var(--fwmb-border-subtle);
+}
+.fwmb-worldbar:not([data-fold="3"]) .fwmb-layers-stack .fwmb-stack-settlements {
+    display: none;
+}
+.fwmb-worldbar:is([data-fold="4"], [data-fold="5"]) .fwmb-layers-stack {
+    display: none;
+}
+.fwmb-worldbar .fwmb-layers-menu {
+    gap: 0.25rem;
+    align-items: stretch;
+    flex: none;
+}
+.fwmb-worldbar .fwmb-layers-menu > .fwmb-barbtn {
+    width: auto;
+    padding: 0 0.625rem;
+    border: 1px solid var(--fwmb-border-strong);
+    border-radius: 6px;
+    background: var(--fwmb-bg-raised);
+    color: var(--fwmb-text-primary);
+}
+.fwmb-worldbar .fwmb-layers-menu > .fwmb-barbtn.fwmb-barbtn--icon {
+    width: 2.25rem;
+    padding: 0;
+    color: var(--fwmb-accent-main);
+}
+.fwmb-worldbar .fwmb-layers-menu :is(.fwmb-layers-world, .fwmb-layer--menu).fwmb-is-current {
+    background: var(--fwmb-bg-selected);
+    box-shadow: inset 0 -3px 0 var(--fwmb-accent-secondary);
+}
+.fwmb-worldbar .fwmb-layers-menu :is(.fwmb-layers-world, .fwmb-layer--menu).fwmb-is-current > .fwmb-icon {
+    color: var(--fwmb-accent-secondary);
+}
+/* Remake caverns…'s question when the band moves past another map */
+.fwmb-remake-reorder {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.375rem;
+}
+.fwmb-remake-reorder .fwmb-icon {
+    flex: none;
+    color: var(--fwmb-color-warning);
 }
