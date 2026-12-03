@@ -1,7 +1,7 @@
 // An Underground map's floor (Sub B2a2b2a; see UndergroundFloor): each dry cavern's biome from the
 // draft table by the seepage above it (kept on the cavern since this step, read from the digest
-// for a cavern made before), dark water by its kind, shores beside it and inside it, and the low
-// relief from the distance to the wall. Then on the module's P0JBVA: every dry cavern keeps its
+// for a cavern made before), dark water by its kind, shores beside it and inside it, the dry floor
+// one flat tone and dark water deeper towards its middle. Then on the module's P0JBVA: every dry cavern keeps its
 // seepage, the network's fingerprint as its baseline, every kind the table offers found, and the
 // floor quick enough to make as a map opens.
 import "../mesh/foundry-stubs.mjs";
@@ -92,25 +92,21 @@ test("Show's parts: hidden floor and water drawn as rock; a shore inside water d
     assert.equal(UndergroundFloor.shownKind(at(floor, 40, 23), { caverns: false, water: true }), 0, "a dry shore is floor");
 });
 
-test("the low relief: the wall's distance rises from the wall; the floor lit from the north-west, darker at the wall, dark water deeper at its middle", () => {
+test("the dry floor one flat tone; dark water deeper at its middle; the wall's distance rising from the wall", () => {
     const floor = UndergroundFloor.of(sample());
     const wall = (x, y) => floor.wall[y * floor.width + x];
     assert.equal(wall(0, 0), 0);
     assert.ok(wall(2, 6) < wall(4, 6) && wall(4, 6) < wall(6, 6), "rising from the wall");
     const pixels = UndergroundFloor.pixels(floor);
-    const brightness = (x, y) => {
+    const rgb = (x, y) => {
         const p = (y * floor.width + x) * 4;
-        return pixels[p] + pixels[p + 1] + pixels[p + 2];
+        return [pixels[p], pixels[p + 1], pixels[p + 2]];
     };
-    // The floor rises from its wall, so its north-west rim slopes towards the light from the
-    // north-west and its south-east rim away from it
-    assert.ok(brightness(3, 3) > brightness(10, 10), "the rim facing the light is brighter");
-    assert.ok(brightness(6, 6) > brightness(11, 11), "the middle brighter than the shaded wall");
+    // Every pixel of a dry cavern its biome's own colour, at its wall and its middle alike (Ken: a lit floor reads as raised)
+    const fungus = UndergroundFloor.kinds[kind("fungusForest")].rgb;
+    for (let y = 2; y < 12; y++) for (let x = 2; x < 12; x++) assert.deepEqual(rgb(x, y), [...fungus], `(${x}, ${y}) flat`);
+    const brightness = (x, y) => rgb(x, y).reduce((sum, value) => sum + value, 0);
     assert.ok(brightness(8, 22) < brightness(4, 22), "dark water deeper at its middle");
-    // Its colours: the draft table's, shaded
-    const p = (6 * floor.width + 6) * 4;
-    const [r, g, b] = [pixels[p], pixels[p + 1], pixels[p + 2]];
-    assert.ok(b > g && r > g, `fungus forest's violet (${r}, ${g}, ${b})`);
 });
 
 test("the rock is see-through over the surface shown beneath and solid without; the caverns always solid", () => {

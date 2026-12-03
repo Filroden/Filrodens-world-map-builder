@@ -994,11 +994,10 @@ export const WORLD_CONFIG = {
         }),
         // The rock between the caverns
         ROCK: "#26221e",
-        // The floor's low relief, from each pixel's distance to the cavern's wall: the floor rises
-        // from the wall over RISE_PX, lit from the north-west (LIGHT, the share a slope facing the
-        // light brightens or one facing away darkens), and WALL_SHADE darker at the wall itself;
-        // dark water deepens towards its middle, DEPTH_SHADE darker at RISE_PX from its edge
-        RELIEF: Object.freeze({ RISE_PX: 4, LIGHT: 0.55, WALL_SHADE: 0.25, DEPTH_SHADE: 0.3 }),
+        // The dry floor is one flat tone (Ken, 2026-12-03: a lit floor reads as raised or sunk by
+        // turns); dark water deepens towards its middle, DEPTH_SHADE darker from RISE_PX in from
+        // its wall
+        RELIEF: Object.freeze({ RISE_PX: 4, DEPTH_SHADE: 0.3 }),
         // Shores: dry floor within SHORE_PX of dark water; and inside dark water at least
         // SHORE_MIN_DEPTH_PX deep at its middle, the ring within SHORE_PX of its wall
         SHORE_PX: 1.5,

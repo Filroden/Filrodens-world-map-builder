@@ -12,8 +12,9 @@ import { ColorMath } from "../../../kernel/util/ColorMath.js";
  * - **Dark water:** a cavern flooded under a lake or the water table (a dark lake) or under the sea
  *   (an underground sea). One deep enough keeps a ring of shore inside its wall, so a dark lake
  *   with no dry cavern beside it still has an edge to land on.
- * - **The low relief** comes from the distance to the wall (plan §3): the floor rises from the wall
- *   and is lit from the north-west; dark water deepens towards its middle.
+ * - **Flat floor, deepening water:** each kind of floor is one tone (Ken, 2026-12-03: a lit floor
+ *   reads as raised or sunk by turns, whichever way the light falls); dark water deepens towards
+ *   its middle by the distance to its wall.
  *
  * Pure: typed arrays in and out, so a test reads it as the canvas does.
  */
@@ -126,8 +127,8 @@ export const UndergroundFloor = Object.freeze({
 
     /**
      * The floor as RGBA pixels, as the canvas and the thumbnail draw it: each kind in its colour,
-     * the dry floor shaded by its low relief, dark water deepening towards its middle, the rock
-     * see-through over the surface shown beneath, or solid.
+     * the dry floor one flat tone, dark water deepening towards its middle, the rock see-through
+     * over the surface shown beneath, or solid.
      * @param {{width: number, height: number, classes: Uint8Array, wall: Uint16Array}} floor
      * @param {{surface?: boolean, caverns?: boolean, water?: boolean}} [show]
      * @returns {Uint8Array}
@@ -140,28 +141,16 @@ export const UndergroundFloor = Object.freeze({
         const show = { caverns, water };
         const pixels = new Uint8Array(width * height * CHANNELS);
         const rockAlpha = surface ? ALPHA.ROCK_OVER_SURFACE : ALPHA.SOLID;
-        for (let y = 0; y < height; y++) {
-            const up = Math.max(0, y - 1) * width;
-            const down = Math.min(height - 1, y + 1) * width;
-            for (let x = 0; x < width; x++) {
-                const pixel = y * width + x;
-                const kind = UndergroundFloor.shownKind(classes[pixel], show);
-                const entry = KINDS[kind];
-                let shade = 1;
-                if (entry.group === "floor") {
-                    // Lit from the north-west: a slope facing the light (rising away from it) brightens
-                    const slope = lift(up + Math.max(0, x - 1)) - lift(down + Math.min(width - 1, x + 1));
-                    const height01 = lift(pixel);
-                    shade = (1 - relief.LIGHT * slope) * (1 - relief.WALL_SHADE * (1 - height01));
-                } else if (entry.group === "water") {
-                    shade = 1 - relief.DEPTH_SHADE * lift(pixel);
-                }
-                const at = pixel * CHANNELS;
-                pixels[at] = channel(entry.rgb[0] * shade);
-                pixels[at + 1] = channel(entry.rgb[1] * shade);
-                pixels[at + 2] = channel(entry.rgb[2] * shade);
-                pixels[at + 3] = kind === 0 ? rockAlpha : ALPHA.SOLID;
-            }
+        for (let pixel = 0; pixel < classes.length; pixel++) {
+            const kind = UndergroundFloor.shownKind(classes[pixel], show);
+            const entry = KINDS[kind];
+            // Only dark water is shaded: deeper towards its middle
+            const shade = entry.group === "water" ? 1 - relief.DEPTH_SHADE * lift(pixel) : 1;
+            const at = pixel * CHANNELS;
+            pixels[at] = channel(entry.rgb[0] * shade);
+            pixels[at + 1] = channel(entry.rgb[1] * shade);
+            pixels[at + 2] = channel(entry.rgb[2] * shade);
+            pixels[at + 3] = kind === 0 ? rockAlpha : ALPHA.SOLID;
         }
         return pixels;
     },
