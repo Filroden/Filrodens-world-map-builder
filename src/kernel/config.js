@@ -228,7 +228,7 @@ export const KERNEL_CONFIG = {
         ]),
         SETTINGS: Object.freeze({ PRESET_PNG: "exportPresetPng", ASPECT_PNG: "exportAspectPng", PRESET_SCENE: "exportPresetScene", ASPECT_SCENE: "exportAspectScene", PRESET_REPORT: "exportPresetReport", ASPECT_REPORT: "exportAspectReport" }),
         // The What chosen (Map only or Report), remembered for each World studio map type
-        WHAT_SETTINGS: Object.freeze({ surface: "exportWhatSurface", geology: "exportWhatGeology" }),
+        WHAT_SETTINGS: Object.freeze({ surface: "exportWhatSurface", geology: "exportWhatGeology", underground: "exportWhatUnderground" }),
         // A report's sheet (see ReportSheet), the settlement map's and every other map's
         REPORT: KERNEL_PARTS_REPORT,
     }),

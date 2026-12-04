@@ -24,6 +24,11 @@ export const VISIBILITIES = Object.freeze(["all", "gm", "none"]);
 export const ROUTE_MODES = Object.freeze(["terrain", "direct"]);
 export const ROUTE_CLASSES = Object.freeze(["trunk", "main", "minor"]);
 export const ROUTE_TRANSPORTS = Object.freeze(["road", "river", "sea"]);
+/**
+ * The transports a route style can be for (none stored means any): a route's, and `tunnel`, the
+ * reserved Tunnel styles' (Sub B2a2b2b2; ROUTES.TUNNEL_STYLES), which no route on the mesh takes.
+ */
+export const ROUTE_STYLE_TRANSPORTS = Object.freeze([...ROUTE_TRANSPORTS, "tunnel"]);
 
 /**
  * How a level keeps its regions inside their parent level's regions while it is painted:

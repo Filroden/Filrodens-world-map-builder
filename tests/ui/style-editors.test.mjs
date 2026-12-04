@@ -4,7 +4,7 @@
 // one undo step that puts back both the style and the objects; the add row names and makes a style
 // with the bar's next-object fields; Rename, Duplicate and Delete (which says how many objects use
 // the style, and leaves them Custom); Save as… is undone with its style; a route style's transport
-// narrows the route pickers.
+// narrows the route pickers; a Tunnel style's transport is fixed and it is reserved.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -384,7 +384,7 @@ test("Save as… is one undo step with its style: undo takes the style away", as
     assert.equal(app.mapRoutes[1].quickStyle, "custom");
 });
 
-test("a new map starts with the road (lane and old road too), sea lane and river trade route styles and their two label styles", async () => {
+test("a new map starts with the road (lane and old road too), sea lane, river trade and tunnel route styles and their two label styles", async () => {
     const { MapStateManager } = await import("../../src/studios/world/app/MapStateManager.js");
     const state = MapStateManager.buildDefaultUiState(400, 300);
     assert.deepEqual(state.customRouteStyles.map((style) => [style.name, style.transport, style.thickness, style.style, style.outline]), [
@@ -398,6 +398,9 @@ test("a new map starts with the road (lane and old road too), sea lane and river
         ["FILRODENSWMB.UI.RouteStyleMinorSeaLane", "sea", 1, "dotted", false],
         ["FILRODENSWMB.UI.RouteStyleRiverTrade", "river", 1.5, "dashed", false],
         ["FILRODENSWMB.UI.RouteStyleMinorRiverTrade", "river", 1, "dotted", false],
+        // The Underground maps' Tunnel styles (Sub B2a2b2b2)
+        ["FILRODENSWMB.UI.RouteStyleMainTunnel", "tunnel", 2, "solid", true],
+        ["FILRODENSWMB.UI.RouteStyleSideTunnel", "tunnel", 1.25, "solid", true],
     ]);
     assert.ok(state.customRouteStyles.every((style) => style.smoothing === false && !("nameKey" in style)));
     const colours = (transport) => state.customRouteStyles.filter((style) => style.transport === transport).map((style) => style.color);
@@ -407,4 +410,38 @@ test("a new map starts with the road (lane and old road too), sea lane and river
     const lane = state.customLabelStyles.find((style) => style.id === "label-style-sea-lane");
     assert.deepEqual([road.fontFamily, road.fontSize, road.fillColor, road.bold, road.italic], ["Barlow Semi Condensed", 1.4, "#5a3a1e", false, false]);
     assert.deepEqual([lane.fontFamily, lane.fontSize, lane.fillColor, lane.bold, lane.italic], ["Noto Serif", 1.4, "#2e5f8a", false, true]);
+});
+
+test("a Tunnel style in the inspector: its transport fixed at Tunnel, no smoothing, a change kept for tunnels; reserved in Styles and icons", async () => {
+    const app = studio();
+    const { TUNNEL_STYLES } = (await import("../../src/config.js")).FILRODENSWMB.ROUTES;
+    app.uiState.customRouteStyles.push({ id: TUNNEL_STYLES.main, name: "Main tunnel", transport: "tunnel", color: "#e9dcc0", thickness: 2, style: "solid", outline: true, smoothing: false });
+    await StyleEditors.open(app, "Route", TUNNEL_STYLES.main);
+    const transport = field(app, "styleTransport");
+    assert.deepEqual([...transport.options].map((option) => option.value), ["tunnel"]);
+    assert.equal(transport.disabled, true);
+    assert.equal(field(app, "styleSmoothing"), undefined, "a tunnel's course is the network's: no smoothing");
+    await commit(app, "styleThickness", "3.5");
+    const style = app.uiState.customRouteStyles.find((each) => each.id === TUNNEL_STYLES.main);
+    assert.equal(style.thickness, 3.5);
+    assert.equal(style.transport, "tunnel", "its transport kept");
+    assert.equal(steps(app), 1, "one undo step");
+    // Offered to no route of the Surface map
+    const names = InspectorFields.styleChoices(app.uiState.customRouteStyles, null, InspectorFields.forTransport("road")).map((choice) => choice.name);
+    assert.ok(!names.includes("Main tunnel"));
+    // Listed with the reserved styles, with its reason and no Delete
+    await drawLibrary(app);
+    const lists = StyleLists.context(app);
+    const routes = lists.find((list) => list.type === "Route");
+    assert.equal(routes.rows.some((each) => each.id === TUNNEL_STYLES.main), false);
+    assert.equal(routes.reserved.find((each) => each.id === TUNNEL_STYLES.main)?.reserved, "FILRODENSWMB.UI.ReservedTunnel");
+    assert.equal(routes.reserved.find((each) => each.id === TUNNEL_STYLES.main)?.usageOfTunnels, true, "its count is of tunnels underground");
+    assert.equal(routes.rows.find((each) => each.id === "trade")?.usageOfTunnels, false);
+    assert.match(row(app, "Route", TUNNEL_STYLES.main)?.textContent ?? "", /StyleUsedTunnels/);
+    // A Tunnel style duplicated is the reader's own, its transport shown as it holds it
+    app.uiState.customRouteStyles.push({ ...style, id: "my-tunnel", name: "My tunnel" });
+    await StyleEditors.open(app, "Route", "my-tunnel");
+    assert.deepEqual([...field(app, "styleTransport").options].map((option) => option.value), ["", "road", "sea", "river", "tunnel"]);
+    assert.equal(field(app, "styleTransport").value, "tunnel");
+    assert.equal(field(app, "styleTransport").disabled, false);
 });

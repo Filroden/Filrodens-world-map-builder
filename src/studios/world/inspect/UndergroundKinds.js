@@ -1,5 +1,6 @@
 import { platform } from "../../../platform/index.js";
 import { lineDistance, lineReach } from "../app/LineReach.js";
+import { TunnelStyles } from "../app/TunnelStyles.js";
 import { UndergroundReading } from "../app/UndergroundReading.js";
 import { UndergroundFloor } from "../layers/UndergroundFloor.js";
 
@@ -14,7 +15,8 @@ import { UndergroundFloor } from "../layers/UndergroundFloor.js";
  *   fold its kind, its floor, how wide it is, the rock over it and its tunnels by class.
  * - **Dark water** (a cavern flooded under a lake, the water table or the sea) reads its kind and
  *   what it lies under; in its fold the same, how wide it is, the rock over it and its tunnels.
- * - **A tunnel** reads its class and length; in its fold the two caverns it joins.
+ * - **A tunnel** reads its class and length; in its fold the two caverns it joins and the Tunnel
+ *   style it is drawn with (see TunnelStyles).
  * - **The ground** reads what the floor is at the point (UndergroundReading, the information
  *   bar's reading) with the Geology map's rock above; in its fold the surface above and the band.
  *
@@ -172,6 +174,8 @@ const TUNNELS = Object.freeze({
                 { label: localize("FILRODENSWMB.UI.UndergroundTunnelClass"), value: localize(tunnel.class === "main" ? "FILRODENSWMB.UI.UndergroundClassMain" : "FILRODENSWMB.UI.UndergroundClassSide") },
                 { label: localize("FILRODENSWMB.UI.UndergroundLength"), value: UndergroundReading.length(app, tunnel) },
                 ...(map ? [{ label: localize("FILRODENSWMB.UI.UndergroundJoins"), value: joins(map.network, tunnel) }] : []),
+                // The Tunnel style it is drawn with (Sub B2a2b2b2), restyled in Styles and icons
+                { label: localize("FILRODENSWMB.UI.InspectorStyle"), value: TunnelStyles.of(app, tunnel.class).name },
             ],
             description: null,
             edit: null,

@@ -42,10 +42,16 @@ const CLASSES = Object.freeze([
 ]);
 
 /** A style picker's choices: Custom, then the list's styles by name. */
-const styleOptions = (registryKey) => (app) => [
+const styleOptions = (registryKey, offered = () => true) => (app) => [
     { value: "custom", label: "FILRODENSWMB.UI.Custom" },
-    ...[...(app.uiState[registryKey] ?? [])].sort((a, b) => a.name.localeCompare(b.name)).map((style) => ({ value: style.id, name: style.name })),
+    ...[...(app.uiState[registryKey] ?? [])]
+        .filter(offered)
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((style) => ({ value: style.id, name: style.name })),
 ];
+
+/** A route style a Surface map's route can follow: any but the Tunnel styles (see TunnelStyles). */
+const notTunnel = (style) => style.transport !== FILRODENSWMB.ROUTES.TUNNEL_TRANSPORT;
 
 /**
  * The fields a label carries (a standalone label's, or the label of a pin, route or region), as
@@ -106,7 +112,7 @@ export class FieldSpecs {
             style: { type: "Route", key: "quickStyle", none: "custom", write: (_app, style) => ({ quickStyle: style.id, ...MapDialogManager.routeStyleFields(style) }) },
             perItem: ["routeName", "routeDesc", "routeMode", "routeSpanWater", "routeDetail", "labelRotation"],
             fields: [
-                { key: "quickStyle", store: "item", type: "style", styleType: "Route", label: "FILRODENSWMB.UI.InspectorStyle", inspector: ["routeQuickStyle"], options: styleOptions("customRouteStyles") },
+                { key: "quickStyle", store: "item", type: "style", styleType: "Route", label: "FILRODENSWMB.UI.InspectorStyle", inspector: ["routeQuickStyle"], options: styleOptions("customRouteStyles", notTunnel) },
                 { key: "visibility", store: "item", type: "visibility", label: "FILRODENSWMB.UI.Visibility", inspector: ["routeVisibility"] },
                 { key: "class", store: "item", type: "select", label: "FILRODENSWMB.UI.InspectorClass", inspector: ["routeClass"], options: () => CLASSES },
                 { key: "color", store: "item", type: "color", label: "FILRODENSWMB.UI.InspectorColor", inspector: ["routeColor"], styled: true },

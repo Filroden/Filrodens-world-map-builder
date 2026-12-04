@@ -163,7 +163,8 @@ export class StudioCanvas {
         this.layers.biomeFallback.visible = false;
         this.geologyLayer = new GeologyLayer(PIXI, this.layers.geology);
         this.layers.geology.visible = false;
-        this.undergroundLayer = new UndergroundLayer(PIXI, this.layers.underground);
+        // Its tunnels are drawn as the routes are, dashes and dots included (Sub B2a2b2b2)
+        this.undergroundLayer = new UndergroundLayer(PIXI, this.layers.underground, (graphics, points, stroke, thickness) => this.#drawVectorPath(graphics, points, stroke, thickness));
         this.layers.underground.visible = false;
 
         // Region levels drawn from the display mesh (see renderRegionLevels): fills read their land
@@ -1633,6 +1634,9 @@ export class StudioCanvas {
         // the Geology map put away for the drawing, and shown again after it
         const shownGeology = this.#geology;
         if (surface && shownGeology) this.showGeology(null);
+        // So is an Underground map shown (Sub B2a2b2b2)
+        const shownUnderground = this.#underground;
+        if (surface && shownUnderground) this.showUnderground(null);
         // The routes at their full strength, which the trade lines fade while they show (see TradeFlowLayer)
         const routeAlpha = this.routeGraphics?.alpha ?? 1;
         if (surface && this.routeGraphics) this.routeGraphics.alpha = 1;
@@ -1642,6 +1646,13 @@ export class StudioCanvas {
         if (geology) {
             this.#exportingGeology = true;
             this.showGeology(geology);
+        }
+        // An Underground map is drawn with its rock solid and no surface beneath (Show the surface is
+        // a guide only), its parts as Show has them and its tunnels in their styles, as on the canvas
+        const underground = this.#underground;
+        if (underground) {
+            this.#exportingUnderground = true;
+            this.showUnderground(underground);
         }
         try {
             for (const [index, tile] of tiles.entries()) {
@@ -1676,7 +1687,12 @@ export class StudioCanvas {
                 this.#exportingGeology = false;
                 this.showGeology(this.#geology);
             }
+            if (this.#exportingUnderground) {
+                this.#exportingUnderground = false;
+                this.showUnderground(this.#underground);
+            }
             if (surface && shownGeology) this.showGeology(shownGeology);
+            if (surface && shownUnderground) this.showUnderground(shownUnderground);
             if (surface && this.routeGraphics) this.routeGraphics.alpha = routeAlpha;
         }
     }
@@ -1689,8 +1705,8 @@ export class StudioCanvas {
      * 2026-11-25.)
      */
     #workingAids() {
-        // The surface shown beneath the Geology map is a guide too, never exported
-        const surfaceGuide = this.#geology ? [this.layers.terrain] : [];
+        // The surface shown beneath the Geology map or an Underground map is a guide too, never exported
+        const surfaceGuide = this.#geology || this.#underground ? [this.layers.terrain] : [];
         return [this.layers.reference, this.layers.landMasks, this.cropGraphics, ...this.regionOverlays.displayObjects, ...this.routeOverlays.displayObjects, ...this.homelandMarkers.displayObjects, ...this.inspectOverlay.displayObjects, this.brushCursor, ...surfaceGuide].filter(Boolean);
     }
 
@@ -2027,11 +2043,13 @@ export class StudioCanvas {
      * Shows an Underground map (Sub B2a2), or the Surface map again (null), as the Geology map is
      * shown: its caverns, dark water and tunnels over the terrain, which shows faded beneath them
      * (Show the surface, at its opacity) or not at all, and none of the Surface map's own layers
-     * drawn over its terrain.
-     * @param {{mask: Int32Array, network: object, frame: object, surface: boolean, opacity: number}|null} map
+     * drawn over its terrain. While an export draws it, its rock is solid, with no surface beneath
+     * (Show the surface is a guide only; Sub B2a2b2b2).
+     * @param {{floor: object, network: object, frame: object, surface: boolean, opacity: number, show?: object, tunnels?: object}|null} map
      */
     showUnderground(map) {
         this.#underground = map;
+        if (map && this.#exportingUnderground) map = { ...map, surface: false };
         if (map) this.#geology = null;
         this.#coverSurface();
         this.layers.underground.visible = !!map;
@@ -2041,11 +2059,12 @@ export class StudioCanvas {
         this.layers.geology.visible = false;
         this.layers.terrain.renderable = map.surface;
         this.layers.terrain.alpha = map.surface ? map.opacity : 1;
-        this.undergroundLayer.setScale(this.stage.scale.x);
     }
 
     /** The Underground map shown (see showUnderground), or null. */
     #underground = null;
+    /** Whether an export is drawing the Underground map (its rock solid, with no surface beneath). */
+    #exportingUnderground = false;
 
     /** Whether an Underground map is shown. */
     get undergroundShown() {
@@ -3265,7 +3284,6 @@ export class StudioCanvas {
         this.homelandMarkers.redraw(this.stage.scale.x);
         this.inspectOverlay.redraw(this.stage.scale.x);
         this.geologyLayer.setScale(this.stage.scale.x);
-        this.undergroundLayer.setScale(this.stage.scale.x);
         this.onCameraMove?.();
     }
 

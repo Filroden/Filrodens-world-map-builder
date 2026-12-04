@@ -102,7 +102,11 @@
     <td class="fwmb-table-wrap">
         <span class="fwmb-table-used">
         {{#if reservedRow}}<span class="fwmb-table-lock"><span class="fwmb-icon fwmb-icon--lock" aria-hidden="true"></span>{{reserved}}</span>{{/if}}
+        {{#if usageOfTunnels}}
+        <span class="fwmb-hint" data-tooltip="{{localize 'FILRODENSWMB.UI.QuickStyleUsageTunnelsTooltip' count=usageCount}}">{{localize "FILRODENSWMB.UI.StyleUsedTunnels" count=usageCount}}</span>
+        {{else}}
         <span class="fwmb-hint" data-tooltip="{{localize 'FILRODENSWMB.UI.QuickStyleUsageTooltip' count=usageCount}}">{{localize "FILRODENSWMB.UI.StyleUsedOnMap" count=usageCount}}</span>
+        {{/if}}
         <span class="fwmb-table-actions">
             <div class="fwmb-dropdown fwmb-row-menu">
                 <button type="button" class="fwmb-btn fwmb-btn--subtle fwmb-btn--square" aria-label="{{localize 'FILRODENSWMB.UI.MoreOptions'}}" data-tooltip="{{localize 'FILRODENSWMB.UI.MoreOptions'}}">

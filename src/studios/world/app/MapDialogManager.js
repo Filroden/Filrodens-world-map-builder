@@ -13,6 +13,7 @@ import {
     revertPinIconUsage,
 } from "../../../kernel/data/pinIcons.js";
 import { PinStyles } from "./PinStyles.js";
+import { TunnelStyles } from "./TunnelStyles.js";
 import { positionPopoverMenu } from "../../../shell/dropdowns.js";
 import { platform } from "../../../platform/index.js";
 import { Sanitize } from "../../../kernel/data/Sanitize.js";
@@ -569,7 +570,8 @@ export class MapDialogManager {
                 onDisconnect: (app, id) => {
                     for (const route of app.mapRoutes) if (route.quickStyle === id) route.quickStyle = "custom";
                 },
-                getUsageCount: (app, id) => app.mapRoutes.filter((route) => route.quickStyle === id).length,
+                // A Tunnel style is used by every tunnel of its class on the world's Underground maps
+                getUsageCount: (app, id) => (TunnelStyles.is(id) ? TunnelStyles.usageCount(app, id) : app.mapRoutes.filter((route) => route.quickStyle === id).length),
             },
             Pin: {
                 registryKey: "customPinStyles",

@@ -1,5 +1,5 @@
 import { FILRODENSWMB } from "../../../config.js";
-import { LAYER_SET_KINDS, NESTING_MODES, ROUTE_CLASSES, ROUTE_TRANSPORTS, VISIBILITIES } from "../mesh/Schema.js";
+import { LAYER_SET_KINDS, NESTING_MODES, ROUTE_CLASSES, ROUTE_STYLE_TRANSPORTS, ROUTE_TRANSPORTS, VISIBILITIES } from "../mesh/Schema.js";
 import { MODEL_RUN_ARRAYS } from "../generator/ModelRun.js";
 import { Sanitize } from "../../../kernel/data/Sanitize.js";
 import { FEATURE_KINDS } from "../../../kernel/names/FeatureDetection.js";
@@ -634,7 +634,7 @@ const styleName = name("FILRODENSWMB.UI.LimitKindStyle");
 const ROUTE_STYLE = obj({
     id: { t: "id", strict: true },
     name: styleName,
-    transport: enumOf(ROUTE_TRANSPORTS),
+    transport: enumOf(ROUTE_STYLE_TRANSPORTS),
     color,
     thickness: num({ min: 0, max: 1000 }),
     style: routeStroke,

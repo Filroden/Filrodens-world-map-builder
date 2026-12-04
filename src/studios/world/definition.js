@@ -39,7 +39,6 @@ import { UNDERGROUND_INSPECT } from "./inspect/UndergroundKinds.js";
 const SURFACE = ["surface"];
 const GEOLOGY = ["geology"];
 const UNDERGROUND = ["underground"];
-const BOTH = ["surface", "geology"];
 /** Every map type: the tools a world's every map offers (Worlds, Reference image, the world's own). */
 const ALL = ["surface", "geology", "underground"];
 
@@ -87,14 +86,14 @@ export const WORLD_DEFINITION = defineStudio({
         tool("infrastructure", "populate", "location-city", "FILRODENSWMB.UI.ToolInfrastructure", { next: next("labels", "FILRODENSWMB.UI.NextReasonInfrastructure"), stateWord: { pin: "placing", route: "drawing" } }),
         tool("labels", "populate", "insert-text", "FILRODENSWMB.UI.ToolLabels", { next: next("cartography", "FILRODENSWMB.UI.NextReasonLabels"), stateWord: "placing" }),
         tool("cartography", "finish", "explore", "FILRODENSWMB.UI.ToolCartography", { next: next("export", "FILRODENSWMB.UI.NextReasonCartography"), stateWord: "placing" }),
-        tool("export", "finish", "png", "FILRODENSWMB.UI.ToolExport", { mapTypes: BOTH }),
+        tool("export", "finish", "png", "FILRODENSWMB.UI.ToolExport", { mapTypes: ALL }),
         // The Geology map's Map setup: what it is made from, Refresh from surface, what it holds
         tool("geologySetup", "shape", "grid-on", "FILRODENSWMB.UI.ToolCreateMap", { mapTypes: GEOLOGY, next: next("geologyRock", "FILRODENSWMB.UI.NextReasonGeologySetup") }),
         // Rock and deposits: painting rock as strokes, and placing, changing and removing deposits (see GeologyRockTool)
         tool("geologyRock", "shape", "landslide", "FILRODENSWMB.UI.ToolGeologyRock", { mapTypes: GEOLOGY, next: next("export", "FILRODENSWMB.UI.NextReasonGeologyRock"), stateWord: { paint: "painting", erase: "painting", place: "placing" } }),
         // An Underground map's Map setup (Sub B2a2): its band, its cavern settings, Refresh from
         // surface and Remove; its Export comes in B2a2b2b2
-        tool("undergroundSetup", "shape", "grid-on", "FILRODENSWMB.UI.ToolCreateMap", { mapTypes: UNDERGROUND, lede: "FILRODENSWMB.UI.LedeUndergroundSetup" }),
+        tool("undergroundSetup", "shape", "grid-on", "FILRODENSWMB.UI.ToolCreateMap", { mapTypes: UNDERGROUND, lede: "FILRODENSWMB.UI.LedeUndergroundSetup", next: next("export", "FILRODENSWMB.UI.NextReasonUndergroundSetup") }),
         tool("inspect", "explore", "info", "FILRODENSWMB.UI.ToolInspect", { mode: "explore", mapTypes: ALL }),
         tool("history", "explore", "history", "FILRODENSWMB.UI.ToolHistory", { mode: "explore" }),
         tool("travel", "explore", "travel-explore", "FILRODENSWMB.UI.ToolTravel", { mode: "explore" }),

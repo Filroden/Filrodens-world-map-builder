@@ -78,6 +78,7 @@ import { UndergroundMaps } from "../layers/UndergroundMaps.js";
 import { UndergroundPanel } from "../layers/UndergroundPanel.js";
 import { UndergroundReading } from "./UndergroundReading.js";
 import { UndergroundStudio } from "./UndergroundStudio.js";
+import { TunnelStyles } from "./TunnelStyles.js";
 import { InfluencePainter } from "./InfluencePainter.js";
 import { InfluenceView } from "./InfluenceView.js";
 import { Inspector } from "./Inspector.js";
@@ -2077,8 +2078,8 @@ export class MapStudio {
         context.config = FILRODENSWMB;
         context.activeTool = this.activeTool;
         // Whether the host can export to a scene (Foundry can; the web version cannot)
-        // Scene export is the Surface map's: the Geology map exports as an image only
-        context.sceneExport = platform.scene.available && this.mapType !== MAP_TYPES.GEOLOGY;
+        // Scene export is the Surface map's: the Geology and Underground maps export as an image only
+        context.sceneExport = platform.scene.available && this.mapType === MAP_TYPES.SURFACE;
 
         if (regionId === "toolbar") Object.assign(context, this.#railContext());
         if (regionId === "worldbar") context.worldBar = this.#worldBarContext();
@@ -4977,6 +4978,9 @@ export class MapStudio {
 
         // 7. The Labels and Regions menus follow the map's styles and levels
         this.#syncContentRows();
+
+        // 8. The Underground map in view, whose tunnels follow the world's Tunnel styles (Sub B2a2b2b2)
+        this.#drawUnderground();
     }
 
     #applyBrushStroke(x, y) {
@@ -6687,7 +6691,8 @@ export class MapStudio {
     /**
      * Draws the Underground map in view on the canvas (Sub B2a2), or none: its floor, dark water and
      * tunnels as Show's parts have them (Sub B2a2b2a), over the faded surface (Show the surface, at
-     * its opacity) or over nothing.
+     * its opacity) or over nothing; its tunnels in the world's Tunnel styles (Sub B2a2b2b2), which a
+     * world holding an Underground map gains here if it lacks them (see TunnelStyles.ensure).
      */
     #drawUnderground() {
         if (!this.canvasEngine?.showUnderground) return;
@@ -6696,8 +6701,27 @@ export class MapStudio {
             if (this.canvasEngine.undergroundShown) this.canvasEngine.showUnderground(null);
             return;
         }
+        this.#ensureTunnelStyles();
         const { caverns, water, tunnels, surface, opacity } = map.view;
-        this.canvasEngine.showUnderground({ floor: map.floor(), network: map.network, frame: map.frame(), surface, opacity, show: { caverns, water, tunnels }, stamp: map.stamp });
+        this.canvasEngine.showUnderground({ floor: map.floor(), network: map.network, frame: map.frame(), surface, opacity, show: { caverns, water, tunnels }, tunnels: TunnelStyles.lines(this), stamp: map.stamp });
+    }
+
+    /**
+     * Adds the Tunnel styles a world holding an Underground map lacks (see TunnelStyles.ensure).
+     * Their arrival is the module's, not the reader's: what the world held when it opened (the
+     * overview's unsaved line) and each page's point to revert to (what this sitting changed) take
+     * them in, so they are never shown as a change of the reader's, as the water route styles'
+     * refresh, made while a map is read, is not.
+     */
+    #ensureTunnelStyles() {
+        if (!TunnelStyles.ensure(this)) return;
+        const styles = structuredClone(this.#worldSettingsNow().styles);
+        if (this.worldSettingsOpened) this.worldSettingsOpened = { ...this.worldSettingsOpened, styles };
+        if (this.#editorBaseline) {
+            this.#editorBaseline.settings = { ...this.#editorBaseline.settings, styles: structuredClone(styles) };
+            const captured = WorldEditors.capture(this);
+            if (captured.styles) this.#editorBaseline.values = { ...this.#editorBaseline.values, styles: captured.styles };
+        }
     }
 
     /** The Show menu's parts on the Underground map in view: Caverns, Dark water, Tunnels, Show the surface and its opacity. */
@@ -6711,11 +6735,14 @@ export class MapStudio {
 
     /**
      * Told when the world's Underground maps change (opened, added, removed, refreshed, remade, or
-     * their out-of-date state moved with the surface's digest): the map in view drawn again (the
-     * Surface map, if it is gone), the layer switcher's marks, the panel and Undo and Redo.
+     * their out-of-date state moved with the surface's digest): the world's Tunnel styles added if it
+     * lacks them (see TunnelStyles.ensure), the map in view drawn again (the Surface map, if it is
+     * gone), the layer switcher's marks, the panel and Undo and Redo.
      */
     undergroundChanged() {
         if (!this.#isOpen) return;
+        // A world holding an Underground map holds the Tunnel styles its tunnels are drawn with (Sub B2a2b2b2)
+        this.#ensureTunnelStyles();
         if (this.mapType === MAP_TYPES.UNDERGROUND && !this.undergroundShown?.exists) this.#setMapType(MAP_TYPES.SURFACE);
         else this.#drawUnderground();
         this.#syncMapControls();
@@ -7436,14 +7463,17 @@ export class MapStudio {
             await this.#labelFacesReady();
             const { i18n } = platform;
             const saved = this.currentSaveName || i18n.localize("FILRODENSWMB.UI.UnsavedMapName");
-            // The Geology map's image is named as its map, apart from the Surface map's
-            const base = this.mapType === MAP_TYPES.GEOLOGY ? `${saved} - ${i18n.localize("FILRODENSWMB.UI.LayerGeologyFull")}` : saved;
+            // The map exported: the Surface map, or the Geology map or the Underground map in view
+            // (Sub B2a2b2b2), which is drawn over it on the canvas
+            const shown = MapReport.exportedMap(this);
+            // The Geology and Underground maps' images are named as their map, apart from the Surface map's
+            const base = shown.type === MAP_TYPES.SURFACE ? saved : `${saved} - ${shown.name}`;
             const aged = HistoryView.exportName(this, base);
             const name = TravelView.exportName(this, aged);
             const title = name !== aged ? "FILRODENSWMB.UI.ExportThisJourney" : aged !== base ? "FILRODENSWMB.UI.ExportThisAge" : "FILRODENSWMB.UI.ExportPNG";
             const engine = this.canvasEngine;
-            const mapType = this.mapType === MAP_TYPES.GEOLOGY && this.geology.exists ? MAP_TYPES.GEOLOGY : MAP_TYPES.SURFACE;
-            const report = this.#exportReport(mapType, TravelView.exportName(this, HistoryView.exportName(this, saved)));
+            const mapType = shown.type;
+            const report = this.#exportReport(mapType, shown.name, TravelView.exportName(this, HistoryView.exportName(this, saved)));
             const { SETTINGS, WHAT_SETTINGS } = FILRODENSWMB.EXPORT_PNG;
             await ExportDialog.open({
                 ...this.#exportSource(),
@@ -7485,14 +7515,13 @@ export class MapStudio {
      * shown, and the map), and the legend the map type in view registers, read with the map
      * controls as they are now. Right to left, its column is on the map's left.
      * @param {string} mapType
+     * @param {string} map - The map's full name ("Underground map: the Deeps").
      * @param {string} heading
      */
-    #exportReport(mapType, heading) {
-        const { i18n } = platform;
+    #exportReport(mapType, map, heading) {
         const legend = this.definition.legendFor(mapType)?.open(this) ?? null;
         const root = this.root;
         const rtl = !!root && root.ownerDocument.defaultView?.getComputedStyle(root).direction === "rtl";
-        const map = i18n.localize(mapType === MAP_TYPES.GEOLOGY ? "FILRODENSWMB.UI.LayerGeologyFull" : "FILRODENSWMB.UI.LayerSurfaceFull");
         return new MapReport({ words: { heading, map, kmPerPx: kmPerPxOf(this.uiState, this.mapHeight), unit: cleanUnit(this.uiState.mapUnit) }, legend, rtl });
     }
 

@@ -10,6 +10,7 @@
     "FILRODENSWMB.UI.PinStyleLabelHint": "What the label of a pin made with this style starts with. A label style sets its font, colour, width and alignment; the size here is used over the label style's own.",
     "FILRODENSWMB.UI.RouteDetailEditorHint": "Used by Simplify: a waypoint is dropped when it lies within this many map cells of the line between its neighbours. The same setting as Detail on the bar.",
     "FILRODENSWMB.UI.FillColor": "Fill colour",
+    "FILRODENSWMB.UI.ReservedTunnel": "Sets how wide every tunnel of its class is drawn on the Underground maps, in what colour and stroke",
     "FILRODENSWMB.JOURNAL.Seed": "Initialisation seed",
     "FILRODENSWMB.JOURNAL.StandardPalette": "No custom biome colours applied. Standard palette active.",
     "FILRODENSWMB.UI.HelpLicence": "MIT licence",

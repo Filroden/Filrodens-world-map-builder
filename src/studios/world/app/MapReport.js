@@ -3,6 +3,7 @@ import { formatDistance } from "../../../kernel/data/MapUnit.js";
 import { ExportArea } from "../../../kernel/export/ExportScale.js";
 import { LEGEND_FONTS, MapLegend, legendMeasurer } from "../../../kernel/export/MapLegend.js";
 import { ReportSheet } from "../../../kernel/export/ReportSheet.js";
+import { MAP_TYPES } from "../../../kernel/worlds/WorldRecord.js";
 
 /**
  * A World studio map's Report (the export dialogue's Report): the map part on the report's sheet
@@ -34,6 +35,21 @@ export class MapReport {
      *     opened for this dialogue (see MapLegends), or null for none.
      * @param {boolean} [options.rtl] - The column on the map part's left.
      */
+    /**
+     * The map an image export draws, with its type (for its legend and remembered kind) and its
+     * full name (for its heading and file name): the Geology map or the Underground map in view
+     * (Sub B2a2b2b2), each drawn over the Surface map on the canvas, else the Surface map.
+     * @param {object} app - The studio.
+     * @returns {{type: string, name: string}}
+     */
+    static exportedMap(app) {
+        const { i18n } = platform;
+        if (app.mapType === MAP_TYPES.GEOLOGY && app.geology?.exists) return { type: MAP_TYPES.GEOLOGY, name: i18n.localize("FILRODENSWMB.UI.LayerGeologyFull") };
+        const underground = app.undergroundShown;
+        if (underground?.exists) return { type: MAP_TYPES.UNDERGROUND, name: underground.names.full };
+        return { type: MAP_TYPES.SURFACE, name: i18n.localize("FILRODENSWMB.UI.LayerSurfaceFull") };
+    }
+
     constructor({ words, legend, rtl = false }) {
         this.#words = words;
         this.#legend = legend;

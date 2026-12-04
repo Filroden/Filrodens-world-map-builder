@@ -3,25 +3,18 @@ import { Realm } from "../layers/Realm.js";
 import { UndergroundFloor } from "../layers/UndergroundFloor.js";
 
 /**
- * The tunnels as they are drawn until B2a2b2b gives them the reserved Tunnel style: a main tunnel and
- * a side tunnel's width in screen pixels (redrawn at each zoom, so they keep their width), colour
- * and alpha, with a dark casing under each so they read over the floor and the rock alike.
- */
-const TUNNEL = Object.freeze({
-    main: Object.freeze({ width: 2, colour: 0xe9dcc0, alpha: 0.95 }),
-    side: Object.freeze({ width: 1.25, colour: 0xd2c4a6, alpha: 0.8 }),
-    CASING_PX: 1.5,
-    CASING: 0x14110e,
-    CASING_ALPHA: 0.7,
-});
-
-/**
  * An Underground map on the canvas: its floor as an image (its biomes and shores shaded by their
  * low relief, dark water deepening towards its middle, the rock between; see UndergroundFloor), and
  * its tunnels as lines, drawn over the Surface map's terrain, which shows faded beneath with Show
  * the surface (or not at all). Show's Caverns, Dark water and Tunnels hide their parts, the floor
  * and water hidden drawn as the rock. Its own container in the stage, so the Surface map's layers
  * are untouched by it.
+ *
+ * **Tunnels are drawn as routes** (Sub B2a2b2b2): each with its class's Tunnel style (see
+ * TunnelStyles), its colour, thickness and stroke in map pixels and its outline one pixel wider
+ * beneath, as the Surface map's routes are drawn, so they scale with the zoom and an export draws
+ * them as the canvas does. Their courses (Realm.course at the frame's zoom, as Inspect reads them)
+ * are made once for the network and the frame.
  */
 export class UndergroundLayer {
     #pixi;
@@ -29,15 +22,22 @@ export class UndergroundLayer {
     #tunnels;
     /** What the floor's pixels were last drawn from (the floor, whether the surface shows, its parts shown). */
     #drawn = null;
-    #scale = 1;
+    /** What the tunnels were last drawn from (the network, the frame, the styles' lines). */
+    #drawnTunnels = null;
+    /** The tunnels' courses in map pixels, with the network and frame they were made for. */
+    #courses = null;
+    #path;
     #map = null;
 
     /**
      * @param {object} pixi - The PIXI namespace.
      * @param {object} container - The canvas layer that holds it.
+     * @param {(graphics: object, points: {x: number, y: number}[], stroke: string, thickness: number) => void} path -
+     *     Draws a line in a stroke (solid, dashed or dotted) as the Surface map's routes are drawn.
      */
-    constructor(pixi, container) {
+    constructor(pixi, container, path) {
         this.#pixi = pixi;
+        this.#path = path;
         this.container = container;
         this.#floor = new pixi.Sprite();
         this.#tunnels = new pixi.Graphics();
@@ -46,7 +46,8 @@ export class UndergroundLayer {
 
     /**
      * Draws an Underground map, or clears it (null).
-     * @param {{floor: object, network: object, frame: object, surface: boolean, show?: {caverns: boolean, water: boolean, tunnels: boolean}}|null} map
+     * @param {{floor: object, network: object, frame: object, surface: boolean, show?: {caverns: boolean, water: boolean, tunnels: boolean}, tunnels?: {main: object, side: object}}|null} map
+     *     `tunnels`: each class's line (TunnelStyles.lines), its colour, thickness, stroke and outline.
      */
     draw(map) {
         this.#map = map;
@@ -55,6 +56,7 @@ export class UndergroundLayer {
             this.#floor.texture?.destroy(true);
             this.#floor.texture = this.#pixi.Texture.EMPTY;
             this.#tunnels.clear();
+            this.#drawnTunnels = null;
             return;
         }
         const show = { caverns: true, water: true, tunnels: true, ...(map.show ?? {}) };
@@ -70,30 +72,63 @@ export class UndergroundLayer {
         this.#drawTunnels();
     }
 
-    /** The camera's zoom: tunnels are redrawn so they keep their screen width. */
-    setScale(scale) {
-        if (scale === this.#scale) return;
-        this.#scale = scale;
-        if (this.#map) this.#drawTunnels();
-    }
-
-    /** The tunnels as lines in map pixels, each course refined for the frame's zoom (see Realm.course), with their casing. */
+    /**
+     * The tunnels as lines in map pixels, each in its class's Tunnel style with its outline beneath
+     * (every outline first, so where tunnels meet at a cavern no outline crosses a line), drawn again
+     * only when the network, the frame or a style's line changes.
+     */
     #drawTunnels() {
+        const map = this.#map;
+        const lines = map.tunnels ?? FALLBACK;
+        const key = JSON.stringify(lines);
+        const frame = map.frame;
+        const at = frameKey(frame);
+        const drawn = this.#drawnTunnels;
+        if (drawn?.network === map.network && drawn.at === at && drawn.key === key) return;
+        this.#drawnTunnels = { network: map.network, at, key };
         const graphics = this.#tunnels;
         graphics.clear();
-        const map = this.#map;
-        if (!map || this.#tunnels.visible === false) return;
-        const { network, frame } = map;
-        const courses = network.tunnels.map((tunnel) => ({ style: TUNNEL[tunnel.class] ?? TUNNEL.side, points: Realm.course(network, tunnel, frame.zoom).map(([x, y]) => Frame.fromRoot(frame, x, y)) }));
-        const scale = this.#scale || 1;
-        const stroke = (width, colour, alpha) => graphics.lineStyle({ width: width / scale, color: colour, alpha, cap: "round", join: "round" });
-        for (const pass of ["casing", "line"]) {
-            for (const { style, points } of courses) {
-                if (pass === "casing") stroke(style.width + 2 * TUNNEL.CASING_PX, TUNNEL.CASING, TUNNEL.CASING_ALPHA);
-                else stroke(style.width, style.colour, style.alpha);
-                graphics.moveTo(points[0].x, points[0].y);
-                for (let k = 1; k < points.length; k++) graphics.lineTo(points[k].x, points[k].y);
-            }
+        const courses = this.#coursesOf(map.network, frame).map(({ tunnelClass, points }) => ({ line: lines[tunnelClass] ?? lines.side, points }));
+        const lineStyle = (width, colour) => graphics.lineStyle({ width, color: colour, alpha: 1, cap: this.#pixi.LINE_CAP?.ROUND ?? "round", join: this.#pixi.LINE_JOIN?.ROUND ?? "round" });
+        for (const { line, points } of courses) {
+            if (!line.outline) continue;
+            lineStyle(line.thickness + OUTLINE_PX, OUTLINE);
+            this.#path(graphics, points, line.style, line.thickness);
+        }
+        for (const { line, points } of courses) {
+            lineStyle(line.thickness, hexToInt(line.color));
+            this.#path(graphics, points, line.style, line.thickness);
         }
     }
+
+    /** Each tunnel's class and course in map pixels at the frame (see Realm.course), made once for the network and the frame. */
+    #coursesOf(network, frame) {
+        const kept = this.#courses;
+        const at = frameKey(frame);
+        if (kept?.network === network && kept.at === at) return kept.courses;
+        const courses = network.tunnels.map((tunnel) => ({ tunnelClass: tunnel.class === "main" ? "main" : "side", points: Realm.course(network, tunnel, frame.zoom).map(([x, y]) => Frame.fromRoot(frame, x, y)) }));
+        this.#courses = { network, at, courses };
+        return courses;
+    }
+}
+
+/** A route's outline, as the Surface map's: black, this much wider than its line (see StudioCanvas#drawMeshRoute). */
+const OUTLINE = 0x000000;
+const OUTLINE_PX = 1;
+
+/** The Tunnel styles' seeds' lines, for a map drawn without them (see TunnelStyles.lines). */
+const FALLBACK = Object.freeze({
+    main: Object.freeze({ color: "#e9dcc0", thickness: 2, style: "solid", outline: true }),
+    side: Object.freeze({ color: "#d2c4a6", thickness: 1.25, style: "solid", outline: true }),
+});
+
+/** A frame by its values (a fresh Frame is given at every draw). */
+function frameKey(frame) {
+    return `${frame.originX},${frame.originY},${frame.zoom},${frame.width},${frame.height}`;
+}
+
+/** "#rrggbb" as a packed integer (an unreadable colour as white). */
+function hexToInt(hex) {
+    const value = Number.parseInt(String(hex ?? "").replace(/^#/, ""), 16);
+    return Number.isFinite(value) ? value : 0xffffff;
 }

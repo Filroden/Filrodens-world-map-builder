@@ -2,6 +2,7 @@ import { InspectorFields } from "./InspectorFields.js";
 import { MapDialogManager } from "./MapDialogManager.js";
 import { MapStateManager } from "./MapStateManager.js";
 import { StyleEditors } from "./StyleEditors.js";
+import { TunnelStyles } from "./TunnelStyles.js";
 import { Inspector } from "./Inspector.js";
 import { ListNav } from "../../../shell/ListNav.js";
 import { getPinIconPickerList } from "../../../kernel/data/pinIcons.js";
@@ -58,6 +59,8 @@ export class ReservedStyles {
                 return tier ? i18n.format("FILRODENSWMB.UI.ReservedPinTier", { tier: i18n.localize(tier.name) }) : null;
             }
             case "Route":
+                // The Tunnel styles set how every tunnel on the Underground maps is drawn (Sub B2a2b2b2)
+                if (TunnelStyles.is(style.id)) return i18n.localize("FILRODENSWMB.UI.ReservedTunnel");
                 return Object.values(GENERATOR.ROUTE_STYLES).some((classes) => Object.values(classes).includes(style.id)) ? i18n.localize("FILRODENSWMB.UI.ReservedRoute") : null;
             case "Label": {
                 if (Object.values(GENERATOR.REGION_LABEL_STYLES).includes(style.id)) return i18n.localize("FILRODENSWMB.UI.ReservedRegionLabel");
@@ -98,6 +101,8 @@ export class StyleLists {
                 type,
                 name: style.name,
                 usageCount: StyleEditors.usageCount(app, type, style.id),
+                // A Tunnel style's count is of tunnels over the world's Underground maps, not this map's routes
+                usageOfTunnels: type === "Route" && TunnelStyles.is(style.id),
                 selected: shown?.kind === StyleEditors.KINDS[type] && shown.ref.id === style.id,
                 preview: this.#preview(type, style),
                 reserved: reason,

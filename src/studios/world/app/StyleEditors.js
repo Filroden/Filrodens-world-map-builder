@@ -7,6 +7,7 @@ import { MapDialogManager } from "./MapDialogManager.js";
 import { MapStateManager } from "./MapStateManager.js";
 import { FillMemory } from "./FillMemory.js";
 import { PinStyles } from "./PinStyles.js";
+import { TunnelStyles } from "./TunnelStyles.js";
 import { ROUTE_THICKNESS_STEP, roundRouteThickness } from "../mesh/Schema.js";
 import { platform } from "../../../platform/index.js";
 import { typed } from "../data/MapRules.js";
@@ -20,13 +21,17 @@ const TEMPLATES = "modules/filrodens-world-map-builder/templates/world/parts/";
 const STROKE_LABELS = Object.freeze({ solid: "FILRODENSWMB.UI.StyleSolid", dashed: "FILRODENSWMB.UI.StyleDashed", dotted: "FILRODENSWMB.UI.StyleDotted" });
 const PATTERN_LABELS = Object.freeze({ solid: "FILRODENSWMB.UI.StyleSolid", diagonal: "FILRODENSWMB.UI.StyleDiagonalHatch", crosshatch: "FILRODENSWMB.UI.StyleCrossHatch" });
 
-/** The transports a route style can be for: any (none stored), road, sea or river. */
+/**
+ * The transports a route style can be for: any (none stored), road, sea or river. A Tunnel style's
+ * is fixed (TUNNEL_CHOICE; see TunnelStyles), so it is never offered to the Surface map's routes.
+ */
 const TRANSPORT_CHOICES = Object.freeze([
     Object.freeze({ value: "", label: "FILRODENSWMB.UI.TransportAny" }),
     Object.freeze({ value: "road", label: "FILRODENSWMB.UI.TransportRoad" }),
     Object.freeze({ value: "sea", label: "FILRODENSWMB.UI.TransportSea" }),
     Object.freeze({ value: "river", label: "FILRODENSWMB.UI.TransportRiver" }),
 ]);
+const TUNNEL_CHOICE = Object.freeze([Object.freeze({ value: FILRODENSWMB.ROUTES.TUNNEL_TRANSPORT, label: "FILRODENSWMB.UI.TransportTunnel" })]);
 
 /** The border fields region styles held before borders belonged to the level, dropped when such a style is next changed. */
 const LEGACY_REGION_FIELDS = Object.freeze(["lineColor", "lineThickness", "lineStyle", "smoothing"]);
@@ -131,6 +136,16 @@ export class StyleEditors {
         app.markDirty();
     }
 
+    /**
+     * The transports a route style's field offers: a Tunnel style's alone (fixed), and Tunnel beside
+     * the rest for a style of the reader's own that is for tunnels (a Tunnel style duplicated), so the
+     * field shows what it holds.
+     */
+    static #transports(style) {
+        if (TunnelStyles.is(style.id)) return TUNNEL_CHOICE;
+        return style.transport === FILRODENSWMB.ROUTES.TUNNEL_TRANSPORT ? [...TRANSPORT_CHOICES, ...TUNNEL_CHOICE] : TRANSPORT_CHOICES;
+    }
+
     static #choices(labels, selected) {
         return Object.entries(labels).map(([value, label]) => ({ value, label, selected: value === selected }));
     }
@@ -141,18 +156,20 @@ export class StyleEditors {
         swatch: (style) => style.color ?? null,
         context: (_app, style) => ({
             style: { ...style, outline: style.outline !== false, smoothing: style.smoothing === true },
-            transports: TRANSPORT_CHOICES.map((choice) => ({ ...choice, selected: choice.value === (style.transport ?? "") })),
+            // A Tunnel style's transport is fixed, and its smoothing unused (a tunnel's course is the network's)
+            tunnel: TunnelStyles.is(style.id),
+            transports: StyleEditors.#transports(style).map((choice) => ({ ...choice, selected: choice.value === (style.transport ?? "") })),
             strokes: StyleEditors.#choices(STROKE_LABELS, style.style ?? "solid"),
             thicknessStep: ROUTE_THICKNESS_STEP,
         }),
-        read: (_app, _style, elements) => ({
+        read: (_app, style, elements) => ({
             name: elements.styleName.value,
-            transport: elements.styleTransport.value,
+            transport: TunnelStyles.is(style.id) ? FILRODENSWMB.ROUTES.TUNNEL_TRANSPORT : elements.styleTransport.value,
             color: elements.styleColor.value,
             thickness: roundRouteThickness(elements.styleThickness.value),
             style: elements.styleStroke.value,
             outline: elements.styleOutline.checked,
-            smoothing: elements.styleSmoothing.checked,
+            smoothing: TunnelStyles.is(style.id) ? style.smoothing === true : elements.styleSmoothing.checked,
         }),
     });
 
