@@ -27,14 +27,24 @@ export class GeologyReadout {
         return { rock: rockText, deposit: deposit ? DepositText.title(deposit) : "–", surface: GeologyReadout.surfaceText(app, x, y) };
     }
 
-    /** The surface above a point: its biome and height ("Temperate forest, 1,240 m"), or a dash. */
+    /** The surface above a point: its biome and height ("Temperate forest, 1,240 m above the datum"), or a dash. */
     static surfaceText(app, x, y) {
         const above = app.geology.surfaceAt(x, y);
         if (!above) return "–";
         const biome = app.currentElevationData ? GroundReading.at(app, x, y)?.biome ?? null : null;
-        const metres = i18nNumber(above.metres);
-        const height = platform.i18n.format("FILRODENSWMB.UI.GeologyMetres", { metres });
+        const height = GeologyReadout.heightText(above.metres);
         return biome ? platform.i18n.format("FILRODENSWMB.UI.GeologySurfaceAbove", { biome, height }) : height;
+    }
+
+    /**
+     * A height from the world's datum in words ("1,240 m above the datum", "300 m below the datum"),
+     * so it reads beside depths below the datum, such as an Underground map's band and the rock
+     * over a cavern.
+     */
+    static heightText(metres) {
+        const rounded = Math.round(metres);
+        if (rounded === 0) return platform.i18n.localize("FILRODENSWMB.UI.GeologyAtDatum");
+        return platform.i18n.format(rounded > 0 ? "FILRODENSWMB.UI.GeologyAboveDatum" : "FILRODENSWMB.UI.GeologyBelowDatum", { metres: i18nNumber(Math.abs(rounded)) });
     }
 
     /** Writes the readings into the information bar (dashes off the map). */

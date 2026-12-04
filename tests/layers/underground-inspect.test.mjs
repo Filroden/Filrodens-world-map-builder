@@ -157,6 +157,15 @@ test("on P0JBVA: the ground reads the floor or the rock, the rock over a cavern,
     );
     assert.match(label(rows, "FILRODENSWMB.UI.UndergroundBand"), /UndergroundBandDown .*"top":"0.5","bottom":"2","unit":"km"/);
     assert.equal(GROUND.at(built.app, -1, 4), null, "off the map");
+    // The surface's height is from the datum, so it reads beside the depths below it
+    assert.equal(label(rows, "FILRODENSWMB.UI.GeologySurfaceAboveLabel"), 'FILRODENSWMB.UI.GeologyAboveDatum {"metres":"1,240"}');
+});
+
+test("a height from the datum reads above it, below it or at it", async () => {
+    const { GeologyReadout } = await import("../../src/studios/world/layers/GeologyReadout.js");
+    assert.equal(GeologyReadout.heightText(6284.4), 'FILRODENSWMB.UI.GeologyAboveDatum {"metres":"6,284"}');
+    assert.equal(GeologyReadout.heightText(-300), 'FILRODENSWMB.UI.GeologyBelowDatum {"metres":"300"}');
+    assert.equal(GeologyReadout.heightText(0.3), "FILRODENSWMB.UI.GeologyAtDatum");
 });
 
 test("on P0JBVA: Show's parts hidden, Inspect reads only what the map draws", { skip: SURFACE_SKIP }, async () => {

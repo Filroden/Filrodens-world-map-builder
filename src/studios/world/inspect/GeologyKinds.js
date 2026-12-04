@@ -118,7 +118,7 @@ const GROUND = Object.freeze({
                 row("FILRODENSWMB.UI.GeologyRockLabel", rock ? (painted ? format("FILRODENSWMB.UI.GeologyRockPainted", { rock: DepositText.rockName(rock) }) : DepositText.rockName(rock)) : localize("FILRODENSWMB.UI.GeologyWater")),
                 row("FILRODENSWMB.UI.GeologyMadeAs", made ? DepositText.rockName(made) : null),
                 row("FILRODENSWMB.UI.GeologySurfaceAboveLabel", reading?.biome ?? null),
-                row("FILRODENSWMB.UI.GeologyHeightLabel", above ? format("FILRODENSWMB.UI.GeologyMetres", { metres: Math.round(above.metres).toLocaleString(platform.i18n.lang) }) : null),
+                row("FILRODENSWMB.UI.GeologyHeightLabel", above ? GeologyReadout.heightText(above.metres) : null),
                 row("FILRODENSWMB.UI.GeologySlope", slope),
             ].filter(Boolean),
             description: null,
