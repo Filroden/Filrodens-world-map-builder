@@ -3,12 +3,14 @@ import { Realm } from "../layers/Realm.js";
 import { UndergroundFloor } from "../layers/UndergroundFloor.js";
 
 /**
- * An Underground map on the canvas: its floor as an image (its biomes and shores shaded by their
- * low relief, dark water deepening towards its middle, the rock between; see UndergroundFloor), and
- * its tunnels as lines, drawn over the Surface map's terrain, which shows faded beneath with Show
- * the surface (or not at all). Show's Caverns, Dark water and Tunnels hide their parts, the floor
- * and water hidden drawn as the rock. Its own container in the stage, so the Surface map's layers
- * are untouched by it.
+ * An Underground map on the canvas: its floor (its biomes and shores, dark water deepening towards
+ * its middle, the rock between; see UndergroundFloor) and its tunnels as lines, drawn over the
+ * Surface map's terrain, which shows faded beneath with Show the surface (or not at all). The
+ * floor is two images, the rock between the caverns beneath the tunnels and the caverns and dark
+ * water over them, so a tunnel runs through the rock and under a cavern's edge rather than over it
+ * (Ken, 2026-12-04). Show's Caverns, Dark water and Tunnels hide their parts, the floor and water
+ * hidden drawn as the rock (so a tunnel then runs on to its cavern's middle). Its own container in
+ * the stage, so the Surface map's layers are untouched by it.
  *
  * **Tunnels are drawn as routes** (Sub B2a2b2b2): each with its class's Tunnel style (see
  * TunnelStyles), its colour, thickness and stroke in map pixels and its outline one pixel wider
@@ -18,7 +20,10 @@ import { UndergroundFloor } from "../layers/UndergroundFloor.js";
  */
 export class UndergroundLayer {
     #pixi;
+    /** The rock between the caverns, beneath the tunnels. */
     #floor;
+    /** The caverns and dark water, over the tunnels. */
+    #caverns;
     #tunnels;
     /** What the floor's pixels were last drawn from (the floor, whether the surface shows, its parts shown). */
     #drawn = null;
@@ -41,7 +46,8 @@ export class UndergroundLayer {
         this.container = container;
         this.#floor = new pixi.Sprite();
         this.#tunnels = new pixi.Graphics();
-        container.addChild(this.#floor, this.#tunnels);
+        this.#caverns = new pixi.Sprite();
+        container.addChild(this.#floor, this.#tunnels, this.#caverns);
     }
 
     /**
@@ -53,8 +59,10 @@ export class UndergroundLayer {
         this.#map = map;
         if (!map) {
             this.#drawn = null;
-            this.#floor.texture?.destroy(true);
-            this.#floor.texture = this.#pixi.Texture.EMPTY;
+            for (const sprite of [this.#floor, this.#caverns]) {
+                if (sprite.texture && sprite.texture !== this.#pixi.Texture.EMPTY) sprite.texture.destroy(true);
+                sprite.texture = this.#pixi.Texture.EMPTY;
+            }
             this.#tunnels.clear();
             this.#drawnTunnels = null;
             return;
@@ -62,10 +70,12 @@ export class UndergroundLayer {
         const show = { caverns: true, water: true, tunnels: true, ...(map.show ?? {}) };
         const drawn = this.#drawn;
         if (drawn?.floor !== map.floor || drawn.surface !== map.surface || drawn.caverns !== show.caverns || drawn.water !== show.water) {
-            const old = this.#floor.texture;
-            const pixels = UndergroundFloor.pixels(map.floor, { surface: map.surface, caverns: show.caverns, water: show.water });
-            this.#floor.texture = this.#pixi.Texture.fromBuffer(pixels, map.frame.width, map.frame.height);
-            if (old && old !== this.#pixi.Texture.EMPTY) old.destroy(true);
+            for (const [sprite, part] of [[this.#floor, "rock"], [this.#caverns, "caverns"]]) {
+                const old = sprite.texture;
+                const pixels = UndergroundFloor.pixels(map.floor, { surface: map.surface, caverns: show.caverns, water: show.water, part });
+                sprite.texture = this.#pixi.Texture.fromBuffer(pixels, map.frame.width, map.frame.height);
+                if (old && old !== this.#pixi.Texture.EMPTY) old.destroy(true);
+            }
             this.#drawn = { floor: map.floor, surface: map.surface, caverns: show.caverns, water: show.water };
         }
         this.#tunnels.visible = show.tunnels;

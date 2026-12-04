@@ -7,7 +7,8 @@
 // in map pixels as routes are, and drawing again only when a style's line changes; Inspect's
 // tunnel naming its style; and the export (the Export tool on every map type, the Underground
 // map's remembered kind, the map it draws named for its heading, and its Report's heading and
-// legend).
+// legend); and since its follow-up, the floor in two parts with the tunnels between them, and the
+// Report saying when the Surface map is drawn faded beneath.
 import "../mesh/foundry-stubs.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -258,10 +259,11 @@ test("Export is on every map type, the Underground map's kind remembered apart f
 });
 
 test("the map an export draws: the Underground map in view by its full name, the Geology map, else the Surface map", () => {
-    const deeps = { exists: true, names: { full: "Underground map: the Deeps", short: "the Deeps" } };
-    assert.deepEqual(MapReport.exportedMap({ mapType: "underground", undergroundShown: deeps, geology: { exists: true } }), { type: "underground", name: "Underground map: the Deeps" });
-    assert.deepEqual(MapReport.exportedMap({ mapType: "geology", undergroundShown: null, geology: { exists: true } }), { type: "geology", name: "FILRODENSWMB.UI.LayerGeologyFull" });
-    assert.deepEqual(MapReport.exportedMap({ mapType: "surface", undergroundShown: null, geology: { exists: true } }), { type: "surface", name: "FILRODENSWMB.UI.LayerSurfaceFull" });
+    const deeps = { exists: true, names: { full: "Underground map: the Deeps", short: "the Deeps" }, view: { surface: true } };
+    assert.deepEqual(MapReport.exportedMap({ mapType: "underground", undergroundShown: deeps, geology: { exists: true } }), { type: "underground", name: "Underground map: the Deeps", surfaceBeneath: true });
+    assert.equal(MapReport.exportedMap({ mapType: "underground", undergroundShown: { ...deeps, view: { surface: false } } }).surfaceBeneath, false, "Show the surface off: none beneath");
+    assert.deepEqual(MapReport.exportedMap({ mapType: "geology", undergroundShown: null, geology: { exists: true, view: { surface: false } } }), { type: "geology", name: "FILRODENSWMB.UI.LayerGeologyFull", surfaceBeneath: false });
+    assert.deepEqual(MapReport.exportedMap({ mapType: "surface", undergroundShown: null, geology: { exists: true } }), { type: "surface", name: "FILRODENSWMB.UI.LayerSurfaceFull", surfaceBeneath: false });
     assert.equal(MapReport.exportedMap({ mapType: "underground", undergroundShown: { exists: false }, geology: null }).type, "surface", "an Underground map not made yet: the Surface map");
 });
 
@@ -285,4 +287,40 @@ test("the Underground map's Report: its heading names the world and the map, its
     // Only what the area shows: the floor's half alone
     const half = report.sheet({ width: 400, height: 400 }, { x: 0, y: 0, width: width / 2, height });
     assert.deepEqual(titlesOf(half), ["filrodenswmb.ui.undergroundfloorlegend"]);
+    // The Surface map drawn faded beneath (Show the surface): the heading says so, under the area's line
+    const beneath = new MapReport({ words: { heading: "Tutorial world", map: "Underground map: the Deeps", kmPerPx: 2, unit: "km", beneath: "With the Surface map faded beneath" }, legend });
+    const rows = beneath.sheet({ width: 800, height: 400 }, { x: 0, y: 0, width, height }).headingRows.map((row) => row.text);
+    assert.equal(rows.at(-1), "With the Surface map faded beneath");
+    assert.equal(rows.length, sheet.headingRows.length + 1);
+});
+
+test("the floor in two parts, the rock and the caverns, each clear where the other is drawn", () => {
+    const width = 4;
+    const height = 1;
+    const kinds = UndergroundFloor.kinds;
+    const dry = kinds.findIndex((kind) => kind.group === "floor");
+    const wet = kinds.findIndex((kind) => kind.group === "water");
+    const floor = { width, height, classes: Uint8Array.from([0, dry, wet, 0]), wall: new Uint16Array(width) };
+    const alpha = (pixels) => [0, 1, 2, 3].map((k) => pixels[k * 4 + 3]);
+    const all = UndergroundFloor.pixels(floor);
+    const rock = UndergroundFloor.pixels(floor, { part: "rock" });
+    const caverns = UndergroundFloor.pixels(floor, { part: "caverns" });
+    assert.deepEqual(alpha(all), [255, 255, 255, 255]);
+    assert.deepEqual(alpha(rock), [255, 0, 0, 255], "the rock alone");
+    assert.deepEqual(alpha(caverns), [0, 255, 255, 0], "the caverns and dark water alone");
+    for (const k of [1, 2]) assert.deepEqual([...caverns.slice(k * 4, k * 4 + 3)], [...all.slice(k * 4, k * 4 + 3)], "in their own colours");
+    // Caverns hidden in Show: drawn as the rock, so in the rock's part
+    assert.deepEqual(alpha(UndergroundFloor.pixels(floor, { part: "caverns", caverns: false })), [0, 0, 255, 0]);
+});
+
+test("the layer draws the rock, then the tunnels, then the caverns over them", () => {
+    const PIXI = pixi();
+    const children = [];
+    const layer = new UndergroundLayer(PIXI, { addChild: (...added) => children.push(...added) }, () => {});
+    assert.deepEqual(
+        children.map((child) => child.constructor.name),
+        ["Sprite", "Graphics", "Sprite"],
+    );
+    layer.draw(smallMap(undefined));
+    assert.ok(children[0].texture && children[2].texture && children[0].texture !== children[2].texture, "each part its own image");
 });

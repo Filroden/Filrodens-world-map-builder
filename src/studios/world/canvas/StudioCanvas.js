@@ -1471,6 +1471,9 @@ export class StudioCanvas {
      * @returns {number|null}
      */
     smallestLabelPx() {
+        // Another map drawn over the Surface map (the Geology map, an Underground map) leaves out its
+        // names, so the map in view has none to read (Ken, 2026-12-04): its own will count here
+        if (!this.layers.labels.renderable) return null;
         let smallest = null;
         for (const child of this.layers.labels.children) {
             if (!(child instanceof PIXI.Text) || !child.visible || child.alpha < 1) continue;
@@ -1640,19 +1643,12 @@ export class StudioCanvas {
         // The routes at their full strength, which the trade lines fade while they show (see TradeFlowLayer)
         const routeAlpha = this.routeGraphics?.alpha ?? 1;
         if (surface && this.routeGraphics) this.routeGraphics.alpha = 1;
-        // The Geology map is drawn with its sea and no surface beneath, its deposits at their size
-        // and thinning at 1× (scaled with the export, as the names are)
+        // The Geology map is drawn with its sea, the surface beneath as Show has it, its deposits at
+        // their size and thinning at 1× (scaled with the export, as the names are)
         const geology = this.#geology;
         if (geology) {
             this.#exportingGeology = true;
             this.showGeology(geology);
-        }
-        // An Underground map is drawn with its rock solid and no surface beneath (Show the surface is
-        // a guide only), its parts as Show has them and its tunnels in their styles, as on the canvas
-        const underground = this.#underground;
-        if (underground) {
-            this.#exportingUnderground = true;
-            this.showUnderground(underground);
         }
         try {
             for (const [index, tile] of tiles.entries()) {
@@ -1687,10 +1683,6 @@ export class StudioCanvas {
                 this.#exportingGeology = false;
                 this.showGeology(this.#geology);
             }
-            if (this.#exportingUnderground) {
-                this.#exportingUnderground = false;
-                this.showUnderground(this.#underground);
-            }
             if (surface && shownGeology) this.showGeology(shownGeology);
             if (surface && shownUnderground) this.showUnderground(shownUnderground);
             if (surface && this.routeGraphics) this.routeGraphics.alpha = routeAlpha;
@@ -1705,9 +1697,9 @@ export class StudioCanvas {
      * 2026-11-25.)
      */
     #workingAids() {
-        // The surface shown beneath the Geology map or an Underground map is a guide too, never exported
-        const surfaceGuide = this.#geology || this.#underground ? [this.layers.terrain] : [];
-        return [this.layers.reference, this.layers.landMasks, this.cropGraphics, ...this.regionOverlays.displayObjects, ...this.routeOverlays.displayObjects, ...this.homelandMarkers.displayObjects, ...this.inspectOverlay.displayObjects, this.brushCursor, ...surfaceGuide].filter(Boolean);
+        // The surface shown beneath the Geology map or an Underground map is exported as shown, at
+        // its opacity (Ken, 2026-12-04): its Show the surface decides, as the map controls decide exports
+        return [this.layers.reference, this.layers.landMasks, this.cropGraphics, ...this.regionOverlays.displayObjects, ...this.routeOverlays.displayObjects, ...this.homelandMarkers.displayObjects, ...this.inspectOverlay.displayObjects, this.brushCursor].filter(Boolean);
     }
 
     /** Draws with the working aids hidden (see #workingAids), and puts them back. */
@@ -2035,7 +2027,7 @@ export class StudioCanvas {
         terrain.renderable = geology.show.surface;
         terrain.alpha = geology.show.surface ? geology.opacity : 1;
         const isDrawn = (visibility) => this.isDrawn(visibility);
-        this.geologyLayer.draw({ ...geology.made, width: this.mapWidth, height: this.mapHeight }, { ...geology.show, isDrawn, surface: geology.show.surface && !this.#exportingGeology, chosen: this.#exportingGeology ? null : geology.show.chosen });
+        this.geologyLayer.draw({ ...geology.made, width: this.mapWidth, height: this.mapHeight }, { ...geology.show, isDrawn, surface: geology.show.surface, chosen: this.#exportingGeology ? null : geology.show.chosen });
         this.geologyLayer.setScale(this.#exportingGeology ? 1 : this.stage.scale.x);
     }
 
@@ -2043,13 +2035,12 @@ export class StudioCanvas {
      * Shows an Underground map (Sub B2a2), or the Surface map again (null), as the Geology map is
      * shown: its caverns, dark water and tunnels over the terrain, which shows faded beneath them
      * (Show the surface, at its opacity) or not at all, and none of the Surface map's own layers
-     * drawn over its terrain. While an export draws it, its rock is solid, with no surface beneath
-     * (Show the surface is a guide only; Sub B2a2b2b2).
+     * drawn over its terrain. An export draws it as shown, the surface beneath at its opacity when
+     * Show the surface is on (Ken, 2026-12-04).
      * @param {{floor: object, network: object, frame: object, surface: boolean, opacity: number, show?: object, tunnels?: object}|null} map
      */
     showUnderground(map) {
         this.#underground = map;
-        if (map && this.#exportingUnderground) map = { ...map, surface: false };
         if (map) this.#geology = null;
         this.#coverSurface();
         this.layers.underground.visible = !!map;
@@ -2063,8 +2054,6 @@ export class StudioCanvas {
 
     /** The Underground map shown (see showUnderground), or null. */
     #underground = null;
-    /** Whether an export is drawing the Underground map (its rock solid, with no surface beneath). */
-    #exportingUnderground = false;
 
     /** Whether an Underground map is shown. */
     get undergroundShown() {
@@ -2093,7 +2082,7 @@ export class StudioCanvas {
 
     /** The Geology map shown (see showGeology), or null on the Surface map. */
     #geology = null;
-    /** Whether an export is drawing the Geology map (its sea drawn, with no surface beneath). */
+    /** Whether an export is drawing the Geology map (no deposit chosen, its deposits at 1×). */
     #exportingGeology = false;
 
     /** Whether the Geology map is shown. */

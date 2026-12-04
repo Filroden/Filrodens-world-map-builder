@@ -130,12 +130,14 @@ export const UndergroundFloor = Object.freeze({
     /**
      * The floor as RGBA pixels, as the canvas and the thumbnail draw it: each kind in its colour,
      * the dry floor one flat tone, dark water deepening towards its middle, the rock see-through
-     * over the surface shown beneath, or solid.
+     * over the surface shown beneath, or solid. `part` draws one part alone, the other clear: the
+     * `rock` between the caverns, or the `caverns` and dark water, so the canvas can draw the
+     * tunnels between the two (they run through the rock and under a cavern's edge).
      * @param {{width: number, height: number, classes: Uint8Array, wall: Uint16Array}} floor
-     * @param {{surface?: boolean, caverns?: boolean, water?: boolean}} [show]
+     * @param {{surface?: boolean, caverns?: boolean, water?: boolean, part?: "all"|"rock"|"caverns"}} [show]
      * @returns {Uint8Array}
      */
-    pixels(floor, { surface = false, caverns = true, water = true } = {}) {
+    pixels(floor, { surface = false, caverns = true, water = true, part = "all" } = {}) {
         const { width, height, classes, wall } = floor;
         const relief = FILRODENSWMB.UNDERGROUND.RELIEF;
         const rise = relief.RISE_PX * STEP.SIDE;
@@ -153,6 +155,8 @@ export const UndergroundFloor = Object.freeze({
             pixels[at + 1] = channel(entry.rgb[1] * shade);
             pixels[at + 2] = channel(entry.rgb[2] * shade);
             pixels[at + 3] = kind === 0 ? rockAlpha : ALPHA.SOLID;
+            // One part alone (the layer draws the tunnels between them): the other left clear
+            if ((part === "rock" && kind !== 0) || (part === "caverns" && kind === 0)) pixels[at + 3] = 0;
         }
         return pixels;
     },

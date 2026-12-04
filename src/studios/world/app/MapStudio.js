@@ -7473,7 +7473,7 @@ export class MapStudio {
             const title = name !== aged ? "FILRODENSWMB.UI.ExportThisJourney" : aged !== base ? "FILRODENSWMB.UI.ExportThisAge" : "FILRODENSWMB.UI.ExportPNG";
             const engine = this.canvasEngine;
             const mapType = shown.type;
-            const report = this.#exportReport(mapType, shown.name, TravelView.exportName(this, HistoryView.exportName(this, saved)));
+            const report = this.#exportReport(mapType, shown.name, TravelView.exportName(this, HistoryView.exportName(this, saved)), shown.surfaceBeneath);
             const { SETTINGS, WHAT_SETTINGS } = FILRODENSWMB.EXPORT_PNG;
             await ExportDialog.open({
                 ...this.#exportSource(),
@@ -7517,12 +7517,14 @@ export class MapStudio {
      * @param {string} mapType
      * @param {string} map - The map's full name ("Underground map: the Deeps").
      * @param {string} heading
+     * @param {boolean} [surfaceBeneath] - The Surface map drawn faded beneath it (Show the surface).
      */
-    #exportReport(mapType, map, heading) {
+    #exportReport(mapType, map, heading, surfaceBeneath = false) {
         const legend = this.definition.legendFor(mapType)?.open(this) ?? null;
         const root = this.root;
         const rtl = !!root && root.ownerDocument.defaultView?.getComputedStyle(root).direction === "rtl";
-        return new MapReport({ words: { heading, map, kmPerPx: kmPerPxOf(this.uiState, this.mapHeight), unit: cleanUnit(this.uiState.mapUnit) }, legend, rtl });
+        const beneath = surfaceBeneath ? platform.i18n.localize("FILRODENSWMB.UI.ReportSurfaceBeneath") : null;
+        return new MapReport({ words: { heading, map, kmPerPx: kmPerPxOf(this.uiState, this.mapHeight), unit: cleanUnit(this.uiState.mapUnit), beneath }, legend, rtl });
     }
 
     /** What every export's dialogue reads of the map (see ExportDialog's ExportSource). */

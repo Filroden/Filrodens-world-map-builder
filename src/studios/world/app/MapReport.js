@@ -29,8 +29,9 @@ export class MapReport {
 
     /**
      * @param {object} options
-     * @param {{heading: string, map: string, kmPerPx: number, unit: string}} options.words - The
-     *     heading box's world name and map name, and the map's ground a pixel at 1×.
+     * @param {{heading: string, map: string, kmPerPx: number, unit: string, beneath?: string|null}} options.words - The
+     *     heading box's world name and map name, and the map's ground a pixel at 1×; `beneath`, a
+     *     line saying what shows faded beneath the map (the Surface map), when anything does.
      * @param {{describe: (area: object) => object}|null} options.legend - The map type's legend
      *     opened for this dialogue (see MapLegends), or null for none.
      * @param {boolean} [options.rtl] - The column on the map part's left.
@@ -38,16 +39,17 @@ export class MapReport {
     /**
      * The map an image export draws, with its type (for its legend and remembered kind) and its
      * full name (for its heading and file name): the Geology map or the Underground map in view
-     * (Sub B2a2b2b2), each drawn over the Surface map on the canvas, else the Surface map.
+     * (Sub B2a2b2b2), each drawn over the Surface map on the canvas, else the Surface map; and
+     * whether the Surface map shows faded beneath it (Show the surface), which the export draws too.
      * @param {object} app - The studio.
-     * @returns {{type: string, name: string}}
+     * @returns {{type: string, name: string, surfaceBeneath: boolean}}
      */
     static exportedMap(app) {
         const { i18n } = platform;
-        if (app.mapType === MAP_TYPES.GEOLOGY && app.geology?.exists) return { type: MAP_TYPES.GEOLOGY, name: i18n.localize("FILRODENSWMB.UI.LayerGeologyFull") };
+        if (app.mapType === MAP_TYPES.GEOLOGY && app.geology?.exists) return { type: MAP_TYPES.GEOLOGY, name: i18n.localize("FILRODENSWMB.UI.LayerGeologyFull"), surfaceBeneath: app.geology.view?.surface === true };
         const underground = app.undergroundShown;
-        if (underground?.exists) return { type: MAP_TYPES.UNDERGROUND, name: underground.names.full };
-        return { type: MAP_TYPES.SURFACE, name: i18n.localize("FILRODENSWMB.UI.LayerSurfaceFull") };
+        if (underground?.exists) return { type: MAP_TYPES.UNDERGROUND, name: underground.names.full, surfaceBeneath: underground.view?.surface === true };
+        return { type: MAP_TYPES.SURFACE, name: i18n.localize("FILRODENSWMB.UI.LayerSurfaceFull"), surfaceBeneath: false };
     }
 
     constructor({ words, legend, rtl = false }) {
@@ -98,7 +100,7 @@ export class MapReport {
     /** The heading box: the world, the map, and the area's size with the scale ("1,740 × 1,680 km · at 2×, 0.75 km a pixel"). */
     #heading(part, area) {
         const { i18n } = platform;
-        const { heading, map, kmPerPx, unit } = this.#words;
+        const { heading, map, kmPerPx, unit, beneath = null } = this.#words;
         const scale = area.width > 0 ? part.width / area.width : 1;
         const shown = Math.round(scale * 100) / 100;
         const ground = i18n.format("FILRODENSWMB.UI.ExportAreaGround", { width: formatDistance(area.width * kmPerPx), height: formatDistance(area.height * kmPerPx), unit });
@@ -108,6 +110,7 @@ export class MapReport {
             { text: heading, kind: "heading" },
             { text: map, kind: "sub" },
             { text: line, kind: "text" },
+            ...(beneath ? [{ text: beneath, kind: "text" }] : []),
         ];
         return ReportSheet.headingRows(lines, LEGEND_FONTS, this.#measure);
     }
