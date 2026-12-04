@@ -76,6 +76,7 @@ import { GeologyReadout } from "../layers/GeologyReadout.js";
 import { GeologyRockTool } from "../layers/GeologyRockTool.js";
 import { UndergroundMaps } from "../layers/UndergroundMaps.js";
 import { UndergroundPanel } from "../layers/UndergroundPanel.js";
+import { UndergroundReading } from "./UndergroundReading.js";
 import { UndergroundStudio } from "./UndergroundStudio.js";
 import { InfluencePainter } from "./InfluencePainter.js";
 import { InfluenceView } from "./InfluenceView.js";
@@ -3470,6 +3471,11 @@ export class MapStudio {
                 GeologyReadout.write(this, readout, x, y);
                 return;
             }
+            // On an Underground map it reads its floor, the rock over a cavern, the rock above and the surface (Sub B2a2b2b1)
+            if (this.undergroundShown?.exists) {
+                UndergroundReading.write(this, readout, x, y);
+                return;
+            }
 
             // The information bar stays on the canvas; off the map it shows a dash for every value
             if (x === null || y === null || x < 0 || x >= this.mapWidth || y < 0 || y >= this.mapHeight || !this.currentElevationData) {
@@ -6802,7 +6808,9 @@ export class MapStudio {
     /** The information bar reads the map type in view (see map.hbs's data-reading). */
     #syncReadout() {
         const readout = this.root?.querySelector(".fwmb-canvas-readout");
-        if (readout) readout.dataset.reading = this.mapType === MAP_TYPES.GEOLOGY && this.geology.exists ? "geology" : "surface";
+        if (!readout) return;
+        if (this.mapType === MAP_TYPES.GEOLOGY && this.geology.exists) readout.dataset.reading = "geology";
+        else readout.dataset.reading = this.undergroundShown?.exists ? "underground" : "surface";
     }
 
     /** Whether the Geology map is the map in view (its own history is the one Undo and Redo step). */

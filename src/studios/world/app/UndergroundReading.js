@@ -1,0 +1,209 @@
+import { platform } from "../../../platform/index.js";
+import { cleanUnit, formatDistance } from "../../../kernel/data/MapUnit.js";
+import { Frame } from "../layers/Frame.js";
+import { GeologyReadout } from "../layers/GeologyReadout.js";
+import { DepositText } from "../layers/DepositText.js";
+import { Realm } from "../layers/Realm.js";
+import { UndergroundFloor } from "../layers/UndergroundFloor.js";
+import { rockOfCode } from "../layers/RockStrokes.js";
+import { bandWords } from "./UndergroundStudio.js";
+
+/**
+ * What lies at a point of the Underground map in view (Sub B2a2b2b1), read once for both the
+ * information bar (MapStudio's hover) and Inspect's ground (UndergroundKinds), so the two never
+ * disagree (boards Sb4 and Sb5), as GroundReading is for the Surface map:
+ *
+ * - **here:** the floor as the map draws it now (Show's Caverns and Dark water decide): its biome,
+ *   its shore, dark water, or the rock between the caverns;
+ * - **rock over it:** in a cavern, the rock between its roof and the surface above it, in metres
+ *   (the network's `rockM`: the band's top and the ground's low point over it);
+ * - **rock above:** the Geology map's rock at the point (the rock at the surface);
+ * - **the surface above:** the Surface map's biome there and its height (GeologyReadout's line);
+ * - **the band:** the map's depths.
+ *
+ * Also what Inspect's kinds read of the network: the cavern a point lies in (or near, within a
+ * reach), the caverns' tunnels, and each tunnel's course in map pixels, kept for its network and
+ * frame so a pointer's move reads them without making them again.
+ */
+
+/** Each network's tunnels by cavern, and its courses at a frame, made once (see #indexOf, courses). */
+const INDEX = new WeakMap();
+
+/** Map pixels from root-world ones, and a cavern's radius in map pixels, at a frame. */
+function toMap(frame, node, network) {
+    const at = Frame.fromRoot(frame, node.x, node.y);
+    return { x: at.x, y: at.y, radius: (node.radiusKm / network.kmPerPx) * frame.zoom };
+}
+
+export class UndergroundReading {
+    /**
+     * The point's reading on the Underground map in view, or null off the map, on another map or
+     * before it is made.
+     * @param {object} app
+     * @param {number|null} x - Map pixels.
+     * @param {number|null} y
+     * @returns {{x: number, y: number, map: object, kind: object, cavern: object|null, here: string, rockOver: string|null, rockAbove: string, surface: string, band: string}|null}
+     */
+    static at(app, x, y) {
+        const map = app.undergroundShown;
+        if (x === null || y === null || !map?.exists) return null;
+        const floor = map.floor();
+        if (!floor) return null;
+        const px = Math.floor(x);
+        const py = Math.floor(y);
+        if (px < 0 || py < 0 || px >= floor.width || py >= floor.height) return null;
+        const pixel = py * floor.width + px;
+        const kind = UndergroundFloor.kinds[UndergroundFloor.shownKind(floor.classes[pixel], map.view)];
+        // The cavern under the point, while the map draws it (a hidden part reads as the rock)
+        const cavern = kind.group === "rock" ? null : (map.network.nodes[map.mask[pixel]] ?? null);
+        return {
+            x: px,
+            y: py,
+            map,
+            kind,
+            cavern,
+            here: UndergroundReading.kindName(kind),
+            rockOver: cavern ? UndergroundReading.metres(cavern.rockM) : null,
+            rockAbove: UndergroundReading.rockAbove(app, px, py),
+            surface: app.geology ? GeologyReadout.surfaceText(app, px, py) : "–",
+            band: bandWords(app, map.band),
+        };
+    }
+
+    /** Writes the reading into the information bar (dashes off the map, and outside a cavern for the rock over it). */
+    static write(app, readout, x, y) {
+        const reading = UndergroundReading.at(app, x, y);
+        const set = (id, text) => {
+            const element = readout.querySelector(`#fwmb-readout-ug-${id}`);
+            if (element) element.textContent = text;
+        };
+        set("here", reading?.here ?? "–");
+        set("over", reading?.rockOver ?? "–");
+        set("rock", reading?.rockAbove ?? "–");
+        set("surface", reading?.surface ?? "–");
+    }
+
+    /** A floor kind's name ("Fungus forest", "Dark lake"), or the rock's. */
+    static kindName(kind) {
+        return kind.label ? platform.i18n.localize(kind.label) : platform.i18n.localize("FILRODENSWMB.UI.UndergroundRockHere");
+    }
+
+    /** A depth or thickness in metres ("1,860 m"), as the Geology map writes heights. */
+    static metres(value) {
+        return platform.i18n.format("FILRODENSWMB.UI.GeologyMetres", { metres: Math.round(value).toLocaleString(platform.i18n.lang) });
+    }
+
+    /** The Geology map's rock at a point ("Granite", or "Water" under the sea), or a dash. */
+    static rockAbove(app, x, y) {
+        const code = app.geology?.exists ? app.geology.rockAt(x, y) : null;
+        if (code === null || code === undefined) return "–";
+        const rock = rockOfCode(code);
+        return rock ? DepositText.rockName(rock) : platform.i18n.localize("FILRODENSWMB.UI.GeologyWater");
+    }
+
+    /** A cavern's kind in words: a dry cavern, a dark lake or an underground sea. */
+    static cavernKind(node) {
+        const keys = { cavern: "FILRODENSWMB.UI.UndergroundDryCavern", lake: "FILRODENSWMB.UI.UndergroundDarkLake", sea: "FILRODENSWMB.UI.UndergroundDarkSea" };
+        return platform.i18n.localize(keys[node.kind] ?? keys.cavern);
+    }
+
+    /** What a flooded cavern lies under ("the sea", "a lake", "the water table"). */
+    static liesUnder(node) {
+        if (node.kind === "sea") return platform.i18n.localize("FILRODENSWMB.UI.UndergroundUnderSea");
+        return platform.i18n.localize(node.waterTable ? "FILRODENSWMB.UI.UndergroundUnderWaterTable" : "FILRODENSWMB.UI.UndergroundUnderLake");
+    }
+
+    /** A cavern's width ("9 km"), in the world's unit (a label only). */
+    static across(app, node) {
+        return `${formatDistance(2 * node.radiusKm)} ${cleanUnit(app.uiState?.mapUnit)}`;
+    }
+
+    /** A tunnel's length ("118 km"), in the world's unit. */
+    static length(app, tunnel) {
+        return `${formatDistance(tunnel.lengthKm)} ${cleanUnit(app.uiState?.mapUnit)}`;
+    }
+
+    /** A cavern's place and radius in the map's pixels. */
+    static place(map, node) {
+        return toMap(map.frame(), node, map.network);
+    }
+
+    /**
+     * The caverns at or near a point, nearest first: the one under it, and those whose middle lies
+     * within their radius and `reach` (map pixels), so one a pixel or two across can still be
+     * pointed at. Each with its index in the network and its distance from the point to its wall.
+     * @param {object} map - An UndergroundMap.
+     * @param {number} x
+     * @param {number} y
+     * @param {number} reach
+     * @returns {Array<{node: object, index: number, distance: number}>}
+     */
+    static cavernsAt(map, x, y, reach) {
+        const frame = map.frame();
+        const { network, mask } = map;
+        const found = new Map();
+        const px = Math.floor(x);
+        const py = Math.floor(y);
+        if (px >= 0 && py >= 0 && px < frame.width && py < frame.height) {
+            const under = mask[py * frame.width + px];
+            if (under >= 0) found.set(under, 0);
+        }
+        network.nodes.forEach((node, index) => {
+            const place = toMap(frame, node, network);
+            const distance = Math.max(0, Math.hypot(place.x - x, place.y - y) - place.radius);
+            if (distance <= reach && !found.has(index)) found.set(index, distance);
+        });
+        return [...found].map(([index, distance]) => ({ node: network.nodes[index], index, distance })).sort((a, b) => a.distance - b.distance || a.index - b.index);
+    }
+
+    /** A cavern's tunnels by class ({main, side}) and the tunnels themselves. */
+    static tunnelsOf(network, index) {
+        return UndergroundReading.#indexOf(network).byCavern[index] ?? { main: 0, side: 0, tunnels: [] };
+    }
+
+    /**
+     * Every tunnel's course in the map's pixels at a frame, as the canvas draws it (see
+     * UndergroundLayer: refined for the frame's zoom), each with its bounds. Made once for the
+     * network and the frame.
+     * @returns {Array<{tunnel: object, points: Array<{x: number, y: number}>, box: {minX: number, minY: number, maxX: number, maxY: number}}>}
+     */
+    static courses(map) {
+        const frame = map.frame();
+        const index = UndergroundReading.#indexOf(map.network);
+        const key = `${frame.originX},${frame.originY},${frame.zoom}`;
+        if (index.coursesKey !== key) {
+            index.courses = map.network.tunnels.map((tunnel) => {
+                const points = Realm.course(map.network, tunnel, frame.zoom).map(([rx, ry]) => Frame.fromRoot(frame, rx, ry));
+                const box = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+                for (const point of points) {
+                    box.minX = Math.min(box.minX, point.x);
+                    box.minY = Math.min(box.minY, point.y);
+                    box.maxX = Math.max(box.maxX, point.x);
+                    box.maxY = Math.max(box.maxY, point.y);
+                }
+                return { tunnel, points, box };
+            });
+            index.coursesKey = key;
+        }
+        return index.courses;
+    }
+
+    /** A network's tunnels by cavern, made once for it. */
+    static #indexOf(network) {
+        let index = INDEX.get(network);
+        if (!index) {
+            const byCavern = network.nodes.map(() => ({ main: 0, side: 0, tunnels: [] }));
+            for (const tunnel of network.tunnels) {
+                for (const end of [tunnel.a, tunnel.b]) {
+                    const entry = byCavern[end];
+                    if (!entry) continue;
+                    entry[tunnel.class === "main" ? "main" : "side"]++;
+                    entry.tunnels.push(tunnel);
+                }
+            }
+            index = { byCavern, courses: null, coursesKey: null };
+            INDEX.set(network, index);
+        }
+        return index;
+    }
+}

@@ -31,7 +31,9 @@
 
         {{!-- The information bar reads the map in view: the Surface map's ground, thematic views,
              history and travel (data-readout="surface"), or the Geology map's rock, the deposit
-             under the pointer and the surface above it (data-readout="geology"). The bar says
+             under the pointer and the surface above it (data-readout="geology"), or an
+             Underground map's floor, the rock over a cavern, the Geology map's rock above and the
+             surface (data-readout="underground"; Sub B2a2b2b1). The bar says
              which it reads (data-reading, see MapStudio#syncReadout) and the stylesheet hides
              the other map's values, the thematic views' among them. --}}
         <div class="fwmb-map-overlay fwmb-canvas-readout" role="group" aria-label="{{localize 'FILRODENSWMB.UI.ReadoutLabel'}}">
@@ -43,6 +45,10 @@
                 <span data-readout="geology"><span class="fwmb-k">{{localize "FILRODENSWMB.UI.ReadoutRock"}}</span><span id="fwmb-readout-rock">–</span></span>
                 <span data-readout="geology"><span class="fwmb-k">{{localize "FILRODENSWMB.UI.ReadoutDeposit"}}</span><span id="fwmb-readout-deposit">–</span></span>
                 <span data-readout="geology"><span class="fwmb-k">{{localize "FILRODENSWMB.UI.ReadoutSurface"}}</span><span id="fwmb-readout-surface">–</span></span>
+                <span data-readout="underground"><span class="fwmb-k">{{localize "FILRODENSWMB.UI.ReadoutHere"}}</span><span id="fwmb-readout-ug-here">–</span></span>
+                <span data-readout="underground"><span class="fwmb-k">{{localize "FILRODENSWMB.UI.ReadoutRockOver"}}</span><span id="fwmb-readout-ug-over">–</span></span>
+                <span data-readout="underground"><span class="fwmb-k">{{localize "FILRODENSWMB.UI.ReadoutRockAbove"}}</span><span id="fwmb-readout-ug-rock">–</span></span>
+                <span data-readout="underground"><span class="fwmb-k">{{localize "FILRODENSWMB.UI.ReadoutSurface"}}</span><span id="fwmb-readout-ug-surface">–</span></span>
                 {{!-- The shown thematic layer's value under the pointer, in the overlay accent (see ThematicView) --}}
                 <span class="fwmb-hidden" data-thematic-readout><span class="fwmb-k" data-thematic-key></span><span class="fwmb-thematic" data-thematic-value>–</span></span>
                 <span class="fwmb-hidden" data-thematic-trade-readout><span class="fwmb-k">{{localize "FILRODENSWMB.UI.ThematicTrade"}}</span><span class="fwmb-thematic" data-thematic-trade-value>–</span></span>

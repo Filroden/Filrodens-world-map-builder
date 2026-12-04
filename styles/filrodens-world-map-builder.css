@@ -11390,10 +11390,13 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
     color: var(--fwmb-text-muted);
     text-decoration: line-through;
 }
-/* The information bar reads the map in view (map.hbs's data-reading): the other map's values hidden */
+/* The information bar reads the map in view (map.hbs's data-reading): the other maps' values hidden */
 .fwmb-canvas-readout[data-reading="geology"] > .fwmb-values > :not([data-readout="geology"]),
 .fwmb-canvas-readout[data-reading="geology"] > .fwmb-legends,
-.fwmb-canvas-readout:not([data-reading="geology"]) [data-readout="geology"] {
+.fwmb-canvas-readout:not([data-reading="geology"]) [data-readout="geology"],
+.fwmb-canvas-readout[data-reading="underground"] > .fwmb-values > :not([data-readout="underground"]),
+.fwmb-canvas-readout[data-reading="underground"] > .fwmb-legends,
+.fwmb-canvas-readout:not([data-reading="underground"]) [data-readout="underground"] {
     display: none;
 }
 .fwmb-world-maps {

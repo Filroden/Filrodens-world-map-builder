@@ -72,9 +72,11 @@ export const UndergroundFloor = Object.freeze({
      * @param {number} spec.height
      * @param {(node: object) => number|null} [spec.moistureOf] - The seepage above a dry cavern
      *   whose network doesn't keep it (one made before B2a2b2a), or null where none can be read.
-     * @returns {{width: number, height: number, classes: Uint8Array, wall: Uint16Array}} Each
+     * @returns {{width: number, height: number, classes: Uint8Array, wall: Uint16Array, caverns: Uint8Array}} Each
      *   pixel's kind (KINDS' number; a shore inside dark water carries UNDER_WATER), and its
-     *   distance to the cavern's wall (chamfer steps of STEP.SIDE a pixel; 0 for rock).
+     *   distance to the cavern's wall (chamfer steps of STEP.SIDE a pixel; 0 for rock); and each
+     *   cavern's own kind by its index in the network (its biome, or its dark water), which
+     *   Inspect names.
      */
     of({ mask, network, width, height, moistureOf = () => null }) {
         const config = FILRODENSWMB.UNDERGROUND;
@@ -102,7 +104,7 @@ export const UndergroundFloor = Object.freeze({
                 classes[pixel] = toWater[pixel] <= shoreSteps ? shore[waterBy[pixel]] : kind;
             }
         }
-        return { width, height, classes, wall: wall.distance };
+        return { width, height, classes, wall: wall.distance, caverns: Uint8Array.from(cavernKind) };
     },
 
     /**

@@ -190,6 +190,8 @@ export class InspectView {
         const held = state.reader?.held ?? null;
         const coarse = !!app.root?.ownerDocument.defaultView?.matchMedia?.("(pointer: coarse)")?.matches;
         if (!held) {
+            // An Underground map has no Visibility filters: Show's parts decide what it reads (Sub B2a2b2b1)
+            if (app.undergroundShown) return { held: false, touch: coarse, reads: [{ label: i18n.localize("FILRODENSWMB.UI.InspectShown"), value: this.#undergroundParts(app) }] };
             const filters = app.viewFilters ?? {};
             const visibility = [filters.all && "FILRODENSWMB.UI.VisibilityEveryone", filters.gm && "FILRODENSWMB.UI.VisibilityGMOnly", filters.none && "FILRODENSWMB.UI.VisibilityNone"].filter(Boolean).map((key) => i18n.localize(key));
             // The detail level is the Surface map's: the Geology map draws all its deposits, thinned by the zoom
@@ -241,6 +243,14 @@ export class InspectView {
             countLabel: held.list.length === 1 ? i18n.localize("FILRODENSWMB.UI.InspectThingsHereOne") : i18n.format("FILRODENSWMB.UI.InspectThingsHere", { count: held.list.length }),
             folds,
         };
+    }
+
+    /** The Underground map's parts Show draws now, in words ("Caverns, Dark water and Tunnels"), or a dash. */
+    static #undergroundParts(app) {
+        const { i18n } = platform;
+        const view = app.undergroundShown.view;
+        const parts = [view.caverns && "FILRODENSWMB.UI.UndergroundCaverns", view.water && "FILRODENSWMB.UI.UndergroundDarkWater", view.tunnels && "FILRODENSWMB.UI.UndergroundTunnels"].filter(Boolean).map((key) => i18n.localize(key));
+        return parts.length ? new Intl.ListFormat(i18n.lang, { type: "conjunction" }).format(parts) : "–";
     }
 
     // ------------------------------------------------------------------ the folds' links

@@ -10,7 +10,8 @@
  * either and opens from the world bar's name menu.
  *
  * An Underground map's rail (Sub B2a2) is its Map setup: its band and cavern settings, Refresh from
- * surface and Remove; Worlds, Reference image and the world's own rail are offered on every map type.
+ * surface and Remove; and Inspect in Explore (Sub B2a2b2b1). Worlds, Reference image and the world's
+ * own rail are offered on every map type.
  * Its Show menu holds its caverns, dark water and tunnels, the map aids and the surface beneath, and
  * its legend lists its floor's biomes and dark water (Sub B2a2b2a).
  *
@@ -33,6 +34,7 @@ import { defineStudio } from "../../shell/StudioRegistry.js";
 import { GEOLOGY_LEGEND, SURFACE_LEGEND, UNDERGROUND_LEGEND } from "./app/MapLegends.js";
 import { GEOLOGY_INSPECT } from "./inspect/GeologyKinds.js";
 import { SURFACE_INSPECT } from "./inspect/SurfaceKinds.js";
+import { UNDERGROUND_INSPECT } from "./inspect/UndergroundKinds.js";
 
 const SURFACE = ["surface"];
 const GEOLOGY = ["geology"];
@@ -91,9 +93,9 @@ export const WORLD_DEFINITION = defineStudio({
         // Rock and deposits: painting rock as strokes, and placing, changing and removing deposits (see GeologyRockTool)
         tool("geologyRock", "shape", "landslide", "FILRODENSWMB.UI.ToolGeologyRock", { mapTypes: GEOLOGY, next: next("export", "FILRODENSWMB.UI.NextReasonGeologyRock"), stateWord: { paint: "painting", erase: "painting", place: "placing" } }),
         // An Underground map's Map setup (Sub B2a2): its band, its cavern settings, Refresh from
-        // surface and Remove; its Export and Inspect come in B2a2b
+        // surface and Remove; its Export comes in B2a2b2b2
         tool("undergroundSetup", "shape", "grid-on", "FILRODENSWMB.UI.ToolCreateMap", { mapTypes: UNDERGROUND, lede: "FILRODENSWMB.UI.LedeUndergroundSetup" }),
-        tool("inspect", "explore", "info", "FILRODENSWMB.UI.ToolInspect", { mode: "explore", mapTypes: BOTH }),
+        tool("inspect", "explore", "info", "FILRODENSWMB.UI.ToolInspect", { mode: "explore", mapTypes: ALL }),
         tool("history", "explore", "history", "FILRODENSWMB.UI.ToolHistory", { mode: "explore" }),
         tool("travel", "explore", "travel-explore", "FILRODENSWMB.UI.ToolTravel", { mode: "explore" }),
         // The map shown in 3D, with no panel; any other tool goes back to the flat map
@@ -127,8 +129,9 @@ export const WORLD_DEFINITION = defineStudio({
     engineInHeader: ["scene", "terrain"],
     // What Inspect reads on each map type (EX1): the Surface map's pins, routes, custom rivers,
     // named natural features and regions, then the ground (see SurfaceKinds); the Geology map's
-    // deposits, then its rock (see GeologyKinds)
-    inspect: { surface: SURFACE_INSPECT, geology: GEOLOGY_INSPECT },
+    // deposits, then its rock (see GeologyKinds); an Underground map's caverns, dark water and
+    // tunnels, then its floor or rock with the rock above (Sub B2a2b2b1; see UndergroundKinds)
+    inspect: { surface: SURFACE_INSPECT, geology: GEOLOGY_INSPECT, underground: UNDERGROUND_INSPECT },
     // The map controls each map type offers (see StudioRegistry's MapControlsDefinition, map.hbs)
     mapControls: {
         surface: { menus: ["visibility", "show", "thematic"], show: ["surface", "aids", "detail", "otherMaps"] },
