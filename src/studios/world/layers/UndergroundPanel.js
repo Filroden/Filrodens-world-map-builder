@@ -2,12 +2,16 @@ import { cleanUnit } from "../../../kernel/data/MapUnit.js";
 import { platform } from "../../../platform/index.js";
 import { BandGauge } from "../app/BandGauge.js";
 import { UndergroundStudio, bandRefusalLine, bandWords } from "../app/UndergroundStudio.js";
-import { SETTING_DEFAULTS, SETTING_LIMITS } from "./UndergroundFile.js";
+import { SETTING_DEFAULTS, SETTING_LIMITS, TERRAIN_SETTINGS } from "./UndergroundFile.js";
 
 /** The fields of Map setup that remake the caverns, and what each changes in the file. */
 const SETTINGS = Object.freeze(["spacingKm", "sizeKm", "loops"]);
-/** Cavern fracture: applied at once, never drafted (it changes how the caverns are drawn, not the caverns). */
-const FRACTURE = "fracture";
+/** The Terrain card's settings, each with its label and hint: applied at once, never drafted (they change how the caverns are drawn and their water, not the caverns). */
+const TERRAIN = Object.freeze({
+    fracture: Object.freeze({ label: "FILRODENSWMB.UI.UndergroundFracture", hint: "FILRODENSWMB.UI.UndergroundFractureHint" }),
+    waterLevel: Object.freeze({ label: "FILRODENSWMB.UI.UndergroundWaterLevel", hint: "FILRODENSWMB.UI.UndergroundWaterLevelHint" }),
+    lakes: Object.freeze({ label: "FILRODENSWMB.UI.UndergroundLakesSetting", hint: "FILRODENSWMB.UI.UndergroundLakesSettingHint" }),
+});
 /** The range rows' names: the prefix, then the setting (so the studio's own settings never read them). */
 const FIELD_PREFIX = "underground.";
 /** Percent, for the open floor's share. */
@@ -20,7 +24,9 @@ const PERCENT = 100;
  * the band and each setting saying in plain words what it changes on its info icon's tooltip (Ken,
  * 2026-12-02; the name and seed with none, as on the other setups, 2026-12-03); a new
  * name kept at once, the rest held in the map's draft until Remake caverns… makes them, as the
- * Surface map's Make again does (Ken, 2026-12-02); what it was
+ * Surface map's Make again does (Ken, 2026-12-02); its **Terrain** card (Sub B2b1b, as the Surface
+ * map's Terrain tool splits Landforms from Shading and Water): Cavern fracture, Water level and
+ * Lakes, each applied at once, nothing remade; what it was
  * made from and what it holds; and Remove this map…. Read only in view only (WL), and on a regional
  * world, whose caverns are its parent's.
  */
@@ -66,8 +72,8 @@ export class UndergroundPanel {
                 field("sizeKm", "FILRODENSWMB.UI.UndergroundSize", "FILRODENSWMB.UI.UndergroundSizeHint", unit),
                 field("loops", "FILRODENSWMB.UI.UndergroundLoops", "FILRODENSWMB.UI.UndergroundLoopsHint"),
             ],
-            // Cavern fracture (Sub B2b1, Ken's answer 2): 0 to 1, Medium at 0.5, applied at once
-            fracture: { ...field(FRACTURE, "FILRODENSWMB.UI.UndergroundFracture", "FILRODENSWMB.UI.UndergroundFractureHint"), value: map.file.settings.fracture },
+            // The Terrain card (Sub B2b1b): Cavern fracture (Ken's answer 2: Medium at 0.5), Water level and Lakes, 0 to 1, applied at once
+            terrain: TERRAIN_SETTINGS.map((key) => ({ ...field(key, TERRAIN[key].label, TERRAIN[key].hint), value: map.file.settings[key] })),
             seed: drafted.seed,
             // Remake caverns…: off until something is changed, or while a drafted band overlaps another
             remake: {
@@ -87,7 +93,9 @@ export class UndergroundPanel {
                       { label: i18n.localize("FILRODENSWMB.UI.UndergroundCaverns"), value: number(summary.kinds.cavern) },
                       { label: i18n.localize("FILRODENSWMB.UI.UndergroundLakes"), value: number(summary.kinds.lake) },
                       { label: i18n.localize("FILRODENSWMB.UI.UndergroundSeas"), value: number(summary.kinds.sea) },
+                      { label: i18n.localize("FILRODENSWMB.UI.UndergroundDrownedCount"), value: number(summary.kinds.drowned) },
                       { label: i18n.localize("FILRODENSWMB.UI.UndergroundTunnels"), value: i18n.format("FILRODENSWMB.UI.UndergroundTunnelsValue", { main: number(summary.tunnels.main), side: number(summary.tunnels.side) }) },
+                      { label: i18n.localize("FILRODENSWMB.UI.UndergroundFloodedTunnels"), value: number(summary.tunnels.flooded) },
                       { label: i18n.localize("FILRODENSWMB.UI.UndergroundOpenFloor"), value: i18n.format("FILRODENSWMB.UI.UndergroundOpenFloorValue", { share: number(summary.openShare * PERCENT, 1) }) },
                   ]
                 : [],
@@ -112,10 +120,10 @@ export class UndergroundPanel {
         const map = app.undergroundShown;
         if (!map) return true;
         const value = target.value;
-        // Cavern fracture is applied at once, one undo step (Sub B2b1)
-        if (key === FRACTURE) {
+        // The Terrain card's settings are applied at once, one undo step each (Sub B2b1, B2b1b)
+        if (TERRAIN_SETTINGS.includes(key)) {
             const number = Number(value);
-            if (Number.isFinite(number) && !map.carried && !app.viewOnly) UndergroundStudio.fracture(app, map.id, number);
+            if (Number.isFinite(number) && !map.carried && !app.viewOnly) UndergroundStudio.terrain(app, map.id, key, number);
             return true;
         }
         const changes = UndergroundPanel.#changes(map, key, value);

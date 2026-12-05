@@ -970,9 +970,10 @@ export const WORLD_CONFIG = {
     }),
     // An Underground map's floor (Sub B2a2b2a; see UndergroundFloor), fixed here until B2b moves its
     // biomes into the world's Biomes table. The biomes are the layers prototype's draft table
-    // (layer-cells.mjs' UNDERGROUND_BIOMES): a dry cavern's floor by the seepage above it (the
-    // digest's moisture, 0 to 1), the dry floor beside dark water a shore. Dark water is a cavern
-    // flooded under a lake or the water table (a dark lake) or under the sea (an underground sea)
+    // (layer-cells.mjs' UNDERGROUND_BIOMES): a cavern's floor by the seepage above it (the
+    // digest's moisture, 0 to 1), the dry floor beside dark water a shore. Dark water lies by height
+    // (Sub B2b1b, see Water): a cavern's own pool (a dark lake), the band's water (an underground
+    // sea), or a cavern that water fills to its roof (drowned)
     UNDERGROUND: Object.freeze({
         // A dry cavern's floor, the first whose moisture range holds the seepage above it; Lichen
         // floor where none does (a cavern made before its seepage was kept, with no digest to read)
@@ -987,10 +988,11 @@ export const WORLD_CONFIG = {
             lake: Object.freeze({ key: "lakeShore", label: "FILRODENSWMB.UI.UndergroundBiomeLakeShore", colour: "#6e9fb8" }),
             sea: Object.freeze({ key: "seaShore", label: "FILRODENSWMB.UI.UndergroundBiomeSeaShore", colour: "#5a7fa8" }),
         }),
-        // Dark water's two kinds (a cavern's kind in its network, see Realm)
+        // Dark water's three kinds (see Water): a pool, the band's water, a cavern drowned to its roof
         WATER: Object.freeze({
             lake: Object.freeze({ key: "darkLake", label: "FILRODENSWMB.UI.UndergroundDarkLake", colour: "#355d7a" }),
             sea: Object.freeze({ key: "darkSea", label: "FILRODENSWMB.UI.UndergroundDarkSea", colour: "#22405e" }),
+            drowned: Object.freeze({ key: "drowned", label: "FILRODENSWMB.UI.UndergroundDrowned", colour: "#16263f" }),
         }),
         // The rock between the caverns
         ROCK: "#26221e",
@@ -998,10 +1000,8 @@ export const WORLD_CONFIG = {
         // turns); dark water deepens towards its middle, DEPTH_SHADE darker from RISE_PX in from
         // its wall
         RELIEF: Object.freeze({ RISE_PX: 4, DEPTH_SHADE: 0.3 }),
-        // Shores: dry floor within SHORE_PX of dark water; and inside dark water at least
-        // SHORE_MIN_DEPTH_PX deep at its middle, the ring within SHORE_PX of its wall
+        // Shores: dry floor within SHORE_PX of dark water
         SHORE_PX: 1.5,
-        SHORE_MIN_DEPTH_PX: 4,
     }),
     // The map controls' Detail menu (see DetailLevel): a level shows every pin and region level at
     // or below it. Pins take theirs from their style (PINS.DEFAULT_STYLES) and a Political set's
@@ -1611,8 +1611,8 @@ export const WORLD_CONFIG = {
         // class is drawn. Their transport is fixed (`tunnel`), so they are never offered to the
         // Surface map's routes (B2b1: the reader's own styles can be for tunnels too)
         TUNNEL_STYLES: Object.freeze({ main: "route-style-main-tunnel", side: "route-style-side-tunnel" }),
-        // The reserved Flooded tunnel style (Sub B2b1, Ken's answer 3): offered to every tunnel, for
-        // those under water; the generator never floods one
+        // The reserved Flooded tunnel style (Sub B2b1, Ken's answer 3): offered to every tunnel, and
+        // given by the generator to a tunnel whose two ends lie under the band's water (Sub B2b1b)
         FLOODED_TUNNEL_STYLE: "route-style-flooded-tunnel",
         TUNNEL_TRANSPORT: "tunnel",
         // The label style a route drawn by hand starts its name with, by transport (see

@@ -836,8 +836,9 @@ test("a culture's Dwelling and mining affinity, and Peoples and realms' Undergro
     assert.equal(typed("culture", { dwelling: "sky", miningAffinity: "0.5" }, { dwelling: "both" }).dwelling, "both", "an unknown choice keeps the current one");
 });
 
-test("an Underground map's file (Sub B2b1): hostile caverns and tunnels kept as plain text or dropped, every route a tunnel", async () => {
+test("an Underground map's file (Sub B2b1, B2b1b): hostile caverns and tunnels kept as plain text or dropped, every route a tunnel, heights out of the band given again", async () => {
     const { UndergroundFile } = await import("../../src/studios/world/layers/UndergroundFile.js");
+    const { Water } = await import("../../src/studios/world/layers/Water.js");
     const network = { version: 1, seed: 7, band: { top: 0.5, bottom: 2 }, settings: {}, kmPerPx: 2, spacingPx: 50, rootW: 100, rootH: 100, stats: {} };
     const mesh = createMeshBlock({ mapWidth: 100, mapHeight: 100, seed: "s", params: {} });
     const square = [10, 10, 16, 10, 16, 16, 10, 16];
@@ -847,7 +848,7 @@ test("an Underground map's file (Sub B2b1): hostile caverns and tunnels kept as 
         name: SCRIPT,
         seed: "s",
         band: { top: 0.5, bottom: 2 },
-        settings: { fracture: "__proto__" },
+        settings: { fracture: "__proto__", waterLevel: 7, lakes: "<script>" },
         mesh,
         network,
         caverns: [
@@ -855,6 +856,10 @@ test("an Underground map's file (Sub B2b1): hostile caverns and tunnels kept as 
             { id: "__proto__", kind: "cavern", points: square, rockM: 900 },
             { id: "c1_0", kind: "constructor", points: square, rockM: 900 },
             { id: "c2_0", kind: "cavern", points: square.map(String), rockM: 900 },
+            // Heights (Sub B2b1b): out of the band, out of order, not numbers, a draw past 1
+            { id: "c3_0", points: square, rockM: 900, floorM: 9e9, ceilingM: 600, mouthM: 700, pool: 0.5, fill: 0.5 },
+            { id: "c4_0", points: square, rockM: 900, floorM: 1500, ceilingM: 1600, mouthM: 1550, pool: 0.5, fill: 0.5 },
+            { id: "c5_0", points: square, rockM: 900, floorM: "__proto__", ceilingM: {}, mouthM: [], pool: 5, fill: -1 },
         ],
         removed: ["constructor", "c9_9"],
         routes: [
@@ -865,7 +870,15 @@ test("an Underground map's file (Sub B2b1): hostile caverns and tunnels kept as 
     const read = UndergroundFile.read(raw);
     assert.equal(read.name, SCRIPT.slice(0, 60), "a map's name is plain text");
     assert.equal(read.settings.fracture, 0.5, "a setting that is no number its default");
-    assert.deepEqual(read.caverns.map((cavern) => cavern.id), ["c0_0"], "a cavern of no id, kind or shape dropped");
+    assert.deepEqual([read.settings.waterLevel, read.settings.lakes], [0.2, 0.5], "out of range, or no number: its default");
+    assert.deepEqual(read.caverns.map((cavern) => cavern.id), ["c0_0", "c1_0", "c3_0", "c4_0", "c5_0"], "a cavern of no id or shape dropped");
+    assert.equal(read.caverns[1].kind, undefined, "a kind (B2b1's, or any other) left behind");
+    // Heights that can't be read in the band, given again from the cavern's heart: in the band and in order
+    const keyed = Water.fieldsOf(Water.fit([{ points: square, heart: null }], network)[0]);
+    for (const cavern of read.caverns.slice(2)) {
+        assert.ok(Water.hasHeights(cavern, network.band), `${cavern.id}'s heights in the band and in order`);
+        assert.deepEqual(Water.fieldsOf(cavern), keyed, `${cavern.id}'s heights its own again`);
+    }
     assert.equal(read.caverns[0].name, SCRIPT.slice(0, 60));
     assert.equal("onclick" in read.caverns[0], false, "unknown fields dropped");
     assert.equal(read.caverns[0].generated.edited, false, "true or false only");

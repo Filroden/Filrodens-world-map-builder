@@ -7,7 +7,10 @@
 // hands Worlds; opening a saved world again; a regional world's carried maps. Since Sub B2b1, its
 // records: caverns as polygons and tunnels as routes on the band's mesh (made once, never changed
 // by Randomize), the reader's records kept by Remake and Refresh, Cavern fracture drawing them again,
-// and a file in B2a2's shape made again from the surface. No worker here, so the jobs run on the
+// and a file in B2a2's shape made again from the surface. Since Sub B2b1b, its water by height:
+// Water level and Lakes applied at once, one undo step each, the generated tunnels flooded and dried
+// with the band's water and the reader's restyled one kept; and a map B2b1 saved (caverns with kinds
+// and no heights) opened with its caverns kept, given their heights. No worker here, so the jobs run on the
 // main thread, as GenerationWorkers falls back to.
 import "../mesh/foundry-stubs.mjs";
 import assert from "node:assert/strict";
@@ -181,11 +184,11 @@ test("records (Sub B2b1): the caverns polygons, the tunnels routes on the band's
     const map = await app.underground.add({ band: { top: 0.5, bottom: 2 } });
     assert.equal(map.caverns.length, 509);
     assert.ok(map.caverns.every((cavern) => cavern.points.length >= 6 && cavern.generated?.kind === "cavern"));
-    assert.equal(map.routes.length, 673);
+    assert.equal(map.routes.length, 671);
     assert.ok(map.routes.every((route) => route.transport === "tunnel" && route.generated?.kind === "tunnel" && route.waypoints.length >= 2));
     // The network the floor, Inspect and the bar read: nodes from the caverns, tunnels from the routes
     assert.equal(map.network.nodes.length, 509);
-    assert.equal(map.network.tunnels.length, 673);
+    assert.equal(map.network.tunnels.length, 671);
     assert.ok(map.network.tunnels.every((tunnel) => tunnel.a >= 0 && tunnel.b >= 0 && tunnel.lengthKm > 0), "each joins two caverns");
     assert.equal(map.network, map.network, "made once for its records");
     // The band's mesh: the Surface map's kind, its block made once from the seed then
@@ -244,6 +247,83 @@ test("Cavern fracture draws the walls again, remakes nothing and is never drafte
     GeologyHistory.step(map, true);
     assert.equal(map.file.settings.fracture, 0.5);
     assert.equal(map.mask, mask);
+});
+
+test("Water level and Lakes (Sub B2b1b): applied at once, nothing remade, never drafted, one undo step each; the generated tunnels flooded and dried with the band's water, the reader's kept", { skip: SURFACE_SKIP }, async () => {
+    const { FILRODENSWMB } = await import("../../src/config.js");
+    const FLOODED = FILRODENSWMB.ROUTES.FLOODED_TUNNEL_STYLE;
+    const app = await studio();
+    const map = await app.underground.add({ band: { top: 0.5, bottom: 2 } });
+    assert.deepEqual([map.file.settings.waterLevel, map.file.settings.lakes], [0.2, 0.5], "Ken's defaults");
+    const { caverns, mask } = map;
+    const kinds = { ...map.summary.kinds };
+    assert.ok(kinds.cavern && kinds.lake && kinds.sea && kinds.drowned, `every kind at the defaults: ${JSON.stringify(kinds)}`);
+    const floodedNow = () => map.routes.filter((route) => route.quickStyle === FLOODED).length;
+    const flooded = floodedNow();
+    assert.ok(flooded > 0, "some tunnels flooded at 0.2");
+    assert.equal(map.summary.tunnels.flooded, flooded);
+    // The reader restyles one dry tunnel: theirs whatever the water does
+    const mine = map.routes.find((route) => route.quickStyle !== FLOODED);
+    map.document.mapRoutes = map.routes.map((route) => (route === mine ? { ...route, quickStyle: "route-style-mine", generated: { ...route.generated, edited: true } } : route));
+    const floor = map.floor();
+    const raised = await map.setWaterLevel(0.6);
+    assert.ok(raised);
+    assert.equal(map.caverns, caverns, "nothing remade");
+    assert.equal(map.mask, mask, "nor drawn again");
+    assert.notEqual(map.floor(), floor, "the floor drawn again");
+    assert.ok(map.summary.kinds.sea + map.summary.kinds.drowned > kinds.sea + kinds.drowned, "more caverns in the band's water");
+    assert.ok(floodedNow() > flooded, "more tunnels flooded");
+    assert.equal(map.routes.find((route) => route.id === mine.id).quickStyle, "route-style-mine", "the reader's restyled tunnel kept");
+    assert.ok(map.routes.filter((route) => route.quickStyle === FLOODED).every((route) => !route.generated.edited), "flooding is the generator's, not an edit");
+    map.redraft({ settings: { waterLevel: 0, lakes: 1 } });
+    assert.equal(map.drafting, false, "never drafted");
+    assert.equal(await map.setWaterLevel(0.6), null, "nothing changed");
+    const styles = map.routes.map((route) => route.quickStyle);
+    const lakes = await map.setLakes(1);
+    assert.ok(lakes);
+    assert.ok(map.summary.kinds.lake > kinds.lake, "more caverns pool");
+    assert.deepEqual(map.routes.map((route) => route.quickStyle), styles, "a pool floods no tunnel");
+    // Undo, one step each, back to the map as it was
+    for (const done of [lakes, raised]) {
+        GeologyHistory.push(map, { type: "refresh", snapshot: done.before, label: { key: "k" } });
+        GeologyHistory.step(map, true);
+    }
+    assert.deepEqual([map.file.settings.waterLevel, map.file.settings.lakes], [0.2, 0.5]);
+    assert.deepEqual(map.summary.kinds, kinds);
+    assert.equal(floodedNow(), flooded);
+    // The band's water dried up: no generated tunnel flooded, the Main and Side tunnel styles back
+    await map.setWaterLevel(0);
+    assert.equal(floodedNow(), 0);
+    assert.equal(map.summary.kinds.sea + map.summary.kinds.drowned, 0);
+});
+
+test("a map B2b1 saved (caverns with kinds and no heights) keeps its caverns, given their heights, its generated tunnels flooded by its water; unsaved", { skip: SURFACE_SKIP }, async () => {
+    const { FILRODENSWMB } = await import("../../src/config.js");
+    const app = await studio();
+    const map = await app.underground.add({ band: { top: 0.5, bottom: 2 } });
+    const file = JSON.parse(JSON.stringify(map.fileNow()));
+    // As B2b1 wrote it: a kind on each cavern, no heights, no water settings, every tunnel in its class's style
+    const b2b1 = {
+        ...file,
+        settings: { spacingKm: file.settings.spacingKm, sizeKm: file.settings.sizeKm, loops: file.settings.loops, fracture: file.settings.fracture },
+        caverns: file.caverns.map(({ floorM: _f, ceilingM: _c, mouthM: _m, pool: _p, fill: _l, ...rest }, k) => ({ ...rest, kind: k % 7 ? "cavern" : "sea" })),
+        routes: file.routes.map(({ quickStyle: _q, ...route }) => route),
+    };
+    const read = UndergroundFile.read(b2b1);
+    assert.equal(read.caverns.length, map.caverns.length, "every cavern kept");
+    assert.deepEqual(read.caverns.map((cavern) => cavern.points), map.caverns.map((cavern) => cavern.points));
+    assert.deepEqual(read.caverns.map((cavern) => [cavern.floorM, cavern.mouthM, cavern.ceilingM]), map.caverns.map((cavern) => [cavern.floorM, cavern.mouthM, cavern.ceilingM]), "given the same heights");
+    assert.ok(read.caverns.every((cavern) => cavern.kind === undefined));
+    assert.deepEqual([read.settings.waterLevel, read.settings.lakes], [0.2, 0.5]);
+    const saved = await Worlds.save({ world: null, name: "B2b1", settings: {}, maps: [{ id: null, type: "surface", data: { mapWidth: 10, mapHeight: 10 }, changed: true }, { id: null, type: "underground", data: b2b1, changed: true, card: { number: 1, band: b2b1.band } }] });
+    const reopened = await studio();
+    await reopened.underground.open(saved.world);
+    const [again] = reopened.underground.made;
+    assert.ok(again?.exists, "opened, not made again");
+    assert.equal(again.caverns.length, map.caverns.length);
+    assert.ok(again.changed, "unsaved: its next save writes its heights and its tunnels' water");
+    const floodedOf = (m) => m.routes.filter((route) => route.quickStyle === FILRODENSWMB.ROUTES.FLOODED_TUNNEL_STYLE).map((route) => route.id);
+    assert.deepEqual(floodedOf(again), floodedOf(map), "its tunnels flooded as a new map's are");
 });
 
 test("a saved file is read back with its records; one in B2a2's shape is made again from the surface, unsaved", { skip: SURFACE_SKIP }, async () => {

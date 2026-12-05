@@ -68,9 +68,16 @@
     </button>
     {{/unless}}
 
-    {{!-- Cavern fracture (Sub B2b1): how roughly the caverns' walls are drawn, applied at once, nothing remade --}}
-    <div class="fwmb-underground-settings fwmb-underground-fracture">
-        {{> "modules/filrodens-world-map-builder/templates/shell/parts/shared-range.hbs" name=undergroundSetup.fracture.name label=undergroundSetup.fracture.label hint=undergroundSetup.fracture.hint value=undergroundSetup.fracture.value min=undergroundSetup.fracture.min max=undergroundSetup.fracture.max step=undergroundSetup.fracture.step resetTo=undergroundSetup.fracture.resetTo disabled=undergroundSetup.readOnly}}
+{{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
+
+{{!-- The Terrain card (Sub B2b1b), as the Surface map's Terrain tool splits Landforms from Shading and
+      Water: Cavern fracture (how roughly the walls are drawn), Water level (the band's water) and Lakes
+      (each cavern's own pool), each applied at once, one undo step, nothing remade --}}
+{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="undergroundTerrain" title="FILRODENSWMB.UI.UndergroundTerrain" badge="FILRODENSWMB.UI.BadgeInstant" instant=true}}
+    <div class="fwmb-underground-settings fwmb-underground-terrain">
+        {{#each undergroundSetup.terrain}}
+        {{> "modules/filrodens-world-map-builder/templates/shell/parts/shared-range.hbs" name=this.name label=this.label hint=this.hint value=this.value min=this.min max=this.max step=this.step resetTo=this.resetTo disabled=../undergroundSetup.readOnly}}
+        {{/each}}
     </div>
 {{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
 

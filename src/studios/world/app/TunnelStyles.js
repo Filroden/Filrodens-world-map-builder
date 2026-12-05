@@ -70,6 +70,20 @@ export const TunnelStyles = Object.freeze({
         return { main: line(IDS.main), side: line(IDS.side) };
     },
 
+    /**
+     * The style a tunnel is drawn in, as the world holds it (or its seed): its quick style (its
+     * class's Tunnel style, Flooded tunnel by the band's water, or one the reader gave it), else its
+     * class's.
+     * @param {object} app
+     * @param {object} route
+     * @returns {object}
+     */
+    ofRoute(app, route) {
+        const id = route?.quickStyle;
+        const style = id ? ((app?.uiState?.customRouteStyles ?? []).find((each) => each.id === id) ?? (SEEDS.has(id) ? { ...SEEDS.get(id), name: platform.i18n.localize(SEEDS.get(id).nameKey) } : null)) : null;
+        return style ?? TunnelStyles.of(app, route?.class === "main" ? "main" : "side");
+    },
+
     /** A tunnel's style, as the world holds it (or its seed): its name and line. */
     of(app, tunnelClass) {
         const id = IDS[tunnelClass] ?? IDS.side;

@@ -3,6 +3,7 @@ import { Geology } from "./Geology.js";
 import { Noise } from "./Noise.js";
 import { Caverns } from "./Caverns.js";
 import { Realm } from "./Realm.js";
+import { Water } from "./Water.js";
 
 /**
  * The surface digest, the Geology map and an Underground map's network as jobs: plain data in, plain data out, so the generation
@@ -45,7 +46,8 @@ export class LayerJobs {
 
     /**
      * An Underground map's caverns made from the surface (Sub B2b1): the network over the root world
-     * from a digest's record (Realm.build), its caverns as records (Caverns.fromNetwork) and the
+     * from a digest's record (Realm.build), its caverns as records with their heights in the band
+     * (Caverns.fromNetwork, Water.fit; Sub B2b1b) and the
      * cavern under each pixel of the map's frame (Caverns.rasterise). The network itself is returned
      * less its caverns and tunnels: what the records were made with (its seed, scale and settings).
      * @param {object} input
@@ -60,7 +62,7 @@ export class LayerJobs {
         const digest = Digest.unpack(record);
         if (!digest) throw new Error("the Underground map's digest can't be read");
         const { nodes, tunnels, ...network } = Realm.build({ digest, frame, band, seed: Noise.seedOf(seed ?? ""), settings });
-        const caverns = Caverns.fromNetwork({ ...network, nodes });
+        const caverns = Water.fit(Caverns.fromNetwork({ ...network, nodes }), network);
         return { network, caverns, mask: Caverns.rasterise(caverns, frame, { seed: network.seed, fracture: settings?.fracture }) };
     }
 

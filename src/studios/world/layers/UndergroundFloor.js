@@ -1,17 +1,19 @@
 import { FILRODENSWMB } from "../../../config.js";
 import { ColorMath } from "../../../kernel/util/ColorMath.js";
+import { HOLDS, Water } from "./Water.js";
 
 /**
  * An Underground map's floor (Sub B2a2b2a), as its picture, its thumbnail and its Report's legend
  * read it: what lies at each pixel of the world's frame, and how far it is from the cavern's wall.
  *
- * - **Dry floor:** a dry cavern's biome, from the draft table (FILRODENSWMB.UNDERGROUND.BIOMES) by
- *   the seepage above it, which the network keeps on each dry cavern (see Realm); a cavern made
- *   before that reads it from the digest the Surface map gives now (`moistureOf`), or is Lichen
- *   floor. The dry floor within SHORE_PX of dark water is its shore (a lake's or the sea's).
- * - **Dark water:** a cavern flooded under a lake or the water table (a dark lake) or under the sea
- *   (an underground sea). One deep enough keeps a ring of shore inside its wall, so a dark lake
- *   with no dry cavern beside it still has an edge to land on.
+ * - **Dry floor:** a cavern's biome, from the draft table (FILRODENSWMB.UNDERGROUND.BIOMES) by
+ *   the seepage above it, which each cavern keeps (see Realm); a cavern that keeps none reads it
+ *   from the digest the Surface map gives now (`moistureOf`), or is Lichen floor. The dry floor
+ *   within SHORE_PX of dark water is its shore (a lake's, or the sea's beside the band's water).
+ * - **Dark water by height** (Sub B2b1b, see Water): a cavern's own pool (a dark lake) or the
+ *   band's water (the underground sea) lies wherever the floor's relief is below it, so it fills
+ *   part of a cavern, off its middle, and its shore wanders; a cavern the band's water fills to its
+ *   roof is **drowned**, all of it dark water with no shore.
  * - **Flat floor, deepening water:** each kind of floor is one tone (Ken, 2026-12-03: a lit floor
  *   reads as raised or sunk by turns, whichever way the light falls); dark water deepens towards
  *   its middle by the distance to its wall.
@@ -23,9 +25,6 @@ import { ColorMath } from "../../../kernel/util/ColorMath.js";
 const STEP = Object.freeze({ SIDE: 5, CORNER: 7 });
 /** No distance yet (larger than any on a map). */
 const FAR = 0xffff;
-/** The bit a shore inside dark water carries beside its kind (see classes). */
-export const UNDER_WATER = 0x80;
-const KIND_BITS = 0x7f;
 /** Each pixel's four bytes (RGBA). */
 const CHANNELS = 4;
 /** The rock's alpha over the surface shown beneath, and solid; the caverns' and dark water's. */
@@ -49,6 +48,7 @@ function kindsOf(config) {
         kind(config.SHORES.sea, "floor"),
         kind(config.WATER.lake, "water"),
         kind(config.WATER.sea, "water"),
+        kind(config.WATER.drowned, "water"),
     ]);
 }
 
@@ -66,64 +66,64 @@ export const UndergroundFloor = Object.freeze({
     /**
      * The floor of an Underground map at its frame.
      * @param {object} spec
-     * @param {Int32Array} spec.mask - The cavern under each pixel, or -1 for rock (see Realm.mask).
-     * @param {object} spec.network - Its caverns (see Realm.build).
+     * @param {Int32Array} spec.mask - The cavern under each pixel, or -1 for rock (see Caverns.rasterise).
+     * @param {object} spec.network - Its caverns (UndergroundMap.network: nodes with their `record` and `water`).
      * @param {number} spec.width
      * @param {number} spec.height
+     * @param {object} [spec.frame] - The world's frame (Frame.of), where the floor's relief is keyed;
+     *   the map's own pixels at zoom 1 when not given.
+     * @param {number} [spec.seed] - The caverns' seed (its network's).
      * @param {(node: object) => number|null} [spec.moistureOf] - The seepage above a dry cavern
      *   whose network doesn't keep it (one made before B2a2b2a), or null where none can be read.
      * @returns {{width: number, height: number, classes: Uint8Array, wall: Uint16Array, caverns: Uint8Array}} Each
-     *   pixel's kind (KINDS' number; a shore inside dark water carries UNDER_WATER), and its
-     *   distance to the cavern's wall (chamfer steps of STEP.SIDE a pixel; 0 for rock); and each
-     *   cavern's own kind by its index in the network (its biome, or its dark water), which
-     *   Inspect names.
+     *   pixel's kind (KINDS' number), and its distance to the cavern's wall (chamfer steps of
+     *   STEP.SIDE a pixel; 0 for rock); and each cavern's own floor by its index in the network (its
+     *   biome, or Drowned), which Inspect names.
      */
-    of({ mask, network, width, height, moistureOf = () => null }) {
+    of({ mask, network, width, height, frame = null, seed = 0, moistureOf = () => null }) {
         const config = FILRODENSWMB.UNDERGROUND;
         const count = width * height;
-        const cavernKind = network.nodes.map((node) => cavernKindOf(node, config, moistureOf));
+        const nodes = network.nodes;
+        // Each cavern's own floor: its biome, or Drowned (all water)
+        const cavernKind = nodes.map((node) => (node.kind === "drowned" ? DROWNED : biomeOf(node, config, moistureOf)));
         const wall = distances(width, height, (pixel) => mask[pixel] < 0);
-        const isWater = (pixel) => mask[pixel] >= 0 && KINDS[cavernKind[mask[pixel]]].group === "water";
-        const { distance: toWater, label: waterBy } = distances(width, height, isWater, (pixel) => (network.nodes[mask[pixel]].kind === "sea" ? WATER_KIND.SEA : WATER_KIND.LAKE));
-        // Each cavern's depth: the furthest any of its pixels lies from its wall
-        const depth = new Uint16Array(network.nodes.length);
-        for (let pixel = 0; pixel < count; pixel++) if (mask[pixel] >= 0 && wall.distance[pixel] > depth[mask[pixel]]) depth[mask[pixel]] = wall.distance[pixel];
+        const at = frame ?? { width, height, originX: 0, originY: 0, zoom: 1 };
+        // Where the water lies, by the floor's relief (see Water.wet)
+        const stand = nodes.some((node) => !node.record) ? standIns(mask, nodes.length, at) : null;
+        const holds = Water.wet(
+            mask,
+            nodes.map((node, k) => node.record ?? stand[k]),
+            nodes.map((node) => node.water ?? waterOf(node)),
+            at,
+            seed,
+            { wall: wall.distance, step: STEP.SIDE },
+        );
+        const isWater = (pixel) => holds[pixel] >= HOLDS.POOL;
+        const { distance: toWater, label: waterBy } = distances(width, height, isWater, (pixel) => (holds[pixel] === HOLDS.POOL ? WATER_KIND.LAKE : WATER_KIND.SEA));
         const shoreSteps = config.SHORE_PX * STEP.SIDE;
-        const ringDepth = config.SHORE_MIN_DEPTH_PX * STEP.SIDE;
         const shore = { [WATER_KIND.LAKE]: UndergroundFloor.kindOf(config.SHORES.lake.key), [WATER_KIND.SEA]: UndergroundFloor.kindOf(config.SHORES.sea.key) };
+        const water = { [HOLDS.POOL]: LAKE, [HOLDS.SEA]: SEA, [HOLDS.DROWNED]: DROWNED };
         const classes = new Uint8Array(count);
         for (let pixel = 0; pixel < count; pixel++) {
             const cavern = mask[pixel];
             if (cavern < 0) continue;
-            const kind = cavernKind[cavern];
-            if (KINDS[kind].group === "water") {
-                // A ring of shore inside dark water deep enough to keep one
-                const ring = depth[cavern] >= ringDepth && wall.distance[pixel] <= shoreSteps;
-                classes[pixel] = ring ? shore[network.nodes[cavern].kind === "sea" ? WATER_KIND.SEA : WATER_KIND.LAKE] | UNDER_WATER : kind;
-            } else {
-                classes[pixel] = toWater[pixel] <= shoreSteps ? shore[waterBy[pixel]] : kind;
-            }
+            if (isWater(pixel)) classes[pixel] = water[holds[pixel]];
+            else classes[pixel] = toWater[pixel] <= shoreSteps ? shore[waterBy[pixel]] : cavernKind[cavern];
         }
         return { width, height, classes, wall: wall.distance, caverns: Uint8Array.from(cavernKind) };
     },
 
     /**
      * The kind drawn at a pixel with the Show menu's parts as they are: rock where its part is
-     * hidden (Caverns for the dry floor, Dark water for dark water), and a shore inside dark water
-     * drawn as that water while Caverns is hidden.
+     * hidden (Caverns for the dry floor and its shores, Dark water for dark water).
      * @param {number} value - A pixel's class (see of).
      * @param {{caverns: boolean, water: boolean}} show
      * @returns {number} Its kind's number (0 for rock).
      */
     shownKind(value, show) {
-        const kind = value & KIND_BITS;
-        const group = KINDS[kind].group;
-        if (group === "floor") {
-            if (show.caverns) return kind;
-            if (!(value & UNDER_WATER) || !show.water) return 0;
-            return KINDS[kind].key === FILRODENSWMB.UNDERGROUND.SHORES.sea.key ? SEA : LAKE;
-        }
-        if (group === "water") return show.water ? kind : 0;
+        const group = KINDS[value].group;
+        if (group === "floor") return show.caverns ? value : 0;
+        if (group === "water") return show.water ? value : 0;
         return 0;
     },
 
@@ -165,16 +165,48 @@ export const UndergroundFloor = Object.freeze({
 const KINDS = kindsOf(FILRODENSWMB.UNDERGROUND);
 const LAKE = UndergroundFloor.kindOf(FILRODENSWMB.UNDERGROUND.WATER.lake.key);
 const SEA = UndergroundFloor.kindOf(FILRODENSWMB.UNDERGROUND.WATER.sea.key);
+const DROWNED = UndergroundFloor.kindOf(FILRODENSWMB.UNDERGROUND.WATER.drowned.key);
 
 /** A colour channel rounded and held to 0 to 255. */
 function channel(value) {
     return Math.max(0, Math.min(CHANNEL_MAX, Math.round(value)));
 }
 
-/** A cavern's kind of floor: dark water by its flooding, else its biome by the seepage above it. */
-function cavernKindOf(node, config, moistureOf) {
-    if (node.kind === "sea") return SEA;
-    if (node.kind === "lake") return LAKE;
+/**
+ * A node's water where the network gives none (a network made by hand, the tests): by its kind,
+ * a dark lake or the sea filling its middle, drowned, or dry.
+ */
+function waterOf(node) {
+    const share = { lake: NODE_WATER_SHARE, sea: NODE_WATER_SHARE, drowned: 1 }[node.kind] ?? 0;
+    return { kind: node.kind ?? "cavern", source: node.kind === "lake" ? "pool" : share ? "band" : null, share };
+}
+
+/** How high a node's water stands by its kind alone (see waterOf). */
+const NODE_WATER_SHARE = 0.6;
+
+/**
+ * Each cavern's stand-in record where the network gives none (a network made by hand, the tests):
+ * a square of its area at its pixels' middle, in root pixels, so its relief has its scale and key.
+ */
+function standIns(mask, count, frame) {
+    const sums = Array.from({ length: count }, () => ({ x: 0, y: 0, n: 0 }));
+    for (let pixel = 0; pixel < mask.length; pixel++) {
+        const index = mask[pixel];
+        if (index < 0) continue;
+        sums[index].x += (pixel % frame.width) + 0.5;
+        sums[index].y += Math.floor(pixel / frame.width) + 0.5;
+        sums[index].n++;
+    }
+    return sums.map((sum, k) => {
+        const n = Math.max(1, sum.n);
+        const [cx, cy] = [frame.originX + sum.x / n / frame.zoom, frame.originY + sum.y / n / frame.zoom];
+        const half = Math.sqrt(n) / 2 / frame.zoom;
+        return { id: `stand-in-${k}`, heart: [cx, cy], points: [cx - half, cy - half, cx + half, cy - half, cx + half, cy + half, cx - half, cy + half] };
+    });
+}
+
+/** A cavern's biome by the seepage above it. */
+function biomeOf(node, config, moistureOf) {
     const moisture = Number.isFinite(node.moisture) ? node.moisture : moistureOf(node);
     const biome = Number.isFinite(moisture) ? config.BIOMES.find((entry) => moisture >= entry.moisture[0] && moisture <= entry.moisture[1]) : null;
     return UndergroundFloor.kindOf(biome?.key ?? config.FALLBACK_BIOME);

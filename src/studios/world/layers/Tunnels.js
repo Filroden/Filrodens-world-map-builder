@@ -2,14 +2,16 @@ import { Delaunay } from "../../../../vendor/d3-delaunay/d3-delaunay.js";
 import { createRoute } from "../mesh/Schema.js";
 import { distanceField, extractPath, routePolyline } from "../mesh/RoutePath.js";
 import { Caverns } from "./Caverns.js";
+import { isKept } from "../app/Regeneration.js";
 import { Noise } from "./Noise.js";
 import { REALM, Realm } from "./Realm.js";
+import { Water } from "./Water.js";
 
 /**
  * An Underground map's tunnels as routes on its band's own mesh (Sub B2b1, from P-layers Y6).
  *
  * The engine's logic stays the network's (Realm): the main ways are a spanning tree over the
- * caverns' Delaunay triangulation by cost (length, dearer under water or a breach), the side
+ * caverns' Delaunay triangulation by cost (length, dearer through a breach), the side
  * tunnels a keyed share of the other short edges. What it makes is a route in the module's shape
  * (Schema.createRoute: waypoints in cells, legs traced through them, transport `tunnel`, class,
  * generated), so the Routes tool, its inspector, mass edit and Undo work on it as on a road.
@@ -22,7 +24,11 @@ import { REALM, Realm } from "./Realm.js";
  *   wander is the network's; each leg is a least-cost path on the band mesh under a rock-roughness
  *   cost keyed in the root world, so a waypoint moved by hand re-paths with the same character.
  * - **Transport `tunnel` passes every cell,** rock or floor; the cost only steers (roughness, and
- *   dearer where the band is breached). Flooding is never generated: it is a style a reader gives.
+ *   dearer where the band is breached).
+ * - **Flooded by the band's water** (Sub B2b1b, P-layers Y7): a generated tunnel whose two ends'
+ *   lowest mouths lie under the band's water is given the Flooded tunnel style (`styleByWater`),
+ *   set again whenever Water level changes; that is the generator's, not an edit. A tunnel the
+ *   reader restyled, or any of theirs, keeps its style.
  * - **Drawn,** a tunnel's line gets a keyed meander for the camera's scale, so up close it winds as a
  *   natural cave does; nothing is saved for it.
  */
@@ -87,8 +93,8 @@ export class Tunnels {
             const b0 = triangles[e % 3 === 2 ? e - 2 : e + 1];
             const [p, q] = records[a0].id < records[b0].id ? [a0, b0] : [b0, a0];
             const lengthPx = Math.hypot(hearts[q][0] - hearts[p][0], hearts[q][1] - hearts[p][1]);
-            const wet = Tunnels.#wetShare(digestAt, hearts[p], hearts[q], topM);
-            edges.push({ a: p, b: q, lengthPx, cost: lengthPx * (1 + REALM.WET_COST * wet), key: Noise.hashInts(sites[p][0], sites[p][1], sites[q][0], sites[q][1], seed) });
+            const breach = Realm.breachShare(digestAt, hearts[p], hearts[q], topM);
+            edges.push({ a: p, b: q, lengthPx, cost: lengthPx * (1 + REALM.BREACH_COST * breach), key: Noise.hashInts(sites[p][0], sites[p][1], sites[q][0], sites[q][1], seed) });
         }
         edges.sort((e, f) => e.cost - f.cost || e.key - f.key);
         const parent = Int32Array.from(records, (_, k) => k);
@@ -119,17 +125,6 @@ export class Tunnels {
             out.push({ a: edge.a, b: edge.b, class: main ? "main" : "side", key: edge.key, id: `t${records[edge.a].id}-${records[edge.b].id}` });
         }
         return out.sort((t, u) => (t.id < u.id ? -1 : 1));
-    }
-
-    /** The share of a straight course under water or through a breach (Realm's rule). */
-    static #wetShare(digestAt, a, b, topM) {
-        let wet = 0;
-        for (let k = 0; k <= REALM.WET_STEPS; k++) {
-            const t = k / REALM.WET_STEPS;
-            const at = digestAt(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t);
-            if (at.sea || at.lake || at.lowM <= -topM) wet++;
-        }
-        return wet / (REALM.WET_STEPS + 1);
     }
 
     /**
@@ -220,6 +215,27 @@ export class Tunnels {
                 smoothing: true,
                 generated: { kind: "tunnel", tier: pair.class, from: records[pair.a].id, to: records[pair.b].id, key: pair.key, edited: false, locked: false },
             });
+        });
+    }
+
+    /**
+     * The generated tunnels' style by the band's water: a tunnel the generator made and the reader
+     * hasn't touched (see Regeneration.isKept) is Flooded tunnel where both its ends' lowest mouths
+     * lie under the band's water (Water.floodedTunnels), else its class's Tunnel style. The
+     * reader's own (hand-drawn, edited or locked) are left as they are. Each route that changes is
+     * a new object; the others are returned as they were.
+     * @param {object[]} routes
+     * @param {object[]} records - The map's caverns, with heights (see Water.fit).
+     * @param {{band: object, waterLevel: number}} settings
+     * @param {{main: string, side: string, flooded: string}} styles - The Tunnel styles' ids.
+     * @returns {object[]}
+     */
+    static styleByWater(routes, records, settings, styles) {
+        const flooded = Water.floodedTunnels(routes, records, settings);
+        return routes.map((route, k) => {
+            if (isKept(route) || !route.generated) return route;
+            const style = flooded[k] ? styles.flooded : styles[route.class === "main" ? "main" : "side"];
+            return route.quickStyle === style ? route : { ...route, quickStyle: style };
         });
     }
 

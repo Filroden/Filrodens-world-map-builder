@@ -3,6 +3,7 @@ import { RULES, clean, cleanContext } from "../data/MapRules.js";
 import { createRoute } from "../mesh/Schema.js";
 import { FRACTURE } from "./Caverns.js";
 import { REALM_DEFAULTS, REALM_VERSION } from "./Realm.js";
+import { WATER_DEFAULTS, Water } from "./Water.js";
 
 /**
  * An Underground map's saved file. Since Sub B2b1 it holds the map's **records**: its caverns as
@@ -17,13 +18,14 @@ import { REALM_DEFAULTS, REALM_VERSION } from "./Realm.js";
  *       name,                          // its name, or "" (then it is called "Underground <number>")
  *       seed,                          // the text its caverns' seed is made from (see Noise.seedOf)
  *       band: { top, bottom },         // km below the datum (see BAND_LIMITS)
- *       settings: { spacingKm, sizeKm, loops, fracture },   // Map setup's (REALM_DEFAULTS; fracture 0 to 1)
+ *       settings: { spacingKm, sizeKm, loops,       // Map setup's (REALM_DEFAULTS), which remake its caverns
+ *                   fracture, waterLevel, lakes },  // and its Terrain card's, 0 to 1, applied at once
  *       madeFrom,                      // the hash of the digest it was made from, or null (a held regional world's)
  *       madeAt,                        // when (an ISO date), or null
  *       mesh,                          // the band mesh's block (Schema.createMeshBlock), made once
  *       network,                       // what the records were made with: { version, seed, band, settings,
  *                                      // kmPerPx, spacingPx, rootW, rootH, stats } (Realm.build's, less its nodes and tunnels)
- *       caverns: [record, …],          // see Caverns
+ *       caverns: [record, …],          // see Caverns, each with its heights in the band (see Water)
  *       removed: [cavernId, …],        // generated caverns the reader deleted
  *       routes: [route, …],            // its tunnels (Schema.createRoute, transport "tunnel"), each field
  *                                      // that is createRoute's default left out
@@ -31,7 +33,10 @@ import { REALM_DEFAULTS, REALM_VERSION } from "./Realm.js";
  *
  * **Still version 1** (Ken, 2026-12-04): no Underground map was released, so the file took its new
  * shape without a new version. A file in B2a2's shape (a network of nodes and tunnels, no mesh or
- * caverns) reads as a map not made yet, and is made again from the surface as it opens.
+ * caverns) reads as a map not made yet, and is made again from the surface as it opens. A cavern
+ * saved by B2b1, before water came from heights (Sub B2b1b), has a kind and no heights: its kind is
+ * left behind and it is given its heights as it is read (Water.fit), so the reader's caverns are
+ * kept, their water now following from those heights.
  *
  * The file is read and written only here, and reading checks every field, since files come from
  * saved worlds, backups and imported world files: a setting out of range takes its default, a
@@ -41,18 +46,24 @@ import { REALM_DEFAULTS, REALM_VERSION } from "./Realm.js";
 export const UNDERGROUND_FILE_VERSION = 1;
 
 /**
- * The range each setting in Map setup takes (Cavern spacing and size in km, Loops as a share,
- * Cavern fracture from none to full), and the step its control moves by.
+ * The range each setting in Map setup takes (Cavern spacing and size in km, Loops as a share;
+ * the Terrain card's Cavern fracture, Water level and Lakes from none to full), and the step its
+ * control moves by.
  */
 export const SETTING_LIMITS = Object.freeze({
     spacingKm: Object.freeze({ min: 20, max: 400, step: 5 }),
     sizeKm: Object.freeze({ min: 0.5, max: 12, step: 0.1 }),
     loops: Object.freeze({ min: 0, max: 1, step: 0.01 }),
     fracture: Object.freeze({ min: 0, max: 1, step: 0.01 }),
+    waterLevel: Object.freeze({ min: 0, max: 1, step: 0.01 }),
+    lakes: Object.freeze({ min: 0, max: 1, step: 0.01 }),
 });
 
-/** Every setting's default: the network's, and Medium fracture. */
-export const SETTING_DEFAULTS = Object.freeze({ ...REALM_DEFAULTS, fracture: FRACTURE.DEFAULT });
+/** Every setting's default: the network's, Medium fracture, and the water's (Ken, 2026-12-05). */
+export const SETTING_DEFAULTS = Object.freeze({ ...REALM_DEFAULTS, fracture: FRACTURE.DEFAULT, ...WATER_DEFAULTS });
+
+/** The Terrain card's settings (Sub B2b1b): how the caverns are drawn and their water, applied at once, never remaking them. */
+export const TERRAIN_SETTINGS = Object.freeze(["fracture", "waterLevel", "lakes"]);
 
 /** The most caverns a map keeps (a root world at the closest spacing has a few thousand), and tunnels per cavern. */
 const MAX_CAVERNS = 50000;
@@ -71,7 +82,6 @@ const MAX_ROCK_M = 1e5;
 const HASH = /^[0-9a-f]{32}$/;
 /** A generated cavern's id is its grid cell (see Realm); a hand-drawn one's is "h" and its own id. */
 const CAVERN_ID = /^(c\d{1,7}_\d{1,7}|h[0-9A-Za-z_-]{1,40})$/;
-const KINDS = Object.freeze(new Set(["cavern", "lake", "sea"]));
 const UINT32 = 0xffffffff;
 /** The mesh block's numbers that must be positive (the rest whole numbers of zero or more). */
 const MESH_POSITIVE = Object.freeze(["spacing", "modelSpacingKm", "modelSpacingPx", "width", "height"]);
@@ -217,9 +227,10 @@ export class UndergroundFile {
     }
 
     /**
-     * A map's caverns read safely: each that isn't one left out, ids unique, at most MAX_CAVERNS.
+     * A map's caverns read safely: each that isn't one left out, ids unique, at most MAX_CAVERNS;
+     * each with its heights in the band, given them where it has none that can be read (Water.fit).
      * @param {*} raw
-     * @param {object} network - What they were made with (the root world's size).
+     * @param {object} network - What they were made with (the root world's size, the band, the seed).
      * @returns {object[]}
      */
     static caverns(raw, network) {
@@ -232,22 +243,24 @@ export class UndergroundFile {
             ids.add(checked.id);
             out.push(checked);
         }
-        return out;
+        return Water.fit(out, network);
     }
 
     /** One cavern, checked, or null. */
-    static #cavern(record, { rootW, rootH }) {
+    static #cavern(record, { rootW, rootH, band }) {
         if (!record || typeof record !== "object" || !CAVERN_ID.test(record.id ?? "")) return null;
-        if (!KINDS.has(record.kind) || !Number.isFinite(record.rockM) || Math.abs(record.rockM) > MAX_ROCK_M) return null;
+        if (!Number.isFinite(record.rockM) || Math.abs(record.rockM) > MAX_ROCK_M) return null;
         const points = record.points;
         if (!Array.isArray(points) || points.length % 2 || points.length < MIN_NODES * 2 || points.length > MAX_NODES * 2) return null;
         // Within the root world, with a margin of the world's own size (a cavern at its edge may reach past it)
         const inWorld = (value, size) => Number.isFinite(value) && value >= -size && value <= 2 * size;
         for (let k = 0; k < points.length; k += 2) if (!inWorld(points[k], rootW) || !inWorld(points[k + 1], rootH)) return null;
         const heart = Array.isArray(record.heart) && record.heart.length === 2 && inWorld(record.heart[0], rootW) && inWorld(record.heart[1], rootH) ? [record.heart[0], record.heart[1]] : null;
-        const out = { id: record.id, kind: record.kind, points: [...points], heart, rockM: Math.round(record.rockM), generated: UndergroundFile.#generated(record.generated) };
-        if (record.kind === "cavern" && Number.isFinite(record.moisture) && record.moisture >= 0 && record.moisture <= 1) out.moisture = record.moisture;
-        if (record.kind === "lake" && record.waterTable === true) out.waterTable = true;
+        // A kind and a water table (B2b1's) are left behind: a cavern's water follows its heights
+        const out = { id: record.id, points: [...points], heart, rockM: Math.round(record.rockM), generated: UndergroundFile.#generated(record.generated) };
+        if (Number.isFinite(record.moisture) && record.moisture >= 0 && record.moisture <= 1) out.moisture = record.moisture;
+        // Its heights where they can be read in the band (finite, in order, within it), else given them by caverns()
+        if (Water.hasHeights(record, band)) Object.assign(out, Water.fieldsOf(record));
         // A name is plain text (markup kept as it was typed, never read as markup)
         if (typeof record.name === "string" && record.name.trim()) out.name = record.name.trim().slice(0, MAX_MAP_NAME);
         return out;

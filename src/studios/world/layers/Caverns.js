@@ -18,11 +18,14 @@ import { Noise } from "./Noise.js";
  *
  * A record:
  *
- *     { id, kind: "cavern" | "lake" | "sea", points: [x0, y0, x1, y1, …], heart: [x, y], rockM,
- *       moisture?, waterTable?, generated: { kind: "cavern", site: [i, j], edited, locked } | null }
+ *     { id, points: [x0, y0, x1, y1, …], heart: [x, y], rockM, moisture?, name?,
+ *       floorM, ceilingM, mouthM, pool, fill,
+ *       generated: { kind: "cavern", site: [i, j], edited, locked } | null }
  *
  * `heart` is where its tunnels meet (a generated cavern's site; a hand-drawn one's point furthest
- * inside its outline). Pure and deterministic; every number here shapes saved maps, so it is
+ * inside its outline). Its heights in its band and its own draws (Sub B2b1b) are Water's: a
+ * record keeps no kind, its water following from its heights and Map setup's Water level and
+ * Lakes (see Water.waters). Pure and deterministic; every number here shapes saved maps, so it is
  * fixed, and the hashes' purposes are never reused for another draw.
  */
 
@@ -72,7 +75,8 @@ const HEART = Object.freeze({ PASSES: 3, STEPS: 12, SHRINK: 6 });
 
 export class Caverns {
     /**
-     * The network's caverns as records (see the class comment).
+     * The network's caverns as records (see the class comment), less their heights (Water.fit gives
+     * them, from what the network was made with).
      * @param {object} network - Realm.build's record.
      * @returns {object[]}
      */
@@ -81,9 +85,8 @@ export class Caverns {
             const radiusPx = node.radiusKm / network.kmPerPx;
             const unit = Caverns.turningWalk(Caverns.#stream(node.i, node.j, network.seed), Caverns.nodeCount(radiusPx));
             const points = unit.flatMap(([ux, uy]) => [Caverns.#q(node.x + ux * radiusPx), Caverns.#q(node.y + uy * radiusPx)]);
-            const record = { id: node.id, kind: node.kind, points, heart: [node.x, node.y], rockM: node.rockM, generated: { kind: "cavern", site: [node.i, node.j], edited: false, locked: false } };
+            const record = { id: node.id, points, heart: [node.x, node.y], rockM: node.rockM, generated: { kind: "cavern", site: [node.i, node.j], edited: false, locked: false } };
             if (node.moisture !== undefined) record.moisture = node.moisture;
-            if (node.waterTable) record.waterTable = true;
             return record;
         });
     }
@@ -354,16 +357,5 @@ export class Caverns {
             [x0, x1, y0, y1] = [best[0] - wx, best[0] + wx, best[1] - wy, best[1] + wy];
         }
         return [Caverns.#q(best[0]), Caverns.#q(best[1])];
-    }
-
-    /**
-     * What a map's caverns hold: each kind's count.
-     * @param {object[]} records
-     * @returns {{cavern: number, lake: number, sea: number}}
-     */
-    static kinds(records) {
-        const kinds = { cavern: 0, lake: 0, sea: 0 };
-        for (const record of records) kinds[record.kind]++;
-        return kinds;
     }
 }

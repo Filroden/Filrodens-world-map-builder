@@ -206,14 +206,16 @@ function undergroundApp(view = {}) {
     const mask = new Int32Array(width * height).fill(-1);
     for (let y = 2; y < 18; y++) {
         for (let x = 2; x < 14; x++) mask[y * width + x] = 0;
+        for (let x = 16; x < 20; x++) mask[y * width + x] = 2;
         for (let x = 22; x < 38; x++) mask[y * width + x] = 1;
     }
-    const network = { nodes: [{ kind: "cavern", moisture: 0.8 }, { kind: "sea" }] };
+    // A dry cavern, a cavern part in the band's water (its dry floor fungus forest, its shore), a drowned one (Sub B2b1b)
+    const network = { nodes: [{ kind: "cavern", moisture: 0.8 }, { kind: "sea", moisture: 0.8, water: { kind: "sea", source: "band", share: 0.6 } }, { kind: "drowned", water: { kind: "drowned", source: "band", share: 1.2 } }] };
     const floor = UndergroundFloor.of({ mask, network, width, height });
     return { mapWidth: width, mapHeight: height, undergroundShown: { floor: () => floor, view: { caverns: true, water: true, tunnels: true, ...view } } };
 }
 
-test("an Underground map's legend (Sub B2a2b2a): the floor's biomes and shores, then dark water, in the area and through Show", () => {
+test("an Underground map's legend (Sub B2a2b2a): the floor's biomes and shores, then dark water (a drowned cavern among it since B2b1b), in the area and through Show", () => {
     const { i18n } = platform;
     const whole = UNDERGROUND_LEGEND.open(undergroundApp()).describe({ x: 0, y: 0, width: 40, height: 20 });
     const labels = whole.sections.map((section) => [section.title, section.entries.map((entry) => entry.label)]);
@@ -221,15 +223,15 @@ test("an Underground map's legend (Sub B2a2b2a): the floor's biomes and shores, 
     const fungus = i18n.localize(FILRODENSWMB.UNDERGROUND.BIOMES.find((biome) => biome.key === "fungusForest").label);
     assert.deepEqual(labels, [
         [i18n.localize("FILRODENSWMB.UI.UndergroundFloorLegend"), [fungus, name(["SHORES", "sea"])]],
-        [i18n.localize("FILRODENSWMB.UI.UndergroundDarkWater"), [name(["WATER", "sea"])]],
+        [i18n.localize("FILRODENSWMB.UI.UndergroundDarkWater"), [name(["WATER", "sea"]), name(["WATER", "drowned"])]],
     ]);
     assert.equal(whole.sections[0].entries[0].kind, "swatch");
     assert.equal(whole.sections[0].entries[0].colour, "#8f7bb8", "the draft table's colour");
     const left = UNDERGROUND_LEGEND.open(undergroundApp()).describe({ x: 0, y: 0, width: 16, height: 20 });
     assert.deepEqual(left.sections.map((section) => section.entries.length), [1], "only what the area shows: the dry cavern");
     const noCaverns = UNDERGROUND_LEGEND.open(undergroundApp({ caverns: false })).describe({ x: 0, y: 0, width: 40, height: 20 });
-    assert.deepEqual(noCaverns.sections.map((section) => section.entries.map((entry) => entry.label)), [[name(["WATER", "sea"])]], "Caverns off: no floor, the sea's shore drawn as the sea");
+    assert.deepEqual(noCaverns.sections.map((section) => section.entries.map((entry) => entry.label)), [[name(["WATER", "sea"]), name(["WATER", "drowned"])]], "Caverns off: no floor, its shores with it");
     const noWater = UNDERGROUND_LEGEND.open(undergroundApp({ water: false })).describe({ x: 0, y: 0, width: 40, height: 20 });
-    assert.deepEqual(noWater.sections.map((section) => section.entries.length), [2], "Dark water off: only the floor (the shore ring is floor)");
+    assert.deepEqual(noWater.sections.map((section) => section.entries.length), [2], "Dark water off: only the floor and its shore");
     assert.deepEqual(UNDERGROUND_LEGEND.open({ mapWidth: 4, mapHeight: 4, undergroundShown: null }).describe({ x: 0, y: 0, width: 4, height: 4 }), { sections: [] }, "no Underground map in view, no legend");
 });

@@ -82,6 +82,11 @@ test("on P0JBVA: a dry cavern reads its floor's biome, how wide it is, the rock 
     const { rows } = CAVERNS.fold(built.app, found[0]);
     assert.equal(label(rows, "FILRODENSWMB.UI.UndergroundKind"), "FILRODENSWMB.UI.UndergroundDryCavern");
     assert.equal(label(rows, "FILRODENSWMB.UI.UndergroundFloor"), biome.label);
+    // Its lowest point below the datum in the world's unit, and no water (Sub B2b1b)
+    assert.match(label(rows, "FILRODENSWMB.UI.UndergroundFloorDepth"), /^FILRODENSWMB.UI.UndergroundBelowDatum/);
+    const depthKm = Number(label(rows, "FILRODENSWMB.UI.UndergroundFloorDepth").match(/"depth":"([\d.]+) km"/)?.[1]);
+    assert.ok(Math.abs(depthKm - node.record.floorM / 1000) < 0.06, `${depthKm} km for ${node.record.floorM} m`);
+    assert.equal(label(rows, "FILRODENSWMB.UI.UndergroundWater"), "FILRODENSWMB.UI.UndergroundWaterNone");
     assert.match(label(rows, "FILRODENSWMB.UI.UndergroundRockOver"), new RegExp(`"metres":"${node.rockM.toLocaleString("en")}"`));
     const main = built.network.tunnels.filter((tunnel) => tunnel.class === "main" && (tunnel.a === index || tunnel.b === index)).length;
     const side = built.network.tunnels.filter((tunnel) => tunnel.class === "side" && (tunnel.a === index || tunnel.b === index)).length;
@@ -91,22 +96,33 @@ test("on P0JBVA: a dry cavern reads its floor's biome, how wide it is, the rock 
     assert.ok(Math.hypot(ring.x - x, ring.y - y) <= ring.radius * 3 + 2, "the ring round the cavern");
 });
 
-test("on P0JBVA: dark water reads its kind and what it lies under: the sea, a lake or the water table", { skip: SURFACE_SKIP }, async () => {
+test("on P0JBVA: dark water reads its kind and its water (Sub B2b1b): a cavern's dark lake, the underground sea, a drowned cavern", { skip: SURFACE_SKIP }, async () => {
     const built = await p0();
     const seen = new Set();
-    for (const [index, node] of built.network.nodes.entries()) {
-        if (node.kind === "cavern" || !built.mask.includes(index)) continue;
-        const under = node.kind === "sea" ? "sea" : node.waterTable ? "table" : "lake";
-        if (seen.has(under)) continue;
-        seen.add(under);
-        const { x, y } = pixelOf(built, index);
+    const expected = {
+        lake: { name: "FILRODENSWMB.UI.UndergroundDarkLake", kind: "FILRODENSWMB.UI.UndergroundCavernLake", water: /^FILRODENSWMB.UI.UndergroundWaterPool/ },
+        sea: { name: "FILRODENSWMB.UI.UndergroundDarkSea", kind: "FILRODENSWMB.UI.UndergroundCavernSea", water: /^FILRODENSWMB.UI.UndergroundWaterBand/ },
+        drowned: { name: "FILRODENSWMB.UI.UndergroundDrowned", kind: "FILRODENSWMB.UI.UndergroundDrowned", water: /^FILRODENSWMB.UI.UndergroundWaterDrowned/ },
+    };
+    const { classes } = built.floor;
+    for (let pixel = 0; pixel < classes.length && seen.size < 3; pixel++) {
+        const index = built.mask[pixel];
+        if (index < 0 || UndergroundFloor.kinds[classes[pixel]].group !== "water") continue;
+        const node = built.network.nodes[index];
+        if (seen.has(node.kind)) continue;
+        seen.add(node.kind);
+        const [x, y] = [(pixel % built.frame.width) + 0.5, Math.floor(pixel / built.frame.width) + 0.5];
         const item = DARK_WATER.at(built.app, x, y).find((each) => each.node === node);
-        assert.ok(item, `the ${under} found at its own pixel`);
-        assert.equal(DARK_WATER.row(built.app, item).name, node.kind === "sea" ? "FILRODENSWMB.UI.UndergroundDarkSea" : "FILRODENSWMB.UI.UndergroundDarkLake");
-        const expected = { sea: "FILRODENSWMB.UI.UndergroundUnderSea", table: "FILRODENSWMB.UI.UndergroundUnderWaterTable", lake: "FILRODENSWMB.UI.UndergroundUnderLake" }[under];
-        assert.equal(label(DARK_WATER.fold(built.app, item).rows, "FILRODENSWMB.UI.UndergroundLiesUnder"), expected);
+        assert.ok(item, `the ${node.kind} found at its water`);
+        assert.equal(DARK_WATER.row(built.app, item).name, expected[node.kind].name);
+        const { rows } = DARK_WATER.fold(built.app, item);
+        assert.equal(label(rows, "FILRODENSWMB.UI.UndergroundKind"), expected[node.kind].kind);
+        assert.match(label(rows, "FILRODENSWMB.UI.UndergroundWater"), expected[node.kind].water);
+        assert.match(label(rows, "FILRODENSWMB.UI.UndergroundFloorDepth"), /UndergroundBelowDatum/);
+        // A cavern with dry floor too is found as a cavern; a drowned one is not
+        assert.equal(CAVERNS.at(built.app, x, y).some((each) => each.node === node), node.kind !== "drowned");
     }
-    assert.ok(seen.has("sea") && (seen.has("lake") || seen.has("table")), "P0JBVA has both kinds of dark water");
+    assert.deepEqual([...seen].sort(), ["drowned", "lake", "sea"], "P0JBVA has every kind of dark water at the defaults");
 });
 
 test("on P0JBVA: a tunnel reads its class, its length and the caverns it joins; its course is the canvas's", { skip: SURFACE_SKIP }, async () => {

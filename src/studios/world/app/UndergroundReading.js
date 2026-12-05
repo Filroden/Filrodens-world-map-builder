@@ -5,6 +5,7 @@ import { GeologyReadout } from "../layers/GeologyReadout.js";
 import { DepositText } from "../layers/DepositText.js";
 import { Tunnels } from "../layers/Tunnels.js";
 import { UndergroundFloor } from "../layers/UndergroundFloor.js";
+import { Water } from "../layers/Water.js";
 import { rockOfCode } from "../layers/RockStrokes.js";
 import { bandWords } from "./UndergroundStudio.js";
 
@@ -14,7 +15,8 @@ import { bandWords } from "./UndergroundStudio.js";
  * disagree (boards Sb4 and Sb5), as GroundReading is for the Surface map:
  *
  * - **here:** the floor as the map draws it now (Show's Caverns and Dark water decide): its biome,
- *   its shore, dark water, or the rock between the caverns;
+ *   its shore, dark water (a dark lake, the underground sea, a drowned cavern), or the rock between
+ *   the caverns;
  * - **rock over it:** in a cavern, the rock between its roof and the surface above it, in metres
  *   (the network's `rockM`: the band's top and the ground's low point over it);
  * - **rock above:** the Geology map's rock at the point (the rock at the surface);
@@ -25,6 +27,9 @@ import { bandWords } from "./UndergroundStudio.js";
  * reach), the caverns' tunnels, and each tunnel's course in map pixels, kept for its network and
  * frame so a pointer's move reads them without making them again.
  */
+
+/** Metres in a km. */
+const M_PER_KM = 1000;
 
 /** Each network's tunnels by cavern, and its courses at a frame, made once (see #indexOf, courses). */
 const INDEX = new WeakMap();
@@ -101,16 +106,40 @@ export class UndergroundReading {
         return rock ? DepositText.rockName(rock) : platform.i18n.localize("FILRODENSWMB.UI.GeologyWater");
     }
 
-    /** A cavern's kind in words: a dry cavern, a dark lake or an underground sea. */
+    /** A cavern's kind in words, by its water (Sub B2b1b): a dry cavern, one with a dark lake, one in the underground sea, or drowned. */
     static cavernKind(node) {
-        const keys = { cavern: "FILRODENSWMB.UI.UndergroundDryCavern", lake: "FILRODENSWMB.UI.UndergroundDarkLake", sea: "FILRODENSWMB.UI.UndergroundDarkSea" };
+        const keys = { cavern: "FILRODENSWMB.UI.UndergroundDryCavern", lake: "FILRODENSWMB.UI.UndergroundCavernLake", sea: "FILRODENSWMB.UI.UndergroundCavernSea", drowned: "FILRODENSWMB.UI.UndergroundDrowned" };
         return platform.i18n.localize(keys[node.kind] ?? keys.cavern);
     }
 
-    /** What a flooded cavern lies under ("the sea", "a lake", "the water table"). */
-    static liesUnder(node) {
-        if (node.kind === "sea") return platform.i18n.localize("FILRODENSWMB.UI.UndergroundUnderSea");
-        return platform.i18n.localize(node.waterTable ? "FILRODENSWMB.UI.UndergroundUnderWaterTable" : "FILRODENSWMB.UI.UndergroundUnderLake");
+    /** A cavern's dark water in words, as Inspect names it apart from the cavern: a dark lake, the underground sea, a drowned cavern. */
+    static waterKind(node) {
+        const keys = { lake: "FILRODENSWMB.UI.UndergroundDarkLake", sea: "FILRODENSWMB.UI.UndergroundDarkSea", drowned: "FILRODENSWMB.UI.UndergroundDrowned" };
+        return platform.i18n.localize(keys[node.kind] ?? keys.lake);
+    }
+
+    /** A depth below the datum in the world's unit ("1.24 km below the datum"), as heights are shown (a label only). */
+    static depth(app, metres) {
+        return platform.i18n.format("FILRODENSWMB.UI.UndergroundBelowDatum", { depth: `${formatDistance(metres / M_PER_KM)} ${cleanUnit(app.uiState?.mapUnit)}` });
+    }
+
+    /** A cavern's lowest point below the datum, or null where it keeps no heights. */
+    static floorDepth(app, node) {
+        return Number.isFinite(node.record?.floorM) ? UndergroundReading.depth(app, node.record.floorM) : null;
+    }
+
+    /**
+     * A cavern's water in words: none, its own dark lake, the band's water (the underground sea),
+     * or drowned; with where its surface stands below the datum.
+     */
+    static waterWords(app, node) {
+        const record = node.record;
+        const water = node.water;
+        if (!water || !Number.isFinite(record?.floorM) || !(water.share > 0)) return platform.i18n.localize("FILRODENSWMB.UI.UndergroundWaterNone");
+        const surface = UndergroundReading.depth(app, record.floorM - water.share * (record.floorM - record.ceilingM));
+        const keys = { lake: "FILRODENSWMB.UI.UndergroundWaterPool", sea: "FILRODENSWMB.UI.UndergroundWaterBand", drowned: "FILRODENSWMB.UI.UndergroundWaterDrowned" };
+        if (water.kind === "drowned") return platform.i18n.format(keys.drowned, { depth: UndergroundReading.depth(app, Water.levelM(app.undergroundShown?.band ?? { top: 0, bottom: 0 }, app.undergroundShown?.file.settings.waterLevel ?? 0)) });
+        return platform.i18n.format(keys[water.kind] ?? keys.lake, { depth: surface });
     }
 
     /** A cavern's width ("9 km"), in the world's unit (a label only). */

@@ -16,6 +16,9 @@ const DIALOGS = "modules/filrodens-world-map-builder/templates/world/dialogs/";
 /** The Underground maps whose Map setup change is being asked about now (see UndergroundStudio.change). */
 const ASKING = new WeakSet();
 /** The Underground map's icon (Ken's pick: Material Symbols' Format image back, strata and shafts). */
+/** The Terrain card's settings' names for Undo (Sub B2b1b). */
+const TERRAIN_UNDO = Object.freeze({ fracture: "FILRODENSWMB.UI.UndergroundUndoFracture", waterLevel: "FILRODENSWMB.UI.UndergroundUndoWaterLevel", lakes: "FILRODENSWMB.UI.UndergroundUndoLakes" });
+
 export const UNDERGROUND_ICON = "underground";
 
 /**
@@ -229,20 +232,32 @@ export const UndergroundStudio = Object.freeze({
     LEDGER: "underground",
 
     /**
-     * Cavern fracture changed in Map setup (Sub B2b1): the caverns drawn again, nothing remade, one
-     * undo step.
+     * One of Map setup's Terrain card's settings changed (Sub B2b1, B2b1b): Cavern fracture (the
+     * caverns drawn again), Water level (the floor drawn again, the generated tunnels flooded or
+     * dried by it) or Lakes (the floor drawn again); nothing remade, one undo step.
+     * @param {object} app
+     * @param {string} id
+     * @param {"fracture"|"waterLevel"|"lakes"} key
+     * @param {number} value - 0 to 1.
+     */
+    async terrain(app, id, key, value) {
+        const map = app.underground.find(id);
+        if (!map || map.busy || app.viewOnly || map.carried) return;
+        const done = await map.setTerrain(key, value);
+        if (!done) return app.view?.render(["context"]);
+        UndergroundStudio.record(map, done, TERRAIN_UNDO[key]);
+        app.showUnsaved?.();
+        app.undergroundChanged();
+    },
+
+    /**
+     * Cavern fracture changed in Map setup (Sub B2b1): see terrain.
      * @param {object} app
      * @param {string} id
      * @param {number} value - 0 to 1.
      */
-    async fracture(app, id, value) {
-        const map = app.underground.find(id);
-        if (!map || map.busy || app.viewOnly || map.carried) return;
-        const done = await map.setFracture(value);
-        if (!done) return app.view?.render(["context"]);
-        UndergroundStudio.record(map, done, "FILRODENSWMB.UI.UndergroundUndoFracture");
-        app.showUnsaved?.();
-        app.undergroundChanged();
+    fracture(app, id, value) {
+        return UndergroundStudio.terrain(app, id, "fracture", value);
     },
 
     /**

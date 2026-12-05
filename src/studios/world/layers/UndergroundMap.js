@@ -15,8 +15,9 @@ import { Frame } from "./Frame.js";
 import { LayerJobs } from "./LayerJobs.js";
 import { Realm } from "./Realm.js";
 import { Tunnels } from "./Tunnels.js";
-import { UndergroundFile } from "./UndergroundFile.js";
+import { TERRAIN_SETTINGS, UndergroundFile } from "./UndergroundFile.js";
 import { UndergroundFloor } from "./UndergroundFloor.js";
+import { Water } from "./Water.js";
 
 /** How strongly the surface shows beneath the caverns, at first (Show the surface's opacity; board Sb4). */
 const DEFAULT_SURFACE_OPACITY = 0.35;
@@ -31,6 +32,12 @@ const M_PER_KM = 1000;
  * deleted, its **map document** (decision 60: its tunnels as routes, its band's mesh session, its
  * undo history; the Routes tool works on it as on the Surface map's), and the cavern under each
  * pixel of the world's frame (its mask), drawn from the records through its Cavern fracture.
+ *
+ * **Its water** (Sub B2b1b) follows from its caverns' heights in the band and its Terrain card's
+ * Water level and Lakes (see Water): each cavern dry, with a dark lake, in the underground sea or
+ * drowned, worked out from the records whenever they or the settings change, never saved. Water
+ * level also sets its generated tunnels' style (Flooded tunnel where both ends lie under the band's
+ * water); the reader's own tunnels keep theirs.
  *
  * **Made from the surface, then the reader's.** Its caverns and tunnels are made from the Surface
  * map's digest and saved, so they move only with **Refresh from surface** (the digest as it is
@@ -142,21 +149,21 @@ export class UndergroundMap {
         return JSON.stringify([now.band, UndergroundMap.#remade(now.settings), now.seed]) !== JSON.stringify([this.file.band, UndergroundMap.#remade(this.file.settings), this.file.seed]);
     }
 
-    /** The settings that remake caverns: all but Cavern fracture, which only changes how they are drawn. */
-    static #remade({ fracture: _fracture, ...settings }) {
-        return settings;
+    /** The settings that remake caverns: all but the Terrain card's, which only change how they are drawn and their water. */
+    static #remade(settings) {
+        return Object.fromEntries(Object.entries(settings).filter(([key]) => !TERRAIN_SETTINGS.includes(key)));
     }
 
     /**
      * Changes the draft: a band, settings or a seed; a value the map already has is dropped from it.
-     * Cavern fracture is never drafted (see setFracture).
+     * The Terrain card's settings are never drafted (see setTerrain).
      * @param {{band?: object, settings?: object, seed?: string}} changes
      */
     redraft(changes) {
         const next = { ...this.draft, ...changes, settings: { ...(this.draft.settings ?? {}), ...(changes.settings ?? {}) } };
         const draft = {};
         if (next.band && JSON.stringify(next.band) !== JSON.stringify(this.file.band)) draft.band = next.band;
-        const settings = Object.fromEntries(Object.entries(next.settings).filter(([key, value]) => key !== "fracture" && value !== this.file.settings[key]));
+        const settings = Object.fromEntries(Object.entries(next.settings).filter(([key, value]) => !TERRAIN_SETTINGS.includes(key) && value !== this.file.settings[key]));
         if (Object.keys(settings).length) draft.settings = settings;
         if (next.seed !== undefined && next.seed !== this.file.seed) draft.seed = next.seed;
         this.draft = draft;
@@ -173,22 +180,55 @@ export class UndergroundMap {
         const meta = this.file.network;
         if (!meta) return null;
         const kept = this.#view;
-        const nodes = kept?.caverns === this.caverns && kept.meta === meta ? kept.nodes : this.#nodes(meta);
+        const waters = this.waters();
+        const nodes = kept?.caverns === this.caverns && kept.meta === meta && kept.waters === waters ? kept.nodes : this.#nodes(meta, waters);
         if (kept?.nodes === nodes && kept.routes === this.routes && kept.version === this.routesVersion) return kept.network;
         const network = { ...meta, nodes, tunnels: this.#tunnelsOf(meta) };
-        this.#view = { caverns: this.caverns, meta, nodes, routes: this.routes, version: this.routesVersion, network };
+        this.#view = { caverns: this.caverns, meta, waters, nodes, routes: this.routes, version: this.routesVersion, network };
         return network;
     }
 
-    /** Its caverns as the network's nodes: at their hearts, with their size in km. */
-    #nodes(meta) {
-        return this.caverns.map((record) => {
+    /** Its caverns as the network's nodes: at their hearts, with their size in km, and their kind and water (see waters). */
+    #nodes(meta, waters) {
+        return this.caverns.map((record, k) => {
             const [x, y] = Caverns.heartOf(record);
-            const node = { id: record.id, kind: record.kind, x, y, radiusKm: Caverns.radiusOf(record) * meta.kmPerPx, rockM: record.rockM, record };
+            const node = { id: record.id, kind: waters[k].kind, water: waters[k], x, y, radiusKm: Caverns.radiusOf(record) * meta.kmPerPx, rockM: record.rockM, record };
             if (record.moisture !== undefined) node.moisture = record.moisture;
-            if (record.waterTable) node.waterTable = true;
             return node;
         });
+    }
+
+    /** Its caverns' water as last worked out, with what it was worked out from (see waters). */
+    #waters = null;
+
+    /**
+     * Each cavern's water (Water.waters: its kind, where its water comes from, how high it stands),
+     * in its caverns' order, from their heights and the Terrain card's Water level and Lakes;
+     * worked out once for each.
+     * @returns {Array<{kind: string, source: string|null, share: number}>}
+     */
+    waters() {
+        const { band, settings } = this.file;
+        const kept = this.#waters;
+        if (kept?.caverns === this.caverns && kept.band === band && kept.waterLevel === settings.waterLevel && kept.lakes === settings.lakes) return kept.waters;
+        const waters = Water.waters(this.caverns, { band, waterLevel: settings.waterLevel, lakes: settings.lakes });
+        this.#waters = { caverns: this.caverns, band, waterLevel: settings.waterLevel, lakes: settings.lakes, waters };
+        return waters;
+    }
+
+    /** The Tunnel styles a generated tunnel takes, by its class or the band's water (see Tunnels.styleByWater). */
+    static get TUNNEL_STYLES() {
+        return { ...FILRODENSWMB.ROUTES.TUNNEL_STYLES, flooded: FILRODENSWMB.ROUTES.FLOODED_TUNNEL_STYLE };
+    }
+
+    /** Its generated tunnels styled by the band's water as it is now (see Tunnels.styleByWater); whether any changed. */
+    #styleTunnels() {
+        const routes = this.document.mapRoutes;
+        const styled = Tunnels.styleByWater(routes, this.caverns, { band: this.file.band, waterLevel: this.file.settings.waterLevel }, UndergroundMap.TUNNEL_STYLES);
+        if (styled.every((route, k) => route === routes[k])) return false;
+        this.document.mapRoutes = styled;
+        this.routesTouched();
+        return true;
     }
 
     /** Its tunnels as the network's: the caverns each joins (their index, or -1) and its length in km. */
@@ -225,8 +265,8 @@ export class UndergroundMap {
         const network = this.network;
         const kept = this.#floor;
         if (kept?.mask === this.mask && kept.nodes === network.nodes) return kept.floor;
-        const { width, height } = this.frame();
-        const floor = UndergroundFloor.of({ mask: this.mask, network, width, height, moistureOf: this.#moistureNow() });
+        const frame = this.frame();
+        const floor = UndergroundFloor.of({ mask: this.mask, network, width: frame.width, height: frame.height, frame, seed: this.file.network.seed, moistureOf: this.#moistureNow() });
         this.#floor = { mask: this.mask, nodes: network.nodes, floor };
         return floor;
     }
@@ -363,6 +403,8 @@ export class UndergroundMap {
     async load() {
         if (this.hasRecords) {
             await this.#openMesh();
+            // A map saved before its water came from heights (B2b1's): its generated tunnels flooded by its water now, saved again
+            if (this.#styleTunnels()) this.changed = true;
             return this.#drawMask();
         }
         const surface = this.#app.geology?.surface;
@@ -416,7 +458,7 @@ export class UndergroundMap {
         const digestAt = (x, y) => Digest.sample(digest, x * frame.zoom, y * frame.zoom);
         const cells = this.#costFor(session);
         const topM = network.band.top * M_PER_KM;
-        const styles = FILRODENSWMB.ROUTES.TUNNEL_STYLES;
+        const styles = UndergroundMap.TUNNEL_STYLES;
         return {
             mesh,
             frame,
@@ -441,9 +483,12 @@ export class UndergroundMap {
         if (!this.meshSession) await this.#openMesh();
         this.file = { ...this.file, network: made.network, madeFrom: surface.hash, madeAt: new Date().toISOString() };
         const caverns = CavernRemake.caverns(this.caverns, made.caverns, this.removed);
+        // The reader's kept caverns given heights in the band where theirs no longer lie in it (a new band)
+        caverns.caverns = Water.fit(caverns.caverns, made.network);
         const tunnels = CavernRemake.tunnels(this.routes, caverns.caverns, this.#tunnelMakers(made.network, surface));
         this.caverns = caverns.caverns;
         this.document.mapRoutes = tunnels.routes;
+        this.#styleTunnels();
         this.report = { caverns: caverns.report, tunnels: tunnels.report };
         // The mask is the network's where nothing was kept; else drawn again from the records as they are now
         if (caverns.report.kept) await this.#drawMask();
@@ -492,7 +537,9 @@ export class UndergroundMap {
         }
         const surface = this.#app.geology?.surface;
         if (!surface || this.carried || !this.makeable) return null;
-        this.file = { ...this.file, name: checked.name, band: checked.band, settings: { ...checked.settings, fracture: this.file.settings.fracture }, seed: checked.seed };
+        // The Terrain card's settings are never remade (see setTerrain)
+        const terrain = Object.fromEntries(TERRAIN_SETTINGS.map((key) => [key, this.file.settings[key]]));
+        this.file = { ...this.file, name: checked.name, band: checked.band, settings: { ...checked.settings, ...terrain }, seed: checked.seed };
         if (!(await this.make(surface))) {
             this.restore(before);
             return null;
@@ -503,22 +550,58 @@ export class UndergroundMap {
     }
 
     /**
-     * Cavern fracture (Map setup): how roughly its caverns' walls are drawn, 0 to 1. Applied at
-     * once, nothing remade (it changes how the records are drawn, not the records).
+     * One of the Terrain card's settings (Map setup; Sub B2b1b), 0 to 1, applied at once, nothing
+     * remade: **Cavern fracture** (how roughly the walls are drawn: the mask drawn again),
+     * **Water level** (the band's water: the floor drawn again and the generated tunnels styled by
+     * it) or **Lakes** (each cavern's own pool: the floor drawn again).
+     * @param {"fracture"|"waterLevel"|"lakes"} key
      * @param {number} value
      * @returns {Promise<{before: object}|null>} What it was before (for Undo), or null when nothing changed.
      */
-    async setFracture(value) {
-        const fracture = UndergroundFile.settings({ ...this.file.settings, fracture: value }).fracture;
-        if (!this.exists || fracture === this.file.settings.fracture) return null;
+    async setTerrain(key, value) {
+        if (!TERRAIN_SETTINGS.includes(key)) return null;
+        const next = UndergroundFile.settings({ ...this.file.settings, [key]: value })[key];
+        if (!this.exists || next === this.file.settings[key]) return null;
         const before = this.snapshot();
-        this.file = { ...this.file, settings: { ...this.file.settings, fracture } };
-        if (!(await this.#drawMask())) {
-            this.restore(before);
-            return null;
+        this.file = { ...this.file, settings: { ...this.file.settings, [key]: next } };
+        if (key === "fracture") {
+            if (!(await this.#drawMask())) {
+                this.restore(before);
+                return null;
+            }
+        } else {
+            if (key === "waterLevel") this.#styleTunnels();
+            this.stamp++;
         }
         this.changed = true;
         return { before };
+    }
+
+    /**
+     * Cavern fracture (the Terrain card): see setTerrain.
+     * @param {number} value
+     * @returns {Promise<{before: object}|null>}
+     */
+    setFracture(value) {
+        return this.setTerrain("fracture", value);
+    }
+
+    /**
+     * Water level (the Terrain card): see setTerrain.
+     * @param {number} value
+     * @returns {Promise<{before: object}|null>}
+     */
+    setWaterLevel(value) {
+        return this.setTerrain("waterLevel", value);
+    }
+
+    /**
+     * Lakes (the Terrain card): see setTerrain.
+     * @param {number} value
+     * @returns {Promise<{before: object}|null>}
+     */
+    setLakes(value) {
+        return this.setTerrain("lakes", value);
     }
 
     /** The map's state, for Undo (see restore). */
@@ -526,7 +609,7 @@ export class UndergroundMap {
         return { file: this.file, caverns: this.caverns, removed: this.removed, routes: this.document.mapRoutes, mask: this.mask, report: this.report };
     }
 
-    /** Puts the map back as a snapshot had it (Undo and Redo of Refresh from surface, Remake caverns and Cavern fracture). */
+    /** Puts the map back as a snapshot had it (Undo and Redo of Refresh from surface, Remake caverns and the Terrain card's settings). */
     restore(snapshot) {
         this.file = snapshot.file;
         this.caverns = snapshot.caverns;
@@ -538,12 +621,16 @@ export class UndergroundMap {
         this.stamp++;
     }
 
-    /** What it holds, for Map setup and its page: caverns by kind, tunnels by class, the share of the map open floor, the reader's own. */
+    /** What it holds, for Map setup and its page: caverns by kind (by their water), tunnels by class (and flooded), the share of the map open floor, the reader's own. */
     get summary() {
         if (!this.file.network) return null;
-        const kinds = Caverns.kinds(this.caverns);
-        const tunnels = { main: 0, side: 0 };
-        for (const route of this.routes) tunnels[route.class === "main" ? "main" : "side"]++;
+        const kinds = { cavern: 0, lake: 0, sea: 0, drowned: 0 };
+        for (const water of this.waters()) kinds[water.kind]++;
+        const tunnels = { main: 0, side: 0, flooded: 0 };
+        for (const route of this.routes) {
+            tunnels[route.class === "main" ? "main" : "side"]++;
+            if (route.quickStyle === FILRODENSWMB.ROUTES.FLOODED_TUNNEL_STYLE) tunnels.flooded++;
+        }
         let open = 0;
         for (const cavern of this.mask ?? []) if (cavern >= 0) open++;
         const own = (items) => items.filter((item) => !item.generated || item.generated.edited || item.generated.locked).length;
@@ -635,6 +722,7 @@ export class UndergroundMap {
             caverns: number(summary.kinds.cavern),
             lakes: number(summary.kinds.lake),
             seas: number(summary.kinds.sea),
+            drowned: number(summary.kinds.drowned),
             tunnels: i18n.format("FILRODENSWMB.UI.UndergroundTunnelsValue", { main: number(summary.tunnels.main), side: number(summary.tunnels.side) }),
         });
         return { name: this.names.full, html };

@@ -1,8 +1,8 @@
 // An Underground map's engine and file (Sub B2a2, records since Sub B2b1), promoted from the layers
 // prototype's Y1 on the module's P0JBVA: the network is deterministic (its fingerprint and counts
 // the baseline), one network, and the job made from it gives its caverns as records and their mask;
-// caverns kept by the rock over the band; flooding under the sea, a lake and the water table;
-// breaches; the tunnels a tree with short loops, refined without moving their points; a crop
+// caverns kept by the rock over the band; the surface flooding nothing (Sub B2b1b: every cavern
+// keeps its seepage, its water following its heights, see caverns-and-tunnels.test.mjs); breaches; the tunnels a tree with short loops, refined without moving their points; a crop
 // finding its parent's caverns; speed. Then the file: written and read back the same, every damaged
 // part refused or set to its default. The baselines move only on purpose: a change to them moves
 // the caverns of every Underground map made after it.
@@ -19,10 +19,16 @@ const { REALM, Realm } = await import("../../src/studios/world/layers/Realm.js")
 const { Caverns } = await import("../../src/studios/world/layers/Caverns.js");
 const { LayerJobs } = await import("../../src/studios/world/layers/LayerJobs.js");
 const { SETTING_DEFAULTS, SETTING_LIMITS, UndergroundFile } = await import("../../src/studios/world/layers/UndergroundFile.js");
+const { Water } = await import("../../src/studios/world/layers/Water.js");
 const { createMeshBlock } = await import("../../src/studios/world/mesh/Schema.js");
 
-/** The module's P0JBVA, first band (0.5 to 2 km), seed "P0JBVA:underground:1": the B2a2 probe's figures. */
-const BASELINE = Object.freeze({ network: "5d0e8a33", caverns: 477, kinds: { cavern: 433, lake: 19, sea: 25 }, tunnels: { main: 476, side: 171 }, sites: 1216, breached: 391 });
+/**
+ * The module's P0JBVA, first band (0.5 to 2 km), seed "P0JBVA:underground:1": the B2a2 probe's
+ * figures. Moved by Sub B2b1b (Ken, 2026-12-05): no cavern grown by the surface's water (the
+ * fingerprint was 5d0e8a33, with 433 dry caverns, 19 lakes and 25 seas), and the tree's cost
+ * counting breaches only (its tunnels' counts are as they were on this seed).
+ */
+const BASELINE = Object.freeze({ network: "7a6c5695", caverns: 477, tunnels: { main: 476, side: 171 }, sites: 1216, breached: 391 });
 const BAND = Object.freeze({ top: 0.5, bottom: 2 });
 
 let made = null;
@@ -39,7 +45,7 @@ function p0Made() {
     const started = performance.now();
     const network = Realm.build({ digest, frame, band: BAND, seed });
     const buildMs = performance.now() - started;
-    const caverns = Caverns.fromNetwork(network);
+    const caverns = Water.fit(Caverns.fromNetwork(network), network);
     made = { mapData, record, digest, frame, seedText, seed, network, caverns, buildMs };
     return made;
 }
@@ -50,7 +56,6 @@ test("the network is deterministic: P0JBVA's caverns and tunnels as their baseli
     const { digest, frame, seed, network, caverns, record, seedText } = p0Made();
     assert.equal(Realm.fingerprint(network), BASELINE.network);
     assert.equal(network.nodes.length, BASELINE.caverns);
-    assert.deepEqual(countBy(network.nodes, "kind"), BASELINE.kinds);
     assert.deepEqual(countBy(network.tunnels, "class"), BASELINE.tunnels);
     assert.deepEqual(network.stats, { sites: BASELINE.sites, breached: BASELINE.breached });
     assert.equal(Realm.components(network), 1, "every cavern reaches every other");
@@ -73,21 +78,32 @@ test("caverns are kept by the rock over the band: none where it is breached, mor
     assert.ok(deep.stats.breached < network.stats.breached, "fewer breaches deeper");
     assert.ok(deep.nodes.length > network.nodes.length, "more caverns kept deeper");
     const median = (nodes) => nodes.map((node) => node.radiusKm).sort((a, b) => a - b)[Math.floor(nodes.length / 2)];
-    assert.ok(median(deep.nodes.filter((node) => node.kind === "cavern")) > median(network.nodes.filter((node) => node.kind === "cavern")), "larger deeper");
+    assert.ok(median(deep.nodes) > median(network.nodes), "larger deeper");
     for (const node of network.nodes) assert.ok(node.radiusKm >= REALM.MIN_RADIUS_KM && node.radiusKm <= REALM.MAX_RADIUS_KM);
 });
 
-test("flooding: an underground sea under the sea, a lake under a lake or the water table; tunnels always dry", { skip: SURFACE_SKIP }, () => {
-    const { digest, network, caverns } = p0Made();
+test("the surface floods nothing (Sub B2b1b): every cavern keeps its seepage and no kind, sized by the rock alone; a tunnel's cost counts breaches only", { skip: SURFACE_SKIP }, () => {
+    const { digest, network, caverns, frame } = p0Made();
+    const topM = BAND.top * 1000;
     for (const node of network.nodes) {
-        const above = Digest.sample(digest, node.x, node.y);
-        if (node.kind === "sea") assert.ok(above.sea, `${node.id} is under the sea`);
-        if (node.kind === "lake") assert.ok(above.lakeNear || node.waterTable, `${node.id} is under a lake or the water table`);
-        if (above.sea) assert.equal(node.kind, "sea");
+        assert.equal(node.kind, undefined, `${node.id} keeps no kind`);
+        assert.equal(node.waterTable, undefined);
+        assert.ok(node.moisture >= 0 && node.moisture <= 1, `${node.id} keeps its seepage`);
     }
-    assert.ok(network.nodes.some((node) => node.waterTable), "a dark lake fed by the water table inland");
-    assert.ok(caverns.some((cavern) => cavern.waterTable), "and its record keeps it");
-    // A tunnel's record holds only its course's key: no flooding, no width (a flooded tunnel is a route style)
+    for (const cavern of caverns) assert.ok(Water.hasHeights(cavern, BAND) && cavern.kind === undefined, `${cavern.id}: heights, no kind`);
+    // Under the sea a cavern is no larger than its rock and its draw make it (B2b1 grew a sea six times)
+    const atSea = network.nodes.filter((node) => Digest.sample(digest, node.x * frame.zoom, node.y * frame.zoom).sea);
+    assert.ok(atSea.length > 5, `${atSea.length} caverns under the sea`);
+    const median = (nodes) => nodes.map((node) => node.radiusKm).sort((a, b) => a - b)[Math.floor(nodes.length / 2)];
+    assert.ok(median(atSea) < 2 * median(network.nodes), "no larger under the sea");
+    // The breach share: a course through no breach costs its length alone, wherever the sea lies above
+    const digestAt = (x, y) => Digest.sample(digest, x * frame.zoom, y * frame.zoom);
+    for (const tunnel of network.tunnels.slice(0, 50)) {
+        const [a, b] = [network.nodes[tunnel.a], network.nodes[tunnel.b]];
+        const share = Realm.breachShare(digestAt, [a.x, a.y], [b.x, b.y], topM);
+        assert.ok(share >= 0 && share <= 1);
+    }
+    // A tunnel's record holds only its course's key: no flooding, no width (flooding is the band's water, see Water)
     for (const tunnel of network.tunnels) assert.deepEqual(Object.keys(tunnel).sort(), ["a", "b", "class", "id", "key", "lengthKm"]);
 });
 
@@ -157,7 +173,12 @@ test("a damaged file: a damaged cavern or tunnel dropped, a setting out of range
     const good = madeFile();
     const damaged = (change) => UndergroundFile.read({ ...structuredClone(good), ...change });
     const [first, ...rest] = good.caverns;
-    assert.equal(damaged({ caverns: [{ ...first, kind: "lava" }, ...rest] }).caverns.length, rest.length, "a cavern of no kind");
+    // A kind (B2b1's) is left behind, whatever it was; heights out of the band or out of order are given again
+    assert.equal(damaged({ caverns: [{ ...first, kind: "lava" }, ...rest] }).caverns[0].kind, undefined, "a kind left behind");
+    const regiven = damaged({ caverns: [{ ...first, floorM: 9e9, ceilingM: "deep" }, { ...rest[0], ceilingM: rest[0].floorM + 10 }, ...rest.slice(1)] }).caverns;
+    assert.deepEqual(Water.fieldsOf(regiven[0]), Water.fieldsOf(first), "heights out of the band given again, the same");
+    assert.deepEqual(Water.fieldsOf(regiven[1]), Water.fieldsOf(rest[0]), "heights out of order given again, the same");
+    assert.equal(damaged({ caverns: [{ ...first, rockM: "deep" }, ...rest] }).caverns.length, rest.length, "a cavern of no rock");
     assert.equal(damaged({ caverns: [{ ...first, points: [1, 2, 3] }, ...rest] }).caverns.length, rest.length, "a cavern of no shape");
     assert.equal(damaged({ caverns: [{ ...first, points: first.points.map(() => Number.NaN) }, ...rest] }).caverns.length, rest.length, "a cavern at no place");
     assert.equal(damaged({ caverns: [first, first, ...rest] }).caverns.length, good.caverns.length, "an id repeated");
@@ -170,7 +191,7 @@ test("a damaged file: a damaged cavern or tunnel dropped, a setting out of range
     assert.equal(damaged({ network: { ...good.network, version: 99 } }).network, null, "a newer network: unmade");
     assert.deepEqual(damaged({ network: "<script>" }).caverns, [], "unmade: its records with it");
     assert.equal(damaged({ mesh: { ...good.mesh, cells: -1 } }).network, null, "a mesh block that can't be read: unmade");
-    assert.deepEqual(damaged({ settings: { spacingKm: 1, sizeKm: "big", loops: 0.5, fracture: 2 } }).settings, { spacingKm: SETTING_DEFAULTS.spacingKm, sizeKm: SETTING_DEFAULTS.sizeKm, loops: 0.5, fracture: SETTING_DEFAULTS.fracture });
+    assert.deepEqual(damaged({ settings: { spacingKm: 1, sizeKm: "big", loops: 0.5, fracture: 2, waterLevel: -1, lakes: "<b>" } }).settings, { spacingKm: SETTING_DEFAULTS.spacingKm, sizeKm: SETTING_DEFAULTS.sizeKm, loops: 0.5, fracture: SETTING_DEFAULTS.fracture, waterLevel: 0.2, lakes: 0.5 });
     assert.equal(damaged({ name: "x".repeat(500) }).name.length, 60);
     assert.equal(damaged({ madeFrom: "not a hash" }).madeFrom, null);
     assert.equal(damaged({ number: 0 }), null);
@@ -181,6 +202,7 @@ test("a damaged file: a damaged cavern or tunnel dropped, a setting out of range
     assert.equal(UndergroundFile.read(null), null);
     assert.ok(SETTING_LIMITS.spacingKm.min < SETTING_DEFAULTS.spacingKm && SETTING_LIMITS.spacingKm.max > SETTING_DEFAULTS.spacingKm);
     assert.deepEqual(SETTING_LIMITS.fracture, { min: 0, max: 1, step: 0.01 });
+    assert.deepEqual([SETTING_LIMITS.waterLevel, SETTING_LIMITS.lakes], [{ min: 0, max: 1, step: 0.01 }, { min: 0, max: 1, step: 0.01 }]);
 });
 
 test("names: its own, or Underground and its number; the seed from the world's and the number", () => {
