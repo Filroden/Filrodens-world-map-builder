@@ -5,8 +5,9 @@ import { platform } from "../../../platform/index.js";
  * parts/list-rows-*.hbs templates): their search and filters, and how their rows are drawn.
  *
  * Search and filters: each list keeps what its reader typed and chose for the session
- * (app.listQueries[list]): a name to search for, who made the items (generated or by hand), and
- * one kind of item. Every row that matches is listed.
+ * (app.listQueries[list]): a name to search for, who made the items (generated or by hand, and
+ * on the pins and routes lists **Kept**: generated ones the reader edited or locked, which a run
+ * keeps as they are), and one kind of item. Every row that matches is listed.
  *
  * Drawing: a map can hold thousands of generated places, and the panel is drawn again after every
  * edit, undo and selection. A list's rows are therefore rendered on their own (ListQuery.html) and
@@ -17,15 +18,23 @@ import { platform } from "../../../platform/index.js";
  * each draw (ListQuery.settle), so neither renders the rows again.
  *
  * A row is a plain object with `name`, `generated` (whether a run made it) and `kind`, and may
- * list other kinds it also counts as in `also` (a label with no room is found by No room).
+ * list other kinds it also counts as in `also` (a label with no room is found by No room). A row of
+ * a list that offers Kept also says whether it is `edited` or `locked` (see GeneratedEdits).
  */
 
-/** Who made the items a list shows. */
+/** Who made the items a list shows: Kept only where the list's rows say whether they are edited or locked (see view). */
 const ORIGINS = Object.freeze({
     all: "FILRODENSWMB.UI.ListOriginAll",
     generated: "FILRODENSWMB.UI.ListOriginGenerated",
+    kept: "FILRODENSWMB.UI.ListOriginKept",
     handmade: "FILRODENSWMB.UI.ListOriginHandmade",
 });
+const KEPT = "kept";
+
+/** Whether a generated row is one the reader edited or locked, so a run keeps it as it is (Regeneration.isKept's rule). */
+function isKept(row) {
+    return !!row.generated && (row.edited === true || row.locked === true);
+}
 
 /** How long typing in a search field waits before the list is drawn again, in milliseconds. */
 const SEARCH_DELAY_MS = 250;
@@ -71,6 +80,7 @@ export class ListQuery {
         return rows.filter((row) => {
             if (query.origin === "generated" && !row.generated) return false;
             if (query.origin === "handmade" && row.generated) return false;
+            if (query.origin === KEPT && !isKept(row)) return false;
             if (query.kind !== ALL && row.kind !== query.kind && !row.also?.includes(query.kind)) return false;
             return !needle || String(row.name ?? "").toLocaleLowerCase().includes(needle);
         });
@@ -83,11 +93,14 @@ export class ListQuery {
      * @param {string} list
      * @param {object[]} rows - Every row of the list, in order.
      * @param {Object<string, string>} kinds - The kinds offered (value to localisation key), besides All.
+     * @param {{kept?: boolean}} [options] - Whether the list offers Kept (its rows say whether they are edited or locked).
      * @returns {{rows: object[], total: number, matched: number, controls: object}}
      */
-    static view(app, list, rows, kinds) {
+    static view(app, list, rows, kinds, { kept = false } = {}) {
         const query = this.of(app, list);
         if (query.kind !== ALL && !Object.hasOwn(kinds, query.kind)) query.kind = ALL;
+        const origins = Object.entries(ORIGINS).filter(([value]) => kept || value !== KEPT);
+        if (!origins.some(([value]) => value === query.origin)) query.origin = ALL;
         const matched = this.matching(rows, query);
         const format = (count) => count.toLocaleString(platform.i18n.lang);
         const filtered = query.search.trim() !== "" || query.origin !== ALL || query.kind !== ALL;
@@ -98,7 +111,7 @@ export class ListQuery {
             controls: {
                 list,
                 search: query.search,
-                origins: Object.entries(ORIGINS).map(([value, label]) => ({ value, label, selected: value === query.origin })),
+                origins: origins.map(([value, label]) => ({ value, label, selected: value === query.origin })),
                 kinds: [{ value: ALL, label: "FILRODENSWMB.UI.ListKindAll", selected: query.kind === ALL }, ...Object.entries(kinds).map(([value, label]) => ({ value, label, selected: value === query.kind }))],
                 counted: filtered ? platform.i18n.format("FILRODENSWMB.UI.ListMatching", { matched: format(matched.length), total: format(rows.length) }) : null,
                 noMatches: filtered && matched.length === 0 && rows.length > 0,

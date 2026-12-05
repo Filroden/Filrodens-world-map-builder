@@ -2429,8 +2429,8 @@ export class MapStudio {
      * tick is marked after each draw, so it is not among them; see ListQuery.settle).
      */
     static #LISTS = Object.freeze({
-        pin: { kinds: MapStudio.#PIN_KINDS, template: "world/parts/list-rows-pin.hbs", shown: (row) => [row.id, row.name, row.icon, row.color, row.visibility, row.generated, row.locked, row.edited] },
-        route: { kinds: MapStudio.#ROUTE_KINDS, template: "world/parts/list-rows-route.hbs", shown: (row) => [row.id, row.name, row.color, row.thickness, row.style, row.visibility, row.generated, row.locked, row.edited] },
+        pin: { kinds: MapStudio.#PIN_KINDS, kept: true, template: "world/parts/list-rows-pin.hbs", shown: (row) => [row.id, row.name, row.icon, row.color, row.visibility, row.generated, row.locked, row.edited] },
+        route: { kinds: MapStudio.#ROUTE_KINDS, kept: true, template: "world/parts/list-rows-route.hbs", shown: (row) => [row.id, row.name, row.color, row.thickness, row.style, row.visibility, row.generated, row.locked, row.edited] },
         label: { kinds: MapStudio.#LABEL_KINDS, template: "world/parts/list-rows-label.hbs", shown: (row) => [row.id, row.name, row.type, row.layerId, row.meta, row.visibility, row.noRoom] },
     });
 
@@ -2439,8 +2439,9 @@ export class MapStudio {
      * in when it changes), the row in the inspector, its controls and its count.
      */
     async #listContext(type, context) {
-        const { kinds, template, shown } = MapStudio.#LISTS[type];
-        const view = ListQuery.view(this, type, this.#listRows(type), kinds);
+        // The pins and routes lists offer Kept (their rows carry the Lock's edited and locked)
+        const { kinds, kept = false, template, shown } = MapStudio.#LISTS[type];
+        const view = ListQuery.view(this, type, this.#listRows(type), kinds, { kept });
         const rowsContext = { rows: view.rows, massEdit: !!this.massEditMode[type], noMatches: view.controls.noMatches };
         const { version } = await ListQuery.html(this, type, `${TEMPLATE_ROOT}${template}`, rowsContext, shown);
         const inspected = context.inspected ?? {};

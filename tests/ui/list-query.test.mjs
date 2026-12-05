@@ -56,6 +56,35 @@ test("a list shows every row that matches its search and filters, and says how m
     assert.equal(ListQuery.view(app, "pin", all, { town: "T" }).controls.noMatches, true);
 });
 
+test("Kept: on the pins and routes lists, the generated rows the reader edited or locked; not offered where a list's rows don't say", () => {
+    const app = studio();
+    const all = [
+        { id: "a", name: "Hand", generated: false, kind: "town" },
+        { id: "b", name: "Untouched", generated: true, edited: false, locked: false, kind: "town" },
+        { id: "c", name: "Edited", generated: true, edited: true, locked: false, kind: "town" },
+        { id: "d", name: "Locked", generated: true, edited: false, locked: true, kind: "town" },
+        // A hand-made row is never Kept, whatever it carries
+        { id: "e", name: "Hand, edited", generated: false, edited: true, kind: "town" },
+    ];
+    const kinds = { town: "T" };
+    let view = ListQuery.view(app, "pin", all, kinds, { kept: true });
+    assert.deepEqual(view.controls.origins.map((origin) => origin.value), ["all", "generated", "kept", "handmade"]);
+    ListQuery.of(app, "pin").origin = "kept";
+    view = ListQuery.view(app, "pin", all, kinds, { kept: true });
+    assert.deepEqual(view.rows.map((row) => row.id), ["c", "d"]);
+    assert.equal(view.controls.origins.find((origin) => origin.selected).value, "kept");
+    assert.match(view.controls.counted, /"matched":"2","total":"5"/);
+    // Generated still lists every generated row, the kept among them
+    ListQuery.of(app, "pin").origin = "generated";
+    assert.deepEqual(ListQuery.view(app, "pin", all, kinds, { kept: true }).rows.map((row) => row.id), ["b", "c", "d"]);
+    // A list that doesn't offer Kept (Labels) has no such choice, and one left on it falls back to all
+    assert.deepEqual(ListQuery.view(app, "label", all, kinds).controls.origins.map((origin) => origin.value), ["all", "generated", "handmade"]);
+    ListQuery.of(app, "label").origin = "kept";
+    view = ListQuery.view(app, "label", all, kinds);
+    assert.equal(ListQuery.of(app, "label").origin, "all");
+    assert.equal(view.rows.length, all.length);
+});
+
 test("a list's rows are rendered again only when what they show changes", async () => {
     const app = studio();
     let renders = 0;
