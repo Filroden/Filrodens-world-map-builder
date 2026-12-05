@@ -1,5 +1,5 @@
 import { FILRODENSWMB } from "../../../config.js";
-import { LAYER_SET_KINDS, NESTING_MODES, ROUTE_CLASSES, ROUTE_STYLE_TRANSPORTS, ROUTE_TRANSPORTS, VISIBILITIES } from "../mesh/Schema.js";
+import { LAYER_SET_KINDS, NESTING_MODES, ROUTE_CLASSES, ROUTE_STYLE_TRANSPORTS, ROUTE_TRANSPORTS, TUNNEL_CLASSES, UNDERGROUND_ROUTE_TRANSPORTS, VISIBILITIES } from "../mesh/Schema.js";
 import { MODEL_RUN_ARRAYS } from "../generator/ModelRun.js";
 import { Sanitize } from "../../../kernel/data/Sanitize.js";
 import { FEATURE_KINDS } from "../../../kernel/names/FeatureDetection.js";
@@ -111,7 +111,7 @@ const BELOW_FIELDS = Object.freeze({
 const GENERATED = obj(
     {
         run: { t: "key" },
-        kind: enumOf(["realm", "duchy", "county", "town", "castle", "route", "ruin", "abandonedCastle", "underground", "mine"]),
+        kind: enumOf(["realm", "duchy", "county", "town", "castle", "route", "ruin", "abandonedCastle", "underground", "mine", "tunnel", "cavern"]),
         tier: { t: "key", nullable: true },
         sourceId: int(0),
         population: num(RANGE.COUNT, { nullable: true }),
@@ -130,6 +130,11 @@ const GENERATED = obj(
         // Added by the map's own Fill in (see Infilling)
         infill: bool,
         ...BELOW_FIELDS,
+        // An Underground map's tunnel (Sub B2b1): the caverns it joins by id and the network's key
+        // for its pair; a cavern's grid site keeps its own record (see UndergroundFile)
+        from: { ...key, nullable: true },
+        to: { ...key, nullable: true },
+        key: int(0, 0xffffffff),
         edited: bool,
         locked: bool,
     },
@@ -343,6 +348,12 @@ const ROUTE = obj({
     // An older (polygon) map's route, before it is moved onto the mesh
     points,
 });
+
+/**
+ * An Underground map's tunnel (Sub B2b1): a route on its band's mesh, of transport `tunnel` only,
+ * read from the map's own file (UndergroundFile), never from a Surface map's.
+ */
+const UNDERGROUND_ROUTE = obj({ ...ROUTE.fields, class: enumOf(TUNNEL_CLASSES, { nullable: true }), transport: enumOf(UNDERGROUND_ROUTE_TRANSPORTS) });
 
 // ------------------------------------------------------------------ regions
 
@@ -999,6 +1010,7 @@ export const RULES = Object.freeze({
     ownedLabel: OWNED_LABEL,
     decoration: DECORATION,
     route: ROUTE,
+    undergroundRoute: UNDERGROUND_ROUTE,
     region: REGION,
     level: LEVEL,
     levelStyle: LEVEL_STYLE,

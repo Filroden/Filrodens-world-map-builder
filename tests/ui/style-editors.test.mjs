@@ -401,6 +401,8 @@ test("a new map starts with the road (lane and old road too), sea lane, river tr
         // The Underground maps' Tunnel styles (Sub B2a2b2b2)
         ["FILRODENSWMB.UI.RouteStyleMainTunnel", "tunnel", 2, "solid", true],
         ["FILRODENSWMB.UI.RouteStyleSideTunnel", "tunnel", 1.25, "solid", true],
+        // A flooded tunnel, given by the reader (Sub B2b1)
+        ["FILRODENSWMB.UI.RouteStyleFloodedTunnel", "tunnel", 2, "dashed", true],
     ]);
     assert.ok(state.customRouteStyles.every((style) => style.smoothing === false && !("nameKey" in style)));
     const colours = (transport) => state.customRouteStyles.filter((style) => style.transport === transport).map((style) => style.color);

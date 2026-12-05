@@ -28,6 +28,12 @@ import { UserFigures } from "./UserFigures.js";
  * regional world** reaches its parent world's settlement maps by pin id (its pins keep their
  * parent's ids): read only here, made in the parent; Fill in's own pins are its own.
  */
+/**
+ * Reads the Surface map's state (its pins, routes, mesh and rasters) whichever map is in view: an
+ * Underground map's own document holds none of them (Sub B2b1, see MapStudio.onSurface).
+ */
+const onSurface = (app, read) => (typeof app.onSurface === "function" ? app.onSurface(read) : read());
+
 export class SettlementMaps {
     /** Each studio's Local controller and source, by the studio. */
     static #state = new WeakMap();
@@ -115,7 +121,7 @@ export class SettlementMaps {
     static #refreshStates(app) {
         if (!this.#state.has(app)) return;
         // The Surface map still loading: asked again in a moment
-        if (!app.meshSession?.mesh) {
+        if (!onSurface(app, () => app.meshSession?.mesh)) {
             this.#schedule(app);
             return;
         }
@@ -203,7 +209,7 @@ export class SettlementMaps {
     static pinsWithoutMap(app) {
         if (!this.available(app)) return 0;
         const linked = this.linkedPinIds(app);
-        return (app.mapPins ?? []).filter((pin) => !linked.has(pin.id) && this.#ownPin(app, pin) && SettlementSource.isSettlement(app, pin)).length;
+        return onSurface(app, () => (app.mapPins ?? []).filter((pin) => !linked.has(pin.id) && this.#ownPin(app, pin) && SettlementSource.isSettlement(app, pin)).length);
     }
 
     /** How many of these pins have a settlement map (a pin's deletion says so). */
@@ -267,7 +273,7 @@ export class SettlementMaps {
         const own = this.#ownCards(app);
         const chain = this.#chainCards(app);
         if (!chain.length) return own;
-        const pins = new Set((app.mapPins ?? []).map((pin) => pin.id));
+        const pins = new Set(onSurface(app, () => app.mapPins ?? []).map((pin) => pin.id));
         const taken = new Set(own.map((card) => card.pinId));
         const inherited = [];
         for (const card of chain) {
@@ -279,7 +285,7 @@ export class SettlementMaps {
     }
 
     static #nameOf(app, card) {
-        const pin = app.mapPins?.find((each) => each.id === card.pinId);
+        const pin = onSurface(app, () => app.mapPins)?.find((each) => each.id === card.pinId);
         return pin?.name || card.name || "";
     }
 
@@ -305,7 +311,9 @@ export class SettlementMaps {
     /** The Surface map's settlement source, kept while the map is unchanged (see invalidate). */
     static source(app) {
         const state = this.#of(app);
-        if (state.source === undefined) state.source = SettlementSource.of(app);
+        // Read from the Surface map even while another map is in view: kept, it would otherwise
+        // hold that map's (no pins) until the Surface map next changed (Ken, 2026-12-05)
+        if (state.source === undefined) state.source = onSurface(app, () => SettlementSource.of(app));
         return state.source;
     }
 
@@ -314,8 +322,8 @@ export class SettlementMaps {
         const { i18n } = platform;
         return {
             source: () => this.source(app),
-            pin: (pinId) => SettlementSource.pin(app, pinId),
-            pinOf: (pinId) => app.mapPins?.find((pin) => pin.id === pinId) ?? null,
+            pin: (pinId) => onSurface(app, () => SettlementSource.pin(app, pinId)),
+            pinOf: (pinId) => onSurface(app, () => app.mapPins?.find((pin) => pin.id === pinId) ?? null),
             world: () => app.world,
             surfaceMapId: () => app.currentSaveId ?? null,
             mapName: () => i18n.localize("FILRODENSWMB.UI.LayerSurfaceFull"),
@@ -481,7 +489,7 @@ export class SettlementMaps {
             .sort((a, b) => a.name.localeCompare(b.name, lang, { numeric: true, sensitivity: "base" }));
         const openRow = rows.find((row) => row.current);
         const choosing = controller?.isOpen && controller.mode === "choosing";
-        const label = openRow?.name ?? (choosing ? (app.mapPins?.find((pin) => pin.id === controller.pinId)?.name ?? "") : null);
+        const label = openRow?.name ?? (choosing ? (onSurface(app, () => app.mapPins)?.find((pin) => pin.id === controller.pinId)?.name ?? "") : null);
         return {
             enabled: this.available(app) && rows.length > 0,
             open: !!controller?.isOpen,

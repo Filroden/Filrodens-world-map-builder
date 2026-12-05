@@ -835,3 +835,48 @@ test("a culture's Dwelling and mining affinity, and Peoples and realms' Undergro
     // The inspector's values go through the same rules
     assert.equal(typed("culture", { dwelling: "sky", miningAffinity: "0.5" }, { dwelling: "both" }).dwelling, "both", "an unknown choice keeps the current one");
 });
+
+test("an Underground map's file (Sub B2b1): hostile caverns and tunnels kept as plain text or dropped, every route a tunnel", async () => {
+    const { UndergroundFile } = await import("../../src/studios/world/layers/UndergroundFile.js");
+    const network = { version: 1, seed: 7, band: { top: 0.5, bottom: 2 }, settings: {}, kmPerPx: 2, spacingPx: 50, rootW: 100, rootH: 100, stats: {} };
+    const mesh = createMeshBlock({ mapWidth: 100, mapHeight: 100, seed: "s", params: {} });
+    const square = [10, 10, 16, 10, 16, 16, 10, 16];
+    const raw = {
+        version: 1,
+        number: 1,
+        name: SCRIPT,
+        seed: "s",
+        band: { top: 0.5, bottom: 2 },
+        settings: { fracture: "__proto__" },
+        mesh,
+        network,
+        caverns: [
+            { id: "c0_0", kind: "cavern", points: square, rockM: 900, name: SCRIPT, onclick: "alert(1)", generated: { kind: "cavern", site: [0, 0], edited: "yes" } },
+            { id: "__proto__", kind: "cavern", points: square, rockM: 900 },
+            { id: "c1_0", kind: "constructor", points: square, rockM: 900 },
+            { id: "c2_0", kind: "cavern", points: square.map(String), rockM: 900 },
+        ],
+        removed: ["constructor", "c9_9"],
+        routes: [
+            { id: "tunnelAAAAAAAAAA", name: SCRIPT, description: SCRIPT, transport: "road", class: "constructor", quickStyle: SCRIPT, waypoints: [1, 3], legs: [[1, 2, 3]], onload: "x" },
+            { id: "tunnelBBBBBBBBBB", transport: "tunnel", waypoints: [1, "x", 3], legs: [[1, 3]] },
+        ],
+    };
+    const read = UndergroundFile.read(raw);
+    assert.equal(read.name, SCRIPT.slice(0, 60), "a map's name is plain text");
+    assert.equal(read.settings.fracture, 0.5, "a setting that is no number its default");
+    assert.deepEqual(read.caverns.map((cavern) => cavern.id), ["c0_0"], "a cavern of no id, kind or shape dropped");
+    assert.equal(read.caverns[0].name, SCRIPT.slice(0, 60));
+    assert.equal("onclick" in read.caverns[0], false, "unknown fields dropped");
+    assert.equal(read.caverns[0].generated.edited, false, "true or false only");
+    assert.deepEqual(read.removed, ["c9_9"]);
+    assert.equal(read.routes.length, 2);
+    const [first] = read.routes;
+    assert.equal(first.transport, "tunnel", "every route of an Underground map a tunnel");
+    assert.equal(first.class, null, "a class that is no tunnel's dropped");
+    assert.equal("onload" in first, false);
+    assert.ok(typeof first.name === "string" && typeof first.description === "string", "names and descriptions plain text");
+    assert.deepEqual(read.routes[1].waypoints, [1, 3], "a waypoint that is no cell dropped");
+    // Whatever the file held, writing it again gives only what was read
+    assert.deepEqual(UndergroundFile.read(UndergroundFile.write(raw)), read);
+});

@@ -63,3 +63,40 @@ export function fingerprintOf(value) {
     walk(value);
     return hash.digest("hex").slice(0, 16);
 }
+
+let p0Digest = null;
+/** P0JBVA's surface digest as the Geology map gives it ({record, hash}), made once per test file. */
+export async function loadP0Digest() {
+    if (p0Digest) return p0Digest;
+    const { Digest } = await import("../../src/studios/world/layers/Digest.js");
+    const { Geology } = await import("../../src/studios/world/layers/Geology.js");
+    const { mapData, surface } = loadP0Surface();
+    const record = Digest.record(Digest.build(surface, surface.seaLevel), { faults: Geology.faultsOf(mapData.tectonicFaults), plates: null });
+    p0Digest = { record, hash: await Digest.hash(record) };
+    return p0Digest;
+}
+
+/**
+ * A stand-in studio over P0JBVA's frame (its Geology map holding the digest the Surface map gives
+ * now) with its Underground maps (Sub B2b1). The caller installs the platform first. No worker
+ * here, so the jobs run on the main thread, as GenerationWorkers falls back to.
+ * @param {{world?: object|null}} [options]
+ */
+export async function p0Studio({ world = null } = {}) {
+    const { UndergroundMaps } = await import("../../src/studios/world/layers/UndergroundMaps.js");
+    const { mapData } = loadP0Surface();
+    const surface = await loadP0Digest();
+    const app = { mapWidth: mapData.mapWidth, mapHeight: mapData.mapHeight, uiState: { latTop: mapData.params?.latTop, latBottom: mapData.params?.latBottom, mapSeed: mapData.seed, world }, geology: { surface, ready: async () => {} }, told: 0, undergroundChanged() { this.told++; } };
+    app.underground = new UndergroundMaps(app);
+    return app;
+}
+
+let p0Map = null;
+/** P0JBVA's first Underground map (band 0.5 to 2 km), made once per test file: {app, map}. */
+export async function loadP0Underground() {
+    if (p0Map) return p0Map;
+    const app = await p0Studio();
+    const map = await app.underground.add({ band: { top: 0.5, bottom: 2 } });
+    p0Map = { app, map };
+    return p0Map;
+}

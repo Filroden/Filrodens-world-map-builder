@@ -45,9 +45,10 @@ const ALL = ["surface", "geology", "underground"];
 /**
  * A tool on the Surface map, in Create unless said. Its lede (S0 step 6) is the sentence under its
  * panel's title, `FILRODENSWMB.UI.Lede<Id>`; a tool with no panel of its own, or whose page draws
- * its own (the world's, see WorldEditors), passes `lede: null`.
+ * its own (the world's, see WorldEditors), passes `lede: null`. A tool on more than one map may
+ * give another map's its own (`ledes`, by map type; Routes and pins on an Underground map, Sub B2b1).
  */
-const tool = (id, stage, icon, label, { mode = "create", next = null, stateWord = null, lede = `FILRODENSWMB.UI.Lede${id.charAt(0).toUpperCase()}${id.slice(1)}`, mapTypes = SURFACE } = {}) => ({ id, stage, mode, icon, label, mapTypes, next, stateWord, lede });
+const tool = (id, stage, icon, label, { mode = "create", next = null, stateWord = null, lede = `FILRODENSWMB.UI.Lede${id.charAt(0).toUpperCase()}${id.slice(1)}`, ledes = null, mapTypes = SURFACE } = {}) => ({ id, stage, mode, icon, label, mapTypes, next, stateWord, lede, ledes });
 const next = (toolId, reason) => ({ tool: toolId, reason });
 
 export const WORLD_DEFINITION = defineStudio({
@@ -83,7 +84,8 @@ export const WORLD_DEFINITION = defineStudio({
         tool("influences", "populate", "tune", "FILRODENSWMB.UI.ToolInfluences", { next: next("generate", "FILRODENSWMB.UI.NextReasonInfluences"), stateWord: "painting" }),
         tool("generate", "populate", "generate", "FILRODENSWMB.UI.ToolGenerate", { next: next("regions", "FILRODENSWMB.UI.NextReasonGenerate") }),
         tool("regions", "populate", "pentagon", "FILRODENSWMB.UI.ToolRegions", { next: next("infrastructure", "FILRODENSWMB.UI.NextReasonRegions"), stateWord: "painting" }),
-        tool("infrastructure", "populate", "location-city", "FILRODENSWMB.UI.ToolInfrastructure", { next: next("labels", "FILRODENSWMB.UI.NextReasonInfrastructure"), stateWord: { pin: "placing", route: "drawing" } }),
+        // Also on an Underground map (Sub B2b1): its tunnels, in Route mode only until its places (B3)
+        tool("infrastructure", "populate", "location-city", "FILRODENSWMB.UI.ToolInfrastructure", { mapTypes: ["surface", "underground"], ledes: { underground: "FILRODENSWMB.UI.LedeInfrastructureUnderground" }, next: next("labels", "FILRODENSWMB.UI.NextReasonInfrastructure"), stateWord: { pin: "placing", route: "drawing" } }),
         tool("labels", "populate", "insert-text", "FILRODENSWMB.UI.ToolLabels", { next: next("cartography", "FILRODENSWMB.UI.NextReasonLabels"), stateWord: "placing" }),
         tool("cartography", "finish", "explore", "FILRODENSWMB.UI.ToolCartography", { next: next("export", "FILRODENSWMB.UI.NextReasonCartography"), stateWord: "placing" }),
         tool("export", "finish", "png", "FILRODENSWMB.UI.ToolExport", { mapTypes: ALL }),
@@ -93,7 +95,7 @@ export const WORLD_DEFINITION = defineStudio({
         tool("geologyRock", "shape", "landslide", "FILRODENSWMB.UI.ToolGeologyRock", { mapTypes: GEOLOGY, next: next("export", "FILRODENSWMB.UI.NextReasonGeologyRock"), stateWord: { paint: "painting", erase: "painting", place: "placing" } }),
         // An Underground map's Map setup (Sub B2a2): its band, its cavern settings, Refresh from
         // surface and Remove; its Export comes in B2a2b2b2
-        tool("undergroundSetup", "shape", "grid-on", "FILRODENSWMB.UI.ToolCreateMap", { mapTypes: UNDERGROUND, lede: "FILRODENSWMB.UI.LedeUndergroundSetup", next: next("export", "FILRODENSWMB.UI.NextReasonUndergroundSetup") }),
+        tool("undergroundSetup", "shape", "grid-on", "FILRODENSWMB.UI.ToolCreateMap", { mapTypes: UNDERGROUND, lede: "FILRODENSWMB.UI.LedeUndergroundSetup", next: next("infrastructure", "FILRODENSWMB.UI.NextReasonUndergroundSetup") }),
         tool("inspect", "explore", "info", "FILRODENSWMB.UI.ToolInspect", { mode: "explore", mapTypes: ALL }),
         tool("history", "explore", "history", "FILRODENSWMB.UI.ToolHistory", { mode: "explore" }),
         tool("travel", "explore", "travel-explore", "FILRODENSWMB.UI.ToolTravel", { mode: "explore" }),

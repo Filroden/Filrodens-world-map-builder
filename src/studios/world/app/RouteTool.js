@@ -20,6 +20,8 @@ export const ROUTE_TOOL_MODES = Object.freeze(["select", "draw", "edit"]);
  * are river routes.
  */
 export const DRAWN_TRANSPORTS = Object.freeze(["road", "sea"]);
+/** The map type whose routes are tunnels (Sub B2b1). */
+const TUNNEL_MAP = "underground";
 
 /** The toolbar label (and tooltip) of each mode. */
 const MODE_LABELS = Object.freeze({
@@ -95,8 +97,9 @@ export class RouteTool {
         app.view?.render(["editToolbar"]);
     }
 
-    /** The transport new routes are drawn for (one of DRAWN_TRANSPORTS). */
+    /** The transport new routes are drawn for (one of DRAWN_TRANSPORTS; on an Underground map a tunnel, Sub B2b1). */
     static transport(app) {
+        if (app.mapType === TUNNEL_MAP) return FILRODENSWMB.ROUTES.TUNNEL_TRANSPORT;
         return DRAWN_TRANSPORTS.includes(app.uiState.routeTransport) ? app.uiState.routeTransport : DRAWN_TRANSPORTS[0];
     }
 
@@ -135,8 +138,10 @@ export class RouteTool {
         return {
             modes: ROUTE_TOOL_MODES.map((value) => ({ value, active: value === mode, icon: MODE_ICONS[value], label: MODE_LABELS[value] })),
             legModes: ROUTE_MODES.filter((value) => value !== "trace").map((value) => ({ value, selected: value === state.routeMode, label: `FILRODENSWMB.UI.RouteLeg${capitalise(value)}` })),
-            transports: DRAWN_TRANSPORTS.map((value) => ({ value, selected: value === this.transport(app), label: `FILRODENSWMB.UI.Transport${capitalise(value)}` })),
+            transports: (app.mapType === TUNNEL_MAP ? [FILRODENSWMB.ROUTES.TUNNEL_TRANSPORT] : DRAWN_TRANSPORTS).map((value) => ({ value, selected: value === this.transport(app), label: `FILRODENSWMB.UI.Transport${capitalise(value)}` })),
             activeRoute: route ? { id: route.id, name: route.name } : null,
+            // A tunnel passes every cell, so Span water is not offered for one
+            tunnels: app.mapType === TUNNEL_MAP,
             thicknessStep: ROUTE_THICKNESS_STEP,
             detail: { ...FILRODENSWMB.MESH.ROUTE_DRAW.DETAIL, value: this.detail(app) },
         };
@@ -375,9 +380,12 @@ export class RouteTool {
      */
     static #newRouteFields(app) {
         const state = app.uiState;
-        const style = (state.customRouteStyles ?? []).find((candidate) => candidate.id === state.activeRouteQuickStyle) ?? null;
-        const line = Object.fromEntries(STYLE_FIELDS.map(([key, field]) => [field, style?.[field] ?? state[key]]));
         const transport = this.transport(app);
+        const chosen = (state.customRouteStyles ?? []).find((candidate) => candidate.id === state.activeRouteQuickStyle) ?? null;
+        // A tunnel starts in the bar's style only when that style is for tunnels; else in Main tunnel's (Sub B2b1)
+        const tunnel = transport === FILRODENSWMB.ROUTES.TUNNEL_TRANSPORT;
+        const style = tunnel && chosen?.transport !== transport ? ((state.customRouteStyles ?? []).find((candidate) => candidate.id === FILRODENSWMB.ROUTES.TUNNEL_STYLES.main) ?? null) : chosen;
+        const line = Object.fromEntries(STYLE_FIELDS.map(([key, field]) => [field, style?.[field] ?? state[key]]));
         return {
             name: uniqueName(platform.i18n.localize("FILRODENSWMB.UI.NewRouteName"), app.mapRoutes ?? []),
             nameSource: "default",

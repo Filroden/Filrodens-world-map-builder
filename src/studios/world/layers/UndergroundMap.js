@@ -1,10 +1,20 @@
+import { FILRODENSWMB } from "../../../config.js";
 import { MAP_TYPES } from "../../../kernel/worlds/WorldRecord.js";
 import { platform } from "../../../platform/index.js";
+import { MapDocument } from "../app/MapDocument.js";
+import { MeshLoader } from "../mesh/MeshLoader.js";
+import { Mesh, MeshBuilder } from "../mesh/MeshBuilder.js";
+import { MeshSession } from "../mesh/MeshSession.js";
+import { retraceLine } from "../mesh/Resample.js";
+import { createMeshBlock } from "../mesh/Schema.js";
 import { GenerationWorkers } from "../tools/GenerationWorkers.js";
+import { CavernRemake } from "./CavernRemake.js";
+import { Caverns } from "./Caverns.js";
 import { Digest } from "./Digest.js";
 import { Frame } from "./Frame.js";
 import { LayerJobs } from "./LayerJobs.js";
 import { Realm } from "./Realm.js";
+import { Tunnels } from "./Tunnels.js";
 import { UndergroundFile } from "./UndergroundFile.js";
 import { UndergroundFloor } from "./UndergroundFloor.js";
 
@@ -12,23 +22,30 @@ import { UndergroundFloor } from "./UndergroundFloor.js";
 const DEFAULT_SURFACE_OPACITY = 0.35;
 /** The Underground map's readable page in Foundry's journal. */
 const PAGE_TEMPLATE = "modules/filrodens-world-map-builder/templates/world/journal-underground.hbs";
+/** Metres in a km (the band is kept in km, rock over a cavern in metres). */
+const M_PER_KM = 1000;
 
 /**
- * One of the open world's Underground maps (Sub B2a2), as the studio holds it: its saved file, with
- * its network (its caverns and tunnels, see Realm), and the cavern under each pixel of the world's
- * frame (its mask), made from the network as the map opens.
+ * One of the open world's Underground maps, as the studio holds it (Sub B2a2; its records since
+ * Sub B2b1): its saved file, its caverns as records (see Caverns), the generated caverns the reader
+ * deleted, its **map document** (decision 60: its tunnels as routes, its band's mesh session, its
+ * undo history; the Routes tool works on it as on the Surface map's), and the cavern under each
+ * pixel of the world's frame (its mask), drawn from the records through its Cavern fracture.
  *
- * **Made from the surface, then left alone.** The network is made from the Surface map's digest
- * (the one the Geology map takes, see GeologyMap) and saved whole in the map's file, so its caverns
- * never move until **Refresh from surface** (the digest as it is now, the same band and settings)
- * or **Remake caverns** (a new band, setting or seed). It is out of date when the digest the
- * Surface map gives now differs from the one it was made from. Each of those is one step of the
- * map's own undo history (see GeologyHistory, whose refresh step it shares), kept apart from the
- * Surface map's and the Geology map's.
+ * **Made from the surface, then the reader's.** Its caverns and tunnels are made from the Surface
+ * map's digest and saved, so they move only with **Refresh from surface** (the digest as it is
+ * now) or **Remake caverns** (a new band, setting or seed); both keep the reader's records
+ * (hand-made, edited or locked) by the module's rule for Generate (see CavernRemake). It is out of
+ * date when the digest the Surface map gives now differs from the one it was made from. Each of
+ * those is one step of its undo history, beside the Routes tool's steps in its document's ledger.
  *
- * **A regional world** carries its parent's network from the cut (a network is built over a root
- * world, so every crop finds the same caverns): its file names no digest, so it is never out of date
- * by its own surface, and it is neither refreshed nor remade here. Cut again… brings its parent's.
+ * **The band's mesh** is the Surface map's kind (MeshBuilder, the world's frame), its block made
+ * once, when the map is first made, from its seed then: Randomize and Remake caverns change the
+ * caverns, never the mesh, so the reader's tunnels keep their cells.
+ *
+ * **A regional world** carries its parent's records from the cut (see UndergroundMaps.filesForCut):
+ * its file names no digest, so it is never out of date by its own surface, and it is neither
+ * refreshed nor remade here; Cut again… brings its parent's.
  */
 export class UndergroundMap {
     /**
@@ -39,31 +56,78 @@ export class UndergroundMap {
         this.#app = app;
         /** The saved map's id, or null before its first save. */
         this.mapId = mapId;
-        /** Its file (see UndergroundFile). */
-        this.file = file;
-        /** The cavern under each pixel (its index in the network, or -1 for rock), once made. */
+        const { caverns = [], removed = [], routes = [], ...rest } = file;
+        /** Its file, less its records (see caverns, removed and the document's routes). */
+        this.file = rest;
+        /** Its caverns (see Caverns), and the ids of generated caverns the reader deleted. */
+        this.caverns = caverns;
+        this.removed = removed;
+        /** Its map document (decision 60): its tunnels, mesh session and undo history. */
+        this.document = new MapDocument({ type: MAP_TYPES.UNDERGROUND, savedId: mapId });
+        this.document.mapRoutes = routes;
+        this.document.layerSets = [];
+        UndergroundMap.#shareSurface(app, this.document);
+        /** The cavern under each pixel (its index in `caverns`, or -1 for rock), once drawn. */
         this.mask = null;
         /** Whether the map has changes a save must write. */
         this.changed = !mapId;
-        /** Whether its network or mask is being made now. */
+        /** Whether its caverns or mask are being made now. */
         this.busy = false;
-        /** Its own undo steps and those undone (see GeologyHistory). */
+        /** Its own undo steps for Remake and Refresh (see GeologyHistory), ordered by its document's ledger. */
         this.history = [];
         this.redo = [];
+        /** What the last Remake caverns or Refresh from surface kept and made (see CavernRemake), for Map setup. */
+        this.report = null;
         /**
-         * What it shows for the session: its own parts (Show's Caverns, Dark water and Tunnels; Sub
-         * B2a2b2a), and the surface beneath it at an opacity (a guide only).
+         * What it shows for the session: its own parts (Show's Caverns, Dark water and Tunnels), and
+         * the surface beneath it at an opacity.
          */
         this.view = { caverns: true, water: true, tunnels: true, surface: true, opacity: DEFAULT_SURFACE_OPACITY };
         /** Raised whenever what it draws changes, so its picture and thumbnail are drawn again. */
         this.stamp = 0;
-        /** Its thumbnail as last drawn, by stamp (see thumbnail). */
+        /** Its thumbnail as last drawn, by stamp (see UndergroundStudio.thumbnail). */
         this.drawnThumbnail = null;
-        /**
-         * Map setup's changes not made yet (its band, settings and seed), held until Remake caverns…
-         * makes them, so several can be changed first (Ken, 2026-12-02); never saved.
-         */
+        /** Map setup's changes not made yet (its band, settings and seed), held until Remake caverns…; never saved. */
         this.draft = {};
+    }
+
+    /**
+     * The Surface map's buffers and terrain working state, shared by an Underground map's document:
+     * the Surface map is drawn beneath it (Show the surface) and read by its information bar, and an
+     * Underground map has no terrain of its own. Reads and writes go to the Surface map's document
+     * (`app.surfaceDocument`), or to the document's own where the studio has none (the tests).
+     */
+    static #shareSurface(app, document) {
+        for (const field of ["terrain", ...MapDocument.WORKING]) {
+            const own = { value: document[field] };
+            Object.defineProperty(document, field, {
+                configurable: true,
+                enumerable: true,
+                get: () => (app.surfaceDocument ? app.surfaceDocument[field] : own.value),
+                set: (value) => {
+                    if (app.surfaceDocument) app.surfaceDocument[field] = value;
+                    else own.value = value;
+                },
+            });
+        }
+    }
+
+    #app;
+    /** Its floor as last made, with the mask and caverns it was made from (see floor). */
+    #floor = null;
+    /** Its network as Inspect and the floor read it, made for its caverns and tunnels (see network). */
+    #view = null;
+    /** The tunnels' cost cells on its mesh, with what they were read for. */
+    #cells = null;
+
+    /** Its tunnels: routes on its band's mesh, in its document. */
+    get routes() {
+        return this.document.mapRoutes;
+    }
+
+    /** Its band mesh's session, once open. */
+    get meshSession() {
+        return this.document.meshSession;
     }
 
     /** What the file would be with Map setup's draft (see draft): the band, settings and seed shown. */
@@ -75,40 +139,95 @@ export class UndergroundMap {
     /** Whether the draft differs from the map as made (Remake caverns… is on). */
     get drafting() {
         const now = this.drafted;
-        return JSON.stringify([now.band, now.settings, now.seed]) !== JSON.stringify([this.file.band, this.file.settings, this.file.seed]);
+        return JSON.stringify([now.band, UndergroundMap.#remade(now.settings), now.seed]) !== JSON.stringify([this.file.band, UndergroundMap.#remade(this.file.settings), this.file.seed]);
+    }
+
+    /** The settings that remake caverns: all but Cavern fracture, which only changes how they are drawn. */
+    static #remade({ fracture: _fracture, ...settings }) {
+        return settings;
     }
 
     /**
      * Changes the draft: a band, settings or a seed; a value the map already has is dropped from it.
+     * Cavern fracture is never drafted (see setFracture).
      * @param {{band?: object, settings?: object, seed?: string}} changes
      */
     redraft(changes) {
         const next = { ...this.draft, ...changes, settings: { ...(this.draft.settings ?? {}), ...(changes.settings ?? {}) } };
         const draft = {};
         if (next.band && JSON.stringify(next.band) !== JSON.stringify(this.file.band)) draft.band = next.band;
-        const settings = Object.fromEntries(Object.entries(next.settings).filter(([key, value]) => value !== this.file.settings[key]));
+        const settings = Object.fromEntries(Object.entries(next.settings).filter(([key, value]) => key !== "fracture" && value !== this.file.settings[key]));
         if (Object.keys(settings).length) draft.settings = settings;
         if (next.seed !== undefined && next.seed !== this.file.seed) draft.seed = next.seed;
         this.draft = draft;
     }
 
-    #app;
-    /** Its floor as last made, with the mask and network it was made from (see floor). */
-    #floor = null;
+    /**
+     * Its network as the floor, Inspect and the information bar read it (B2a2's shape, made from
+     * the records): `nodes` its caverns at their hearts with their size in km, `tunnels` its routes
+     * with the caverns they join (their index, or -1) and their length; made once for its caverns
+     * and routes. Null while it is not made.
+     * @returns {object|null}
+     */
+    get network() {
+        const meta = this.file.network;
+        if (!meta) return null;
+        const kept = this.#view;
+        const nodes = kept?.caverns === this.caverns && kept.meta === meta ? kept.nodes : this.#nodes(meta);
+        if (kept?.nodes === nodes && kept.routes === this.routes && kept.version === this.routesVersion) return kept.network;
+        const network = { ...meta, nodes, tunnels: this.#tunnelsOf(meta) };
+        this.#view = { caverns: this.caverns, meta, nodes, routes: this.routes, version: this.routesVersion, network };
+        return network;
+    }
+
+    /** Its caverns as the network's nodes: at their hearts, with their size in km. */
+    #nodes(meta) {
+        return this.caverns.map((record) => {
+            const [x, y] = Caverns.heartOf(record);
+            const node = { id: record.id, kind: record.kind, x, y, radiusKm: Caverns.radiusOf(record) * meta.kmPerPx, rockM: record.rockM, record };
+            if (record.moisture !== undefined) node.moisture = record.moisture;
+            if (record.waterTable) node.waterTable = true;
+            return node;
+        });
+    }
+
+    /** Its tunnels as the network's: the caverns each joins (their index, or -1) and its length in km. */
+    #tunnelsOf(meta) {
+        const index = new Map(this.caverns.map((cavern, k) => [cavern.id, k]));
+        const frame = this.frame();
+        const mesh = this.meshSession?.mesh ?? null;
+        const kmPerMapPx = meta.kmPerPx / frame.zoom;
+        return this.routes.map((route) => {
+            const [from, to] = mesh ? CavernRemake.endsOf(route, this.caverns, mesh, frame) : [route.generated?.from ?? null, route.generated?.to ?? null];
+            const lengthKm = mesh ? +(Tunnels.lengthOf(Tunnels.drawnLine(route, mesh, { meander: 0 })) * kmPerMapPx).toFixed(1) : 0;
+            return { id: route.id, a: index.get(from) ?? -1, b: index.get(to) ?? -1, class: route.class === "main" ? "main" : "side", lengthKm, route };
+        });
+    }
+
+    /**
+     * Told when its tunnels may have changed in place (the Routes tool's edits, their undo): what
+     * reads them (Inspect, the canvas) reads them again.
+     */
+    routesTouched() {
+        this.routesVersion++;
+    }
+
+    /** Raised by routesTouched. */
+    routesVersion = 0;
 
     /**
      * Its floor at the world's frame (see UndergroundFloor): what lies at each pixel and how far it
-     * is from the cavern's wall, made once for each mask. A dry cavern made before its network kept
-     * the seepage above it reads it from the digest the Surface map gives now.
+     * is from the cavern's wall, made once for each mask.
      * @returns {object|null} Null while the map is not made.
      */
     floor() {
         if (!this.exists) return null;
+        const network = this.network;
         const kept = this.#floor;
-        if (kept?.mask === this.mask && kept.network === this.network) return kept.floor;
+        if (kept?.mask === this.mask && kept.nodes === network.nodes) return kept.floor;
         const { width, height } = this.frame();
-        const floor = UndergroundFloor.of({ mask: this.mask, network: this.network, width, height, moistureOf: this.#moistureNow() });
-        this.#floor = { mask: this.mask, network: this.network, floor };
+        const floor = UndergroundFloor.of({ mask: this.mask, network, width, height, moistureOf: this.#moistureNow() });
+        this.#floor = { mask: this.mask, nodes: network.nodes, floor };
         return floor;
     }
 
@@ -135,8 +254,7 @@ export class UndergroundMap {
 
     /**
      * Its id in the open world: its saved id, or until its first save one made from its number
-     * ("underground-1"), which never changes as other maps are added or removed (B2a1 §3: never
-     * from Math.random, which the checks seed).
+     * ("underground-1"), which never changes as other maps are added or removed.
      */
     get id() {
         return this.mapId || UndergroundMap.unsavedId(this.file.number);
@@ -157,17 +275,17 @@ export class UndergroundMap {
         return this.file.band;
     }
 
-    /** Its network, or null while it is not made. */
-    get network() {
-        return this.file.network;
+    /** Whether its file holds records to open (a file in B2a2's shape doesn't: it is made again from the surface). */
+    get hasRecords() {
+        return !!this.file.network && !!this.file.mesh;
     }
 
-    /** Whether it is made: its network, and its mask at the world's frame. */
+    /** Whether it is made: its records, its mask at the world's frame and its band's mesh. */
     get exists() {
-        return !!this.file.network && !!this.mask;
+        return !!this.file.network && !!this.mask && !!this.meshSession;
     }
 
-    /** Whether its network is its parent's, carried by the cut (a regional world's): never refreshed or remade here. */
+    /** Whether its records are its parent's, carried by the cut (a regional world's): never refreshed or remade here. */
     get carried() {
         return !!this.file.network && !this.file.madeFrom;
     }
@@ -194,13 +312,59 @@ export class UndergroundMap {
         return Frame.of({ mapWidth: app.mapWidth, mapHeight: app.mapHeight, world: app.uiState.world ?? null, params: { latTop: app.uiState.latTop, latBottom: app.uiState.latBottom } });
     }
 
+    /** The map data its band's mesh is made for (the world's frame, a given seed). */
+    #meshData(seed) {
+        const app = this.#app;
+        return { mapWidth: app.mapWidth, mapHeight: app.mapHeight, seed, params: { latTop: app.uiState.latTop, latBottom: app.uiState.latBottom }, world: app.uiState.world ?? null };
+    }
+
+    static #loader = null;
+
+    /** Opens its band's mesh session from its block (built, or read from the mesh cache). */
+    async #openMesh() {
+        const block = this.file.mesh;
+        const params = MeshBuilder.paramsFor({ ...this.#meshData(this.file.seed), mesh: block });
+        UndergroundMap.#loader ??= MeshLoader.create().catch(() => null);
+        const loader = await UndergroundMap.#loader;
+        const data = loader ? await loader.load(params).catch(() => null) : null;
+        const session = new MeshSession({ mesh: new Mesh(params, data), meshBlock: block, layerSets: [], owners: {} });
+        this.document.meshSession = session;
+        this.#cells = null;
+        this.#costFor(session);
+        return session;
+    }
+
     /**
-     * Makes its mask from the network it holds (opening a saved map, or a regional world's carried
-     * one); a file with no network that can be read is made again from the surface as it is now.
+     * The tunnels' cost cells on its mesh (roughness, breaches; see Tunnels.cellsOf), read once for
+     * the mesh, the band and the digest, and handed to its session as the `tunnel` transport's cost
+     * (see RouteEdits.transportCost).
+     */
+    #costFor(session = this.meshSession) {
+        if (!session) return null;
+        const record = this.#app.geology?.surface?.record ?? null;
+        const meta = this.file.network;
+        const key = `${this.file.band.top}|${meta?.seed}|${this.#app.geology?.surface?.hash ?? ""}`;
+        if (this.#cells?.session === session && this.#cells.key === key) return this.#cells.cells;
+        const digest = record ? Digest.unpack(record) : null;
+        const frame = this.frame();
+        const digestAt = digest ? (x, y) => Digest.sample(digest, x * frame.zoom, y * frame.zoom) : () => ({ lowM: 0 });
+        const cells = Tunnels.cellsOf(session.mesh, frame, digestAt, this.file.band.top * M_PER_KM, meta?.seed ?? 0);
+        session.tunnelCost = Tunnels.cost(session.mesh, cells);
+        this.#cells = { session, key, cells };
+        return cells;
+    }
+
+    /**
+     * Opens a saved map: its band's mesh, then its mask from its records. A file with no records
+     * that can be read (one in B2a2's shape) is made again from the surface as it is now, and left
+     * unsaved, so its next save writes its records.
      * @returns {Promise<boolean>} Whether it is made.
      */
     async load() {
-        if (this.file.network) return this.#run({ network: this.file.network });
+        if (this.hasRecords) {
+            await this.#openMesh();
+            return this.#drawMask();
+        }
         const surface = this.#app.geology?.surface;
         if (!surface || !this.makeable) return false;
         console.warn("FWMB | An Underground map's saved caverns can't be read, so they are made again from the Surface map.");
@@ -209,33 +373,17 @@ export class UndergroundMap {
         return made;
     }
 
-    /**
-     * Makes its network from a digest (the one the Surface map gives now), with its band, settings
-     * and seed, and its mask with it.
-     * @param {{record: object, hash: string}} surface
-     * @returns {Promise<boolean>} Whether it was made.
-     */
-    async make(surface) {
-        const file = this.file;
-        const made = await this.#run({ record: surface.record, band: file.band, seed: file.seed, settings: file.settings });
-        if (!made) return false;
-        this.file = { ...this.file, madeFrom: surface.hash, madeAt: new Date().toISOString() };
-        return true;
-    }
-
-    /** Runs the network job (in the generation worker, or here where there is none), keeping what it made. */
-    async #run(input) {
-        const frame = this.frame();
-        const job = { ...input, frame };
+    /** Draws its mask from its records (in the generation worker, or here where there is none). */
+    async #drawMask() {
+        const job = { caverns: this.caverns, frame: this.frame(), seed: this.file.network.seed, fracture: this.file.settings.fracture };
         this.busy = true;
         try {
-            const result = await GenerationWorkers.runOne("network", job, { alone: () => LayerJobs.network(job) });
-            this.file = { ...this.file, network: result.network };
-            this.mask = result.mask;
+            const { mask } = await GenerationWorkers.runOne("caverns", job, { alone: () => LayerJobs.caverns(job) });
+            this.mask = mask;
             this.stamp++;
             return true;
         } catch (error) {
-            console.warn("FWMB | An Underground map could not be made:", error);
+            console.warn("FWMB | An Underground map's caverns could not be drawn:", error);
             return false;
         } finally {
             this.busy = false;
@@ -243,8 +391,72 @@ export class UndergroundMap {
     }
 
     /**
-     * Refresh from surface: its network made again from the digest the Surface map gives now, with
-     * the same band, settings and seed.
+     * The new network's caverns from a digest (the one the Surface map gives now), with the map's
+     * band, settings and seed: the network less its caverns, the caverns as records, and their mask.
+     */
+    async #makeCaverns(surface, { band, seed, settings }) {
+        const job = { record: surface.record, frame: this.frame(), band, seed, settings };
+        this.busy = true;
+        try {
+            return await GenerationWorkers.runOne("network", job, { alone: () => LayerJobs.network(job) });
+        } catch (error) {
+            console.warn("FWMB | An Underground map could not be made:", error);
+            return null;
+        } finally {
+            this.busy = false;
+        }
+    }
+
+    /** The generator's tunnels' makers for a remake: the tree and loops, the routes and a leg (see CavernRemake.tunnels). */
+    #tunnelMakers(network, surface) {
+        const session = this.meshSession;
+        const mesh = session.mesh;
+        const frame = this.frame();
+        const digest = Digest.unpack(surface.record);
+        const digestAt = (x, y) => Digest.sample(digest, x * frame.zoom, y * frame.zoom);
+        const cells = this.#costFor(session);
+        const topM = network.band.top * M_PER_KM;
+        const styles = FILRODENSWMB.ROUTES.TUNNEL_STYLES;
+        return {
+            mesh,
+            frame,
+            makePairs: (caverns, kept) => Tunnels.pairs(caverns, { digestAt, topM, spacingPx: network.spacingPx, seed: network.seed, loops: network.settings.loops, kept }),
+            makeRoutes: (caverns, pairs) => Tunnels.routes(caverns, pairs, mesh, frame, cells, { seed: network.seed, styles }),
+            leg: (from, to) => Tunnels.leg(mesh, Tunnels.cost(mesh, cells), from, to),
+        };
+    }
+
+    /**
+     * Makes it from a digest (the one the Surface map gives now), with its band, settings and seed,
+     * keeping the reader's own records (none on a map made for the first time).
+     * @param {{record: object, hash: string}} surface
+     * @returns {Promise<boolean>} Whether it was made.
+     */
+    async make(surface) {
+        const file = this.file;
+        const made = await this.#makeCaverns(surface, { band: file.band, seed: file.seed, settings: file.settings });
+        if (!made) return false;
+        // The band's mesh: its block made once, from the seed it has when first made
+        if (!this.file.mesh) this.file = { ...this.file, mesh: createMeshBlock(this.#meshData(file.seed)) };
+        if (!this.meshSession) await this.#openMesh();
+        this.file = { ...this.file, network: made.network, madeFrom: surface.hash, madeAt: new Date().toISOString() };
+        const caverns = CavernRemake.caverns(this.caverns, made.caverns, this.removed);
+        const tunnels = CavernRemake.tunnels(this.routes, caverns.caverns, this.#tunnelMakers(made.network, surface));
+        this.caverns = caverns.caverns;
+        this.document.mapRoutes = tunnels.routes;
+        this.report = { caverns: caverns.report, tunnels: tunnels.report };
+        // The mask is the network's where nothing was kept; else drawn again from the records as they are now
+        if (caverns.report.kept) await this.#drawMask();
+        else {
+            this.mask = made.mask;
+            this.stamp++;
+        }
+        return true;
+    }
+
+    /**
+     * Refresh from surface: made again from the digest the Surface map gives now, with the same
+     * band, settings and seed, the reader's records kept.
      * @returns {Promise<{before: object}|null>} What it was before (for Undo), or null when nothing changed.
      */
     async refresh() {
@@ -257,60 +469,130 @@ export class UndergroundMap {
     }
 
     /**
-     * Remake caverns: a new band, setting or seed (or a new name, which remakes nothing), the
-     * network made again from the digest the Surface map gives now.
+     * Remake caverns: a new band, setting or seed (or a new name, which remakes nothing), made again
+     * from the digest the Surface map gives now, the reader's records kept.
      * @param {{name?: string, band?: object, settings?: object, seed?: string}} changes
      * @returns {Promise<{before: object}|null>} What it was before (for Undo), or null when nothing changed.
      */
     async remake(changes) {
         const before = this.snapshot();
-        const next = UndergroundFile.read({ ...this.file, ...changes, settings: { ...this.file.settings, ...(changes.settings ?? {}) } });
-        if (!next) return null;
-        const remakes = JSON.stringify([next.band, next.settings, next.seed]) !== JSON.stringify([this.file.band, this.file.settings, this.file.seed]);
-        if (!remakes && next.name === this.file.name) return null;
+        const settings = { ...this.file.settings, ...(changes.settings ?? {}) };
+        const name = changes.name ?? this.file.name;
+        const band = changes.band ?? this.file.band;
+        const seed = changes.seed ?? this.file.seed;
+        const checked = UndergroundFile.read({ ...UndergroundFile.create({ number: this.file.number, name, seed, band, settings }) });
+        if (!checked) return null;
+        const remakes = JSON.stringify([checked.band, UndergroundMap.#remade(checked.settings), checked.seed]) !== JSON.stringify([this.file.band, UndergroundMap.#remade(this.file.settings), this.file.seed]);
+        if (!remakes && checked.name === this.file.name) return null;
         if (!remakes) {
-            this.file = { ...this.file, name: next.name };
+            this.file = { ...this.file, name: checked.name };
             this.changed = true;
             this.stamp++;
             return { before };
         }
         const surface = this.#app.geology?.surface;
         if (!surface || this.carried || !this.makeable) return null;
-        this.file = { ...this.file, name: next.name, band: next.band, settings: next.settings, seed: next.seed };
+        this.file = { ...this.file, name: checked.name, band: checked.band, settings: { ...checked.settings, fracture: this.file.settings.fracture }, seed: checked.seed };
         if (!(await this.make(surface))) {
             this.restore(before);
             return null;
         }
-        // Made: nothing is left to remake
         this.draft = {};
+        this.changed = true;
+        return { before };
+    }
+
+    /**
+     * Cavern fracture (Map setup): how roughly its caverns' walls are drawn, 0 to 1. Applied at
+     * once, nothing remade (it changes how the records are drawn, not the records).
+     * @param {number} value
+     * @returns {Promise<{before: object}|null>} What it was before (for Undo), or null when nothing changed.
+     */
+    async setFracture(value) {
+        const fracture = UndergroundFile.settings({ ...this.file.settings, fracture: value }).fracture;
+        if (!this.exists || fracture === this.file.settings.fracture) return null;
+        const before = this.snapshot();
+        this.file = { ...this.file, settings: { ...this.file.settings, fracture } };
+        if (!(await this.#drawMask())) {
+            this.restore(before);
+            return null;
+        }
         this.changed = true;
         return { before };
     }
 
     /** The map's state, for Undo (see restore). */
     snapshot() {
-        return { file: this.file, mask: this.mask };
+        return { file: this.file, caverns: this.caverns, removed: this.removed, routes: this.document.mapRoutes, mask: this.mask, report: this.report };
     }
 
-    /** Puts the map back as a snapshot had it (Undo and Redo of Refresh from surface and Remake caverns). */
+    /** Puts the map back as a snapshot had it (Undo and Redo of Refresh from surface, Remake caverns and Cavern fracture). */
     restore(snapshot) {
         this.file = snapshot.file;
+        this.caverns = snapshot.caverns;
+        this.removed = snapshot.removed;
+        this.document.mapRoutes = snapshot.routes;
         this.mask = snapshot.mask;
+        this.report = snapshot.report ?? null;
         this.changed = true;
         this.stamp++;
     }
 
-    /** What it holds, for Map setup and its page: caverns by kind, tunnels by class, and the share of the map open floor. */
+    /** What it holds, for Map setup and its page: caverns by kind, tunnels by class, the share of the map open floor, the reader's own. */
     get summary() {
-        const network = this.file.network;
-        if (!network) return null;
-        const kinds = { cavern: 0, lake: 0, sea: 0 };
-        for (const node of network.nodes) kinds[node.kind]++;
+        if (!this.file.network) return null;
+        const kinds = Caverns.kinds(this.caverns);
         const tunnels = { main: 0, side: 0 };
-        for (const tunnel of network.tunnels) tunnels[tunnel.class]++;
+        for (const route of this.routes) tunnels[route.class === "main" ? "main" : "side"]++;
         let open = 0;
         for (const cavern of this.mask ?? []) if (cavern >= 0) open++;
-        return { caverns: network.nodes.length, kinds, tunnels, openShare: this.mask?.length ? open / this.mask.length : 0, networks: Realm.components(network) };
+        const own = (items) => items.filter((item) => !item.generated || item.generated.edited || item.generated.locked).length;
+        return { caverns: this.caverns.length, kinds, tunnels, openShare: this.mask?.length ? open / this.mask.length : 0, own: { caverns: own(this.caverns), tunnels: own(this.routes) } };
+    }
+
+    /** Its file as a save writes it (its records with it). */
+    fileNow() {
+        return UndergroundFile.write({ ...this.file, caverns: this.caverns, removed: this.removed, routes: this.routes });
+    }
+
+    /**
+     * Its file as a regional world cut from this one takes it (see UndergroundMaps.filesForCut):
+     * the caverns meeting the crop whole, the tunnels traced again on the crop's own band mesh along
+     * their drawn lines at the crop's zoom, the crop's mesh block, and no digest named.
+     * @param {object} crop - The regional map's data (mapWidth, mapHeight, world, params).
+     * @returns {object}
+     */
+    fileForCut(crop) {
+        const parent = this.frame();
+        const child = Frame.of({ mapWidth: crop.mapWidth, mapHeight: crop.mapHeight, world: crop.world ?? null, params: crop.params ?? {} });
+        const meshData = { mapWidth: crop.mapWidth, mapHeight: crop.mapHeight, seed: this.file.seed, params: crop.params ?? {}, world: crop.world ?? null };
+        const block = createMeshBlock(meshData);
+        const childMesh = MeshBuilder.fromMapData({ ...meshData, mesh: block });
+        // The crop in root pixels, and the caverns whose outline meets it
+        const [x0, y0] = [child.originX, child.originY];
+        const [x1, y1] = [child.originX + child.width / child.zoom, child.originY + child.height / child.zoom];
+        const caverns = this.caverns.filter((cavern) => {
+            const xs = cavern.points.filter((_, k) => k % 2 === 0);
+            const ys = cavern.points.filter((_, k) => k % 2 === 1);
+            return Math.max(...xs) >= x0 && Math.min(...xs) <= x1 && Math.max(...ys) >= y0 && Math.min(...ys) <= y1;
+        });
+        const toChild = (x, y) => {
+            const root = Frame.toRoot(parent, x, y);
+            const at = Frame.fromRoot(child, root.x, root.y);
+            return [at.x, at.y];
+        };
+        const scale = child.zoom / parent.zoom;
+        const mesh = this.meshSession.mesh;
+        const routes = [];
+        for (const route of this.routes) {
+            const drawn = Tunnels.drawnLine(route, mesh, { scale, seed: this.file.network.seed });
+            const line = drawn.map(([x, y], k) => ({ x, y, waypoint: k === 0 || k === drawn.length - 1 }));
+            retraceLine(line, childMesh, toChild).forEach((piece, i) => {
+                // The first piece keeps the tunnel's id; later ones are "<id>-<n>", as a cut names a road's pieces
+                routes.push({ ...structuredClone(route), id: i ? `${route.id}-${i + 1}` : route.id, waypoints: piece.waypoints, legs: piece.legs });
+            });
+        }
+        return UndergroundFile.write({ ...this.file, madeFrom: null, madeAt: null, mesh: block, caverns, removed: this.removed, routes });
     }
 
     /**
@@ -319,7 +601,7 @@ export class UndergroundMap {
      * @returns {Promise<object>}
      */
     async saveEntry({ asNew, thumbnail = null }) {
-        const file = UndergroundFile.write(this.file);
+        const file = this.fileNow();
         const card = { number: file.number, band: file.band, ...(file.name ? { name: file.name } : {}), ...(file.madeFrom ? { madeFrom: file.madeFrom } : {}), ...(thumbnail ? { thumbnail } : {}) };
         return {
             id: asNew ? null : this.mapId,
@@ -334,7 +616,10 @@ export class UndergroundMap {
 
     /** After a save: its id, and nothing left to write. */
     saved(mapId) {
-        if (mapId) this.mapId = mapId;
+        if (mapId) {
+            this.mapId = mapId;
+            this.document.savedId = mapId;
+        }
         this.changed = false;
     }
 

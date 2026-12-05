@@ -70,8 +70,10 @@ export class GenerateAll {
      */
     static mapsOf(app, { compute = false } = {}) {
         const { i18n } = platform;
-        const state = !app.modelRun ? "noRun" : RunInputs.stale(app) ? "stale" : "current";
-        const settlements = SettlementMaps.forGenerateAll(app, { compute }).map((map) => ({ ...map, name: i18n.format("FILRODENSWMB.UI.GenerateAllSettlementName", { name: map.name }) }));
+        // The Surface map's run and pins, read from its document while an Underground map's is in view (Sub B2b1)
+        const surface = (read) => (typeof app.onSurface === "function" ? app.onSurface(read) : read());
+        const state = surface(() => (!app.modelRun ? "noRun" : RunInputs.stale(app) ? "stale" : "current"));
+        const settlements = surface(() => SettlementMaps.forGenerateAll(app, { compute })).map((map) => ({ ...map, name: i18n.format("FILRODENSWMB.UI.GenerateAllSettlementName", { name: map.name }) }));
         // Each by its id in the world (Sub B2a1; WorldRecord.openId), its type saying how it is run
         const geology = app.geology?.exists ? [{ id: WorldRecord.openId("geology", app.geology.mapId ?? null), type: "geology", name: i18n.localize("FILRODENSWMB.UI.LayerGeologyFull"), state: app.geology.stale ? "stale" : "current" }] : [];
         // Its Underground maps (Sub B2a2), refreshed when out of date; one carried from a regional
@@ -240,6 +242,8 @@ export class GenerateAll {
             }
             // The Surface map, the one open; later map types are opened in turn
             if (map.type !== "surface") continue;
+            // Run on the Surface map's document: an Underground map's may be in view (Sub B2b1)
+            if (app.surfaceDocument && app.document !== app.surfaceDocument) await app.showMap?.();
             const done = await Generation.run(app, { confirmed: true });
             if (!done) return ran;
             ran = true;

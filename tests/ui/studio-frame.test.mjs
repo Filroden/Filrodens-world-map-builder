@@ -81,17 +81,19 @@ test("the Geology map's rail is its Map setup, Rock and deposits, Export and Ins
     assert.equal(WORLD_DEFINITION.toolForMapType("geologySetup", "surface"), "scene");
 });
 
-test("an Underground map's rail is its Map setup (Sub B2a2a), Export (Sub B2a2b2b2) and Inspect (Sub B2a2b2b1); switching to one keeps Worlds and the world's tools", () => {
+test("an Underground map's rail is its Map setup (Sub B2a2a), Routes and pins (Sub B2b1), Export (Sub B2a2b2b2) and Inspect (Sub B2a2b2b1); switching to one keeps Worlds and the world's tools", () => {
     assert.deepEqual(
         railOf("underground").map((stage) => [stage.id, stage.tools]),
         [
             ["shape", ["undergroundSetup"]],
+            ["populate", ["infrastructure"]],
             ["finish", ["export"]],
             ["explore", ["inspect"]],
         ],
     );
     assert.equal(WORLD_DEFINITION.toolForMapType("export", "underground"), "export", "switching keeps Export");
     assert.equal(WORLD_DEFINITION.toolForMapType("inspect", "underground"), "inspect");
+    assert.equal(WORLD_DEFINITION.toolForMapType("infrastructure", "underground"), "infrastructure", "its tunnels are routes");
     assert.equal(WORLD_DEFINITION.toolForMapType("terrain", "underground"), "undergroundSetup");
     assert.equal(WORLD_DEFINITION.toolForMapType("geologyRock", "underground"), "undergroundSetup");
     assert.equal(WORLD_DEFINITION.toolForMapType("manage", "underground"), "manage");

@@ -3,7 +3,9 @@ import { FILRODENSWMB } from "../../../config.js";
 
 /** The Tunnel styles' ids by tunnel class, and the seed each starts from (see ROUTES.DEFAULT_STYLES). */
 const IDS = FILRODENSWMB.ROUTES.TUNNEL_STYLES;
-const SEEDS = new Map(FILRODENSWMB.ROUTES.DEFAULT_STYLES.filter((style) => Object.values(IDS).includes(style.id)).map((style) => [style.id, style]));
+const FLOODED = FILRODENSWMB.ROUTES.FLOODED_TUNNEL_STYLE;
+const RESERVED = Object.freeze([...Object.values(IDS), FLOODED]);
+const SEEDS = new Map(FILRODENSWMB.ROUTES.DEFAULT_STYLES.filter((style) => RESERVED.includes(style.id)).map((style) => [style.id, style]));
 
 /** The fields of a route style an Underground map draws its tunnels with. */
 const lineOf = (style) => ({ color: style.color, thickness: Number(style.thickness) > 0 ? Number(style.thickness) : 1, style: style.style ?? "solid", outline: style.outline !== false });
@@ -28,6 +30,27 @@ export const TunnelStyles = Object.freeze({
     /** Whether a route style is one of the Tunnel styles. */
     is(id) {
         return SEEDS.has(id);
+    },
+
+    /** The Flooded tunnel style's id (Sub B2b1). */
+    FLOODED,
+
+    /** Whether a style is the Flooded tunnel style. */
+    isFlooded(id) {
+        return id === FLOODED;
+    },
+
+    /**
+     * A tunnel's line (Sub B2b1): its style's (the world's, or the seed while the world has none),
+     * else its own colour, thickness, stroke and outline.
+     * @param {object} app
+     * @param {object} route
+     * @returns {{color: string, thickness: number, style: string, outline: boolean}}
+     */
+    lineOf(app, route) {
+        const id = route?.quickStyle;
+        const style = id ? ((app?.uiState?.customRouteStyles ?? []).find((each) => each.id === id) ?? SEEDS.get(id)) : null;
+        return lineOf(style ?? route ?? SEEDS.get(IDS.side));
     },
 
     /** The tunnel class a Tunnel style is for, or null. */
@@ -76,12 +99,10 @@ export const TunnelStyles = Object.freeze({
         return added;
     },
 
-    /** How many tunnels a Tunnel style draws, over the world's Underground maps (its usage count). */
+    /** How many tunnels a style draws, over the world's Underground maps (its usage count; Sub B2b1: by each tunnel's style). */
     usageCount(app, id) {
-        const tunnelClass = this.classOf(id);
-        if (!tunnelClass) return 0;
         let count = 0;
-        for (const map of app?.underground?.made ?? []) for (const tunnel of map.network?.tunnels ?? []) if ((tunnel.class === "main" ? "main" : "side") === tunnelClass) count++;
+        for (const map of app?.underground?.made ?? []) for (const route of map.routes ?? []) if (route.quickStyle === id) count++;
         return count;
     },
 });

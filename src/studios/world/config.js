@@ -1603,12 +1603,17 @@ export const WORLD_CONFIG = {
             // dark floor, each outlined so it reads over the floor and the rock alike
             Object.freeze({ id: "route-style-main-tunnel", nameKey: "FILRODENSWMB.UI.RouteStyleMainTunnel", transport: "tunnel", color: "#e9dcc0", thickness: 2, style: "solid", outline: true, smoothing: false }),
             Object.freeze({ id: "route-style-side-tunnel", nameKey: "FILRODENSWMB.UI.RouteStyleSideTunnel", transport: "tunnel", color: "#d2c4a6", thickness: 1.25, style: "solid", outline: true, smoothing: false }),
+            // A tunnel the reader floods (Sub B2b1): dark water's blue, dashed; never generated
+            Object.freeze({ id: "route-style-flooded-tunnel", nameKey: "FILRODENSWMB.UI.RouteStyleFloodedTunnel", transport: "tunnel", color: "#4f86b0", thickness: 2, style: "dashed", outline: true, smoothing: false }),
         ]),
         // The reserved Tunnel styles (Sub B2a2b2b2): every Underground map draws its main and side
         // tunnels with these, so restyling one in Styles and icons sets how every tunnel of its
         // class is drawn. Their transport is fixed (`tunnel`), so they are never offered to the
-        // Surface map's routes, and theirs is offered to no other style until B2b's Routes tool
+        // Surface map's routes (B2b1: the reader's own styles can be for tunnels too)
         TUNNEL_STYLES: Object.freeze({ main: "route-style-main-tunnel", side: "route-style-side-tunnel" }),
+        // The reserved Flooded tunnel style (Sub B2b1, Ken's answer 3): offered to every tunnel, for
+        // those under water; the generator never floods one
+        FLOODED_TUNNEL_STYLE: "route-style-flooded-tunnel",
         TUNNEL_TRANSPORT: "tunnel",
         // The label style a route drawn by hand starts its name with, by transport (see
         // LABELS.DEFAULT_STYLES), so its name looks like the map's other route names rather than

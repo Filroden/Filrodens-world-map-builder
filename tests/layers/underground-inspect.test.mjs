@@ -7,7 +7,7 @@
 import "../mesh/foundry-stubs.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { SURFACE_SKIP, loadP0Surface } from "./helpers.mjs";
+import { SURFACE_SKIP, loadP0Underground } from "./helpers.mjs";
 
 const { installPlatform, platform } = await import("../../src/platform/index.js");
 installPlatform({
@@ -31,18 +31,12 @@ const GRANITE = 1;
 let built = null;
 async function p0() {
     if (built) return built;
-    const { Digest } = await import("../../src/studios/world/layers/Digest.js");
-    const { Frame } = await import("../../src/studios/world/layers/Frame.js");
-    const { Geology } = await import("../../src/studios/world/layers/Geology.js");
-    const { Noise } = await import("../../src/studios/world/layers/Noise.js");
-    const { Realm } = await import("../../src/studios/world/layers/Realm.js");
-    const { mapData, surface } = loadP0Surface();
-    const record = Digest.record(Digest.build(surface, surface.seaLevel), { faults: Geology.faultsOf(mapData.tectonicFaults), plates: null });
-    const frame = Frame.of(mapData);
-    const network = Realm.build({ digest: Digest.unpack(record), frame, band: { top: 0.5, bottom: 2 }, seed: Noise.seedOf(`${mapData.seed}:underground:1`) });
-    const mask = Realm.mask(network, frame);
-    const floor = UndergroundFloor.of({ mask, network, width: frame.width, height: frame.height });
-    const map = { exists: true, network, mask, band: { top: 0.5, bottom: 2 }, view: { caverns: true, water: true, tunnels: true }, frame: () => frame, floor: () => floor };
+    const { map: made } = await loadP0Underground();
+    const frame = made.frame();
+    const { network, mask } = made;
+    const floor = made.floor();
+    const map = made;
+    map.view = { ...map.view, caverns: true, water: true, tunnels: true };
     const app = {
         undergroundShown: map,
         uiState: { mapUnit: "km" },

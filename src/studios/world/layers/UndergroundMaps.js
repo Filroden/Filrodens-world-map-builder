@@ -87,12 +87,35 @@ export class UndergroundMaps {
             const map = new UndergroundMap(this.#app, { file, mapId: card.id });
             this.maps.push(map);
         }
-        // The masks once the Surface map's frame is read (the store's read above is awaited first)
+        // The masks once the Surface map's frame is read (the store's read above is awaited first).
+        // A map made again from the surface (its file in B2a2's shape) waits for the digest the
+        // Surface map gives, taken once the Surface map is read (Sub B2b1)
         for (const map of [...this.maps]) {
-            await map.load();
+            if (!map.hasRecords && !(await this.#digestReady(generation))) continue;
+            const made = await map.load();
             if (generation !== this.#generation) return;
+            // Each in the layer switcher as soon as it is made, not when the last is
+            if (made) this.#app.undergroundChanged?.();
         }
         this.#app.undergroundChanged?.();
+    }
+
+    /** How long an opening waits for the Surface map's digest before leaving a map unmade, in ms. */
+    static #DIGEST_WAIT_MS = 120000;
+
+    /**
+     * Waits for the digest the Surface map gives (the Geology map takes it as the world opens),
+     * for a map to be made from. False when the opening was overtaken or none came in time.
+     */
+    async #digestReady(generation) {
+        const geology = this.#app.geology;
+        for (let waited = 0; waited < UndergroundMaps.#DIGEST_WAIT_MS; waited += 250) {
+            if (generation !== this.#generation) return false;
+            await geology?.ready?.();
+            if (geology?.surface) return true;
+            await new Promise((resolve) => setTimeout(resolve, 250));
+        }
+        return false;
     }
 
     /** Waits for the opening and any map being made, so a save writes them as they are. */
@@ -204,11 +227,17 @@ export class UndergroundMaps {
     }
 
     /**
-     * The files a regional world cut from this one takes (plan §6.3): each map's network whole,
-     * with its number, name, band, settings and seed, and no digest named, so it is carried.
+     * The files a regional world cut from this one takes (Sub B2b1): each map's records, carried. Its
+     * caverns are root-world records, so those whose outline meets the crop are taken whole (the
+     * crop draws them in finer detail through their fracture); its tunnels are traced again on the
+     * crop's own band mesh (made from the map's seed in the crop's frame), each along its drawn line
+     * with its meander at the crop's zoom, so a carried tunnel keeps its winding (Y6), a tunnel
+     * leaving the crop cut at its edge as roads are. No digest named, so it is never out of date by
+     * the regional world's own surface (plan §3, question 6).
+     * @param {object} crop - The regional map's data: its size, world (zoom and origin) and latitudes.
      * @returns {object[]}
      */
-    filesForCut() {
-        return this.ordered.filter((map) => map.network).map((map) => UndergroundFile.write({ ...map.file, madeFrom: null, madeAt: null }));
+    filesForCut(crop) {
+        return this.ordered.filter((map) => map.exists).map((map) => map.fileForCut(crop));
     }
 }

@@ -25,10 +25,17 @@ export const ROUTE_MODES = Object.freeze(["terrain", "direct"]);
 export const ROUTE_CLASSES = Object.freeze(["trunk", "main", "minor"]);
 export const ROUTE_TRANSPORTS = Object.freeze(["road", "river", "sea"]);
 /**
- * The transports a route style can be for (none stored means any): a route's, and `tunnel`, the
- * reserved Tunnel styles' (Sub B2a2b2b2; ROUTES.TUNNEL_STYLES), which no route on the mesh takes.
+ * An Underground map's routes (Sub B2b1): its tunnels, of transport `tunnel` alone, classed as the
+ * network makes them (main and side). Read only from the Underground map's own file
+ * (UndergroundFile); a Surface map's route never takes them (see normaliseRoute).
  */
-export const ROUTE_STYLE_TRANSPORTS = Object.freeze([...ROUTE_TRANSPORTS, "tunnel"]);
+export const UNDERGROUND_ROUTE_TRANSPORTS = Object.freeze(["tunnel"]);
+export const TUNNEL_CLASSES = Object.freeze(["main", "side"]);
+/**
+ * The transports a route style can be for (none stored means any): a Surface map route's, and
+ * `tunnel`, the Underground maps' (the Tunnel styles, ROUTES.TUNNEL_STYLES, and the reader's own).
+ */
+export const ROUTE_STYLE_TRANSPORTS = Object.freeze([...ROUTE_TRANSPORTS, ...UNDERGROUND_ROUTE_TRANSPORTS]);
 
 /**
  * How a level keeps its regions inside their parent level's regions while it is painted:

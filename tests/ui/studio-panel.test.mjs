@@ -71,6 +71,11 @@ test("Next follows each map's stages' order, ends at its last tool, and gives it
                 assert.equal(next, null, `${tool}, the last tool on the ${mapType} map, has no Next`);
                 continue;
             }
+            // A tool on more than one map leads to its next on the first; where that isn't offered, the panel shows no Next (Sub B2b1)
+            if (next && !TOOLS[next.tool].mapTypes.includes(mapType)) {
+                assert.ok(TOOLS[tool].mapTypes.length > 1 && TOOLS[tool].mapTypes[0] !== mapType, `${tool} is shared, its Next another map's`);
+                continue;
+            }
             assert.equal(next?.tool, order[index + 1], `${tool} leads to ${order[index + 1]} on the ${mapType} map`);
             assert.ok(STRINGS[next.reason], `${next.reason} is in en.json`);
         }

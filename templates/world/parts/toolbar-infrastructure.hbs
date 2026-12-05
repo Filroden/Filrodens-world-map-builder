@@ -54,10 +54,12 @@
             {{/each}}
         </select>
     </label>
+    {{#unless routeToolbar.tunnels}}
     <label class="fwmb-bar-field fwmb-checkbox-label" data-tooltip="{{localize 'FILRODENSWMB.UI.RouteSpanWaterHint'}}">
         <input type="checkbox" class="fwmb-checkbox" name="routeSpanWater" {{#if uiState.routeSpanWater}}checked{{/if}} />
         {{localize "FILRODENSWMB.UI.RouteSpanWater"}}
     </label>
+    {{/unless}}
     {{> "modules/filrodens-world-map-builder/templates/shell/parts/bar-range.hbs" name="routeDetail" label="FILRODENSWMB.UI.RouteDetail" hint="FILRODENSWMB.UI.RouteDetailHint" icon="gesture" value=routeToolbar.detail.value min=routeToolbar.detail.MIN max=routeToolbar.detail.MAX step=1 unit="FILRODENSWMB.UI.UnitCells"}}
     <span class="fwmb-sep"></span>
     <label class="fwmb-bar-field" data-tooltip="{{localize 'FILRODENSWMB.UI.NextRouteStyleHint'}}">

@@ -3273,6 +3273,7 @@ export class StudioCanvas {
         this.homelandMarkers.redraw(this.stage.scale.x);
         this.inspectOverlay.redraw(this.stage.scale.x);
         this.geologyLayer.setScale(this.stage.scale.x);
+        this.undergroundLayer.setScale(this.stage.scale.x);
         this.onCameraMove?.();
     }
 

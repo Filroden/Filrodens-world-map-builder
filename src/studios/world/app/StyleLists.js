@@ -60,7 +60,7 @@ export class ReservedStyles {
             }
             case "Route":
                 // The Tunnel styles set how every tunnel on the Underground maps is drawn (Sub B2a2b2b2)
-                if (TunnelStyles.is(style.id)) return i18n.localize("FILRODENSWMB.UI.ReservedTunnel");
+                if (TunnelStyles.is(style.id)) return i18n.localize(TunnelStyles.isFlooded(style.id) ? "FILRODENSWMB.UI.ReservedFloodedTunnel" : "FILRODENSWMB.UI.ReservedTunnel");
                 return Object.values(GENERATOR.ROUTE_STYLES).some((classes) => Object.values(classes).includes(style.id)) ? i18n.localize("FILRODENSWMB.UI.ReservedRoute") : null;
             case "Label": {
                 if (Object.values(GENERATOR.REGION_LABEL_STYLES).includes(style.id)) return i18n.localize("FILRODENSWMB.UI.ReservedRegionLabel");

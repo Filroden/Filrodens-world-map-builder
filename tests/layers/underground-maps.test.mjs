@@ -4,43 +4,29 @@
 // (never Math.random); out of date once the surface's digest moves on; Refresh from surface and
 // Remake caverns each one undo step (GeologyHistory), Undo putting the caverns back; a name kept
 // without remaking anything; removing one, the saved ones named for the next save; what a save
-// hands Worlds; opening a saved world again; a regional world's carried maps. No worker here, so
-// the jobs run on the main thread, as GenerationWorkers falls back to.
+// hands Worlds; opening a saved world again; a regional world's carried maps. Since Sub B2b1, its
+// records: caverns as polygons and tunnels as routes on the band's mesh (made once, never changed
+// by Randomize), the reader's records kept by Remake and Refresh, Cavern fracture drawing them again,
+// and a file in B2a2's shape made again from the surface. No worker here, so the jobs run on the
+// main thread, as GenerationWorkers falls back to.
 import "../mesh/foundry-stubs.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { installPlatform, platform } from "../../src/platform/index.js";
 import { createWebStore, MemoryRecords } from "../../src/platform/web/store.js";
-import { SURFACE_SKIP, loadP0Surface } from "./helpers.mjs";
+import { SURFACE_SKIP, loadP0Digest, loadP0Surface, p0Studio } from "./helpers.mjs";
 
 installPlatform({ ...platform, worldLocks: undefined, store: createWebStore(new MemoryRecords()), i18n: { localize: (key) => key, format: (key, values) => `${key}:${JSON.stringify(values ?? {})}`, lang: "en" }, templates: { render: async () => "<p>page</p>" } });
 
-const { Digest } = await import("../../src/studios/world/layers/Digest.js");
-const { Geology } = await import("../../src/studios/world/layers/Geology.js");
 const { Realm } = await import("../../src/studios/world/layers/Realm.js");
 const { GeologyHistory } = await import("../../src/studios/world/layers/GeologyHistory.js");
-const { UndergroundMaps } = await import("../../src/studios/world/layers/UndergroundMaps.js");
 const { UndergroundFile } = await import("../../src/studios/world/layers/UndergroundFile.js");
 const { Worlds } = await import("../../src/kernel/worlds/Worlds.js");
 
-let surfaceRecord = null;
-/** P0JBVA's digest as the Geology map takes it ({record, hash}), made once. */
-async function surface() {
-    if (surfaceRecord) return surfaceRecord;
-    const { mapData, surface: rasters } = loadP0Surface();
-    const record = Digest.record(Digest.build(rasters, rasters.seaLevel), { faults: Geology.faultsOf(mapData.tectonicFaults), plates: null });
-    surfaceRecord = { record, hash: await Digest.hash(record) };
-    return surfaceRecord;
-}
-
-/** A stand-in studio over P0JBVA's frame, its Geology map holding the digest the Surface map gives now. */
-async function studio({ world = null } = {}) {
-    const { mapData } = loadP0Surface();
-    const now = await surface();
-    const app = { mapWidth: mapData.mapWidth, mapHeight: mapData.mapHeight, uiState: { latTop: mapData.params?.latTop, latBottom: mapData.params?.latBottom, mapSeed: mapData.seed, world }, geology: { surface: now, ready: async () => {} }, told: 0, undergroundChanged() { this.told++; } };
-    app.underground = new UndergroundMaps(app);
-    return app;
-}
+/** P0JBVA's digest as the Geology map takes it ({record, hash}). */
+const surface = loadP0Digest;
+/** A stand-in studio over P0JBVA's frame. */
+const studio = p0Studio;
 
 test("added with the lowest free number and the next band, refused where a band overlaps, listed by depth", { skip: SURFACE_SKIP }, async () => {
     const app = await studio();
@@ -166,10 +152,15 @@ test("saved with the world, opened again the same; removing one names it for the
 test("a regional world's Underground maps are carried: never out of date, never refreshed or remade, and none added", { skip: SURFACE_SKIP }, async () => {
     const parent = await studio();
     await parent.underground.add({ band: { top: 0.5, bottom: 2 } });
-    const [file] = parent.underground.filesForCut();
-    assert.equal(file.madeFrom, null);
-    assert.equal(file.network.nodes.length, 509, "its parent's network whole");
     const world = { zoom: 4, originX: 600, originY: 400, rootW: 2000, rootH: 1600 };
+    const { mapData } = loadP0Surface();
+    const [file] = parent.underground.filesForCut({ mapWidth: 800, mapHeight: 600, world, params: mapData.params });
+    assert.equal(file.madeFrom, null);
+    const [source] = parent.underground.ordered;
+    assert.ok(file.caverns.length > 0 && file.caverns.length < source.caverns.length, "the caverns meeting the crop");
+    assert.ok(file.caverns.every((cavern) => source.caverns.some((own) => own.id === cavern.id)), "each its parent's, whole");
+    assert.ok(file.routes.length > 0, "its tunnels traced again on the crop's mesh");
+    assert.notDeepEqual(file.mesh, source.file.mesh, "the crop's own mesh block");
     const app = await studio({ world });
     app.mapWidth = 800;
     app.mapHeight = 600;
@@ -183,4 +174,125 @@ test("a regional world's Underground maps are carried: never out of date, never 
     assert.equal(await map.refresh(), null);
     assert.equal(await map.remake({ band: { top: 1, bottom: 2.5 } }), null);
     assert.equal(await app.underground.add({ band: { top: 3, bottom: 4 } }), null, "a network is built over a root world only");
+});
+
+test("records (Sub B2b1): the caverns polygons, the tunnels routes on the band's mesh, as the network made them", { skip: SURFACE_SKIP }, async () => {
+    const app = await studio();
+    const map = await app.underground.add({ band: { top: 0.5, bottom: 2 } });
+    assert.equal(map.caverns.length, 509);
+    assert.ok(map.caverns.every((cavern) => cavern.points.length >= 6 && cavern.generated?.kind === "cavern"));
+    assert.equal(map.routes.length, 673);
+    assert.ok(map.routes.every((route) => route.transport === "tunnel" && route.generated?.kind === "tunnel" && route.waypoints.length >= 2));
+    // The network the floor, Inspect and the bar read: nodes from the caverns, tunnels from the routes
+    assert.equal(map.network.nodes.length, 509);
+    assert.equal(map.network.tunnels.length, 673);
+    assert.ok(map.network.tunnels.every((tunnel) => tunnel.a >= 0 && tunnel.b >= 0 && tunnel.lengthKm > 0), "each joins two caverns");
+    assert.equal(map.network, map.network, "made once for its records");
+    // The band's mesh: the Surface map's kind, its block made once from the seed then
+    assert.ok(map.meshSession.mesh.cellCount > 0);
+    assert.equal(typeof map.meshSession.tunnelCost, "function", "the tunnel transport's cost");
+    const block = map.file.mesh;
+    await map.remake({ seed: "another" });
+    assert.deepEqual(map.file.mesh, block, "Randomize remakes the caverns, never the mesh");
+    assert.equal(map.summary.caverns, map.caverns.length);
+    assert.deepEqual(map.summary.own, { caverns: 0, tunnels: 0 });
+});
+
+test("Remake and Refresh keep the reader's records: an edited tunnel, a named cavern; a deleted cavern stays deleted", { skip: SURFACE_SKIP }, async () => {
+    const app = await studio();
+    const map = await app.underground.add({ band: { top: 0.5, bottom: 2 } });
+    const edited = map.routes[0];
+    edited.generated.edited = true;
+    const named = map.caverns.find((cavern) => cavern.id !== edited.generated.from && cavern.id !== edited.generated.to);
+    map.caverns = map.caverns.map((cavern) => (cavern === named ? { ...cavern, name: "the Hall", generated: { ...cavern.generated, edited: true } } : cavern));
+    const gone = map.caverns.find((cavern) => cavern !== named && !cavern.generated.edited && cavern.id !== edited.generated.from && cavern.id !== edited.generated.to);
+    map.caverns = map.caverns.filter((cavern) => cavern !== gone);
+    map.removed = [gone.id];
+    const done = await map.remake({ settings: { sizeKm: 3.4 } });
+    assert.ok(done);
+    assert.ok(map.routes.some((route) => route.id === edited.id && route.generated.edited), "the edited tunnel kept");
+    assert.ok(map.caverns.some((cavern) => cavern.id === named.id && cavern.name === "the Hall"), "the named cavern kept");
+    assert.ok(!map.caverns.some((cavern) => cavern.id === gone.id), "the deleted cavern not made again");
+    assert.equal(map.report.caverns.kept, 1);
+    assert.equal(map.report.tunnels.kept, 1);
+    assert.deepEqual(map.summary.own, { caverns: 1, tunnels: 1 });
+    // Undo puts the records back as they were
+    GeologyHistory.push(map, { type: "refresh", snapshot: done.before, label: { key: "k" } });
+    GeologyHistory.step(map, true);
+    assert.equal(map.file.settings.sizeKm, done.before.file.settings.sizeKm);
+    assert.equal(map.caverns, done.before.caverns);
+    assert.equal(map.routes, done.before.routes);
+});
+
+test("Cavern fracture draws the walls again, remakes nothing and is never drafted; Undo puts it back", { skip: SURFACE_SKIP }, async () => {
+    const app = await studio();
+    const map = await app.underground.add({ band: { top: 0.5, bottom: 2 } });
+    assert.equal(map.file.settings.fracture, 0.5, "Medium");
+    const { caverns, routes, mask } = map;
+    const open = map.summary.openShare;
+    const done = await map.setFracture(1);
+    assert.ok(done);
+    assert.equal(map.file.settings.fracture, 1);
+    assert.equal(map.caverns, caverns, "the same records");
+    assert.equal(map.routes, routes);
+    assert.notDeepEqual(map.mask, mask, "drawn again");
+    assert.ok(Math.abs(map.summary.openShare - open) < open * 0.25, "much the same open floor");
+    assert.equal(await map.setFracture(1), null, "nothing changed");
+    map.redraft({ settings: { fracture: 0 } });
+    assert.equal(map.drafting, false, "fracture is applied at once, never drafted");
+    GeologyHistory.push(map, { type: "refresh", snapshot: done.before, label: { key: "k" } });
+    GeologyHistory.step(map, true);
+    assert.equal(map.file.settings.fracture, 0.5);
+    assert.equal(map.mask, mask);
+});
+
+test("a saved file is read back with its records; one in B2a2's shape is made again from the surface, unsaved", { skip: SURFACE_SKIP }, async () => {
+    const app = await studio();
+    const map = await app.underground.add({ band: { top: 0.5, bottom: 2 } });
+    const file = JSON.parse(JSON.stringify(map.fileNow()));
+    const read = UndergroundFile.read(file);
+    assert.equal(read.caverns.length, map.caverns.length);
+    assert.equal(read.routes.length, map.routes.length);
+    assert.deepEqual(read.mesh, map.file.mesh);
+    assert.ok(JSON.stringify(file).length < 600 * 1024, "a few hundred kB");
+    // B2a2's shape: a network with nodes and tunnels, no mesh and no caverns
+    const old = { version: 1, number: 1, name: "", seed: "P0JBVA-1", band: { top: 0.5, bottom: 2 }, settings: {}, madeFrom: "a".repeat(32), madeAt: null, network: { ...file.network, nodes: [], tunnels: [] } };
+    const unmade = UndergroundFile.read(old);
+    assert.equal(unmade.network, null);
+    assert.deepEqual(unmade.caverns, []);
+    const saved = await Worlds.save({ world: null, name: "Old", settings: {}, maps: [{ id: null, type: "surface", data: { mapWidth: 10, mapHeight: 10 }, changed: true }, { id: null, type: "underground", data: old, changed: true, card: { number: 1, band: old.band } }] });
+    const reopened = await studio();
+    const warn = console.warn;
+    console.warn = () => {};
+    try {
+        await reopened.underground.open(saved.world);
+    } finally {
+        console.warn = warn;
+    }
+    const [again] = reopened.underground.ordered;
+    assert.ok(again.exists && again.changed, "made again, its next save writing its records");
+    assert.equal(again.caverns.length, 509);
+});
+
+test("an old file opened before the Surface map's digest is taken waits for it, then is made again (Ken's world, 2026-12-05)", { skip: SURFACE_SKIP }, async () => {
+    const app = await studio();
+    const digest = app.geology.surface;
+    // As B2b1 first wrote a B2a2 file it couldn't make: no network, no mesh, no records
+    const old = { version: 1, number: 1, name: "The Deeps", seed: "P0JBVA-1", band: { top: 0.5, bottom: 2 }, settings: {}, madeFrom: "a".repeat(32), madeAt: null, mesh: null, network: null, caverns: [], removed: [], routes: [] };
+    const saved = await Worlds.save({ world: null, name: "Old", settings: {}, maps: [{ id: null, type: "surface", data: { mapWidth: 10, mapHeight: 10 }, changed: true }, { id: null, type: "underground", data: old, changed: true, card: { number: 1, band: old.band } }] });
+    const reopened = await studio();
+    // The digest comes a moment after the opening starts, as the Geology map takes it from the Surface map
+    reopened.geology.surface = null;
+    setTimeout(() => (reopened.geology.surface = digest), 600);
+    const warn = console.warn;
+    console.warn = () => {};
+    try {
+        await reopened.underground.open(saved.world);
+    } finally {
+        console.warn = warn;
+    }
+    const [map] = reopened.underground.made;
+    assert.ok(map?.exists && map.changed, "made again once the digest came, and shown");
+    assert.equal(map.file.name, "The Deeps", "its name kept");
+    assert.equal(map.caverns.length, 509);
 });

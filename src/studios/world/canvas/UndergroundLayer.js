@@ -1,5 +1,4 @@
-import { Frame } from "../layers/Frame.js";
-import { Realm } from "../layers/Realm.js";
+import { Tunnels } from "../layers/Tunnels.js";
 import { UndergroundFloor } from "../layers/UndergroundFloor.js";
 
 /**
@@ -15,8 +14,8 @@ import { UndergroundFloor } from "../layers/UndergroundFloor.js";
  * **Tunnels are drawn as routes** (Sub B2a2b2b2): each with its class's Tunnel style (see
  * TunnelStyles), its colour, thickness and stroke in map pixels and its outline one pixel wider
  * beneath, as the Surface map's routes are drawn, so they scale with the zoom and an export draws
- * them as the canvas does. Their courses (Realm.course at the frame's zoom, as Inspect reads them)
- * are made once for the network and the frame.
+ * them as the canvas does. Since Sub B2b1 they are the map document's routes on its band's mesh, each
+ * in its own style, drawn with a keyed meander for the camera's scale (see Tunnels.drawnLine).
  */
 export class UndergroundLayer {
     #pixi;
@@ -29,8 +28,6 @@ export class UndergroundLayer {
     #drawn = null;
     /** What the tunnels were last drawn from (the network, the frame, the styles' lines). */
     #drawnTunnels = null;
-    /** The tunnels' courses in map pixels, with the network and frame they were made for. */
-    #courses = null;
     #path;
     #map = null;
 
@@ -52,8 +49,9 @@ export class UndergroundLayer {
 
     /**
      * Draws an Underground map, or clears it (null).
-     * @param {{floor: object, network: object, frame: object, surface: boolean, show?: {caverns: boolean, water: boolean, tunnels: boolean}, tunnels?: {main: object, side: object}}|null} map
-     *     `tunnels`: each class's line (TunnelStyles.lines), its colour, thickness, stroke and outline.
+     * @param {{floor: object, frame: object, surface: boolean, show?: {caverns: boolean, water: boolean, tunnels: boolean}, routes?: object[], mesh?: object, seed?: number, stamp?: number, lineOf?: function(object): object}|null} map
+     *     `routes` its tunnels on its band's `mesh`, `seed` their meander's, `lineOf` a tunnel's line
+     *     (its colour, thickness, stroke and outline; see TunnelStyles.lineOf).
      */
     draw(map) {
         this.#map = map;
@@ -83,42 +81,51 @@ export class UndergroundLayer {
     }
 
     /**
-     * The tunnels as lines in map pixels, each in its class's Tunnel style with its outline beneath
-     * (every outline first, so where tunnels meet at a cavern no outline crosses a line), drawn again
-     * only when the network, the frame or a style's line changes.
+     * The camera's scale (screen pixels per map pixel): the tunnels' meander is drawn for it (see
+     * Tunnels.drawnLine), so they are drawn again when it crosses a power of two.
+     * @param {number} scale
+     */
+    setScale(scale) {
+        const step = Math.max(0, Math.round(Math.log2(Math.max(1, scale))));
+        if (step === this.#scaleStep) return;
+        this.#scaleStep = step;
+        if (this.#map) this.#drawTunnels();
+    }
+
+    #scaleStep = 0;
+
+    /**
+     * The tunnels as lines in map pixels (Sub B2b1: the map document's routes on its band's mesh),
+     * each in its own style (its quick style's line, or its own), with its outline beneath (every
+     * outline first, so where tunnels meet at a cavern no outline crosses a line), its line given the
+     * meander for the camera's scale. Drawn again only when the routes, the styles' lines or the
+     * scale's power of two change.
      */
     #drawTunnels() {
         const map = this.#map;
-        const lines = map.tunnels ?? FALLBACK;
+        const routes = map.routes ?? [];
+        const lineOf = map.lineOf ?? ((route) => FALLBACK[route.class === "main" ? "main" : "side"]);
+        const lines = routes.map((route) => lineOf(route));
         const key = JSON.stringify(lines);
-        const frame = map.frame;
-        const at = frameKey(frame);
         const drawn = this.#drawnTunnels;
-        if (drawn?.network === map.network && drawn.at === at && drawn.key === key) return;
-        this.#drawnTunnels = { network: map.network, at, key };
+        if (drawn?.routes === routes && drawn.stamp === map.stamp && drawn.version === map.version && drawn.key === key && drawn.step === this.#scaleStep) return;
+        this.#drawnTunnels = { routes, stamp: map.stamp, version: map.version, key, step: this.#scaleStep };
         const graphics = this.#tunnels;
         graphics.clear();
-        const courses = this.#coursesOf(map.network, frame).map(({ tunnelClass, points }) => ({ line: lines[tunnelClass] ?? lines.side, points }));
+        if (!map.mesh) return;
+        const scale = 2 ** this.#scaleStep;
+        const courses = routes.map((route, k) => ({ line: lines[k], points: Tunnels.drawnLine(route, map.mesh, { scale, seed: map.seed ?? 0 }).map(([x, y]) => ({ x, y })) }));
         const lineStyle = (width, colour) => graphics.lineStyle({ width, color: colour, alpha: 1, cap: this.#pixi.LINE_CAP?.ROUND ?? "round", join: this.#pixi.LINE_JOIN?.ROUND ?? "round" });
         for (const { line, points } of courses) {
-            if (!line.outline) continue;
+            if (!line.outline || points.length < 2) continue;
             lineStyle(line.thickness + OUTLINE_PX, OUTLINE);
             this.#path(graphics, points, line.style, line.thickness);
         }
         for (const { line, points } of courses) {
+            if (points.length < 2) continue;
             lineStyle(line.thickness, hexToInt(line.color));
             this.#path(graphics, points, line.style, line.thickness);
         }
-    }
-
-    /** Each tunnel's class and course in map pixels at the frame (see Realm.course), made once for the network and the frame. */
-    #coursesOf(network, frame) {
-        const kept = this.#courses;
-        const at = frameKey(frame);
-        if (kept?.network === network && kept.at === at) return kept.courses;
-        const courses = network.tunnels.map((tunnel) => ({ tunnelClass: tunnel.class === "main" ? "main" : "side", points: Realm.course(network, tunnel, frame.zoom).map(([x, y]) => Frame.fromRoot(frame, x, y)) }));
-        this.#courses = { network, at, courses };
-        return courses;
     }
 }
 
@@ -131,11 +138,6 @@ const FALLBACK = Object.freeze({
     main: Object.freeze({ color: "#e9dcc0", thickness: 2, style: "solid", outline: true }),
     side: Object.freeze({ color: "#d2c4a6", thickness: 1.25, style: "solid", outline: true }),
 });
-
-/** A frame by its values (a fresh Frame is given at every draw). */
-function frameKey(frame) {
-    return `${frame.originX},${frame.originY},${frame.zoom},${frame.width},${frame.height}`;
-}
 
 /** "#rrggbb" as a packed integer (an unreadable colour as white). */
 function hexToInt(hex) {

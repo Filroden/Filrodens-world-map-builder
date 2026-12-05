@@ -2,13 +2,15 @@
 // draft table by the seepage above it (kept on the cavern since this step, read from the digest
 // for a cavern made before), dark water by its kind, shores beside it and inside it, the dry floor
 // one flat tone and dark water deeper towards its middle. Then on the module's P0JBVA: every dry cavern keeps its
-// seepage, the network's fingerprint as its baseline, every kind the table offers found, and the
-// floor quick enough to make as a map opens.
+// seepage (on its record since Sub B2b1), every kind the table offers found, and the floor quick
+// enough to make as a map opens.
 import "../mesh/foundry-stubs.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { SURFACE_SKIP, loadP0Surface } from "./helpers.mjs";
+import { SURFACE_SKIP, loadP0Underground } from "./helpers.mjs";
 
+const { installPlatform, platform } = await import("../../src/platform/index.js");
+installPlatform({ ...platform, worldLocks: undefined, i18n: { localize: (key) => key, format: (key) => key, lang: "en" } });
 const { FILRODENSWMB } = await import("../../src/config.js");
 const { UNDER_WATER, UndergroundFloor } = await import("../../src/studios/world/layers/UndergroundFloor.js");
 const { UndergroundFile } = await import("../../src/studios/world/layers/UndergroundFile.js");
@@ -122,55 +124,35 @@ test("the rock is see-through over the surface shown beneath and solid without; 
 });
 
 test("the file keeps a dry cavern's seepage, and drops one out of range or on dark water", () => {
-    const network = {
-        version: 1,
-        seed: 7,
-        band: { top: 0.5, bottom: 2 },
-        settings: {},
-        kmPerPx: 2,
-        spacingPx: 50,
-        rootW: 100,
-        rootH: 100,
-        nodes: [
-            { id: "c0_0", i: 0, j: 0, x: 10, y: 10, radiusKm: 3, kind: "cavern", rockM: 900, moisture: 0.42 },
-            { id: "c1_0", i: 1, j: 0, x: 60, y: 10, radiusKm: 3, kind: "cavern", rockM: 900, moisture: 1.5 },
-            { id: "c0_1", i: 0, j: 1, x: 10, y: 60, radiusKm: 3, kind: "lake", rockM: 900, moisture: 0.5 },
-        ],
-        tunnels: [],
-        stats: { sites: 3, breached: 0 },
-    };
-    const read = UndergroundFile.network(network);
-    assert.ok(read, "the network reads");
-    assert.equal(read.nodes[0].moisture, 0.42);
-    assert.equal("moisture" in read.nodes[1], false, "out of range: dropped, the cavern kept");
-    assert.equal("moisture" in read.nodes[2], false, "dark water keeps none");
+    const network = { version: 1, seed: 7, band: { top: 0.5, bottom: 2 }, settings: {}, kmPerPx: 2, spacingPx: 50, rootW: 100, rootH: 100, stats: { sites: 3, breached: 0 } };
+    const square = (x, y) => [x, y, x + 6, y, x + 6, y + 6, x, y + 6];
+    const caverns = [
+        { id: "c0_0", kind: "cavern", points: square(10, 10), rockM: 900, moisture: 0.42 },
+        { id: "c1_0", kind: "cavern", points: square(60, 10), rockM: 900, moisture: 1.5 },
+        { id: "c0_1", kind: "lake", points: square(10, 60), rockM: 900, moisture: 0.5 },
+    ];
+    const read = UndergroundFile.caverns(caverns, network);
+    assert.equal(read.length, 3, "every cavern kept");
+    assert.equal(read[0].moisture, 0.42);
+    assert.equal("moisture" in read[1], false, "out of range: dropped, the cavern kept");
+    assert.equal("moisture" in read[2], false, "dark water keeps none");
 });
 
-test("on P0JBVA: every dry cavern keeps its seepage, the fingerprint unchanged, every kind found, and the floor quick", { skip: SURFACE_SKIP }, async () => {
-    const { Digest } = await import("../../src/studios/world/layers/Digest.js");
-    const { Frame } = await import("../../src/studios/world/layers/Frame.js");
-    const { Geology } = await import("../../src/studios/world/layers/Geology.js");
-    const { Noise } = await import("../../src/studios/world/layers/Noise.js");
-    const { Realm } = await import("../../src/studios/world/layers/Realm.js");
-    const { mapData, surface } = loadP0Surface();
-    const record = Digest.record(Digest.build(surface, surface.seaLevel), { faults: Geology.faultsOf(mapData.tectonicFaults), plates: null });
-    const digest = Digest.unpack(record);
-    const frame = Frame.of(mapData);
-    const network = Realm.build({ digest, frame, band: { top: 0.5, bottom: 2 }, seed: Noise.seedOf(`${mapData.seed}:underground:1`) });
-    // The seepage is no part of the fingerprint: the B2a2 probe's baseline stands (see underground.test.mjs)
-    assert.equal(Realm.fingerprint(network), "5d0e8a33");
-    for (const node of network.nodes) {
-        if (node.kind === "cavern") assert.ok(node.moisture >= 0 && node.moisture <= 1, `${node.id} keeps its seepage`);
-        else assert.equal("moisture" in node, false, `${node.id} is dark water`);
+test("on P0JBVA: every dry cavern keeps its seepage, every kind found, and the floor quick", { skip: SURFACE_SKIP }, async () => {
+    const { map } = await loadP0Underground();
+    for (const cavern of map.caverns) {
+        if (cavern.kind === "cavern") assert.ok(cavern.moisture >= 0 && cavern.moisture <= 1, `${cavern.id} keeps its seepage`);
+        else assert.equal("moisture" in cavern, false, `${cavern.id} is dark water`);
     }
-    const mask = Realm.mask(network, frame);
+    const { width, height } = map.frame();
     const started = performance.now();
-    const floor = UndergroundFloor.of({ mask, network, width: frame.width, height: frame.height });
+    const floor = UndergroundFloor.of({ mask: map.mask, network: map.network, width, height });
     const pixels = UndergroundFloor.pixels(floor, { surface: true });
     const ms = performance.now() - started;
-    assert.equal(pixels.length, frame.width * frame.height * 4);
+    assert.equal(pixels.length, width * height * 4);
     const found = new Set([...floor.classes].map((value) => UndergroundFloor.kinds[value & 0x7f].key));
     for (const key of ["rock", "fungusForest", "lichenFloor", "crystalCavern", "lakeShore", "seaShore", "darkLake", "darkSea"]) assert.ok(found.has(key), `${key} found`);
     // Made once for each mask as the map opens or is remade (300 ms here on 3.2 million pixels)
     assert.ok(ms < 3000, `the floor in ${Math.round(ms)} ms`);
+    assert.equal(map.floor(), map.floor(), "made once for its mask");
 });

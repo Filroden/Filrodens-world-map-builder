@@ -2,11 +2,12 @@ import { cleanUnit } from "../../../kernel/data/MapUnit.js";
 import { platform } from "../../../platform/index.js";
 import { BandGauge } from "../app/BandGauge.js";
 import { UndergroundStudio, bandRefusalLine, bandWords } from "../app/UndergroundStudio.js";
-import { REALM_DEFAULTS } from "./Realm.js";
-import { SETTING_LIMITS } from "./UndergroundFile.js";
+import { SETTING_DEFAULTS, SETTING_LIMITS } from "./UndergroundFile.js";
 
 /** The fields of Map setup that remake the caverns, and what each changes in the file. */
 const SETTINGS = Object.freeze(["spacingKm", "sizeKm", "loops"]);
+/** Cavern fracture: applied at once, never drafted (it changes how the caverns are drawn, not the caverns). */
+const FRACTURE = "fracture";
 /** The range rows' names: the prefix, then the setting (so the studio's own settings never read them). */
 const FIELD_PREFIX = "underground.";
 /** Percent, for the open floor's share. */
@@ -46,7 +47,7 @@ export class UndergroundPanel {
         // Shown as drafted: Map setup's changes wait for Remake caverns… (Ken, 2026-12-02)
         const drafted = map.drafted;
         const refusal = map.draft.band ? app.underground.bandRefusal(map.draft.band, map.id) : null;
-        const field = (key, label, hint, unitShown = null) => ({ key, name: `${FIELD_PREFIX}${key}`, value: drafted.settings[key], min: SETTING_LIMITS[key].min, max: SETTING_LIMITS[key].max, step: SETTING_LIMITS[key].step, unit: unitShown, label, hint, resetTo: String(REALM_DEFAULTS[key]) });
+        const field = (key, label, hint, unitShown = null) => ({ key, name: `${FIELD_PREFIX}${key}`, value: drafted.settings[key], min: SETTING_LIMITS[key].min, max: SETTING_LIMITS[key].max, step: SETTING_LIMITS[key].step, unit: unitShown, label, hint, resetTo: String(SETTING_DEFAULTS[key]) });
         return {
             id: map.id,
             stale: map.stale,
@@ -65,6 +66,8 @@ export class UndergroundPanel {
                 field("sizeKm", "FILRODENSWMB.UI.UndergroundSize", "FILRODENSWMB.UI.UndergroundSizeHint", unit),
                 field("loops", "FILRODENSWMB.UI.UndergroundLoops", "FILRODENSWMB.UI.UndergroundLoopsHint"),
             ],
+            // Cavern fracture (Sub B2b1, Ken's answer 2): 0 to 1, Medium at 0.5, applied at once
+            fracture: { ...field(FRACTURE, "FILRODENSWMB.UI.UndergroundFracture", "FILRODENSWMB.UI.UndergroundFractureHint"), value: map.file.settings.fracture },
             seed: drafted.seed,
             // Remake caverns…: off until something is changed, or while a drafted band overlaps another
             remake: {
@@ -74,8 +77,11 @@ export class UndergroundPanel {
             },
             madeFrom: [
                 { label: i18n.localize("FILRODENSWMB.UI.UndergroundMadeFrom"), value: map.carried ? i18n.localize("FILRODENSWMB.UI.UndergroundMadeFromParent") : map.stale && Number.isFinite(madeAt) ? i18n.format("FILRODENSWMB.UI.UndergroundMadeFromWhen", { when: new Date(madeAt).toLocaleString(lang, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) }) : i18n.localize("FILRODENSWMB.UI.UndergroundMadeFromNow") },
-                { label: i18n.localize("FILRODENSWMB.UI.UndergroundEdits"), value: i18n.localize("FILRODENSWMB.UI.UndergroundEditsNone") },
+                // The reader's own records (hand-made, edited or locked), which a remake keeps
+                { label: i18n.localize("FILRODENSWMB.UI.UndergroundEdits"), value: summary && (summary.own.caverns || summary.own.tunnels) ? i18n.format("FILRODENSWMB.UI.UndergroundEditsValue", { caverns: number(summary.own.caverns), tunnels: number(summary.own.tunnels) }) : i18n.localize("FILRODENSWMB.UI.UndergroundEditsNone") },
             ],
+            // What the last Remake caverns or Refresh from surface kept, and the tunnels it left ending in rock
+            report: UndergroundPanel.#report(app, map),
             holds: summary
                 ? [
                       { label: i18n.localize("FILRODENSWMB.UI.UndergroundCaverns"), value: number(summary.kinds.cavern) },
@@ -106,12 +112,32 @@ export class UndergroundPanel {
         const map = app.undergroundShown;
         if (!map) return true;
         const value = target.value;
+        // Cavern fracture is applied at once, one undo step (Sub B2b1)
+        if (key === FRACTURE) {
+            const number = Number(value);
+            if (Number.isFinite(number) && !map.carried && !app.viewOnly) UndergroundStudio.fracture(app, map.id, number);
+            return true;
+        }
         const changes = UndergroundPanel.#changes(map, key, value);
         // A new name is kept at once; the rest wait in the draft for Remake caverns…
         if (changes?.name !== undefined) UndergroundStudio.change(app, map.id, changes);
         else if (changes && !map.carried && map.makeable && !app.viewOnly) map.redraft(changes);
         app.view?.render(["context"]);
         return true;
+    }
+
+    /** The last remake's report, in words: what of the reader's it kept and held, and each tunnel left ending in rock. */
+    static #report(app, map) {
+        const report = map.report;
+        if (!report || !(report.caverns.kept || report.tunnels.kept || report.tunnels.endsInRock.length)) return null;
+        const { i18n } = platform;
+        const number = (value) => value.toLocaleString(i18n.lang);
+        const ends = report.tunnels.endsInRock.map((id) => map.routes.find((route) => route.id === id)).filter(Boolean);
+        return {
+            // What it kept; and, only where there were any, the new caverns not made where the reader's stand
+            line: [i18n.format("FILRODENSWMB.UI.UndergroundRemadeReport", { caverns: number(report.caverns.kept), tunnels: number(report.tunnels.kept) }), report.caverns.held ? i18n.format("FILRODENSWMB.UI.UndergroundRemadeHeld", { held: number(report.caverns.held) }) : null].filter(Boolean).join(" "),
+            ends: ends.map((route) => ({ id: route.id, line: i18n.format("FILRODENSWMB.UI.UndergroundEndsInRock", { name: route.name || i18n.localize(route.class === "main" ? "FILRODENSWMB.UI.UndergroundMainTunnel" : "FILRODENSWMB.UI.UndergroundSideTunnel") }) })),
+        };
     }
 
     /** What a field's new value changes in the map's file, or null when it is not a value it takes. */

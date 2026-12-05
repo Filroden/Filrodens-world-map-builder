@@ -85,8 +85,9 @@ export const MapMarks = Object.freeze({
         if (map.type === "geology") return this.of({ geologyStale: !!app.geology?.stale });
         // An Underground map (Sub B2a2): Out of date by its own digest; it has no run until B3
         if (map.type === "underground") return this.of({ undergroundStale: !!map.map?.stale });
-        // The run read is the document in view's (B2a1 has the Surface map's alone)
-        return this.of(this.state(app, { regionalStale }));
+        // The run read is the Surface map's, whichever map is in view (an Underground map's document may be; Sub B2b1)
+        const read = () => this.state(app, { regionalStale });
+        return this.of(app.onSurface ? app.onSurface(read) : read());
     },
 
     /** Marks with their labels localised, for a template. */

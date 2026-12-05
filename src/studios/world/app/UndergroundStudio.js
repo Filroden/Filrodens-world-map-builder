@@ -1,5 +1,6 @@
 import { cleanUnit } from "../../../kernel/data/MapUnit.js";
 import { BAND_LIMITS, MAX_UNDERGROUND } from "../../../kernel/worlds/WorldRecord.js";
+import { FILRODENSWMB } from "../../../config.js";
 import { platform } from "../../../platform/index.js";
 import { GeologyLayer } from "../canvas/GeologyLayer.js";
 import { RasterThumbnail } from "../canvas/RasterThumbnail.js";
@@ -179,7 +180,7 @@ export const UndergroundStudio = Object.freeze({
         if (!map?.stale || map.busy || app.viewOnly) return;
         const ok = await platform.dialogs.confirm({
             title: i18n.format("FILRODENSWMB.UI.UndergroundRefreshTitle", { map: map.names.full }),
-            content: await platform.templates.render(`${DIALOGS}refresh-underground.hbs`, {}),
+            content: await platform.templates.render(`${DIALOGS}refresh-underground.hbs`, { keeps: keepsLine(map) }),
             confirmLabel: i18n.localize("FILRODENSWMB.UI.UndergroundRefresh"),
             confirmIcon: "fwmb-icon fwmb-icon--sync",
             destructive: false,
@@ -199,13 +200,49 @@ export const UndergroundStudio = Object.freeze({
         try {
             const done = await map.refresh();
             if (!done) return false;
-            GeologyHistory.push(map, { type: "refresh", snapshot: done.before, label: { key: "FILRODENSWMB.UI.UndergroundUndoRefresh", values: {} } });
+            UndergroundStudio.record(map, done, "FILRODENSWMB.UI.UndergroundUndoRefresh");
             app.showUnsaved?.();
             app.undergroundChanged();
             return true;
         } finally {
             app.endWork?.();
         }
+    },
+
+    /**
+     * Records one of the map's own steps (Remake caverns, Refresh from surface, a rename, Cavern
+     * fracture) in its history, and in its document's ledger, which orders them with its tunnels'
+     * steps (Sub B2b1), so Undo steps back through both in the order they were made.
+     * @param {object} map
+     * @param {{before: object}} done
+     * @param {string} key - The step's name, for Undo's tooltip.
+     */
+    record(map, done, key) {
+        GeologyHistory.push(map, { type: "refresh", snapshot: done.before, label: { key, values: {} } });
+        const document = map.document;
+        document.globalHistoryLedger.push(UndergroundStudio.LEDGER);
+        document.globalRedoLedger = [];
+        if (document.globalHistoryLedger.length > FILRODENSWMB.LIMITS.HISTORY_MAX) document.globalHistoryLedger.shift();
+    },
+
+    /** The ledger's name for an Underground map's own steps (see record). */
+    LEDGER: "underground",
+
+    /**
+     * Cavern fracture changed in Map setup (Sub B2b1): the caverns drawn again, nothing remade, one
+     * undo step.
+     * @param {object} app
+     * @param {string} id
+     * @param {number} value - 0 to 1.
+     */
+    async fracture(app, id, value) {
+        const map = app.underground.find(id);
+        if (!map || map.busy || app.viewOnly || map.carried) return;
+        const done = await map.setFracture(value);
+        if (!done) return app.view?.render(["context"]);
+        UndergroundStudio.record(map, done, "FILRODENSWMB.UI.UndergroundUndoFracture");
+        app.showUnsaved?.();
+        app.undergroundChanged();
     },
 
     /**
@@ -244,7 +281,7 @@ export const UndergroundStudio = Object.freeze({
             const passed = changes.band ? passedMaps(app, map, changes.band) : [];
             const ok = await platform.dialogs.confirm({
                 title: i18n.format("FILRODENSWMB.UI.RemakeCavernsTitle", { map: map.names.full }),
-                content: await platform.templates.render(`${DIALOGS}remake-caverns.hbs`, { reorder: passed.length ? i18n.format("FILRODENSWMB.UI.RemakeCavernsReorder", { maps: passed.map((other) => `“${other.names.full}”`).join(", ") }) : null }),
+                content: await platform.templates.render(`${DIALOGS}remake-caverns.hbs`, { keeps: keepsLine(map), reorder: passed.length ? i18n.format("FILRODENSWMB.UI.RemakeCavernsReorder", { maps: passed.map((other) => `“${other.names.full}”`).join(", ") }) : null }),
                 confirmLabel: i18n.localize("FILRODENSWMB.UI.RemakeCaverns"),
                 confirmIcon: "fwmb-icon fwmb-icon--sync",
                 destructive: false,
@@ -255,7 +292,7 @@ export const UndergroundStudio = Object.freeze({
         try {
             const done = await map.remake(changes);
             if (!done) return back();
-            GeologyHistory.push(map, { type: "refresh", snapshot: done.before, label: { key: remakes ? "FILRODENSWMB.UI.UndergroundUndoRemake" : "FILRODENSWMB.UI.UndergroundUndoRename", values: {} } });
+            UndergroundStudio.record(map, done, remakes ? "FILRODENSWMB.UI.UndergroundUndoRemake" : "FILRODENSWMB.UI.UndergroundUndoRename");
             app.showUnsaved?.();
             app.undergroundChanged();
         } finally {
@@ -349,6 +386,14 @@ function isRoot(app) {
  * map, Sub B2a2b1): those between its old place and its new one, top first.
  * @returns {object[]}
  */
+/** What of the reader's a remake keeps (Sub B2b1), in words, or null when they have none. */
+function keepsLine(map) {
+    const own = map?.summary?.own;
+    if (!own || !(own.caverns || own.tunnels)) return null;
+    const number = (value) => value.toLocaleString(platform.i18n.lang);
+    return platform.i18n.format("FILRODENSWMB.UI.UndergroundKeeps", { caverns: number(own.caverns), tunnels: number(own.tunnels) });
+}
+
 export function passedMaps(app, map, band) {
     const eps = 1e-9;
     const down = band.top > map.band.top;

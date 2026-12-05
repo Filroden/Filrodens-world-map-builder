@@ -1,8 +1,10 @@
 {{!--
     Routes and pins (tool id "infrastructure"): the map's pins and routes, each list searched
     and filtered, its rows rendered only when they change (see ListQuery). Placing pins and drawing routes are the
-    bar's modes; Mass Edit (with Delete) is toggled from each list's title.
+    bar's modes; Mass Edit (with Delete) is toggled from each list's title. An Underground map's
+    has its tunnels alone (Sub B2b1).
 --}}
+{{#unless tunnelsOnly}}
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="pins" title="FILRODENSWMB.UI.SectionPins" count=pinList.total massType="pin"}}
     {{> "modules/filrodens-world-map-builder/templates/shell/parts/list-query.hbs" query=pinList.controls kindLabel="FILRODENSWMB.UI.ListKindPin"}}
     {{#if massEditMode.pin}}
@@ -20,6 +22,7 @@
 
     <div role="listbox" aria-label="{{localize 'FILRODENSWMB.UI.SectionPins'}}" data-list-nav id="fwmb-scroll-pins" data-list-version="{{pinList.version}}" data-list-rows="pin" data-list-selected="{{pinList.selected}}" class="fwmb-list-container fwmb-scrollable fwmb-scrollable--stable"></div>
 {{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
+{{/unless}}
 
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="routes" title="FILRODENSWMB.UI.Routes" count=routeList.total massType="route"}}
     {{> "modules/filrodens-world-map-builder/templates/shell/parts/list-query.hbs" query=routeList.controls kindLabel="FILRODENSWMB.UI.ListKindRoute"}}

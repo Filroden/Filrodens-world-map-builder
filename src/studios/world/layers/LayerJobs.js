@@ -1,6 +1,7 @@
 import { Digest } from "./Digest.js";
 import { Geology } from "./Geology.js";
 import { Noise } from "./Noise.js";
+import { Caverns } from "./Caverns.js";
 import { Realm } from "./Realm.js";
 
 /**
@@ -43,25 +44,37 @@ export class LayerJobs {
     }
 
     /**
-     * An Underground map's network and its cavern mask (Sub B2a2). Given a digest's record, the
-     * network is made from it over the root world (see Realm.build); given a network (a saved one,
-     * or a regional world's carried from its parent), only its mask is made, at the map's frame.
+     * An Underground map's caverns made from the surface (Sub B2b1): the network over the root world
+     * from a digest's record (Realm.build), its caverns as records (Caverns.fromNetwork) and the
+     * cavern under each pixel of the map's frame (Caverns.rasterise). The network itself is returned
+     * less its caverns and tunnels: what the records were made with (its seed, scale and settings).
      * @param {object} input
-     * @param {object} [input.record] - The digest's saved record, to make the network from.
-     * @param {object} [input.network] - A network made already.
+     * @param {object} input.record - The digest's saved record.
      * @param {object} input.frame - The world's frame (see Frame.of).
-     * @param {{top: number, bottom: number}} [input.band] - Its band (to make the network).
-     * @param {string} [input.seed] - Its seed's text (see Noise.seedOf; to make the network).
-     * @param {object} [input.settings] - Cavern spacing, size and Loops (to make the network).
-     * @returns {{network: object, mask: Int32Array}}
+     * @param {{top: number, bottom: number}} input.band
+     * @param {string} input.seed - Its seed's text (see Noise.seedOf).
+     * @param {object} input.settings - Cavern spacing, size, Loops and fracture.
+     * @returns {{network: object, caverns: object[], mask: Int32Array}}
      */
-    static network({ record = null, network = null, frame, band, seed, settings }) {
-        let made = network;
-        if (!made) {
-            const digest = Digest.unpack(record);
-            if (!digest) throw new Error("the Underground map's digest can't be read");
-            made = Realm.build({ digest, frame, band, seed: Noise.seedOf(seed ?? ""), settings });
-        }
-        return { network: made, mask: Realm.mask(made, frame) };
+    static network({ record, frame, band, seed, settings }) {
+        const digest = Digest.unpack(record);
+        if (!digest) throw new Error("the Underground map's digest can't be read");
+        const { nodes, tunnels, ...network } = Realm.build({ digest, frame, band, seed: Noise.seedOf(seed ?? ""), settings });
+        const caverns = Caverns.fromNetwork({ ...network, nodes });
+        return { network, caverns, mask: Caverns.rasterise(caverns, frame, { seed: network.seed, fracture: settings?.fracture }) };
+    }
+
+    /**
+     * An Underground map's mask from its records (opening a saved map, its fracture changed, a
+     * regional world's carried caverns): the cavern under each pixel of the frame.
+     * @param {object} input
+     * @param {object[]} input.caverns
+     * @param {object} input.frame
+     * @param {number} input.seed - Its caverns' seed (its network's).
+     * @param {number} input.fracture
+     * @returns {{mask: Int32Array}}
+     */
+    static caverns({ caverns, frame, seed, fracture }) {
+        return { mask: Caverns.rasterise(caverns, frame, { seed, fracture }) };
     }
 }

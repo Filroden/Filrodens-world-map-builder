@@ -3,7 +3,7 @@ import { cleanUnit, formatDistance } from "../../../kernel/data/MapUnit.js";
 import { Frame } from "../layers/Frame.js";
 import { GeologyReadout } from "../layers/GeologyReadout.js";
 import { DepositText } from "../layers/DepositText.js";
-import { Realm } from "../layers/Realm.js";
+import { Tunnels } from "../layers/Tunnels.js";
 import { UndergroundFloor } from "../layers/UndergroundFloor.js";
 import { rockOfCode } from "../layers/RockStrokes.js";
 import { bandWords } from "./UndergroundStudio.js";
@@ -172,8 +172,10 @@ export class UndergroundReading {
         const index = UndergroundReading.#indexOf(map.network);
         const key = `${frame.originX},${frame.originY},${frame.zoom}`;
         if (index.coursesKey !== key) {
+            // Each tunnel's line on the band's mesh (Sub B2b1: a route), as the canvas draws it far out
+            const mesh = map.meshSession?.mesh;
             index.courses = map.network.tunnels.map((tunnel) => {
-                const points = Realm.course(map.network, tunnel, frame.zoom).map(([rx, ry]) => Frame.fromRoot(frame, rx, ry));
+                const points = mesh ? Tunnels.drawnLine(tunnel.route, mesh, { seed: map.network.seed }).map(([x, y]) => ({ x, y })) : [];
                 const box = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
                 for (const point of points) {
                     box.minX = Math.min(box.minX, point.x);

@@ -38,7 +38,7 @@ const PASSABLE = Object.freeze({
  * (`stepPassable`), so it cannot bridge water wider than about that many cells.
  *
  * @param {import("./MeshSession.js").MeshSession} session
- * @param {string} transport - road, river or sea.
+ * @param {string} transport - road, river, sea or tunnel.
  * @param {Array} routes - The map's routes, whose cells existing routes are read from.
  * @param {string|null} [excludeRouteId] - The route being edited, whose own cells do not count.
  * @param {object} [options]
@@ -48,6 +48,14 @@ const PASSABLE = Object.freeze({
  */
 export function transportCost(session, transport, routes, excludeRouteId = null, { spanWater = false } = {}) {
     const { mesh, aggregates } = session;
+    // A tunnel (an Underground map's route; Sub B2b1) passes every cell, rock or floor, its cost
+    // steered by the rock's roughness and the band's breaches (the session's, see Tunnels.cost)
+    if (transport === "tunnel") {
+        const steer = session.tunnelCost ?? ((a, b) => mesh.distance(a, b));
+        const shared = sharedCells(routes, transport, excludeRouteId);
+        const { SHARED_STEP } = FILRODENSWMB.MESH.ROUTE;
+        return { cost: (a, b) => steer(a, b) * (shared.has(a) && shared.has(b) ? SHARED_STEP : 1), passable: null, stepPassable: null };
+    }
     const base = aggregates ? terrainCost(mesh, aggregates) : (a, b) => mesh.distance(a, b);
     const land = aggregates?.land;
     const river = aggregates?.riverCount;

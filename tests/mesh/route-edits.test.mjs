@@ -229,3 +229,29 @@ test("simplifying drops the waypoints that barely bend the route and finds the l
     assert.equal(simplifyRoute(session, [], route, 1000), true);
     assert.deepEqual(route.waypoints, [at(150, 50), at(350, 250)], "the ends always stay");
 });
+
+test("a tunnel (Sub B2b1) passes every cell, water too, steered by the session's tunnel cost; another tunnel's cells cheaper", async () => {
+    const { session, at, land } = await map();
+    const tunnel = createRoute({ id: "t", transport: "tunnel", mode: "terrain" });
+    // Under the sea as under the land: no cell is refused
+    const leg = findLeg(session, [], tunnel, at(150, 150), at(50, 150));
+    assert.equal(leg[0], at(150, 150));
+    assert.equal(leg.at(-1), at(50, 150));
+    assert.ok(isContiguous(session.mesh, leg));
+    assert.ok(leg.some((cell) => land[cell] !== 1), "it runs under the water");
+    const { passable, stepPassable, cost: plain } = transportCost(session, "tunnel", [], null);
+    assert.equal(passable, null);
+    assert.equal(stepPassable, null);
+    const [a, b] = leg;
+    assert.equal(plain(a, b), session.mesh.distance(a, b), "with no tunnel cost, the distance");
+    session.tunnelCost = (from, to) => 3 * session.mesh.distance(from, to);
+    try {
+        const { cost } = transportCost(session, "tunnel", [], null);
+        assert.equal(cost(a, b), 3 * session.mesh.distance(a, b), "the session's tunnel cost");
+        const other = createRoute({ id: "o", transport: "tunnel", mode: "terrain", waypoints: [leg[0], leg.at(-1)], legs: [leg] });
+        const { cost: shared } = transportCost(session, "tunnel", [other], null);
+        assert.ok(shared(a, b) < cost(a, b), "along another tunnel");
+    } finally {
+        delete session.tunnelCost;
+    }
+});

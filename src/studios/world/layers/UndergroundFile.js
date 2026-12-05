@@ -1,65 +1,85 @@
 import { BAND_LIMITS, MAX_MAP_NAME, MAX_UNDERGROUND, WorldRecord } from "../../../kernel/worlds/WorldRecord.js";
-import { REALM, REALM_DEFAULTS, REALM_VERSION } from "./Realm.js";
+import { RULES, clean, cleanContext } from "../data/MapRules.js";
+import { createRoute } from "../mesh/Schema.js";
+import { FRACTURE } from "./Caverns.js";
+import { REALM_DEFAULTS, REALM_VERSION } from "./Realm.js";
 
 /**
- * An Underground map's saved file (Sub B2a2). Its network (its caverns and tunnels) is saved whole,
- * so its caverns never move until Refresh from surface or Remake caverns, whatever changes in the
- * engine, and a cut copies them exactly (plan §3, question 6). Tunnel courses are not saved: each
- * is made again from its key (see Realm.course).
+ * An Underground map's saved file. Since Sub B2b1 it holds the map's **records**: its caverns as
+ * polygons (see Caverns), the generated caverns the reader deleted, and its tunnels as routes on the
+ * band's own mesh (see Tunnels), with the mesh's block, made once when the map is made. Generated
+ * and hand-made records are the same, told apart by `generated`, so Remake caverns and Refresh from
+ * surface keep the reader's own (see CavernRemake).
  *
  *     {
  *       version: 1,
  *       number,                        // its number in the world (1, 2, …), kept when others are added or removed
  *       name,                          // its name, or "" (then it is called "Underground <number>")
- *       seed,                          // the text its network's seed is made from (see Noise.seedOf)
+ *       seed,                          // the text its caverns' seed is made from (see Noise.seedOf)
  *       band: { top, bottom },         // km below the datum (see BAND_LIMITS)
- *       settings: { spacingKm, sizeKm, loops },   // Cavern spacing, Cavern size, Loops (REALM_DEFAULTS)
- *       madeFrom,                      // the hash of the digest the network was made from, or null
- *                                      // (a held regional world's, carried from its parent at the cut)
+ *       settings: { spacingKm, sizeKm, loops, fracture },   // Map setup's (REALM_DEFAULTS; fracture 0 to 1)
+ *       madeFrom,                      // the hash of the digest it was made from, or null (a held regional world's)
  *       madeAt,                        // when (an ISO date), or null
- *       network,                       // the network record (see Realm.build), or null before it is made
- *       edits: {},                     // Dig and Fill (B2b); empty until then
+ *       mesh,                          // the band mesh's block (Schema.createMeshBlock), made once
+ *       network,                       // what the records were made with: { version, seed, band, settings,
+ *                                      // kmPerPx, spacingPx, rootW, rootH, stats } (Realm.build's, less its nodes and tunnels)
+ *       caverns: [record, …],          // see Caverns
+ *       removed: [cavernId, …],        // generated caverns the reader deleted
+ *       routes: [route, …],            // its tunnels (Schema.createRoute, transport "tunnel"), each field
+ *                                      // that is createRoute's default left out
  *     }
  *
- * The file is read and written only here. Reading one checks every field, since files come from
- * saved worlds, backups and imported world files: a setting that is not what it should be takes its
- * default, and a network with any part that is not one is dropped whole (its tunnels name caverns by
- * their place in the list, so none can be left out alone), the map being made again from the surface.
+ * **Still version 1** (Ken, 2026-12-04): no Underground map was released, so the file took its new
+ * shape without a new version. A file in B2a2's shape (a network of nodes and tunnels, no mesh or
+ * caverns) reads as a map not made yet, and is made again from the surface as it opens.
+ *
+ * The file is read and written only here, and reading checks every field, since files come from
+ * saved worlds, backups and imported world files: a setting out of range takes its default, a
+ * cavern or tunnel that isn't one is left out alone (records name no other record by place), and
+ * a mesh block or network that isn't one leaves the map to be made again.
  */
 export const UNDERGROUND_FILE_VERSION = 1;
 
 /**
- * The range each setting in Map setup takes (Cavern spacing and size in km, Loops as a share), and
- * the step its control moves by.
+ * The range each setting in Map setup takes (Cavern spacing and size in km, Loops as a share,
+ * Cavern fracture from none to full), and the step its control moves by.
  */
 export const SETTING_LIMITS = Object.freeze({
     spacingKm: Object.freeze({ min: 20, max: 400, step: 5 }),
     sizeKm: Object.freeze({ min: 0.5, max: 12, step: 0.1 }),
     loops: Object.freeze({ min: 0, max: 1, step: 0.01 }),
+    fracture: Object.freeze({ min: 0, max: 1, step: 0.01 }),
 });
 
-/** The most caverns a network keeps (a root world at the closest spacing has a few thousand), and tunnels per cavern. */
+/** Every setting's default: the network's, and Medium fracture. */
+export const SETTING_DEFAULTS = Object.freeze({ ...REALM_DEFAULTS, fracture: FRACTURE.DEFAULT });
+
+/** The most caverns a map keeps (a root world at the closest spacing has a few thousand), and tunnels per cavern. */
 const MAX_CAVERNS = 50000;
 const MAX_TUNNELS_PER_CAVERN = 4;
+/** A cavern's outline: 3 to this many nodes. */
+const MAX_NODES = 200;
+const MIN_NODES = 3;
 /** The longest seed text kept, and the longest date. */
 const MAX_TEXT = 200;
 const MAX_DATE = 40;
-/** The largest root-world size or coordinate a network can have (well past the largest map). */
+/** The largest root-world size or coordinate a map can have (well past the largest map). */
 const MAX_COORDINATE = 1e6;
 /** The deepest rock over a cavern, in metres (past any surface). */
 const MAX_ROCK_M = 1e5;
 /** A blob's hash (see Blobs): 32 hex. */
 const HASH = /^[0-9a-f]{32}$/;
-/** A cavern's id is its grid cell (see Realm), a tunnel's the two caverns it joins. */
-const CAVERN_ID = /^c\d{1,7}_\d{1,7}$/;
-const TUNNEL_ID = /^tc\d{1,7}_\d{1,7}-c\d{1,7}_\d{1,7}$/;
+/** A generated cavern's id is its grid cell (see Realm); a hand-drawn one's is "h" and its own id. */
+const CAVERN_ID = /^(c\d{1,7}_\d{1,7}|h[0-9A-Za-z_-]{1,40})$/;
 const KINDS = Object.freeze(new Set(["cavern", "lake", "sea"]));
-const CLASSES = Object.freeze(new Set(["main", "side"]));
 const UINT32 = 0xffffffff;
+/** The mesh block's numbers that must be positive (the rest whole numbers of zero or more). */
+const MESH_POSITIVE = Object.freeze(["spacing", "modelSpacingKm", "modelSpacingPx", "width", "height"]);
+const MESH_WHOLE = Object.freeze(["seed", "cells", "version"]);
 
 export class UndergroundFile {
     /**
-     * A new Underground map's file, with no network yet.
+     * A new Underground map's file, not made yet.
      * @param {object} fields
      * @param {number} fields.number
      * @param {string} [fields.name]
@@ -69,7 +89,7 @@ export class UndergroundFile {
      * @returns {object}
      */
     static create({ number, name = "", seed, band, settings = {} }) {
-        return UndergroundFile.read({ version: UNDERGROUND_FILE_VERSION, number, name, seed, band, settings, madeFrom: null, madeAt: null, network: null, edits: {} });
+        return UndergroundFile.read({ version: UNDERGROUND_FILE_VERSION, number, name, seed, band, settings, madeFrom: null, madeAt: null, mesh: null, network: null, caverns: [], removed: [], routes: [] });
     }
 
     /**
@@ -96,8 +116,8 @@ export class UndergroundFile {
 
     /**
      * A saved or imported file, checked (see the class comment), or null when it is not an
-     * Underground map's file this version can read (a newer one, one without a number or a band,
-     * or not one at all).
+     * Underground map's file this version can read (another version, one without a number or a
+     * band, or not one at all).
      * @param {*} raw
      * @returns {object|null}
      */
@@ -107,111 +127,177 @@ export class UndergroundFile {
         if (!Number.isInteger(raw.number) || raw.number < 1 || raw.number > MAX_UNDERGROUND) return null;
         const band = WorldRecord.band(raw.band);
         if (!band) return null;
-        const settings = UndergroundFile.settings(raw.settings);
-        const madeFrom = HASH.test(raw.madeFrom ?? "") ? raw.madeFrom : null;
+        const network = UndergroundFile.network(raw.network);
+        const mesh = UndergroundFile.mesh(raw.mesh);
+        // Made only with both, and its caverns (a file in B2a2's shape has neither mesh nor caverns)
+        const made = !!network && !!mesh && Array.isArray(raw.caverns);
+        const caverns = made ? UndergroundFile.caverns(raw.caverns, network) : [];
+        const ids = new Set(caverns.map((cavern) => cavern.id));
         return {
             version: UNDERGROUND_FILE_VERSION,
             number: raw.number,
             name: typeof raw.name === "string" ? raw.name.trim().slice(0, MAX_MAP_NAME) : "",
             seed: typeof raw.seed === "string" ? raw.seed.trim().slice(0, MAX_TEXT) : "",
             band,
-            settings,
-            madeFrom,
+            settings: UndergroundFile.settings(raw.settings),
+            madeFrom: HASH.test(raw.madeFrom ?? "") ? raw.madeFrom : null,
             madeAt: typeof raw.madeAt === "string" && raw.madeAt.length <= MAX_DATE && Number.isFinite(Date.parse(raw.madeAt)) ? raw.madeAt : null,
-            network: UndergroundFile.network(raw.network),
-            edits: {},
+            mesh: made ? mesh : null,
+            network: made ? network : null,
+            caverns,
+            removed: made ? UndergroundFile.#removed(raw.removed, ids) : [],
+            routes: made ? UndergroundFile.routes(raw.routes, caverns.length) : [],
         };
     }
 
     /**
-     * The file as it is written: a copy of the checked file.
+     * The file as it is written: a copy of the checked file, each tunnel without the fields that are
+     * createRoute's defaults.
      * @param {object} file
      * @returns {object}
      */
     static write(file) {
         const checked = UndergroundFile.read(file);
         if (!checked) throw new Error("not an Underground map's file");
-        return structuredClone(checked);
+        return { ...structuredClone(checked), routes: checked.routes.map((route) => UndergroundFile.#lean(route)) };
+    }
+
+    /** A route with each field equal to createRoute's default left out (its id kept). */
+    static #lean(route) {
+        const blank = createRoute({ id: route.id });
+        const out = {};
+        for (const [field, value] of Object.entries(route)) {
+            if (field !== "id" && JSON.stringify(value) === JSON.stringify(blank[field])) continue;
+            out[field] = structuredClone(value);
+        }
+        return out;
     }
 
     /**
-     * Cavern spacing, size and Loops read safely: each in its range (SETTING_LIMITS), else its default.
+     * Map setup's settings read safely: each in its range (SETTING_LIMITS), else its default.
      * @param {*} raw
-     * @returns {{spacingKm: number, sizeKm: number, loops: number}}
+     * @returns {{spacingKm: number, sizeKm: number, loops: number, fracture: number}}
      */
     static settings(raw) {
         const out = {};
         for (const [key, limits] of Object.entries(SETTING_LIMITS)) {
             const value = Number(raw?.[key]);
-            out[key] = Number.isFinite(value) && value >= limits.min && value <= limits.max ? value : REALM_DEFAULTS[key];
+            out[key] = Number.isFinite(value) && value >= limits.min && value <= limits.max ? value : SETTING_DEFAULTS[key];
         }
         return out;
     }
 
     /**
-     * A network record read safely (see Realm.build), or null when any part of it is not one.
+     * The band mesh's block read safely (Schema.createMeshBlock's fields), or null.
+     * @param {*} raw
+     * @returns {object|null}
+     */
+    static mesh(raw) {
+        if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+        if (!MESH_POSITIVE.every((field) => Number.isFinite(raw[field]) && raw[field] > 0 && raw[field] <= MAX_COORDINATE)) return null;
+        if (!MESH_WHOLE.every((field) => Number.isInteger(raw[field]) && raw[field] >= 0 && raw[field] <= UINT32)) return null;
+        return Object.fromEntries([...MESH_POSITIVE, ...MESH_WHOLE].map((field) => [field, raw[field]]));
+    }
+
+    /**
+     * What a map's records were made with, read safely (Realm.build's record less its caverns and
+     * tunnels), or null.
      * @param {*} raw
      * @returns {object|null}
      */
     static network(raw) {
         if (!raw || typeof raw !== "object" || Array.isArray(raw) || raw.version !== REALM_VERSION) return null;
-        const seed = raw.seed;
-        if (!Number.isInteger(seed) || seed < 0 || seed > UINT32) return null;
-        const positive = (value, most) => Number.isFinite(value) && value > 0 && value <= most;
-        if (![raw.kmPerPx, raw.spacingPx].every((value) => positive(value, MAX_COORDINATE)) || !positive(raw.rootW, MAX_COORDINATE) || !positive(raw.rootH, MAX_COORDINATE)) return null;
+        if (!Number.isInteger(raw.seed) || raw.seed < 0 || raw.seed > UINT32) return null;
+        const positive = (value) => Number.isFinite(value) && value > 0 && value <= MAX_COORDINATE;
+        if (![raw.kmPerPx, raw.spacingPx, raw.rootW, raw.rootH].every(positive)) return null;
         const band = WorldRecord.band(raw.band);
-        if (!band || !Array.isArray(raw.nodes) || !Array.isArray(raw.tunnels)) return null;
-        if (raw.nodes.length > MAX_CAVERNS || raw.tunnels.length > MAX_TUNNELS_PER_CAVERN * Math.max(1, raw.nodes.length)) return null;
-        const nodes = [];
-        for (const node of raw.nodes) {
-            const checked = UndergroundFile.#cavern(node, raw.rootW, raw.rootH);
-            if (!checked) return null;
-            nodes.push(checked);
-        }
-        const tunnels = [];
-        for (const tunnel of raw.tunnels) {
-            const checked = UndergroundFile.#tunnel(tunnel, nodes.length);
-            if (!checked) return null;
-            tunnels.push(checked);
-        }
+        if (!band) return null;
         const count = (value) => (Number.isInteger(value) && value >= 0 && value <= MAX_CAVERNS * 4 ? value : 0);
-        return {
-            version: REALM_VERSION,
-            seed,
-            band,
-            settings: UndergroundFile.settings(raw.settings),
-            kmPerPx: raw.kmPerPx,
-            spacingPx: raw.spacingPx,
-            rootW: raw.rootW,
-            rootH: raw.rootH,
-            nodes,
-            tunnels,
-            stats: { sites: count(raw.stats?.sites), breached: count(raw.stats?.breached) },
-        };
+        return { version: REALM_VERSION, seed: raw.seed, band, settings: UndergroundFile.settings(raw.settings), kmPerPx: raw.kmPerPx, spacingPx: raw.spacingPx, rootW: raw.rootW, rootH: raw.rootH, stats: { sites: count(raw.stats?.sites), breached: count(raw.stats?.breached) } };
     }
 
-    /** One cavern, checked, or null. */
-    static #cavern(node, rootW, rootH) {
-        if (!node || typeof node !== "object" || !CAVERN_ID.test(node.id ?? "")) return null;
-        if (!Number.isInteger(node.i) || !Number.isInteger(node.j) || node.i < 0 || node.j < 0) return null;
-        if (!Number.isFinite(node.x) || !Number.isFinite(node.y) || node.x < 0 || node.y < 0 || node.x > rootW || node.y > rootH) return null;
-        if (!Number.isFinite(node.radiusKm) || node.radiusKm < REALM.MIN_RADIUS_KM - 1e-6 || node.radiusKm > REALM.MAX_RADIUS_KM + 1e-6) return null;
-        if (!KINDS.has(node.kind) || !Number.isFinite(node.rockM) || Math.abs(node.rockM) > MAX_ROCK_M) return null;
-        const out = { id: node.id, i: node.i, j: node.j, x: node.x, y: node.y, radiusKm: node.radiusKm, kind: node.kind, rockM: Math.round(node.rockM) };
-        if (node.waterTable === true && node.kind === "lake") out.waterTable = true;
-        // The seepage above a dry cavern (Sub B2a2b2a), 0 to 1; a cavern saved before it has none
-        if (node.kind === "cavern" && Number.isFinite(node.moisture) && node.moisture >= 0 && node.moisture <= 1) out.moisture = node.moisture;
+    /**
+     * A map's caverns read safely: each that isn't one left out, ids unique, at most MAX_CAVERNS.
+     * @param {*} raw
+     * @param {object} network - What they were made with (the root world's size).
+     * @returns {object[]}
+     */
+    static caverns(raw, network) {
+        if (!Array.isArray(raw)) return [];
+        const out = [];
+        const ids = new Set();
+        for (const record of raw.slice(0, MAX_CAVERNS)) {
+            const checked = UndergroundFile.#cavern(record, network);
+            if (!checked || ids.has(checked.id)) continue;
+            ids.add(checked.id);
+            out.push(checked);
+        }
         return out;
     }
 
-    /** One tunnel, checked against the caverns' count, or null. */
-    static #tunnel(tunnel, caverns) {
-        if (!tunnel || typeof tunnel !== "object" || !TUNNEL_ID.test(tunnel.id ?? "")) return null;
-        const index = (value) => Number.isInteger(value) && value >= 0 && value < caverns;
-        if (!index(tunnel.a) || !index(tunnel.b) || tunnel.a === tunnel.b || !CLASSES.has(tunnel.class)) return null;
-        if (!Number.isInteger(tunnel.key) || tunnel.key < 0 || tunnel.key > UINT32) return null;
-        if (!Number.isFinite(tunnel.lengthKm) || tunnel.lengthKm < 0 || tunnel.lengthKm > MAX_COORDINATE) return null;
-        return { id: tunnel.id, a: tunnel.a, b: tunnel.b, class: tunnel.class, key: tunnel.key, lengthKm: tunnel.lengthKm };
+    /** One cavern, checked, or null. */
+    static #cavern(record, { rootW, rootH }) {
+        if (!record || typeof record !== "object" || !CAVERN_ID.test(record.id ?? "")) return null;
+        if (!KINDS.has(record.kind) || !Number.isFinite(record.rockM) || Math.abs(record.rockM) > MAX_ROCK_M) return null;
+        const points = record.points;
+        if (!Array.isArray(points) || points.length % 2 || points.length < MIN_NODES * 2 || points.length > MAX_NODES * 2) return null;
+        // Within the root world, with a margin of the world's own size (a cavern at its edge may reach past it)
+        const inWorld = (value, size) => Number.isFinite(value) && value >= -size && value <= 2 * size;
+        for (let k = 0; k < points.length; k += 2) if (!inWorld(points[k], rootW) || !inWorld(points[k + 1], rootH)) return null;
+        const heart = Array.isArray(record.heart) && record.heart.length === 2 && inWorld(record.heart[0], rootW) && inWorld(record.heart[1], rootH) ? [record.heart[0], record.heart[1]] : null;
+        const out = { id: record.id, kind: record.kind, points: [...points], heart, rockM: Math.round(record.rockM), generated: UndergroundFile.#generated(record.generated) };
+        if (record.kind === "cavern" && Number.isFinite(record.moisture) && record.moisture >= 0 && record.moisture <= 1) out.moisture = record.moisture;
+        if (record.kind === "lake" && record.waterTable === true) out.waterTable = true;
+        // A name is plain text (markup kept as it was typed, never read as markup)
+        if (typeof record.name === "string" && record.name.trim()) out.name = record.name.trim().slice(0, MAX_MAP_NAME);
+        return out;
+    }
+
+    /** A cavern's generated marker, or null (hand-made; also for one that can't be read). */
+    static #generated(raw) {
+        if (!raw || typeof raw !== "object" || raw.kind !== "cavern") return null;
+        const site = Array.isArray(raw.site) && raw.site.length === 2 && raw.site.every((n) => Number.isInteger(n) && n >= 0 && n <= UINT32) ? [raw.site[0], raw.site[1]] : null;
+        if (!site) return null;
+        return { kind: "cavern", site, edited: raw.edited === true, locked: raw.locked === true };
+    }
+
+    /** The removed generated caverns' ids: unique, of a generated cavern's form, none still kept. */
+    static #removed(raw, kept) {
+        if (!Array.isArray(raw)) return [];
+        return [...new Set(raw.filter((id) => typeof id === "string" && /^c\d{1,7}_\d{1,7}$/.test(id) && !kept.has(id)))].slice(0, MAX_CAVERNS);
+    }
+
+    /**
+     * A map's tunnels read safely: each through MapRules' tunnel rule (transport `tunnel` alone,
+     * names and descriptions plain text), filled out to createRoute's shape, a tunnel whose legs
+     * don't run from waypoint to waypoint left out, ids unique.
+     * @param {*} raw
+     * @param {number} caverns - The map's caverns' count (tunnels are at most MAX_TUNNELS_PER_CAVERN a cavern).
+     * @returns {object[]}
+     */
+    static routes(raw, caverns) {
+        if (!Array.isArray(raw)) return [];
+        const out = [];
+        const ids = new Set();
+        const context = cleanContext(() => null);
+        for (const route of raw.slice(0, MAX_TUNNELS_PER_CAVERN * Math.max(1, caverns) + MAX_CAVERNS)) {
+            if (!route || typeof route !== "object") continue;
+            const cleaned = clean({ ...createRoute({ id: route.id }), ...route }, RULES.undergroundRoute, context);
+            if (!cleaned?.id || ids.has(cleaned.id)) continue;
+            // Every route of an Underground map is a tunnel (another transport is dropped by the rule, not kept as createRoute's road)
+            const full = createRoute({ ...cleaned, transport: "tunnel" });
+            if (!UndergroundFile.#chained(full)) continue;
+            ids.add(full.id);
+            out.push(full);
+        }
+        return out;
+    }
+
+    /** Whether a route's legs run from waypoint to waypoint, one fewer than its waypoints. */
+    static #chained(route) {
+        const { waypoints, legs } = route;
+        if (waypoints.length < 2 || legs.length !== waypoints.length - 1) return false;
+        return legs.every((leg, k) => leg.length > 0 && leg[0] === waypoints[k] && leg.at(-1) === waypoints[k + 1]);
     }
 
     /**

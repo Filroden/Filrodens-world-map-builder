@@ -8,7 +8,9 @@
 // tunnel naming its style; and the export (the Export tool on every map type, the Underground
 // map's remembered kind, the map it draws named for its heading, and its Report's heading and
 // legend); and since its follow-up, the floor in two parts with the tunnels between them, and the
-// Report saying when the Surface map is drawn faded beneath.
+// Report saying when the Surface map is drawn faded beneath. Since Sub B2b1 the tunnels are the
+// map's routes, each drawn in its own style with a meander for the camera's scale, and the
+// reserved Flooded tunnel style is gained with the others.
 import "../mesh/foundry-stubs.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -84,8 +86,8 @@ test("no route of the Surface map is offered a Tunnel style: the bar's and the i
 
 /** A studio holding Underground maps, as TunnelStyles reads one. */
 function studio({ maps = 1, held = false, styles = withoutTunnels() } = {}) {
-    const network = { tunnels: [{ class: "main" }, { class: "main" }, { class: "side" }] };
-    const made = Array.from({ length: maps }, () => ({ network }));
+    const routes = [{ class: "main", quickStyle: TUNNEL_STYLES.main }, { class: "main", quickStyle: TUNNEL_STYLES.main }, { class: "side", quickStyle: TUNNEL_STYLES.side }, { class: "side", quickStyle: TunnelStyles.FLOODED }];
+    const made = Array.from({ length: maps }, () => ({ routes }));
     return { uiState: { customRouteStyles: styles }, world: { held }, underground: { maps: made, made } };
 }
 
@@ -93,7 +95,8 @@ test("a world holding an Underground map gains the Tunnel styles it lacks; one w
     const app = studio();
     assert.equal(TunnelStyles.ensure(app), true);
     const ids = app.uiState.customRouteStyles.map((style) => style.id);
-    assert.equal(ids.filter((id) => TunnelStyles.is(id)).length, 2);
+    assert.equal(ids.filter((id) => TunnelStyles.is(id)).length, 3, "Main tunnel, Side tunnel and Flooded tunnel");
+    assert.ok(ids.includes(TunnelStyles.FLOODED));
     assert.equal(app.uiState.customRouteStyles.find((style) => style.id === TUNNEL_STYLES.main).name, "FILRODENSWMB.UI.RouteStyleMainTunnel", "named from its seed");
     assert.equal(TunnelStyles.ensure(app), false, "once only");
     assert.equal(app.uiState.customRouteStyles.length, ids.length);
@@ -122,10 +125,11 @@ test("the lines each class of tunnel is drawn with: the world's Tunnel style, or
     assert.equal(TunnelStyles.of(app, "main").name, "FILRODENSWMB.UI.RouteStyleMainTunnel");
 });
 
-test("a Tunnel style is used by every tunnel of its class over the world's Underground maps", () => {
+test("a Tunnel style is used by every tunnel drawn in it over the world's Underground maps", () => {
     const app = studio({ maps: 2 });
     assert.equal(TunnelStyles.usageCount(app, TUNNEL_STYLES.main), 4);
     assert.equal(TunnelStyles.usageCount(app, TUNNEL_STYLES.side), 2);
+    assert.equal(TunnelStyles.usageCount(app, TunnelStyles.FLOODED), 2, "a side tunnel restyled Flooded tunnel is counted there");
     assert.equal(TunnelStyles.usageCount(app, "route-style-main-road"), 0);
 });
 
@@ -154,29 +158,28 @@ function pixi() {
     return { Graphics, Sprite, Texture: { EMPTY, fromBuffer: () => ({ destroy() {} }) }, LINE_CAP: { ROUND: "round" }, LINE_JOIN: { ROUND: "round" } };
 }
 
-/** A small network: two caverns joined by a main tunnel and a side one, on a 64 × 48 frame (the same network each time). */
+/** Two caverns joined by a main tunnel and a side one, on a 64 × 48 frame with a stand-in mesh of two cells (the same routes each time). */
 let small = null;
-function smallMap(tunnels) {
+function smallMap(lines) {
     small ??= smallBase();
-    return { ...small, frame: { ...small.frame }, surface: false, show: { caverns: true, water: true, tunnels: true }, tunnels };
+    const lineOf = lines ? (route) => lines[route.class] : undefined;
+    return { ...small, frame: { ...small.frame }, surface: false, show: { caverns: true, water: true, tunnels: true }, lineOf };
 }
 function smallBase() {
     const frame = { width: 64, height: 48, originX: 0, originY: 0, zoom: 1 };
-    const network = {
-        seed: 7,
-        kmPerPx: 1,
-        nodes: [
-            { kind: "cavern", x: 8, y: 8, radiusKm: 2, rockM: 900 },
-            { kind: "cavern", x: 56, y: 40, radiusKm: 2, rockM: 900 },
-        ],
-        tunnels: [
-            { id: 0, a: 0, b: 1, class: "main", key: 11 },
-            { id: 1, a: 1, b: 0, class: "side", key: 12 },
-        ],
-    };
+    const sites = [
+        [8, 8],
+        [56, 40],
+    ];
+    const mesh = { siteX: (cell) => sites[cell][0], siteY: (cell) => sites[cell][1] };
+    const routes = [
+        { id: "t0", class: "main", legs: [[0, 1]], smoothing: false, generated: { kind: "tunnel", key: 11 } },
+        { id: "t1", class: "side", legs: [[1, 0]], smoothing: false, generated: { kind: "tunnel", key: 12 } },
+    ];
+    const network = { seed: 7, kmPerPx: 1, nodes: [], tunnels: [] };
     const mask = new Int32Array(frame.width * frame.height).fill(-1);
     const floor = UndergroundFloor.of({ mask, network, width: frame.width, height: frame.height });
-    return { floor, network, frame };
+    return { floor, frame, routes, mesh, seed: 7, stamp: 1, version: 0 };
 }
 
 test("the layer draws every tunnel in its class's style, in map pixels as routes are, outlines first", () => {
@@ -199,7 +202,7 @@ test("the layer draws every tunnel in its class's style, in map pixels as routes
             ["dotted", 1],
         ],
     );
-    // Each course runs cavern to cavern, in map pixels at the frame
+    // Each course runs cavern to cavern, in map pixels at the frame, meandering between
     assert.deepEqual(strokes[0].from, { x: 8, y: 8 });
     assert.deepEqual(strokes[0].to, { x: 56, y: 40 });
     assert.deepEqual(strokes[2].from, { x: 56, y: 40 });
@@ -211,7 +214,12 @@ test("the layer draws every tunnel in its class's style, in map pixels as routes
     layer.draw(smallMap({ ...lines, side: { ...lines.side, thickness: 2 } }));
     assert.equal(strokes.length, 3, "a style restyled: every tunnel drawn again");
     assert.equal(strokes[2].thickness, 2);
-    assert.equal(typeof layer.setScale, "undefined", "no width kept against the zoom: routes scale with the map");
+    // Widths in map pixels scale with the map; the meander is drawn again only as the zoom crosses a power of two (Sub B2b1)
+    strokes.length = 0;
+    layer.setScale(1.3);
+    assert.equal(strokes.length, 0, "the same power of two");
+    layer.setScale(4);
+    assert.equal(strokes.length, 3, "zoomed in: drawn again, finer");
 });
 
 test("the layer's strokes: an outline one pixel wider in black beneath, then the line in its colour", () => {

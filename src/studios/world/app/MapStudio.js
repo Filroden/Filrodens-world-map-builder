@@ -79,6 +79,7 @@ import { UndergroundPanel } from "../layers/UndergroundPanel.js";
 import { UndergroundReading } from "./UndergroundReading.js";
 import { UndergroundStudio } from "./UndergroundStudio.js";
 import { TunnelStyles } from "./TunnelStyles.js";
+import { Tunnels } from "../layers/Tunnels.js";
 import { InfluencePainter } from "./InfluencePainter.js";
 import { InfluenceView } from "./InfluenceView.js";
 import { Inspector } from "./Inspector.js";
@@ -346,6 +347,8 @@ export class MapStudio {
         showMap()                       { this.showMap(); },
         showGeology()                   { this.showGeology(); },
         showLayer(_e, t)                { this.showLayer(t.dataset.mapId); },
+        // A tunnel Remake caverns left ending in rock, framed on the map (Sub B2b1)
+        showUndergroundTunnel(_e, t)    { this.#showUndergroundTunnel(t.dataset.routeId); },
         refreshGeology()                { this.refreshGeology(); },
         toggleShowSurface()             { if (this.mapType === MAP_TYPES.GEOLOGY) this.#setGeologyView({ surface: !this.geology.view.surface }); else if (this.undergroundShown) this.#setUndergroundView({ surface: !this.undergroundShown.view.surface }); },
         // Sub B2a2: Add a map…, an Underground map's Remove…, Refresh from surface… and its Map setup
@@ -1709,11 +1712,13 @@ export class MapStudio {
             meta = meta ? i18n.format("FILRODENSWMB.UI.PanelMetaEngine", { meta, engine }) : engine;
         }
 
-        const next = entry?.next;
+        // A Next to a tool this map doesn't offer is left out (the Routes tool on an Underground map; Sub B2b1)
+        const offered = entry?.next ? (definition.tool(entry.next.tool)?.mapTypes ?? []).includes(this.mapType) : false;
+        const next = offered ? entry.next : null;
         return {
             title: i18n.localize(entry?.label ?? ""),
             // What the tool does on this map, under its title (Appearance › Tool descriptions hides it)
-            lede: entry?.lede ? i18n.localize(entry.lede) : null,
+            lede: (entry?.ledes?.[this.mapType] ?? entry?.lede) ? i18n.localize(entry.ledes?.[this.mapType] ?? entry.lede) : null,
             // A state of the map that needs action, at the head of every one of its tools
             // A world open view only (WL) says so first, in every panel
             // A browser that can't draw maps says so first, in every panel, Worlds included
@@ -1909,12 +1914,9 @@ export class MapStudio {
             case "regions":
                 return [group(ui("ModesRegion"), "regions", RegionPainter.toolbarContext(this).modes.map((entry) => mode("setRegionMode", "mode", entry.value, ui(`Mode${entry.value.charAt(0).toUpperCase()}${entry.value.slice(1)}`), entry.label, entry.icon, entry.active)))];
             case "infrastructure": {
-                const groups = [
-                    group(ui("ModesPlace"), "place", [
-                        mode("setInfraMode", "mode", "pin", ui("ModePinShort"), ui("ModePin"), "place", s.activeInfraMode === "pin"),
-                        mode("setInfraMode", "mode", "route", ui("ModeRouteShort"), ui("ModeRoute"), "timeline", s.activeInfraMode === "route"),
-                    ]),
-                ];
+                // An Underground map has tunnels only until its places come with its run (Sub B2b1)
+                const pins = this.mapType === MAP_TYPES.UNDERGROUND ? [] : [mode("setInfraMode", "mode", "pin", ui("ModePinShort"), ui("ModePin"), "place", s.activeInfraMode === "pin")];
+                const groups = [group(ui("ModesPlace"), "place", [...pins, mode("setInfraMode", "mode", "route", ui("ModeRouteShort"), ui("ModeRoute"), "timeline", s.activeInfraMode === "route")])];
                 if (this.#isRouteMode()) {
                     const labels = { select: "ModeSelect", draw: "ModeDraw", edit: "ModeWaypoints" };
                     groups.push(group(ui("ModesRoute"), "route", RouteTool.toolbarContext(this).modes.map((entry) => mode("setRouteMode", "mode", entry.value, ui(labels[entry.value]), entry.label, entry.icon, entry.active))));
@@ -2274,7 +2276,9 @@ export class MapStudio {
 
             // The long lists, searched and filtered, their rows rendered only when they change (see ListQuery)
             if (this.activeTool === "infrastructure") {
-                context.pinList = await this.#listContext("pin", context);
+                // An Underground map has tunnels and no pins (Sub B2b1)
+                context.tunnelsOnly = this.mapType === MAP_TYPES.UNDERGROUND;
+                if (!context.tunnelsOnly) context.pinList = await this.#listContext("pin", context);
                 context.routeList = await this.#listContext("route", context);
             }
             if (this.activeTool === "labels") {
@@ -2459,7 +2463,18 @@ export class MapStudio {
             const tierOf = (pin) => pin.generated?.tier ?? PinStyles.find(this, pin.pinStyle)?.tier ?? "other";
             return (this.mapPins || []).filter((pin) => !!pin.icon).map((pin) => ({ ...pin, ...lockOf(pin), kind: tierOf(pin), massEditSelected: selected.has(pin.id) })).sort(byName);
         }
-        if (type === "route") return (this.mapRoutes || []).map((route) => ({ ...route, ...lockOf(route), kind: route.transport ?? "road", massEditSelected: selected.has(route.id) })).sort(byName);
+        if (type === "route") {
+            // A tunnel with no name of its own is listed by its class (Sub B2b1), so its row is never blank
+            const tunnelName = { main: platform.i18n.localize("FILRODENSWMB.UI.UndergroundMainTunnel"), side: platform.i18n.localize("FILRODENSWMB.UI.UndergroundSideTunnel") };
+            const nameOf = (route) => route.name || (route.transport === "tunnel" ? tunnelName[route.class === "main" ? "main" : "side"] : route.name);
+            // A tunnel's swatch is its line as drawn (its Tunnel style's; see TunnelStyles.lineOf)
+            const lineOf = (route) => {
+                if (route.transport !== "tunnel") return {};
+                const line = TunnelStyles.lineOf(this, route);
+                return { color: line.color, thickness: line.thickness, style: line.style };
+            };
+            return (this.mapRoutes || []).map((route) => ({ ...route, name: nameOf(route), ...lineOf(route), ...lockOf(route), kind: route.transport ?? "road", massEditSelected: selected.has(route.id) })).sort(byName);
+        }
         return this.#labelRows(selected).sort(byName);
     }
 
@@ -2946,8 +2961,9 @@ export class MapStudio {
      * icons' page (S0 step 4c-1), which has no canvas but whose changes are undo steps of the map.
      */
     #updateHistoryButtons() {
-        // The Geology map's undo is its own, each button naming its next step; so is an Underground map's
-        if (this.#onGeologyMap() || this.#onUndergroundMap()) {
+        // The Geology map's undo is its own, each button naming its next step (an Underground map's
+        // steps through its document's ledger, as the Surface map's do; Sub B2b1)
+        if (this.#onGeologyMap()) {
             this.#updateGeologyHistoryButtons();
             return;
         }
@@ -2964,13 +2980,30 @@ export class MapStudio {
             undoBtn.disabled = (undoCount === 0 && !drafting) || !!waiting;
             if (drafting) undoBtn.dataset.tooltip = platform.i18n.localize("FILRODENSWMB.UI.UndoWaypoint");
             else if (waiting && undoCount > 0) undoBtn.dataset.tooltip = waiting;
-            else undoBtn.dataset.tooltip = undoCount > 0 ? platform.i18n.format("FILRODENSWMB.UI.UndoCount", { count: undoCount }) : platform.i18n.localize("FILRODENSWMB.UI.Undo");
+            else undoBtn.dataset.tooltip = this.#undergroundStepName("undo") ?? (undoCount > 0 ? platform.i18n.format("FILRODENSWMB.UI.UndoCount", { count: undoCount }) : platform.i18n.localize("FILRODENSWMB.UI.Undo"));
         }
         for (const redoBtn of this.root.querySelectorAll('[data-action="redoBrush"]')) {
             redoBtn.disabled = redoCount === 0 || !!waiting;
             if (waiting && redoCount > 0) redoBtn.dataset.tooltip = waiting;
-            else redoBtn.dataset.tooltip = redoCount > 0 ? platform.i18n.format("FILRODENSWMB.UI.RedoCount", { count: redoCount }) : platform.i18n.localize("FILRODENSWMB.UI.Redo");
+            else redoBtn.dataset.tooltip = this.#undergroundStepName("redo") ?? (redoCount > 0 ? platform.i18n.format("FILRODENSWMB.UI.RedoCount", { count: redoCount }) : platform.i18n.localize("FILRODENSWMB.UI.Redo"));
         }
+    }
+
+    /**
+     * On an Underground map, Undo or Redo named for its next step when that step is the map's own
+     * (Refresh from surface, Remake caverns, Cavern fracture), as B2a2 named them; null otherwise,
+     * the Routes tool's steps counted as the Surface map's are.
+     * @param {"undo"|"redo"} direction
+     * @returns {string|null}
+     */
+    #undergroundStepName(direction) {
+        const underground = this.#onUndergroundMap();
+        const ledger = direction === "undo" ? this.globalHistoryLedger : this.globalRedoLedger;
+        if (!underground || ledger?.at(-1) !== UndergroundStudio.LEDGER) return null;
+        const step = GeologyHistory.next(underground, direction === "undo");
+        if (!step) return null;
+        const what = platform.i18n.format(step.label.key, step.label.values ?? {});
+        return platform.i18n.format(direction === "undo" ? "FILRODENSWMB.UI.UndergroundUndoNamed" : "FILRODENSWMB.UI.UndergroundRedoNamed", { map: underground.names.full, what });
     }
 
     /**
@@ -4942,7 +4975,9 @@ export class MapStudio {
         const shownPins = past ? DetailLevel.pinsShown(this, pastContent.pins) : shown.pins;
         // In the History tool the present's roads are drawn as the earlier ages' are, for likeness
         const shownRoutes = past ? pastContent.routes : HistoryView.presentRoutes(this) ?? shown.routes;
-        this.canvasEngine.renderInfrastructure(shownPins.filter((p) => !!p.icon), shownRoutes, isInfraEdit, past ? past.session : this.meshSession);
+        // Tunnels are drawn by the Underground map's own layer, under its caverns (Sub B2b1)
+        const drawnRoutes = shownRoutes.filter((route) => route.transport !== FILRODENSWMB.ROUTES.TUNNEL_TRANSPORT);
+        this.canvasEngine.renderInfrastructure(shownPins.filter((p) => !!p.icon), drawnRoutes, isInfraEdit, past ? past.session : this.meshSession);
 
         // 3. Render Regions, from the display mesh, and the thematic layer under them
         if (past) {
@@ -4979,7 +5014,9 @@ export class MapStudio {
         // 7. The Labels and Regions menus follow the map's styles and levels
         this.#syncContentRows();
 
-        // 8. The Underground map in view, whose tunnels follow the world's Tunnel styles (Sub B2a2b2b2)
+        // 8. The Underground map in view, whose tunnels follow the world's Tunnel styles (Sub B2a2b2b2),
+        // read again (the Routes tool edits them in place; Sub B2b1)
+        this.undergroundShown?.routesTouched();
         this.#drawUnderground();
     }
 
@@ -5670,13 +5707,15 @@ export class MapStudio {
             await WorldMigration.run();
             this.world = await Worlds.ofMap(this.currentSaveId);
         }
-        const { payload, owners, modelRun } = this._buildSavePayload();
+        // The Surface map's, whichever map is in view (an Underground map's document may be; Sub B2b1)
+        const { payload, owners, modelRun } = this.onSurface(() => this._buildSavePayload());
         const { settings, mapData } = WorldSettings.split(payload);
         settings.icons = structuredClone(currentPinIcons() ?? WorldRecord.emptyIcons());
         const opened = this.worldSettingsOpened;
         // A held regional map's count of inherited strokes, if a rewrite of its history changed it
         const entry = !createsNewMap && this.world?.held && RegionalRecord.isCurrent(this.world.regional) ? RegionalRecord.forMap(this.world.regional, this.currentSaveId) : null;
-        const regional = entry && this.inheritedStrokes !== undefined && entry.inheritedStrokes !== this.inheritedStrokes ? RegionalRecord.withMap(this.world.regional, this.currentSaveId, { inheritedStrokes: this.inheritedStrokes }) : undefined;
+        const inheritedStrokes = this.#surface.inheritedStrokes;
+        const regional = entry && inheritedStrokes !== undefined && entry.inheritedStrokes !== inheritedStrokes ? RegionalRecord.withMap(this.world.regional, this.currentSaveId, { inheritedStrokes }) : undefined;
         // The settlement maps kept, changed or deleted since the last save (L-surface)
         const settlementsOpen = SettlementMaps.existing(this);
         const settlements = settlementsOpen ? await settlementsOpen.changes(this.shell?.registry?.get("local")?.page) : {};
@@ -5881,8 +5920,8 @@ export class MapStudio {
      */
     #previewActionBounds(direction) {
         if (!this.canvasEngine) return;
-        // An Underground map's steps cover the whole map: nothing to outline
-        if (this.#onUndergroundMap()) return;
+        // An Underground map's own steps cover the whole map: nothing to outline
+        if (this.#onUndergroundMap() && (direction === "undo" ? this.globalHistoryLedger : this.globalRedoLedger)?.at(-1) === UndergroundStudio.LEDGER) return;
         // On the Geology map, a stroke's area, named as the button names it
         if (this.#onGeologyMap()) {
             const step = GeologyHistory.next(this.geology, direction === "undo");
@@ -6118,15 +6157,10 @@ export class MapStudio {
      * tried, so a single Undo or Redo always changes something while anything is left.
      */
     async #processHistoryStep(isUndo) {
-        // An Underground map keeps its own history too (Sub B2a2): Refresh from surface and Remake caverns
+        // An Underground map's Refresh from surface, Remake caverns and Cavern fracture steps are in
+        // its own history (Sub B2a2), ordered with its tunnels' steps by its document's ledger (B2b1)
         const underground = this.#onUndergroundMap();
-        if (underground) {
-            if (!this.viewOnly && !underground.busy && GeologyHistory.step(underground, isUndo)) {
-                this.showUnsaved();
-                this.undergroundChanged();
-            }
-            return;
-        }
+        if (underground && (this.viewOnly || underground.busy)) return;
         // The Geology map keeps its own history: Undo and Redo step it while it is in view
         if (this.#onGeologyMap()) {
             GeologyRockTool.cancel(this);
@@ -6166,8 +6200,20 @@ export class MapStudio {
      */
     async #stepHistoryAction(action, isUndo, targetLedger) {
         if (action === "vector") return this.#stepVectorHistory(isUndo, targetLedger);
+        if (action === UndergroundStudio.LEDGER) return this.#stepUndergroundHistory(isUndo, targetLedger);
         if (action === "raster") return this.#stepRasterHistory(isUndo, targetLedger);
         return false;
+    }
+
+    /** Steps the Underground map in view's own history (Remake caverns, Refresh from surface, Cavern fracture). */
+    #stepUndergroundHistory(isUndo, targetLedger) {
+        const underground = this.#onUndergroundMap();
+        if (!underground || !GeologyHistory.step(underground, isUndo)) return false;
+        targetLedger.push(UndergroundStudio.LEDGER);
+        this.showUnsaved();
+        this.undergroundChanged();
+        this._repaintVectors();
+        return true;
     }
 
     /**
@@ -6570,6 +6616,30 @@ export class MapStudio {
         return this.mapType === MAP_TYPES.GEOLOGY ? this.#geologyId() : this.document.id;
     }
 
+    /** The Surface map's document, whichever map is in view (Sub B2b1: an Underground map's may be). */
+    get surfaceDocument() {
+        return this.#surface;
+    }
+
+    /**
+     * Runs a reading of the Surface map with its document in view, and puts back the one that was
+     * (Sub B2b1): saving, the Surface map's marks and Generate read the map through the studio's
+     * names, which name the document in view. Synchronous readings only.
+     * @template T
+     * @param {function(): T} read
+     * @returns {T}
+     */
+    onSurface(read) {
+        const was = this.document;
+        if (was === this.#surface) return read();
+        this.document = this.#surface;
+        try {
+            return read();
+        } finally {
+            this.document = was;
+        }
+    }
+
     /** Which of the world's Underground maps is in view (or was last), by its id (Sub B2a2). */
     #undergroundId = null;
 
@@ -6601,7 +6671,7 @@ export class MapStudio {
         const maps = [{ id: this.#surface.id, type: MAP_TYPES.SURFACE, document: this.#surface }];
         if (this.geology.exists) maps.push({ id: this.#geologyId(), type: MAP_TYPES.GEOLOGY });
         // Its Underground maps by depth, once made (Sub B2a2), each an overlay of its own (see UndergroundMap)
-        for (const map of this.underground.made) maps.push({ id: map.id, type: MAP_TYPES.UNDERGROUND, map });
+        for (const map of this.underground.made) maps.push({ id: map.id, type: MAP_TYPES.UNDERGROUND, map, document: map.document });
         return maps;
     }
 
@@ -6668,6 +6738,16 @@ export class MapStudio {
     /** Sets the map type in view, and shows it on the canvas (the Geology map over the faded surface, or the Surface map). */
     #setMapType(type) {
         this.mapType = type;
+        // The map document in view (decision 60): an Underground map's own (its tunnels, its band's
+        // mesh, its undo; Sub B2b1), else the Surface map's, which the Geology map is drawn over
+        const document = (type === MAP_TYPES.UNDERGROUND ? this.undergroundShown?.document : null) ?? this.#surface;
+        // Routes and pins on an Underground map is in Route mode: tunnels only, until its places (B3)
+        if (type === MAP_TYPES.UNDERGROUND) this.uiState.activeInfraMode = "route";
+        if (document !== this.document) {
+            RouteTool.cancel(this);
+            this.document = document;
+            this._repaintVectors();
+        }
         this.#drawGeology();
         this.#drawUnderground();
         this.#syncMapControls();
@@ -6703,7 +6783,8 @@ export class MapStudio {
         }
         this.#ensureTunnelStyles();
         const { caverns, water, tunnels, surface, opacity } = map.view;
-        this.canvasEngine.showUnderground({ floor: map.floor(), network: map.network, frame: map.frame(), surface, opacity, show: { caverns, water, tunnels }, tunnels: TunnelStyles.lines(this), stamp: map.stamp });
+        // Its tunnels are its document's routes on its band's mesh, each in its own style (Sub B2b1)
+        this.canvasEngine.showUnderground({ floor: map.floor(), frame: map.frame(), surface, opacity, show: { caverns, water, tunnels }, routes: map.routes, mesh: map.meshSession?.mesh ?? null, seed: map.file.network?.seed ?? 0, lineOf: (route) => TunnelStyles.lineOf(this, route), stamp: map.stamp, version: map.routesVersion });
     }
 
     /**
@@ -7854,9 +7935,9 @@ export class MapStudio {
             const fingerprint = CropFingerprint.of(this, { crop: plan.cropBox, width: plan.targetWidth, align });
             const base = await Blobs.pack(RegionalExtractor.cutBase(payload, owners));
             const geology = GeologyCut.file(GeologyCut.of(this.geology, plan), payload.seed ?? this.uiState.mapSeed);
-            // Its Underground maps: each its parent's network whole, with its band and seed (Sub B2a2)
+            // Its Underground maps: each its parent's records carried into the crop (Sub B2b1)
             await this.underground.ready();
-            const underground = this.underground.filesForCut();
+            const underground = this.underground.filesForCut(payload);
 
             const { settings, mapData } = WorldSettings.split(payload);
             const result = await Worlds.save({
@@ -7957,7 +8038,8 @@ export class MapStudio {
         for (const child of children) {
             for (const entry of child.regional.maps) {
                 if (entry.sourceMapId !== mapId || !entry.cropFingerprint || !entry.crop?.parent || !entry.size) continue;
-                prints[child.id] = { ...prints[child.id], [entry.mapId]: CropFingerprint.of(this, { crop: entry.crop.parent, width: entry.size.width, align: entry.gridAligned !== false }) };
+                // The Surface map's crop, whichever map is in view as it is saved (Ken, 2026-12-05)
+                prints[child.id] = { ...prints[child.id], [entry.mapId]: this.onSurface(() => CropFingerprint.of(this, { crop: entry.crop.parent, width: entry.size.width, align: entry.gridAligned !== false })) };
             }
         }
         world.childFingerprints = prints;
@@ -9158,6 +9240,7 @@ export class MapStudio {
      * Handles manual switching between Point and Route modes via the edit toolbar.
      */
     _onSetInfraMode(event, target) {
+        if (this.mapType === MAP_TYPES.UNDERGROUND && target.dataset.mode !== "route") return;
         this.uiState.activeInfraMode = target.dataset.mode;
         this.#leaveRouteMode();
         // Switching between Pin and Route keeps editing as it was: while editing, the other one
@@ -9753,6 +9836,16 @@ export class MapStudio {
             default:
                 return [];
         }
+    }
+
+    /** Frames one of the Underground map in view's tunnels, by its id (Map setup's report). */
+    #showUndergroundTunnel(id) {
+        const map = this.undergroundShown;
+        const route = map?.routes.find((each) => each.id === id);
+        const mesh = map?.meshSession?.mesh;
+        if (!route || !mesh || !this.canvasEngine) return;
+        const points = Tunnels.drawnLine(route, mesh, { meander: 0 }).map(([x, y]) => ({ x, y }));
+        if (points.length) this.canvasEngine.zoomToFeature(points);
     }
 
     _onZoomToFeature(event, target) {

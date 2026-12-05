@@ -67,12 +67,24 @@
         <i class="fwmb-icon fwmb-icon--sync" aria-hidden="true"></i> {{localize "FILRODENSWMB.UI.RemakeCavernsButton"}}
     </button>
     {{/unless}}
+
+    {{!-- Cavern fracture (Sub B2b1): how roughly the caverns' walls are drawn, applied at once, nothing remade --}}
+    <div class="fwmb-underground-settings fwmb-underground-fracture">
+        {{> "modules/filrodens-world-map-builder/templates/shell/parts/shared-range.hbs" name=undergroundSetup.fracture.name label=undergroundSetup.fracture.label hint=undergroundSetup.fracture.hint value=undergroundSetup.fracture.value min=undergroundSetup.fracture.min max=undergroundSetup.fracture.max step=undergroundSetup.fracture.step resetTo=undergroundSetup.fracture.resetTo disabled=undergroundSetup.readOnly}}
+    </div>
 {{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
 
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="undergroundMadeFrom" title="FILRODENSWMB.UI.UndergroundMadeFrom"}}
     <dl class="fwmb-geology-made">
         {{#each undergroundSetup.madeFrom}}<dt>{{this.label}}</dt><dd>{{this.value}}</dd>{{/each}}
     </dl>
+    {{!-- What the last Remake caverns or Refresh from surface kept of the reader's, and the tunnels it left ending in rock (Sub B2b1) --}}
+    {{#if undergroundSetup.report}}
+    <p class="fwmb-hint fwmb-underground-report">{{undergroundSetup.report.line}}</p>
+    {{#each undergroundSetup.report.ends}}
+    <p class="fwmb-hint fwmb-underground-ends">{{this.line}} <button type="button" class="fwmb-btn fwmb-btn--sm" data-action="showUndergroundTunnel" data-route-id="{{this.id}}">{{localize "FILRODENSWMB.UI.InspectShowOnMap"}}</button></p>
+    {{/each}}
+    {{/if}}
 {{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
 
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="undergroundHolds" title="FILRODENSWMB.UI.UndergroundHolds"}}
