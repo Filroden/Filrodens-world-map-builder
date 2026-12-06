@@ -5,6 +5,8 @@ import { anyUsesBiomes } from "../generator/CultureClimate.js";
 import { ColorMath } from "../../../kernel/util/ColorMath.js";
 import { platform } from "../../../platform/index.js";
 import { RangeTrack } from "../../../shell/RangeTrack.js";
+import { UNDERGROUND_AXES, UNDERGROUND_AXIS_LABELS, UNDERGROUND_WHERE, UndergroundBiomes } from "../layers/UndergroundBiomes.js";
+import { WorldEditors } from "./WorldEditors.js";
 
 /**
  * The "Biome Rule Stacker" - a dedicated, large dialogue window (not one of the module's
@@ -115,6 +117,66 @@ export class RuleEditorDialog {
     }
 
     /**
+     * Opens the rule editor on the world's own underground biomes (Sub B2b2; Ken, 2026-12-05: the
+     * same editor, its axes the underground floor's: Depth, Wetness and Floor height; see
+     * UndergroundBiomes). Grouped by where a biome lies (Ken, 2026-12-06), since a point is on the
+     * dry floor or on a shore, never both, so only the biomes of one place compete: each group's
+     * own biomes, then its built-in ones for reference, a built-in shore naming the water it lies
+     * beside. Works on a copy; nothing changes on Cancel. On Accept the world's list is replaced
+     * (the dry floor's first, then the shores'; their order across places changes nothing), so an
+     * Underground map in view reads its floor again (see UndergroundMap.biomeTable).
+     * @param {object} app - The MapStudio instance.
+     * @returns {Promise<boolean>} Whether the rules changed.
+     */
+    static async openUnderground(app) {
+        const working = platform.utils.deepClone(app.uiState.undergroundBiomes || []);
+        const places = Object.fromEntries(UNDERGROUND_WHERE.map((where) => [where, working.filter((biome) => (biome.where ?? "floor") === where)]));
+        const axes = RuleEditorDialog.#UNDERGROUND_AXES;
+        const table = UndergroundBiomes.table({ custom: [], colors: app.uiState.undergroundBiomeColors ?? {} });
+        const content = await platform.templates.render("modules/filrodens-world-map-builder/templates/world/dialogs/underground-rule-editor.hbs", {
+            places: [
+                { where: "floor", title: "FILRODENSWMB.UI.UndergroundRulesFloorHeading", hint: "FILRODENSWMB.UI.UndergroundRulesFloorHint" },
+                { where: "shore", title: "FILRODENSWMB.UI.UndergroundRulesShoreHeading", hint: "FILRODENSWMB.UI.UndergroundRulesShoreHint" },
+            ],
+        });
+        const action = await platform.dialogs.choose({
+            classes: ["fwmb", "fwmb-rule-editor-dialog"],
+            title: platform.i18n.localize("FILRODENSWMB.UI.UndergroundRuleEditorTitle"),
+            icon: "fwmb-icon fwmb-icon--tune",
+            resizable: true,
+            content,
+            buttons: [
+                { action: "cancel", label: platform.i18n.localize("FILRODENSWMB.UI.Cancel") },
+                { action: "accept", label: platform.i18n.localize("FILRODENSWMB.UI.Accept"), icon: "fwmb-icon fwmb-icon--accept", default: true },
+            ],
+            dismissed: "cancel",
+            onRender: (element) => {
+                const options = { axes, emptyHint: "FILRODENSWMB.UI.UndergroundRuleEditorNoRules", newRow: () => ({ depth: [[0, 1, true, true]], wetness: [[0, 1, true, true]], height: [[0, 1, true, true]] }) };
+                for (const where of UNDERGROUND_WHERE) {
+                    const place = element.querySelector(`[data-place="${where}"]`);
+                    const customHost = place.querySelector("[data-custom-rows]");
+                    const countEl = place.querySelector("[data-custom-count]");
+                    const render = () => RuleEditorDialog.#preserveScroll(customHost, () => RuleEditorDialog.#renderCustomSection(customHost, countEl, places[where], 0, render, options));
+                    render();
+                    const beside = (row) => (row.beside ? platform.i18n.localize(row.beside === "sea" ? "FILRODENSWMB.UI.UndergroundBesideSea" : "FILRODENSWMB.UI.UndergroundBesideLake") : null);
+                    place.querySelector("[data-default-rows]").replaceChildren(
+                        ...table.filter((row) => row.where === where).map((row) => RuleEditorDialog.#buildDefaultGroup({ color: row.colour, name: platform.i18n.localize(row.label), code: beside(row), rows: row.rules.length ? row.rules : [{}], seaLevel: 0, axes })),
+                    );
+                }
+            },
+        });
+        working.splice(0, working.length, ...UNDERGROUND_WHERE.flatMap((where) => places[where]));
+        if (action !== "accept" || WorldEditors.readOnly(app)) return false;
+        const before = UNDERGROUND_WHERE.flatMap((where) => (app.uiState.undergroundBiomes || []).filter((biome) => (biome.where ?? "floor") === where));
+        if (JSON.stringify(working) === JSON.stringify(before)) return false;
+        app.uiState.undergroundBiomes = working;
+        app.undergroundChanged?.();
+        app.view?.render(["context"]);
+        app.markDirty();
+        return true;
+    }
+
+    /**
      * Opens the rule editor on a culture's climate zones: the same rows and tracks as a custom
      * biome's rules (elevation, moisture and temperature, each a list of ranges), for one culture,
      * with the built-in land biomes below for reference. Works on a copy; nothing changes on Cancel.
@@ -202,7 +264,7 @@ export class RuleEditorDialog {
      * #buildInteractiveSegment) - rebuilding mid-drag would tear down the very handle the
      * user has pointer-captured.
      */
-    static #renderCustomSection(customHost, countEl, customBiomes, seaLevel, rerender) {
+    static #renderCustomSection(customHost, countEl, customBiomes, seaLevel, rerender, options = {}) {
         customHost.replaceChildren();
 
         const totalCustomRules = customBiomes.reduce((sum, biome) => sum + (biome.rules?.length || 0), 0);
@@ -212,7 +274,7 @@ export class RuleEditorDialog {
         });
 
         customBiomes.forEach((biome, index) => {
-            customHost.appendChild(RuleEditorDialog.#buildCustomGroup(biome, index, customBiomes, seaLevel, rerender));
+            customHost.appendChild(RuleEditorDialog.#buildCustomGroup(biome, index, customBiomes, seaLevel, rerender, options));
         });
     }
 
@@ -220,9 +282,11 @@ export class RuleEditorDialog {
      * One custom biome's card: priority stepper + label, then one row per rule (or the empty-state
      * row), then the "add independent rule" strip. `ranked` false leaves out the stepper and rank
      * (a group with no priority, such as a culture's zones); `landOnly` leaves the Underwater quick
-     * pick out of the elevation tracks.
+     * pick out of the elevation tracks. `axes` and `newRow` give another set of axes and its fresh
+     * row (the underground biomes' depth, wetness and floor height; see openUnderground).
      */
-    static #buildCustomGroup(biome, index, customBiomes, seaLevel, rerender, { ranked = true, landOnly = false } = {}) {
+    static #buildCustomGroup(biome, index, customBiomes, seaLevel, rerender, { ranked = true, landOnly = false, axes = null, newRow = null, emptyHint = null } = {}) {
+        const freshRow = newRow ?? (() => RuleEditorDialog.#defaultRow(seaLevel));
         const group = document.createElement("div");
         group.className = "fwmb-rule-group";
 
@@ -238,8 +302,8 @@ export class RuleEditorDialog {
 
         if (!biome.rules || biome.rules.length === 0) {
             group.appendChild(
-                RuleEditorDialog.#buildCustomEmptyRow(buildLabel(), () => {
-                    biome.rules = [RuleEditorDialog.#defaultRow(seaLevel)];
+                RuleEditorDialog.#buildCustomEmptyRow(buildLabel(), emptyHint, () => {
+                    biome.rules = [freshRow()];
                     rerender();
                 }),
             );
@@ -252,6 +316,7 @@ export class RuleEditorDialog {
                     seaLevel,
                     rerender,
                     landOnly,
+                    axes,
                     labelContent: rowIndex === 0 ? buildLabel() : null,
                     // Removing a biome's last rule is allowed - it just falls back to the
                     // empty-state row above (rules: [] is already a valid, meaningful state:
@@ -267,7 +332,7 @@ export class RuleEditorDialog {
 
         group.appendChild(
             RuleEditorDialog.#buildAddRuleStrip("FILRODENSWMB.UI.RuleEditorAddIndependentRule", "FILRODENSWMB.UI.RuleEditorAddIndependentRuleHint", () => {
-                biome.rules.push(RuleEditorDialog.#defaultRow(seaLevel));
+                biome.rules.push(freshRow());
                 rerender();
             }),
         );
@@ -303,7 +368,7 @@ export class RuleEditorDialog {
     }
 
     /** A custom biome with an empty `rules` array - nothing to draw a track for yet, just a hint and a way to add the first one. */
-    static #buildCustomEmptyRow(labelContent, onAddFirstRule) {
+    static #buildCustomEmptyRow(labelContent, emptyHint, onAddFirstRule) {
         const row = document.createElement("div");
         row.className = "fwmb-rule-row fwmb-rule-row-empty";
 
@@ -317,7 +382,7 @@ export class RuleEditorDialog {
 
         const hint = document.createElement("span");
         hint.className = "fwmb-rule-row-empty-hint";
-        hint.textContent = platform.i18n.localize("FILRODENSWMB.UI.RuleEditorNoRulesYet");
+        hint.textContent = platform.i18n.localize(emptyHint ?? "FILRODENSWMB.UI.RuleEditorNoRulesYet");
         body.appendChild(hint);
 
         const addBtn = document.createElement("button");
@@ -332,7 +397,7 @@ export class RuleEditorDialog {
     }
 
     /** One interactive rule row: a label cell (only populated for a biome's first row), the three axis tracks, and a remove-row button. */
-    static #buildCustomRuleRow(rule, { seaLevel, labelContent, onRemoveRow, rerender, landOnly = false }) {
+    static #buildCustomRuleRow(rule, { seaLevel, labelContent, onRemoveRow, rerender, landOnly = false, axes = null }) {
         const row = document.createElement("div");
         row.className = "fwmb-rule-row fwmb-rule-row-custom";
 
@@ -348,7 +413,8 @@ export class RuleEditorDialog {
         }
         row.appendChild(labelCell);
 
-        for (const axis of RuleEditorDialog.#AXES) {
+        for (const axis of axes ?? RuleEditorDialog.#AXES) {
+            rule[axis.key] ??= [[0, 1, true, true]];
             row.appendChild(RuleEditorDialog.#buildInteractiveAxis(axis, rule[axis.key], seaLevel, rerender, landOnly));
         }
 
@@ -613,7 +679,7 @@ export class RuleEditorDialog {
     // =========================================================================================
 
     /** Builds one default biome's card: its label plus one row per (always ≥1) reference row. */
-    static #buildDefaultGroup({ color, name, rows, seaLevel }) {
+    static #buildDefaultGroup({ color, name, code = null, rows, seaLevel, axes = null }) {
         const group = document.createElement("div");
         group.className = "fwmb-rule-group fwmb-is-locked";
 
@@ -621,7 +687,8 @@ export class RuleEditorDialog {
             group.appendChild(
                 RuleEditorDialog.#buildDefaultRuleRow(row, {
                     seaLevel,
-                    labelContent: index === 0 ? RuleEditorDialog.#buildGroupLabel({ color, name, code: null }) : null,
+                    axes,
+                    labelContent: index === 0 ? RuleEditorDialog.#buildGroupLabel({ color, name, code }) : null,
                 }),
             );
         });
@@ -629,7 +696,7 @@ export class RuleEditorDialog {
         return group;
     }
 
-    static #buildDefaultRuleRow(rule, { seaLevel, labelContent }) {
+    static #buildDefaultRuleRow(rule, { seaLevel, labelContent, axes = null }) {
         const row = document.createElement("div");
         row.className = "fwmb-rule-row";
 
@@ -645,8 +712,9 @@ export class RuleEditorDialog {
         }
         row.appendChild(labelCell);
 
-        for (const axis of RuleEditorDialog.#AXES) {
-            row.appendChild(RuleEditorDialog.#buildStaticAxisTrack(axis, rule[axis.key] || [], seaLevel));
+        for (const axis of axes ?? RuleEditorDialog.#AXES) {
+            // An axis a built-in underground row leaves out holds every value
+            row.appendChild(RuleEditorDialog.#buildStaticAxisTrack(axis, rule[axis.key] || (axes ? [[0, 1, true, true]] : []), seaLevel));
         }
 
         return row;
@@ -782,6 +850,11 @@ export class RuleEditorDialog {
      * static field) so localize() only ever runs once i18n is actually ready, not at
      * module-import time.
      */
+    /** The underground floor's axes (see UndergroundBiomes), as #AXES. */
+    static get #UNDERGROUND_AXES() {
+        return UNDERGROUND_AXES.map((key) => ({ key, label: platform.i18n.localize(UNDERGROUND_AXIS_LABELS[key]) }));
+    }
+
     static get #AXES() {
         return [
             { key: "elevation", label: platform.i18n.localize("FILRODENSWMB.UI.RuleEditorElevation") },

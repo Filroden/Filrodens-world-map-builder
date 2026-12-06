@@ -1,0 +1,49 @@
+{{!--
+    The underground biome rule editor (Sub B2b2; see RuleEditorDialog.openUnderground), grouped by
+    where a biome lies (Ken, 2026-12-06): a point is on the dry floor or on a shore, never both, so
+    each group's biomes compete only with each other. In each, the world's own biomes in the order
+    tried, then the built-in ones for reference.
+--}}
+<div class="fwmb-rule-editor fwmb-scrollable">
+
+    <p class="fwmb-hint fwmb-rule-editor-intro">
+        {{localize "FILRODENSWMB.UI.UndergroundRuleEditorIntro"}}
+    </p>
+
+    <div class="fwmb-rule-editor-legend">
+        <div class="fwmb-rule-editor-legend-item">
+            <span class="fwmb-rule-editor-swatch fwmb-rule-editor-swatch--active"></span> {{localize "FILRODENSWMB.UI.RuleEditorLegendActive"}}
+        </div>
+        <div class="fwmb-rule-editor-legend-item">
+            <span class="fwmb-rule-editor-swatch fwmb-is-locked"></span> {{localize "FILRODENSWMB.UI.RuleEditorLegendLocked"}}
+        </div>
+        <div class="fwmb-rule-editor-legend-item">{{localize "FILRODENSWMB.UI.RuleEditorLegendOverlap"}}</div>
+    </div>
+
+    {{#each places}}
+    <section class="fwmb-rule-editor-place" data-place="{{this.where}}">
+        <div class="fwmb-rule-editor-section-heading">
+            <h3>{{localize this.title}}</h3>
+            <span class="fwmb-rule-editor-count">{{localize this.hint}}</span>
+        </div>
+
+        <div class="fwmb-rule-editor-section-heading">
+            <h4>{{localize "FILRODENSWMB.UI.RuleEditorCustomHeading"}}</h4>
+            <span class="fwmb-rule-editor-count" data-custom-count></span>
+        </div>
+        <div class="fwmb-rule-editor-flow" data-custom-rows></div>
+
+        <div class="fwmb-rule-editor-divider">
+            <i class="fwmb-icon fwmb-icon--arrow-drop-down"></i>
+            {{localize "FILRODENSWMB.UI.RuleEditorFallthrough"}}
+        </div>
+
+        <div class="fwmb-rule-editor-section-heading">
+            <h4 class="fwmb-heading--muted">{{localize "FILRODENSWMB.UI.RuleEditorDefaultsHeading"}}</h4>
+            <span class="fwmb-rule-editor-count">{{localize "FILRODENSWMB.UI.RuleEditorDefaultsHint"}}</span>
+        </div>
+        <div class="fwmb-rule-editor-flow fwmb-is-locked" data-default-rows></div>
+    </section>
+    {{/each}}
+
+</div>

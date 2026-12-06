@@ -1,0 +1,82 @@
+{{!--
+    The inspector's cavern on an Underground map (see CavernEditor; boards Sb7 and Sb7c): its name
+    and area (scaled about its heart); its water, from Water level and Lakes or the reader's own
+    (dry, a dark lake, drowned), with what it gives, and its lowest point above the band's bottom
+    (its roof and lowest mouth move with it; the band's water stands at a height in the same terms);
+    its floor, from World › Biomes' table or one biome for all its dry floor, with the biomes it
+    holds; how it was made, with Lock for a generated one; Zoom to and Delete. Every field applies
+    when committed, one undo step each (see Inspector).
+--}}
+<fieldset class="fwmb-group"{{#if readOnly}} disabled{{/if}}>
+    <div class="fwmb-form-group">
+        <label class="fwmb-label" for="fwmb-inspector-name">{{localize "FILRODENSWMB.UI.Name"}}</label>
+        <div class="fwmb-form-fields">
+            <input type="text" id="fwmb-inspector-name" name="cavernName" maxlength="{{fwmbTextLimit 'name'}}" value="{{cavern.name}}" placeholder="{{cavern.placeholder}}" />
+        </div>
+    </div>
+    <div class="fwmb-form-group">
+        <label class="fwmb-label" for="fwmb-inspector-cavern-area">{{localize "FILRODENSWMB.UI.CavernArea"}}</label>
+        <div class="fwmb-form-fields">
+            <input type="number" id="fwmb-inspector-cavern-area" name="cavernArea" min="1" step="1" value="{{cavern.area}}" />
+            <span class="fwmb-unit">{{units.area}}</span>
+        </div>
+    </div>
+    <p class="fwmb-hint">{{localize "FILRODENSWMB.UI.CavernAreaHint" across=cavern.across unit=units.across}}</p>
+</fieldset>
+
+{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="inspectorCavernWater" title="FILRODENSWMB.UI.UndergroundWater"}}
+<fieldset class="fwmb-group"{{#if readOnly}} disabled{{/if}}>
+    <div class="fwmb-form-group">
+        <label class="fwmb-label" for="fwmb-inspector-cavern-water">{{localize "FILRODENSWMB.UI.UndergroundWater"}}</label>
+        <div class="fwmb-form-fields">
+            <select id="fwmb-inspector-cavern-water" name="cavernWater">
+                {{#each water}}<option value="{{this.value}}" {{#if this.selected}}selected{{/if}}>{{localize this.label}}</option>{{/each}}
+            </select>
+        </div>
+    </div>
+    <p class="fwmb-hint fwmb-cavern-water-line">{{waterLine}} {{bandWater}}</p>
+    <div class="fwmb-form-group">
+        <label class="fwmb-label" for="fwmb-inspector-cavern-lowest">{{localize "FILRODENSWMB.UI.CavernLowestPoint"}}</label>
+        <div class="fwmb-form-fields">
+            <input type="number" id="fwmb-inspector-cavern-lowest" name="cavernLowest" min="0" max="{{cavern.lowestMax}}" step="0.01" value="{{cavern.lowest}}" />
+            <span class="fwmb-unit">{{units.lowest}}</span>
+        </div>
+    </div>
+    <p class="fwmb-hint">{{localize "FILRODENSWMB.UI.CavernLowestHint"}}</p>
+</fieldset>
+{{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
+
+{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="inspectorCavernFloor" title="FILRODENSWMB.UI.CavernFloor"}}
+<fieldset class="fwmb-group"{{#if readOnly}} disabled{{/if}}>
+    <div class="fwmb-form-group">
+        <label class="fwmb-label" for="fwmb-inspector-cavern-floor">{{localize "FILRODENSWMB.UI.CavernFloor"}}</label>
+        <div class="fwmb-form-fields">
+            <select id="fwmb-inspector-cavern-floor" name="cavernFloor">
+                {{#each floors}}<option value="{{this.value}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>{{/each}}
+            </select>
+        </div>
+    </div>
+    {{#if holds.length}}
+    <dl class="fwmb-geology-made fwmb-cavern-holds">
+        {{#each holds}}<dt>{{this.name}}</dt><dd>{{this.share}}</dd>{{/each}}
+    </dl>
+    {{/if}}
+    <p class="fwmb-hint">{{localize "FILRODENSWMB.UI.CavernFloorHint"}}</p>
+</fieldset>
+{{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
+
+{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="inspectorCavernMade" title="FILRODENSWMB.UI.UndergroundMade" closed=true}}
+    <p class="fwmb-hint">{{made}}</p>
+    {{#if generated}}
+    <label class="fwmb-checkbox-label" data-tooltip="{{localize 'FILRODENSWMB.UI.GeneratedLockHint'}}">
+        <input type="checkbox" class="fwmb-checkbox" data-inspector-action="lock" {{#if generated.locked}}checked{{/if}}{{#if readOnly}} disabled{{/if}} />
+        {{localize "FILRODENSWMB.UI.GeneratedLock"}}
+    </label>
+    {{/if}}
+{{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
+
+<div class="fwmb-inspector-actions">
+    <button type="button" class="fwmb-btn fwmb-btn--subtle" data-inspector-action="zoom"><i class="fwmb-icon fwmb-icon--center-focus" aria-hidden="true"></i>{{localize "FILRODENSWMB.UI.ZoomTo"}}</button>
+    {{#unless readOnly}}<button type="button" class="fwmb-btn fwmb-btn--danger-quiet fwmb-inspector-delete" data-inspector-action="delete"><i class="fwmb-icon fwmb-icon--delete" aria-hidden="true"></i>{{localize "FILRODENSWMB.UI.Delete"}}</button>{{/unless}}
+</div>
+{{#if generated}}<p class="fwmb-hint fwmb-inspector-hint">{{localize "FILRODENSWMB.UI.CavernDeleteGenerated"}}</p>{{/if}}

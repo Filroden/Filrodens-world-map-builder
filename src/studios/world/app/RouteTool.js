@@ -73,13 +73,15 @@ export class RouteTool {
     /**
      * Per-studio state: the draft being drawn, the press under way in Draw mode (where it began,
      * and its stroke once it has moved far enough to be a trace), the waypoint drag and the preview
-     * frame.
+     * frame. Kept on the map document in view (Sub B2b2; plan §1.6), so a draft half drawn on one
+     * map never shows on another (the Surface map's and each Underground map's are their own).
      */
     static #states = new WeakMap();
 
     static #state(app) {
-        if (!this.#states.has(app)) this.#states.set(app, { draft: null, steps: [], press: null, drag: null, frame: 0, tool: null });
-        return this.#states.get(app);
+        const key = app.document ?? app;
+        if (!this.#states.has(key)) this.#states.set(key, { draft: null, steps: [], press: null, drag: null, frame: 0, tool: null });
+        return this.#states.get(key);
     }
 
     /** The mode in use (one of ROUTE_TOOL_MODES). */

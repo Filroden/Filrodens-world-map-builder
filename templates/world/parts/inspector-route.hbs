@@ -56,6 +56,7 @@
             <i class="fwmb-icon fwmb-icon--info" data-tooltip="{{localize 'FILRODENSWMB.UI.RouteLegModeHint'}}" aria-label="{{localize 'FILRODENSWMB.UI.RouteLegModeHint'}}"></i>
         </div>
     </div>
+    {{#unless tunnel}}
     <div class="fwmb-row">
         <label class="fwmb-checkbox-label">
             <input type="checkbox" class="fwmb-checkbox" name="routeSpanWater" {{#if route.spanWater}}checked{{/if}} />
@@ -75,6 +76,7 @@
             <i class="fwmb-icon fwmb-icon--info" data-tooltip="{{localize 'FILRODENSWMB.UI.RouteClassHint'}}" aria-label="{{localize 'FILRODENSWMB.UI.RouteClassHint'}}"></i>
         </div>
     </div>
+    {{/unless}}
     {{> "modules/filrodens-world-map-builder/templates/shell/parts/shared-range.hbs" name="routeDetail" label="FILRODENSWMB.UI.InspectorTraceDetail" hint="FILRODENSWMB.UI.RouteDetailEditorHint" value=detail.value min=detail.MIN max=detail.MAX step=1 unit="FILRODENSWMB.UI.UnitCells"}}
     <div class="fwmb-action-list">
         <button type="button" class="fwmb-action-row" data-inspector-action="simplify">

@@ -66,6 +66,8 @@ import { StyleEditors } from "./StyleEditors.js";
 import { StyleLists } from "./StyleLists.js";
 import { CultureEditor } from "./CultureEditor.js";
 import { BiomeEditor } from "./BiomeEditor.js";
+import { UndergroundBiomeEditor } from "./UndergroundBiomeEditor.js";
+import { RuleEditorDialog } from "./RuleEditorDialog.js";
 import { CultureLists } from "./CultureLists.js";
 import { AgeEditor } from "./AgeEditor.js";
 import { AgeEventRows } from "./AgeEventRows.js";
@@ -73,6 +75,7 @@ import { CultureMarkers } from "./CultureMarkers.js";
 import { RegionPainter } from "./RegionPainter.js";
 import { GeologyHistory } from "../layers/GeologyHistory.js";
 import { GeologyReadout } from "../layers/GeologyReadout.js";
+import { CavernTool } from "../layers/CavernTool.js";
 import { GeologyRockTool } from "../layers/GeologyRockTool.js";
 import { UndergroundMaps } from "../layers/UndergroundMaps.js";
 import { UndergroundPanel } from "../layers/UndergroundPanel.js";
@@ -258,6 +261,10 @@ export class MapStudio {
         editDepositType(_e, t)  { GeologyTypeEditor.openDeposit(this, t.closest("tr[data-key]")?.dataset.key, MapStudio.#FROM_LIST); },
         deleteCustomBiome(_e, t) { BiomeEditor.delete(this, MapStudio.#rowId(t)); },
         openBiomeRuleEditor(e, t) { MapDialogManager.onOpenBiomeRuleEditor(this, e, t); },
+        openUndergroundRuleEditor() { RuleEditorDialog.openUnderground(this); },
+        addUndergroundBiome()       { UndergroundBiomeEditor.add(this); },
+        editUndergroundBiome(e, t)  { if (!MapStudio.#fromRowControl(e, t)) UndergroundBiomeEditor.open(this, MapStudio.#rowId(t), MapStudio.#FROM_LIST); },
+        editBuiltInUndergroundBiome(_e, t) { UndergroundBiomeEditor.openBuiltIn(this, t.dataset.biomeKey, MapStudio.#FROM_LIST); },
         // Add decoration's menu: an image of the user's (a dialogue) or one the module draws
         addDecoration(e, t)     { if (DrawnDecoration.canCreate(t.dataset.kind)) DecorationEditor.add(this, t.dataset.kind); else MapDialogManager.onAddDecoration(this, e, t); },
 
@@ -360,6 +367,7 @@ export class MapStudio {
         toggleGeologyPart(_e, t)        { this.#setGeologyView({ [t.dataset.part]: !this.geology.view[t.dataset.part] }); },
         toggleUndergroundPart(_e, t)    { const map = this.undergroundShown; if (map) this.#setUndergroundView({ [t.dataset.part]: !map.view[t.dataset.part] }); },
         setGeologyMode(_e, t)           { this.#modeChosen(GeologyRockTool.setMode(this, t.dataset.mode)); },
+        setCavernMode(_e, t)            { this.#modeChosen(CavernTool.setMode(this, t.dataset.mode)); },
         geologyChooseDeposit(e, t)      { if (!MapStudio.#fromRowControl(e, t)) GeologyRockTool.choose(this, MapStudio.#rowId(t)); },
         geologyZoomDeposit(_e, t)       { GeologyRockTool.zoomToDeposit(this, t.dataset.id); },
         geologyRemoveDeposit(_e, t)     { GeologyRockTool.remove(this, t.dataset.id); },
@@ -1647,6 +1655,7 @@ export class MapStudio {
             features: this.uiState.activeFeatureMode,
             infrastructure: this.uiState.activeInfraMode,
             geologyRock: GeologyRockTool.mode(this),
+            undergroundCaverns: CavernTool.mode(this),
         }[this.activeTool];
         return STATE_WORDS[entry[mode]] ?? null;
     }
@@ -1896,6 +1905,8 @@ export class MapStudio {
             }
             case "geologyRock":
                 return [group(ui("ModesGeologyRock"), "geologyRock", GeologyRockTool.toolbarModes(this).map((entry) => mode("setGeologyMode", "mode", entry.value, entry.label, entry.tooltip, entry.icon, entry.active)))];
+            case CavernTool.ID:
+                return [group(ui("ModesCaverns"), "caverns", CavernTool.toolbarModes(this).map((entry) => mode("setCavernMode", "mode", entry.value, entry.label, entry.tooltip, entry.icon, entry.active)))];
             case "scene": {
                 if (s.generationEngine !== "guided") return [];
                 const current = s.sceneMode;
@@ -2102,6 +2113,7 @@ export class MapStudio {
         // Fault line thickness's range on this map (see FaultThickness), holding the bar's value
         if (regionId === "editToolbar") context.faultThickness = FaultThickness.limits(this.mapWidth, this.uiState.faultThickness);
         if (regionId === "editToolbar" && this.activeTool === GeologyRockTool.ID) context.geologyBar = GeologyRockTool.barContext(this);
+        if (regionId === "editToolbar" && this.activeTool === CavernTool.ID) context.cavernBar = CavernTool.barContext(this);
 
         if (regionId === "editToolbar") {
             const editableTools = FILRODENSWMB.UI.EDITABLE_TOOLS;
@@ -2160,7 +2172,12 @@ export class MapStudio {
         }));
 
         context.biomeList = [...builtInBiomes, ...customBiomesMapped];
-        if (this.activeTool === "worldBiomes") context.biomeTable = BiomeEditor.table(this, context.biomeList);
+        if (this.activeTool === "worldBiomes") {
+            context.biomeTable = BiomeEditor.table(this, context.biomeList);
+            context.undergroundBiomeTable = UndergroundBiomeEditor.table(this);
+            // Its own Read by (Ken, 2026-12-06: as the surface biomes' table has the page's)
+            context.undergroundBiomeTable.readBy = this.#readByChips(UndergroundBiomeEditor.READ_BY, { map: MAP_TYPES.UNDERGROUND });
+        }
         if (this.activeTool === GeologyTypeEditor.TOOL) context.geologyTypes = GeologyTypeEditor.table(this);
         context.biomeGroups = MapStudio.#groupBiomesByPlacement(context.biomeList);
         context.layerGroups = this.#layerGroupsContext();
@@ -2304,6 +2321,7 @@ export class MapStudio {
             if (this.activeTool === "inspect") context.inspect = InspectView.context(this);
             if (this.activeTool === "geologySetup") context.geologySetup = GeologyPanel.context(this);
         if (this.activeTool === UndergroundPanel.TOOL) context.undergroundSetup = UndergroundPanel.context(this);
+        if (this.activeTool === CavernTool.ID) context.undergroundCaverns = CavernTool.panel(this, UndergroundPanel.terrainRows(this));
             if (this.activeTool === GeologyRockTool.ID) context.geologyRock = GeologyRockTool.panel(this);
             if (this.activeTool === "influences") context.influences = InfluenceView.context(this);
             // The climate is the world's: a held regional world reads its parent's, read only
@@ -2708,6 +2726,11 @@ export class MapStudio {
             return;
         }
         // The Routes tool takes Enter, Backspace and Escape while a route is placed or picked
+        // The Caverns tool takes Enter, Backspace, Escape and Delete while shaping (a cavern drawn, or the one chosen)
+        if (this.activeTool === CavernTool.ID && CavernTool.handleKey(this, event)) {
+            event.preventDefault();
+            return;
+        }
         if (this.#isRouteMode() && RouteTool.handleKey(this, event)) {
             event.preventDefault();
             return;
@@ -2816,6 +2839,14 @@ export class MapStudio {
      * leaving it.
      */
     #togglePreviewFallback(event, isOver) {
+        // On an Underground map (Sub B2b2), the floor a built-in underground biome takes (see UndergroundFloor.pixels)
+        const underground = event.target.closest?.("#fwmb-preview-underground-coverage-btn");
+        if (underground) {
+            if (underground.contains(event.relatedTarget)) return;
+            this.undergroundTest = isOver;
+            this.#drawUnderground();
+            return;
+        }
         const button = event.target.closest?.("#fwmb-preview-fallback-btn");
         if (!button || button.contains(event.relatedTarget)) return;
         this.canvasEngine?.toggleLayer("biomeFallback", isOver);
@@ -3489,6 +3520,7 @@ export class MapStudio {
             if (this.activeTool === "regions") return RegionPainter.tool(this);
             if (this.activeTool === "influences") return InfluencePainter.tool(this);
             if (this.activeTool === GeologyRockTool.ID) return GeologyRockTool.tool(this);
+            if (this.activeTool === CavernTool.ID) return CavernTool.tool(this);
             if (this.#isRouteMode()) return RouteTool.tool(this);
             return PickTool.tool(this);
         };
@@ -3692,6 +3724,7 @@ export class MapStudio {
             travelPicking: TravelView.picking(this),
             inspecting: InspectView.active(this),
             geologyMode: GeologyRockTool.mode(this),
+            cavernMode: CavernTool.mode(this),
         });
 
         const touch = CanvasHints.isTouchScreen(element.ownerDocument.defaultView ?? globalThis);
@@ -3760,6 +3793,11 @@ export class MapStudio {
     #handleRightClick() {
         // A route being placed is finished by a right-click, as a line is
         if (RouteTool.finishDraft(this)) return true;
+        // A cavern being drawn point by point likewise
+        if (this.activeTool === CavernTool.ID && CavernTool.hasDraft(this)) {
+            void CavernTool.finishDraft(this);
+            return true;
+        }
 
         let cleared = false;
         let requiresTerrainUpdate = false;
@@ -6162,6 +6200,7 @@ export class MapStudio {
         // its own history (Sub B2a2), ordered with its tunnels' steps by its document's ledger (B2b1)
         const underground = this.#onUndergroundMap();
         if (underground && (this.viewOnly || underground.busy)) return;
+        if (underground) CavernTool.cancel(this);
         // The Geology map keeps its own history: Undo and Redo step it while it is in view
         if (this.#onGeologyMap()) {
             GeologyRockTool.cancel(this);
@@ -6785,7 +6824,8 @@ export class MapStudio {
         this.#ensureTunnelStyles();
         const { caverns, water, tunnels, surface, opacity } = map.view;
         // Its tunnels are its document's routes on its band's mesh, each in its own style (Sub B2b1)
-        this.canvasEngine.showUnderground({ floor: map.floor(), frame: map.frame(), surface, opacity, show: { caverns, water, tunnels }, routes: map.routes, mesh: map.meshSession?.mesh ?? null, seed: map.file.network?.seed ?? 0, lineOf: (route) => TunnelStyles.lineOf(this, route), stamp: map.stamp, version: map.routesVersion });
+        this.canvasEngine.showUnderground({ floor: map.floor(), frame: map.frame(), surface, opacity, show: { caverns, water, tunnels, test: this.undergroundTest === true }, routes: map.routes, mesh: map.meshSession?.mesh ?? null, seed: map.file.network?.seed ?? 0, lineOf: (route) => TunnelStyles.lineOf(this, route), stamp: map.stamp, version: map.routesVersion });
+        CavernTool.refresh(this);
     }
 
     /**
@@ -6830,7 +6870,8 @@ export class MapStudio {
         this.#syncMapControls();
         this.#updateHistoryButtons();
         this.view?.render(["worldbar"]);
-        if (this.activeTool === UndergroundPanel.TOOL || this.activeTool === "worldOverview" || this.activeTool === "manage") this.view?.render(["context"]);
+        if (this.activeTool === UndergroundPanel.TOOL || this.activeTool === CavernTool.ID || this.activeTool === "worldOverview" || this.activeTool === "manage") this.view?.render(["context"]);
+        CavernTool.refresh(this);
     }
 
     /** The Show menu's Geology section changed (rock, deposits, the surface beneath and its opacity). */
@@ -7062,10 +7103,11 @@ export class MapStudio {
     #readByChips(tools = [], { settlements = false, map: mapType = MAP_TYPES.SURFACE } = {}) {
         const { i18n } = platform;
         const geology = mapType === MAP_TYPES.GEOLOGY;
-        const map = i18n.localize(geology ? "FILRODENSWMB.UI.LayerGeologyFull" : "FILRODENSWMB.UI.LayerSurfaceFull");
-        // The Surface map's Explore tools read its last run; the Geology map's Inspect reads the map itself
-        const hasRun = geology || !!(this.modelRun || this.parentRun);
-        const reason = this.#readByOff(geology);
+        const underground = mapType === MAP_TYPES.UNDERGROUND;
+        const map = i18n.localize(geology ? "FILRODENSWMB.UI.LayerGeologyFull" : underground ? "FILRODENSWMB.UI.ReadByUndergroundMaps" : "FILRODENSWMB.UI.LayerSurfaceFull");
+        // The Surface map's Explore tools read its last run; the Geology and Underground maps' Inspect reads the map itself
+        const hasRun = geology || underground || !!(this.modelRun || this.parentRun);
+        const reason = underground ? (this.underground?.ordered?.length ? null : i18n.localize("FILRODENSWMB.UI.ReadByNoUndergroundMap")) : this.#readByOff(geology);
         const chips = tools
             .map((id) => this.definition.tool(id))
             .filter((entry) => entry && this.#isMapTool(entry.id) && this.definition.offers(entry.id, mapType, entry.mode))
@@ -7127,6 +7169,16 @@ export class MapStudio {
      */
     async goToMapTool(tool, section = null, map = null) {
         const entry = this.definition.tool(tool);
+        // On an Underground map (Sub B2b2: the underground biomes' Read by): the one last in view, else the first
+        if (map === MAP_TYPES.UNDERGROUND) {
+            const target = this.undergroundShown ?? this.underground?.ordered?.[0];
+            if (!entry || !target || !this.definition.offers(tool, MAP_TYPES.UNDERGROUND)) return;
+            Inspector.close(this);
+            await this.showLayer(target.id);
+            await this.switchTool(tool, { force: true });
+            await this.view?.render(["worldbar", "toolbar", "context"]);
+            return;
+        }
         // On the map named (a Read by chip of a page the Geology map reads), else the map in view
         const type = map === MAP_TYPES.GEOLOGY && this.geology.exists ? MAP_TYPES.GEOLOGY : map === MAP_TYPES.SURFACE ? MAP_TYPES.SURFACE : this.mapType;
         if (!entry || !this.#isMapTool(tool) || !this.definition.offers(tool, type)) return;
@@ -7435,6 +7487,7 @@ export class MapStudio {
         RegionPainter.cancel(this);
         InfluencePainter.cancel(this);
         GeologyRockTool.cancel(this);
+        CavernTool.cancel(this);
         RouteTool.cancel(this);
         RouteTool.updateOverlays(this);
 

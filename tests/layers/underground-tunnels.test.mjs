@@ -321,13 +321,13 @@ test("the floor in two parts, the rock and the caverns, each clear where the oth
     assert.deepEqual(alpha(UndergroundFloor.pixels(floor, { part: "caverns", caverns: false })), [0, 0, 255, 0]);
 });
 
-test("the layer draws the rock, then the tunnels, then the caverns over them", () => {
+test("the layer draws the rock, then the tunnels, then the caverns over them, and the Caverns tool's overlay over all", () => {
     const PIXI = pixi();
     const children = [];
     const layer = new UndergroundLayer(PIXI, { addChild: (...added) => children.push(...added) }, () => {});
     assert.deepEqual(
         children.map((child) => child.constructor.name),
-        ["Sprite", "Graphics", "Sprite"],
+        ["Sprite", "Graphics", "Sprite", "Graphics"],
     );
     layer.draw(smallMap(undefined));
     assert.ok(children[0].texture && children[2].texture && children[0].texture !== children[2].texture, "each part its own image");

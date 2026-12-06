@@ -16,8 +16,9 @@ import { LayerJobs } from "./LayerJobs.js";
 import { Realm } from "./Realm.js";
 import { Tunnels } from "./Tunnels.js";
 import { TERRAIN_SETTINGS, UndergroundFile } from "./UndergroundFile.js";
+import { UndergroundBiomes } from "./UndergroundBiomes.js";
 import { UndergroundFloor } from "./UndergroundFloor.js";
-import { Water } from "./Water.js";
+import { WATER_CHOICES, Water } from "./Water.js";
 
 /** How strongly the surface shows beneath the caverns, at first (Show the surface's opacity; board Sb4). */
 const DEFAULT_SURFACE_OPACITY = 0.35;
@@ -25,6 +26,19 @@ const DEFAULT_SURFACE_OPACITY = 0.35;
 const PAGE_TEMPLATE = "modules/filrodens-world-map-builder/templates/world/journal-underground.hbs";
 /** Metres in a km (the band is kept in km, rock over a cavern in metres). */
 const M_PER_KM = 1000;
+/** A record's points are kept to 1/16 of a root pixel (Caverns' quantum). */
+const QUANTUM_STEPS = 16;
+/** A cavern drawn by hand has at least this many nodes. */
+const MIN_EDIT_NODES = 3;
+/** An area typed this close to the cavern's own is no change. */
+const AREA_EPSILON = 0.001;
+/** A cavern's name, at most this long (as an Underground map's own). */
+const MAX_CAVERN_NAME = 60;
+
+/** A generated marker marked edited (the reader changed it: a remake keeps it); null for a hand-made cavern. */
+function edited(generated) {
+    return generated ? { ...generated, edited: true } : null;
+}
 
 /**
  * One of the open world's Underground maps, as the studio holds it (Sub B2a2; its records since
@@ -263,12 +277,32 @@ export class UndergroundMap {
     floor() {
         if (!this.exists) return null;
         const network = this.network;
+        const table = this.biomeTable();
         const kept = this.#floor;
-        if (kept?.mask === this.mask && kept.nodes === network.nodes) return kept.floor;
+        if (kept?.mask === this.mask && kept.nodes === network.nodes && kept.table === table) return kept.floor;
         const frame = this.frame();
-        const floor = UndergroundFloor.of({ mask: this.mask, network, width: frame.width, height: frame.height, frame, seed: this.file.network.seed, moistureOf: this.#moistureNow() });
-        this.#floor = { mask: this.mask, nodes: network.nodes, floor };
+        const floor = UndergroundFloor.of({ mask: this.mask, network, width: frame.width, height: frame.height, frame, seed: this.file.network.seed, moistureOf: this.#moistureNow(), table });
+        this.#floor = { mask: this.mask, nodes: network.nodes, table, floor };
         return floor;
+    }
+
+    /** The world's underground biome table as last read, with what it was read from (see biomeTable). */
+    #table = null;
+
+    /**
+     * The world's underground biome table (World › Biomes' Underground group; see UndergroundBiomes):
+     * its own biomes, then the built-in ones with their changed colours; read again when either changes.
+     * @returns {object[]}
+     */
+    biomeTable() {
+        const state = this.#app.uiState ?? {};
+        const custom = state.undergroundBiomes ?? null;
+        const colors = state.undergroundBiomeColors ?? null;
+        const kept = this.#table;
+        if (kept && kept.custom === custom && kept.colors === colors) return kept.table;
+        const table = UndergroundBiomes.table({ custom: custom ?? [], colors: colors ?? {} });
+        this.#table = { custom, colors, table };
+        return table;
     }
 
     /** The seepage above a cavern from the digest the Surface map gives now, or null with none. */
@@ -602,6 +636,227 @@ export class UndergroundMap {
      */
     setLakes(value) {
         return this.setTerrain("lakes", value);
+    }
+
+    // ------------------------------------------------------------------ the reader's own edits (the Caverns tool, Sub B2b2)
+
+    /** A cavern by id, or null. */
+    cavern(id) {
+        return this.caverns.find((record) => record.id === id) ?? null;
+    }
+
+    /** A record's points in map pixels (the frame's), flat. */
+    toMap(points) {
+        const frame = this.frame();
+        return points.map((value, k) => (k % 2 ? (value - frame.originY) * frame.zoom : (value - frame.originX) * frame.zoom));
+    }
+
+    /** Map pixels' points as a record's (root-world pixels, to Caverns' quantum), flat. */
+    toRoot(points) {
+        const frame = this.frame();
+        const q = (value) => Math.round(value * QUANTUM_STEPS) / QUANTUM_STEPS;
+        return points.map((value, k) => q(k % 2 ? frame.originY + value / frame.zoom : frame.originX + value / frame.zoom));
+    }
+
+    /**
+     * Draws a new cavern by hand from its outline in map pixels (Draw), one undo step. Its heights
+     * are given in the band as a generated one's are, and the seepage above it read from the
+     * surface; it is never joined by the generator (its tunnels are the reader's to draw).
+     * @param {number[]} points - Flat, in map pixels.
+     * @returns {Promise<{before: object, id: string}|null>}
+     */
+    async addCavern(points) {
+        if (!this.#editable() || points.length < 2 * MIN_EDIT_NODES) return null;
+        const meta = this.file.network;
+        const outline = this.toRoot(points);
+        const record = { id: `h${platform.utils.randomID()}`, points: outline, heart: null, rockM: Math.round(this.file.band.top * M_PER_KM), generated: null };
+        record.heart = Caverns.heartOf(record);
+        const moisture = this.#moistureNow()({ x: record.heart[0], y: record.heart[1] });
+        if (Number.isFinite(moisture)) record.moisture = moisture;
+        const [fitted] = Water.fit([record], { ...meta, band: this.file.band });
+        const done = await this.#commit({ caverns: [...this.caverns, fitted] });
+        return done ? { ...done, id: fitted.id } : null;
+    }
+
+    /**
+     * A cavern's new outline in map pixels (its points dragged, added or removed, the whole moved
+     * or scaled), one undo step: a generated one is marked edited; its heart moves with it when the
+     * whole moves or scales; scaled, its height follows its size (its lowest point kept); and the
+     * generated tunnels at it that the reader hasn't locked follow it by their end waypoint (Ken,
+     * 2026-12-05: untouched and edited ones; hand-drawn and locked ones stay).
+     * @param {string} id
+     * @param {number[]} points - Flat, in map pixels.
+     * @param {{dx?: number, dy?: number, scale?: number}} [how] - Moved (map pixels) or scaled about its heart.
+     * @returns {Promise<{before: object}|null>}
+     */
+    async reshapeCavern(id, points, { dx = 0, dy = 0, scale = 1 } = {}) {
+        const old = this.cavern(id);
+        if (!old || !this.#editable() || points.length < 2 * MIN_EDIT_NODES) return null;
+        const frame = this.frame();
+        const outline = this.toRoot(points);
+        if (JSON.stringify(outline) === JSON.stringify(old.points)) return null;
+        let next = { ...old, points: outline, generated: edited(old.generated) };
+        // Its heart moves with the whole; otherwise kept while it still lies inside (see Caverns.heartOf)
+        if (dx || dy) next.heart = [old.heart[0] + dx / frame.zoom, old.heart[1] + dy / frame.zoom];
+        next.heart = Caverns.heartOf(next);
+        if (scale !== 1) next = this.#refit(next, old);
+        const caverns = this.caverns.map((record) => (record.id === id ? next : record));
+        return this.#commit({ caverns, routes: this.#follow(old, next) });
+    }
+
+    /**
+     * Deletes a cavern, one undo step: a generated one's id kept in `removed`, so a remake doesn't
+     * bring it back. Its tunnels stay, ending in rock (as a remake leaves them).
+     * @param {string} id
+     * @returns {Promise<{before: object}|null>}
+     */
+    async removeCavern(id) {
+        const old = this.cavern(id);
+        if (!old || !this.#editable()) return null;
+        const removed = old.generated && !this.removed.includes(id) ? [...this.removed, id] : this.removed;
+        return this.#commit({ caverns: this.caverns.filter((record) => record.id !== id), removed });
+    }
+
+    /**
+     * A cavern's fields from its inspector, one undo step: its name, its area (km², scaled about its
+     * heart), its lowest point (km above the band's bottom; its roof and lowest mouth move with it),
+     * its water (null: from Water level and Lakes; or dry, lake, drowned), its floor (a biome's key,
+     * or null: from the table) and Lock. A generated cavern is marked edited by any but Lock.
+     * @param {string} id
+     * @param {{name?: string, areaKm2?: number, lowestKm?: number, water?: string|null, floor?: string|null, locked?: boolean}} fields
+     * @returns {Promise<{before: object}|null>}
+     */
+    async changeCavern(id, fields) {
+        const old = this.cavern(id);
+        if (!old || !this.#editable()) return null;
+        if (Number.isFinite(fields.areaKm2) && fields.areaKm2 > 0) {
+            const factor = Math.sqrt(fields.areaKm2 / this.areaKm2(old));
+            if (Number.isFinite(factor) && Math.abs(factor - 1) > AREA_EPSILON) {
+                const [hx, hy] = Caverns.heartOf(old);
+                const heart = this.toMap([hx, hy]);
+                const mapPoints = this.toMap(old.points).map((value, k) => (k % 2 ? heart[1] + (value - heart[1]) * factor : heart[0] + (value - heart[0]) * factor));
+                return this.reshapeCavern(id, mapPoints, { scale: factor });
+            }
+        }
+        let next = { ...old };
+        if (fields.name !== undefined) {
+            const name = String(fields.name ?? "").trim().slice(0, MAX_CAVERN_NAME);
+            if (name) next.name = name;
+            else delete next.name;
+        }
+        if (fields.water !== undefined) {
+            if (WATER_CHOICES.includes(fields.water)) next.water = fields.water;
+            else delete next.water;
+        }
+        if (fields.floor !== undefined) {
+            if (fields.floor) next.floor = fields.floor;
+            else delete next.floor;
+        }
+        if (Number.isFinite(fields.lowestKm)) next = this.#lowered(next, fields.lowestKm);
+        const changed = JSON.stringify({ ...next, generated: null }) !== JSON.stringify({ ...old, generated: null });
+        if (changed) next.generated = edited(old.generated);
+        if (fields.locked !== undefined && next.generated && next.generated.locked !== !!fields.locked) next.generated = { ...next.generated, locked: !!fields.locked };
+        if (JSON.stringify(next) === JSON.stringify(old)) return null;
+        // Only its outline redraws the caverns; the rest redraws the floor
+        return this.#commit({ caverns: this.caverns.map((record) => (record.id === id ? next : record)) }, { redraw: false });
+    }
+
+    /** A cavern's area in km² (its outline's). */
+    areaKm2(record) {
+        const kmPerPx = this.file.network?.kmPerPx ?? 1;
+        return Math.PI * (Caverns.radiusOf(record) * kmPerPx) ** 2;
+    }
+
+    /** A cavern's lowest point in km above its band's bottom. */
+    lowestKm(record) {
+        return (this.file.band.bottom * M_PER_KM - record.floorM) / M_PER_KM;
+    }
+
+    /** Whether the reader may edit its caverns now (made, not busy, not view only, not a carried map). */
+    #editable() {
+        return this.exists && !this.busy && !this.carried && !this.#app.viewOnly;
+    }
+
+    /** A record moved to a new lowest point (km above the band's bottom): its roof and lowest mouth with it, all kept in the band. */
+    #lowered(record, lowestKm) {
+        const topM = this.file.band.top * M_PER_KM;
+        const bottomM = this.file.band.bottom * M_PER_KM;
+        const heightM = record.floorM - record.ceilingM;
+        const floorM = Math.round(Math.min(bottomM, Math.max(topM + heightM, bottomM - lowestKm * M_PER_KM)));
+        const shift = floorM - record.floorM;
+        return shift ? { ...record, floorM, ceilingM: record.ceilingM + shift, mouthM: record.mouthM + shift } : record;
+    }
+
+    /** A record scaled: its height follows its new size as a generated one's would, its lowest point and its mouth's share of its height kept. */
+    #refit(record, old) {
+        const meta = this.file.network;
+        const fresh = Water.heightsOf(record, { ...meta, band: this.file.band });
+        const heightM = fresh.floorM - fresh.ceilingM;
+        const oldHeight = old.floorM - old.ceilingM;
+        const mouthShare = oldHeight > 0 ? (old.floorM - old.mouthM) / oldHeight : 0.5;
+        const topM = this.file.band.top * M_PER_KM;
+        const floorM = Math.max(old.floorM, Math.round(topM + heightM));
+        const out = { ...record, floorM, ceilingM: Math.round(floorM - heightM), mouthM: Math.round(floorM - heightM * mouthShare) };
+        return Water.hasHeights(out, this.file.band) ? out : { ...record, ...Water.fieldsOf(old) };
+    }
+
+    /**
+     * The tunnels after a cavern moved or changed shape: each generated tunnel at it that the reader
+     * hasn't locked has that end's waypoint moved to its new heart and that end's leg found again
+     * (its waypoints between kept); hand-drawn and locked tunnels stay as they are.
+     */
+    #follow(old, next) {
+        const session = this.meshSession;
+        if (!session) return this.routes;
+        const mesh = session.mesh;
+        const frame = this.frame();
+        const before = this.caverns;
+        const [hx, hy] = Caverns.heartOf(next);
+        const cell = mesh.cellAt((hx - frame.originX) * frame.zoom, (hy - frame.originY) * frame.zoom);
+        const cost = session.tunnelCost ?? Tunnels.cost(mesh, this.#costFor(session));
+        let changed = false;
+        const routes = this.routes.map((route) => {
+            if (!route.generated || route.generated.locked) return route;
+            const ends = CavernRemake.endsOf(route, before, mesh, frame);
+            let out = route;
+            for (const side of [0, 1]) {
+                if (ends[side] !== old.id) continue;
+                const at = side ? out.waypoints.length - 1 : 0;
+                if (out.waypoints[at] === cell) continue;
+                const waypoints = [...out.waypoints];
+                waypoints[at] = cell;
+                const legs = [...out.legs];
+                if (side) legs[legs.length - 1] = Tunnels.leg(mesh, cost, waypoints.at(-2), cell);
+                else legs[0] = Tunnels.leg(mesh, cost, cell, waypoints[1]);
+                out = { ...out, waypoints, legs };
+            }
+            if (out !== route) changed = true;
+            return out;
+        });
+        return changed ? routes : this.routes;
+    }
+
+    /**
+     * Makes an edit the map's: its caverns, tunnels and removed ids as given (the rest kept), its
+     * caverns drawn again (unless only their fields changed), one undo step's snapshot.
+     */
+    async #commit({ caverns = this.caverns, routes = this.routes, removed = this.removed }, { redraw = true } = {}) {
+        const before = this.snapshot();
+        this.caverns = caverns;
+        this.removed = removed;
+        if (routes !== this.routes) {
+            this.document.mapRoutes = routes;
+            this.routesTouched();
+        }
+        if (redraw && !(await this.#drawMask())) {
+            this.restore(before);
+            return null;
+        }
+        // Water level styles the generated tunnels by the band's water; an edit may move an end into or out of it
+        this.#styleTunnels();
+        this.changed = true;
+        this.stamp++;
+        return { before };
     }
 
     /** The map's state, for Undo (see restore). */

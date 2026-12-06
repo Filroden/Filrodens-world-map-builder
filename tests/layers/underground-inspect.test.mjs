@@ -82,10 +82,13 @@ test("on P0JBVA: a dry cavern reads its floor's biome, how wide it is, the rock 
     const { rows } = CAVERNS.fold(built.app, found[0]);
     assert.equal(label(rows, "FILRODENSWMB.UI.UndergroundKind"), "FILRODENSWMB.UI.UndergroundDryCavern");
     assert.equal(label(rows, "FILRODENSWMB.UI.UndergroundFloor"), biome.label);
-    // Its lowest point below the datum in the world's unit, and no water (Sub B2b1b)
-    assert.match(label(rows, "FILRODENSWMB.UI.UndergroundFloorDepth"), /^FILRODENSWMB.UI.UndergroundBelowDatum/);
-    const depthKm = Number(label(rows, "FILRODENSWMB.UI.UndergroundFloorDepth").match(/"depth":"([\d.]+) km"/)?.[1]);
-    assert.ok(Math.abs(depthKm - node.record.floorM / 1000) < 0.06, `${depthKm} km for ${node.record.floorM} m`);
+    // Its lowest point above the band's bottom in the world's unit (Sub B2b2; Ken, 2026-12-05), and no water (Sub B2b1b)
+    assert.match(label(rows, "FILRODENSWMB.UI.UndergroundFloorDepth"), /^FILRODENSWMB.UI.UndergroundAboveBottom/);
+    const heightKm = Number(label(rows, "FILRODENSWMB.UI.UndergroundFloorDepth").match(/"height":"([\d.]+) km"/)?.[1]);
+    const aboveKm = (built.map.file.band.bottom * 1000 - node.record.floorM) / 1000;
+    assert.ok(Math.abs(heightKm - aboveKm) < 0.06, `${heightKm} km for ${aboveKm} km`);
+    // How it was made (Sub B2b2)
+    assert.equal(label(rows, "FILRODENSWMB.UI.UndergroundMade"), "FILRODENSWMB.UI.UndergroundMadeGenerated");
     assert.equal(label(rows, "FILRODENSWMB.UI.UndergroundWater"), "FILRODENSWMB.UI.UndergroundWaterNone");
     assert.match(label(rows, "FILRODENSWMB.UI.UndergroundRockOver"), new RegExp(`"metres":"${node.rockM.toLocaleString("en")}"`));
     const main = built.network.tunnels.filter((tunnel) => tunnel.class === "main" && (tunnel.a === index || tunnel.b === index)).length;
@@ -118,7 +121,7 @@ test("on P0JBVA: dark water reads its kind and its water (Sub B2b1b): a cavern's
         const { rows } = DARK_WATER.fold(built.app, item);
         assert.equal(label(rows, "FILRODENSWMB.UI.UndergroundKind"), expected[node.kind].kind);
         assert.match(label(rows, "FILRODENSWMB.UI.UndergroundWater"), expected[node.kind].water);
-        assert.match(label(rows, "FILRODENSWMB.UI.UndergroundFloorDepth"), /UndergroundBelowDatum/);
+        assert.match(label(rows, "FILRODENSWMB.UI.UndergroundFloorDepth"), /UndergroundAboveBottom/);
         // A cavern with dry floor too is found as a cavern; a drowned one is not
         assert.equal(CAVERNS.at(built.app, x, y).some((each) => each.node === node), node.kind !== "drowned");
     }
@@ -137,6 +140,7 @@ test("on P0JBVA: a tunnel reads its class, its length and the caverns it joins; 
     assert.equal(label(rows, "FILRODENSWMB.UI.UndergroundTunnelClass"), "FILRODENSWMB.UI.UndergroundClassMain");
     const kinds = [course.tunnel.a, course.tunnel.b].map((end) => built.network.nodes[end].kind);
     assert.match(label(rows, "FILRODENSWMB.UI.UndergroundJoins"), kinds[0] === kinds[1] ? /^FILRODENSWMB.UI.UndergroundJoinsTwo/ : /^FILRODENSWMB.UI.UndergroundJoinsValue /);
+    assert.equal(label(rows, "FILRODENSWMB.UI.UndergroundMade"), "FILRODENSWMB.UI.UndergroundMadeGenerated");
     assert.equal(TUNNELS.outline(built.app, item).lines[0].length, course.points.length * 2);
     // Far from every tunnel: none
     assert.deepEqual(TUNNELS.at(built.app, -500, -500), []);

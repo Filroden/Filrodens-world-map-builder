@@ -4,6 +4,7 @@ import { AreaKinds } from "../../../kernel/export/AreaKinds.js";
 import { GeologyLayer } from "../canvas/GeologyLayer.js";
 import { ProceduralEngine } from "../generation/ProceduralEngine.js";
 import { GeologyTypes } from "../layers/GeologyTypes.js";
+import { UndergroundReading } from "./UndergroundReading.js";
 import { UndergroundFloor } from "../layers/UndergroundFloor.js";
 import { ThematicSource } from "../thematic/ThematicData.js";
 import { CultureMarkers } from "./CultureMarkers.js";
@@ -192,16 +193,27 @@ export const UNDERGROUND_LEGEND = Object.freeze({
         const map = app.undergroundShown ?? null;
         const floor = map?.floor?.() ?? null;
         const show = { caverns: map?.view?.caverns !== false, water: map?.view?.water !== false };
-        const kinds = later(() => (floor ? new AreaKinds({ width: floor.width, height: floor.height }, (x, y) => UndergroundFloor.shownKind(floor.classes[y * floor.width + x], show) || null) : null));
+        const table = floor?.kinds ?? UndergroundFloor.kinds;
+        const kinds = later(() => (floor ? new AreaKinds({ width: floor.width, height: floor.height }, (x, y) => UndergroundFloor.shownKind(floor.classes[y * floor.width + x], show, table) || null) : null));
         return {
             describe(area) {
                 if (!floor || !kinds()) return { sections: [] };
                 const found = kinds().in(area);
-                const entries = (group) =>
-                    UndergroundFloor.kinds
-                        .map((kind, index) => ({ kind, index }))
-                        .filter(({ kind, index }) => kind.group === group && found.has(index))
-                        .map(({ kind }) => ({ kind: "swatch", colour: kind.colour, label: i18n.localize(kind.label) }));
+                // Kinds of one colour share a row, named together (a dark lake and the underground sea, both shores; Sub B2b2)
+                const entries = (group) => {
+                    const rows = new Map();
+                    for (const [index, kind] of table.entries()) {
+                        if (kind.group !== group || !found.has(index)) continue;
+                        const name = UndergroundReading.kindName(kind);
+                        const row = rows.get(kind.colour);
+                        if (!row) rows.set(kind.colour, { kind: "swatch", colour: kind.colour, label: name, names: [name] });
+                        else if (!row.names.includes(name)) {
+                            row.names.push(name);
+                            row.label = i18n.format("FILRODENSWMB.UI.LegendTwoNames", { first: row.label, second: name.toLocaleLowerCase(i18n.lang) });
+                        }
+                    }
+                    return [...rows.values()].map(({ names, ...entry }) => entry);
+                };
                 const sections = [];
                 const floorEntries = entries("floor");
                 if (floorEntries.length) sections.push({ title: i18n.localize("FILRODENSWMB.UI.UndergroundFloorLegend"), entries: floorEntries });

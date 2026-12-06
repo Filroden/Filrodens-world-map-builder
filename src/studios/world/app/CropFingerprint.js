@@ -17,7 +17,8 @@ import { routeMarkedLine } from "../mesh/Resample.js";
  * cell under the crop (with a margin of two cells, so a cell whose site is just outside but whose
  * area reaches in is counted), the regions those cells name, the influences painted on them, and
  * every route whose line passes there. The Geology map's edits inside the crop (painted rock,
- * deposits placed, generated ones changed or removed) are added where there are some (GeologyCut).
+ * deposits placed, generated ones changed or removed) are added where there are some (GeologyCut),
+ * and so are the reader's own records on the Underground maps there (Sub B2b2).
  *
  * Left out, because they are not the parent's content in the crop: the world settings (the style
  * lists, the cultures but their homelands, the Generate settings but the events' places), which a
@@ -29,7 +30,7 @@ import { routeMarkedLine } from "../mesh/Resample.js";
  */
 export class CropFingerprint {
     /** Payload fields that are not the parent's content in the crop (see the class comment). */
-    static #LEFT_OUT = new Set(["parentId", "infillPending", "detailLevel", "customBiomes", "customRocks", "customDeposits", "nextCustomRockId", "nextCustomDepositId", "geologyColors", "customRouteStyles", "customPinStyles", "customLabelStyles", "customRegionStyles", "cultures", "generatorSettings"]);
+    static #LEFT_OUT = new Set(["parentId", "infillPending", "detailLevel", "customBiomes", "undergroundBiomes", "undergroundBiomeColors", "customRocks", "customDeposits", "nextCustomRockId", "nextCustomDepositId", "geologyColors", "customRouteStyles", "customPinStyles", "customLabelStyles", "customRegionStyles", "cultures", "generatorSettings"]);
 
     /**
      * The fingerprint of a crop on the open map.
@@ -48,7 +49,53 @@ export class CropFingerprint {
         // some, so a crop with none keeps the fingerprint it had before the Geology map was edited
         const geology = GeologyCut.of(app.geology, plan);
         if (geology) hash.value({ geology });
+        // The reader's own on the Underground maps inside the crop (Sub B2b2), hashed only where a
+        // map has some, so a world whose caverns are all the generator's keeps its fingerprint
+        const underground = CropFingerprint.#underground(app, plan.cropBox);
+        if (underground) hash.value({ underground });
         return hash.hex();
+    }
+
+    /**
+     * What a cut carries of the reader's own from each Underground map (see UndergroundMaps.filesForCut),
+     * inside the crop: the caverns drawn or edited by hand (their outline meeting the crop), the
+     * tunnels drawn, edited or locked (a waypoint inside it), and the generated caverns deleted;
+     * with the map's band and settings. Null where no map has any. The generated caverns and
+     * tunnels are the surface's and the settings', which the rest of the fingerprint covers.
+     * @returns {object[]|null}
+     */
+    static #underground(app, crop) {
+        const own = (record) => !record.generated || record.generated.edited === true || record.generated.locked === true;
+        const inside = (x, y) => x >= crop.x && x <= crop.x + crop.width && y >= crop.y && y <= crop.y + crop.height;
+        const parts = [];
+        for (const map of app.underground?.ordered ?? []) {
+            if (!map.exists) continue;
+            const caverns = map.caverns.filter(own);
+            const routes = map.routes.filter(own);
+            if (!caverns.length && !routes.length && !map.removed.length) continue;
+            const meets = (record) => {
+                const points = map.toMap(record.points);
+                let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+                for (let k = 0; k < points.length; k += 2) {
+                    x0 = Math.min(x0, points[k]);
+                    x1 = Math.max(x1, points[k]);
+                    y0 = Math.min(y0, points[k + 1]);
+                    y1 = Math.max(y1, points[k + 1]);
+                }
+                return x1 >= crop.x && x0 <= crop.x + crop.width && y1 >= crop.y && y0 <= crop.y + crop.height;
+            };
+            const mesh = map.meshSession?.mesh ?? null;
+            const passes = (route) => !mesh || route.waypoints.some((cell) => inside(mesh.siteX(cell), mesh.siteY(cell)));
+            parts.push({
+                number: map.file.number,
+                band: map.file.band,
+                settings: map.file.settings,
+                caverns: caverns.filter(meets),
+                removed: [...map.removed].sort(),
+                routes: routes.filter(passes).map((route) => ({ id: route.id, waypoints: route.waypoints, class: route.class ?? null, quickStyle: route.quickStyle ?? null, name: route.name ?? null })),
+            });
+        }
+        return parts.length ? parts : null;
     }
 
     /** The payload's content, the world settings but their per-map parts left out. */

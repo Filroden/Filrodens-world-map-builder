@@ -1,0 +1,65 @@
+{{!--
+    The inspector's underground biome (Sub B2b2; see UndergroundBiomeEditor), chosen in World ›
+    Biomes' Underground group. One of the world's own: its name, colour and where it lies, applied
+    when committed, its rules in short with the rule editor, and Delete. A built-in one: its colour
+    (the world's), where it lies and its rules, read only. The numbers the run reads of a biome come
+    with B3. Read only on a held regional world.
+--}}
+<datalist id="fwmb-inspector-underground-biome-colors">
+    {{#each palette}}
+    <option value="{{this}}"></option>
+    {{/each}}
+</datalist>
+<fieldset class="fwmb-group"{{#if readOnly}} disabled{{/if}}>
+    <div class="fwmb-form-group">
+        {{#if custom}}
+        <label class="fwmb-label" for="fwmb-inspector-underground-biome-name">{{localize "FILRODENSWMB.UI.Name"}}</label>
+        <div class="fwmb-form-fields">
+            <input type="text" id="fwmb-inspector-underground-biome-name" name="undergroundBiomeName" maxlength="{{fwmbTextLimit 'name'}}" value="{{biome.name}}" />
+        </div>
+        {{else}}
+        <span class="fwmb-label">{{localize "FILRODENSWMB.UI.Name"}}</span>
+        <div class="fwmb-form-fields"><span>{{biome.name}}</span></div>
+        {{/if}}
+    </div>
+    <div class="fwmb-form-group">
+        <label class="fwmb-label" for="fwmb-inspector-underground-biome-color">{{localize "FILRODENSWMB.UI.BiomeColor"}}</label>
+        <div class="fwmb-form-fields">
+            <input type="color" id="fwmb-inspector-underground-biome-color" class="fwmb-swatch" name="undergroundBiomeColor" value="{{biome.hex}}" list="fwmb-inspector-underground-biome-colors" />
+        </div>
+    </div>
+    <div class="fwmb-form-group">
+        {{#if custom}}
+        <label class="fwmb-label fwmb-info-label" for="fwmb-inspector-underground-biome-where">
+            {{localize "FILRODENSWMB.UI.UndergroundBiomeWhere"}}
+            <i class="fwmb-icon fwmb-icon--info" data-tooltip="{{localize 'FILRODENSWMB.UI.UndergroundBiomeWhereHint'}}"></i>
+        </label>
+        <div class="fwmb-form-fields">
+            <select id="fwmb-inspector-underground-biome-where" name="undergroundBiomeWhere">
+                {{#each places}}
+                <option value="{{this.value}}" {{#if this.selected}}selected{{/if}}>{{localize this.label}}</option>
+                {{/each}}
+            </select>
+        </div>
+        {{else}}
+        <span class="fwmb-label">{{localize "FILRODENSWMB.UI.UndergroundBiomeWhere"}}</span>
+        <div class="fwmb-form-fields"><span>{{biome.where}}</span></div>
+        {{/if}}
+    </div>
+</fieldset>
+
+{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="inspectorUndergroundBiomeRules" title="FILRODENSWMB.UI.UndergroundBiomeRules"}}
+    <ul class="fwmb-hint fwmb-underground-rules">
+        {{#each @root.biome.rules}}<li>{{this}}</li>{{/each}}
+    </ul>
+    {{#if @root.custom}}
+    <button type="button" class="fwmb-btn fwmb-btn--wide" data-inspector-action="rules"{{#if @root.readOnly}} disabled{{/if}}><i class="fwmb-icon fwmb-icon--tune" aria-hidden="true"></i>{{localize "FILRODENSWMB.UI.RuleEditorOpen"}}</button>
+    {{/if}}
+{{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
+{{#if custom}}
+<p class="fwmb-hint">{{localize "FILRODENSWMB.UI.UndergroundBiomeRunLater"}}</p>
+<div class="fwmb-btn-row">
+    <button type="button" class="fwmb-btn fwmb-btn--danger-quiet fwmb-inspector-delete" data-inspector-action="delete"{{#if readOnly}} disabled{{/if}}><i class="fwmb-icon fwmb-icon--delete" aria-hidden="true"></i>{{localize "FILRODENSWMB.UI.Delete"}}</button>
+</div>
+{{/if}}
+<p class="fwmb-hint fwmb-inspector-hint">{{localize "FILRODENSWMB.UI.InspectorApplyHint"}}</p>

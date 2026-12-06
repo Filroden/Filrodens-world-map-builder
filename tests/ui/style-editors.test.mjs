@@ -214,10 +214,10 @@ test("a route style's field cascades to its routes, one undo step that puts back
     assert.equal(app.mapRoutes[0].color, "#abcdef");
 });
 
-test("a route style's transport is Road, Sea, River or Any; changing it moves no route off the style", async () => {
+test("a route style's transport is Road, Sea, River, Tunnel (Sub B2b2) or Any; changing it moves no route off the style", async () => {
     const app = studio();
     await StyleEditors.open(app, "Route", "trade");
-    assert.deepEqual([...field(app, "styleTransport").options].map((option) => option.value), ["", "road", "sea", "river"]);
+    assert.deepEqual([...field(app, "styleTransport").options].map((option) => option.value), ["", "road", "sea", "river", "tunnel"]);
     await commit(app, "styleTransport", "river");
     assert.equal(app.uiState.customRouteStyles[0].transport, "river");
     await commit(app, "styleTransport", "sea");

@@ -15,6 +15,7 @@ const { PLACE_NAMES } = FILRODENSWMB;
 const BIOME_KEYS = new Map(Object.entries(FILRODENSWMB.BIOME_IDS).map(([key, value]) => [value, key]));
 
 /** Per studio: the run's culture layer, with the run and cells it was read from. */
+// Kept by the map document in view (Sub B2b2; plan §1.6), the studio without one
 const cultureSources = new WeakMap();
 
 /**
@@ -297,11 +298,11 @@ export class RandomNames {
     static #cultures(app) {
         const found = RunCells.of(app);
         if (!found) return null;
-        const cached = cultureSources.get(app);
+        const cached = cultureSources.get(app.document ?? app);
         if (cached?.run === found.run && cached.cells === found.cells) return cached.value;
         const source = ThematicSource.of(found.run, found.cells);
         const value = source ? { run: found.run, source } : null;
-        cultureSources.set(app, { run: found.run, cells: found.cells, value });
+        cultureSources.set(app.document ?? app, { run: found.run, cells: found.cells, value });
         return value;
     }
 

@@ -72,8 +72,6 @@ export class UndergroundPanel {
                 field("sizeKm", "FILRODENSWMB.UI.UndergroundSize", "FILRODENSWMB.UI.UndergroundSizeHint", unit),
                 field("loops", "FILRODENSWMB.UI.UndergroundLoops", "FILRODENSWMB.UI.UndergroundLoopsHint"),
             ],
-            // The Terrain card (Sub B2b1b): Cavern fracture (Ken's answer 2: Medium at 0.5), Water level and Lakes, 0 to 1, applied at once
-            terrain: TERRAIN_SETTINGS.map((key) => ({ ...field(key, TERRAIN[key].label, TERRAIN[key].hint), value: map.file.settings[key] })),
             seed: drafted.seed,
             // Remake caverns…: off until something is changed, or while a drafted band overlaps another
             remake: {
@@ -102,6 +100,18 @@ export class UndergroundPanel {
             removeLine: i18n.format("FILRODENSWMB.UI.UndergroundRemoveLine", { map: map.names.full }),
             bandLine: bandWords(app, map.band),
         };
+    }
+
+    /**
+     * The Terrain card's rows (Cavern fracture, Water level, Lakes; in the Caverns tool since Sub
+     * B2b2), as shared range rows, each applied at once.
+     * @param {object} app
+     * @returns {object[]}
+     */
+    static terrainRows(app) {
+        const map = app.undergroundShown;
+        if (!map?.exists) return [];
+        return TERRAIN_SETTINGS.map((key) => ({ key, name: `${FIELD_PREFIX}${key}`, value: map.file.settings[key], min: SETTING_LIMITS[key].min, max: SETTING_LIMITS[key].max, step: SETTING_LIMITS[key].step, label: TERRAIN[key].label, hint: TERRAIN[key].hint, resetTo: String(SETTING_DEFAULTS[key]) }));
     }
 
     /**

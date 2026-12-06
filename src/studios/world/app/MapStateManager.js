@@ -124,6 +124,9 @@ export class MapStateManager {
             brushBiome: FILRODENSWMB.BIOME_IDS.GRASSLAND,
             customBiomes: [],
             nextCustomBiomeId: FILRODENSWMB.LIMITS.CUSTOM_BIOME_START_ID,
+            // The world's underground biomes and the built-in ones' changed colours (see UndergroundBiomes)
+            undergroundBiomes: [],
+            undergroundBiomeColors: {},
             // The world's rock and deposit types (see GeologyTypes): none of its own at first
             customRocks: [],
             customDeposits: [],
@@ -164,6 +167,9 @@ export class MapStateManager {
             geologyMode: "select",
             geologyRock: "granite",
             geologyDeposit: "ore",
+            // The Caverns tool on an Underground map (see CavernTool): its mode, and Draw's Detail
+            cavernMode: "select",
+            cavernDetail: 2,
             riverDensity: FILRODENSWMB.HYDROLOGY.RIVER_DENSITY,
             springsBaked: false,
             faultType: "convergent",

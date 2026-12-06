@@ -9,6 +9,7 @@
     "FILRODENSWMB.UI.PinStyleHint": "A named look for a kind of place: its icon, colour and size, and its label's size and visibility. A pin made with a style follows the style when it is edited. Pin styles are managed in Styles and icons.",
     "FILRODENSWMB.UI.PinStyleLabelHint": "What the label of a pin made with this style starts with. A label style sets its font, colour, width and alignment; the size here is used over the label style's own.",
     "FILRODENSWMB.UI.RouteDetailEditorHint": "Used by Simplify: a waypoint is dropped when it lies within this many map cells of the line between its neighbours. The same setting as Detail on the bar.",
+    "FILRODENSWMB.UI.CavernDetailHint": "How closely a stroke is kept: a bend becomes a point of the cavern when the stroke strays further than this from the line between its neighbours. Higher values keep fewer points.",
     "FILRODENSWMB.UI.FillColor": "Fill colour",
     "FILRODENSWMB.UI.ReservedTunnel": "Sets how wide every tunnel of its class is drawn on the Underground maps, in what colour and stroke",
     "FILRODENSWMB.JOURNAL.Seed": "Initialisation seed",

@@ -624,6 +624,17 @@ const CUSTOM_BIOME = obj({
     rules: list(RULE_ROW),
 });
 
+// A world's own underground biome (Sub B2b2; see UndergroundBiomes): its rules' rows on the three
+// underground axes, each a list of ranges as a custom biome's; where it lies; the run's numbers come with B3
+const UNDERGROUND_RULE_ROW = obj({ depth: list({ t: "segment" }), wetness: list({ t: "segment" }), height: list({ t: "segment" }) });
+const UNDERGROUND_BIOME = obj({
+    id: int(1, FILRODENSWMB.UNDERGROUND.MAX_CUSTOM_BIOMES),
+    name: name("FILRODENSWMB.UI.LimitKindBiome"),
+    color: { t: "rgb" },
+    where: enumOf(["floor", "shore"]),
+    rules: list(UNDERGROUND_RULE_ROW),
+});
+
 // The world's own rock and deposit types (World › Rocks and deposits; see GeologyTypes): a rock
 // type's id is its code in the Geology map's rock raster, so it stays in the custom range
 const CUSTOM_ROCK_TYPE = obj({
@@ -906,6 +917,9 @@ const MAP = obj({
     params: PARAMS,
     customBiomes: list(CUSTOM_BIOME),
     nextCustomBiomeId: int(0, MAX_BIOME_ID + 1),
+    undergroundBiomes: list(UNDERGROUND_BIOME),
+    // The built-in underground biomes' colours the world changed, by key
+    undergroundBiomeColors: { t: "record", keys: "undergroundBiome", of: { t: "rgb" } },
     customRocks: list(CUSTOM_ROCK_TYPE),
     customDeposits: list(CUSTOM_DEPOSIT_TYPE),
     nextCustomRockId: int(0, CUSTOM_ROCK.MAX_ID + 1),
@@ -1019,6 +1033,7 @@ export const RULES = Object.freeze({
     river: RIVER,
     landMask: LAND_MASK,
     customBiome: CUSTOM_BIOME,
+    undergroundBiome: UNDERGROUND_BIOME,
     customRock: CUSTOM_ROCK_TYPE,
     customDeposit: CUSTOM_DEPOSIT_TYPE,
     culture: CULTURE,
@@ -1233,6 +1248,7 @@ function itemName(entry, fallback) {
 /** What a record's keys may be, by its rule's `keys`: a biome's key, a built-in rock class, else an id. */
 const RECORD_KEYS = Object.freeze({
     biome: (field) => Object.hasOwn(FILRODENSWMB.BIOME_IDS, field),
+    undergroundBiome: (field) => FILRODENSWMB.UNDERGROUND.BIOMES.some((biome) => biome.key === field),
     rock: (field) => ROCK_CLASSES.includes(field),
 });
 

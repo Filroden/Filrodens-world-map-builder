@@ -322,7 +322,11 @@ test("a built-in biome in the inspector: its colour, where it lies, its numbers 
     const box = await render("world/parts/inspector-biome-builtin.hbs", BiomeEditor.BUILT_IN.context(app, biome));
     assert.equal(box.querySelector('input[name="biomeColor"]').value, "#010203");
     assert.equal(box.querySelectorAll(".fwmb-biome-reading").length, 4);
-    assert.ok(box.querySelector('[data-action="openBiomeRuleEditor"]'));
+    // Rule editor… as the inspector's own action: a [data-action] inside a dialogue is not taken (Ken, 2026-12-06)
+    assert.ok(box.querySelector('[data-inspector-action="rules"]'));
+    assert.equal(box.querySelectorAll("[data-action]").length, 0, "no studio action inside the inspector");
+    assert.equal(typeof BiomeEditor.BUILT_IN.actions.rules, "function");
+    assert.equal(typeof BiomeEditor.KIND.actions.rules, "function");
     let painted = false;
     app._repaintCanvas = () => (painted = true);
     app.markDirty = () => {};
@@ -362,4 +366,12 @@ test("Revert changes on Cultures and Ages keeps the map's homelands and events' 
     assert.deepEqual([app.uiState.cultures[0].name, app.uiState.globalTemp, app.uiState.customPinStyles.length, app.uiState.latTop], ["Hillfolk", 0.5, 2, 60], "the world's settings, the climate and styles with them");
     assert.equal("homelands" in app.uiState.cultures[0], false, "what was drawn on the map goes with it");
     assert.equal("place" in app.uiState.generatorSettings.ages[0].events[0], false);
+});
+
+test("no inspector template holds a studio [data-action]: the studio doesn't take one inside a dialogue (Ken, 2026-12-06)", async () => {
+    const { readdir, readFile } = await import("node:fs/promises");
+    const dir = new URL("../../templates/world/parts/", import.meta.url);
+    for (const name of (await readdir(dir)).filter((file) => file.startsWith("inspector-"))) {
+        assert.doesNotMatch(await readFile(new URL(name, dir), "utf8"), /data-action=/, name);
+    }
 });

@@ -1,0 +1,49 @@
+{{!--
+    The Caverns tool's panel (tool id "undergroundCaverns"; see CavernTool; boards Sb7 and Sb7c): its
+    Terrain card (moved from Map setup, Ken 2026-12-05: Cavern fracture, Water level and Lakes, each
+    applied at once, nothing remade), what the map holds of the reader's, how the modes work, and a
+    Go to World › Biomes, where the floor's biomes come from. The state block (Shaping) above it is
+    the studio's. The coverage preview lights the floor no underground biome of the world's own
+    takes. Read only in view only and on a regional world, whose caverns are its parent's.
+--}}
+{{#if undergroundCaverns.making}}
+<p class="fwmb-hint fwmb-geology-making">{{undergroundCaverns.line}}</p>
+{{else}}
+{{#if undergroundCaverns.carried}}<p class="fwmb-hint fwmb-geology-making fwmb-underground-carried">{{undergroundCaverns.carried}}</p>{{/if}}
+
+{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="undergroundTerrain" title="FILRODENSWMB.UI.UndergroundTerrain" badge="FILRODENSWMB.UI.BadgeInstant" instant=true}}
+    <div class="fwmb-underground-settings fwmb-underground-terrain">
+        {{#each undergroundCaverns.terrain}}
+        {{> "modules/filrodens-world-map-builder/templates/shell/parts/shared-range.hbs" name=this.name label=this.label hint=this.hint value=this.value min=this.min max=this.max step=this.step resetTo=this.resetTo disabled=../undergroundCaverns.readOnly}}
+        {{/each}}
+    </div>
+{{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
+
+{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="cavernsThisMap" title="FILRODENSWMB.UI.CavernsThisMap"}}
+    <dl class="fwmb-geology-made">
+        {{#each undergroundCaverns.holds}}<dt>{{this.label}}</dt><dd>{{this.value}}</dd>{{/each}}
+    </dl>
+{{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
+
+{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="cavernsEditing" title="FILRODENSWMB.UI.CavernsEditing"}}
+    <ul class="fwmb-hint fwmb-caverns-modes">
+        <li>{{localize "FILRODENSWMB.UI.CavernModeSelect"}}</li>
+        <li>{{localize "FILRODENSWMB.UI.CavernModeDraw"}}</li>
+        <li>{{localize "FILRODENSWMB.UI.CavernModeMove"}}</li>
+        <li>{{localize "FILRODENSWMB.UI.CavernModeResize"}}</li>
+    </ul>
+{{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
+
+{{!-- The rule editor's Test on this map (Ken, 2026-12-05): hover to light the floor a built-in
+     underground biome takes, so the world's own rules' gaps show --}}
+<div class="fwmb-btn-row">
+    <button type="button" class="fwmb-btn" id="fwmb-preview-underground-coverage-btn" data-tooltip="{{localize 'FILRODENSWMB.UI.PreviewUndergroundCoverageHint'}}">
+        <i class="fwmb-icon fwmb-icon--visibility" aria-hidden="true"></i>{{localize "FILRODENSWMB.UI.PreviewFallbackCoverage"}}
+    </button>
+</div>
+
+<div class="fwmb-goto">
+    <p>{{localize "FILRODENSWMB.UI.CavernsBiomesGo"}} <b>{{localize "FILRODENSWMB.UI.WorldMenuBiomesPath"}}</b></p>
+    <div class="fwmb-goto-row"><button type="button" class="fwmb-btn fwmb-btn--go" data-action="openWorldTool" data-tool="worldBiomes" data-section="undergroundBiomes">{{localize "FILRODENSWMB.UI.Go"}}</button></div>
+</div>
+{{/if}}

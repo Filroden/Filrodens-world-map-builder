@@ -1,0 +1,14 @@
+{{!-- The Caverns tool's bar (see CavernTool; boards Sb7 and Sb7c), as a Guided map's land masks' and
+     the Routes bar: the modes, then only the active mode's own fields (Draw's Detail, how closely a
+     stroke is kept), then the cavern chosen or the points drawn so far. The keys for each mode are
+     the canvas's hint. --}}
+{{#each bar.modeGroups}}{{> "modules/filrodens-world-map-builder/templates/shell/parts/bar-modes.hbs" group=this}}{{/each}}
+
+{{#if cavernBar.drawing}}
+    <span class="fwmb-sep"></span>
+    {{> "modules/filrodens-world-map-builder/templates/shell/parts/bar-range.hbs" name="cavernDetail" label="FILRODENSWMB.UI.RouteDetail" hint="FILRODENSWMB.UI.CavernDetailHint" icon="gesture" value=cavernBar.detail.value min=cavernBar.detail.min max=cavernBar.detail.max step=1}}
+    {{#if cavernBar.draftPoints}}<span class="fwmb-readout fwmb-cavern-draft">{{localize "FILRODENSWMB.UI.CavernDraftPoints" count=cavernBar.draftPoints}}</span>{{/if}}
+{{else if cavernBar.chosen}}
+    <span class="fwmb-sep"></span>
+    <span class="fwmb-readout fwmb-cavern-chosen">{{localize "FILRODENSWMB.UI.CavernChosen" name=cavernBar.chosen}}</span>
+{{/if}}

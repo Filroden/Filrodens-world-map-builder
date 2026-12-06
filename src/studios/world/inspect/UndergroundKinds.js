@@ -19,8 +19,11 @@ import { UndergroundFloor } from "../layers/UndergroundFloor.js";
  *   Water) reads its kind and how wide the cavern is; in its fold its water, where it stands, the
  *   cavern's lowest point, how wide it is, the rock over it and its tunnels. A cavern with water
  *   and dry floor is found as both where the point lies on its water or beside it.
- * - **A tunnel** reads its class and length; in its fold the two caverns it joins and the Tunnel
- *   style it is drawn with (see TunnelStyles).
+ * - **A tunnel** reads its class and length; in its fold the two caverns it joins (or the rock,
+ *   where its cavern was deleted), the Tunnel style it is drawn with (see TunnelStyles) and how it
+ *   was made.
+ * - Since Sub B2b2, a cavern's lowest point and its water stand measured up from the band's bottom
+ *   (as Water level and the Caverns tool's inspector measure them), and its fold says how it was made.
  * - **The ground** reads what the floor is at the point (UndergroundReading, the information
  *   bar's reading) with the Geology map's rock above; in its fold the surface above and the band.
  *
@@ -65,7 +68,7 @@ function cavernsOfKind(app, x, y, wet) {
         const py = Math.floor(y);
         if (px < 0 || py < 0 || px >= floor.width || py >= floor.height) return false;
         const pixel = py * floor.width + px;
-        return map.mask[pixel] !== index || UndergroundFloor.kinds[floor.classes[pixel]]?.group === "water";
+        return map.mask[pixel] !== index || (floor.kinds ?? UndergroundFloor.kinds)[floor.classes[pixel]]?.group === "water";
     };
     return UndergroundReading.cavernsAt(map, x, y, lineReach(app))
         .filter(({ node, index }) => (wet ? node.kind !== "cavern" && waterUnder(index) : node.kind !== "drowned"))
@@ -74,7 +77,8 @@ function cavernsOfKind(app, x, y, wet) {
 
 /** The floor a dry cavern holds (its biome, as the floor was made with it; see UndergroundFloor.of). */
 function floorOf(map, index) {
-    const kind = UndergroundFloor.kinds[map.floor()?.caverns?.[index] ?? 0];
+    const floor = map.floor();
+    const kind = (floor?.kinds ?? UndergroundFloor.kinds)[floor?.caverns?.[index] ?? 0];
     return kind?.group === "floor" ? UndergroundReading.kindName(kind) : null;
 }
 
@@ -104,6 +108,7 @@ const CAVERNS = Object.freeze({
                 row("FILRODENSWMB.UI.UndergroundAcross", format("FILRODENSWMB.UI.UndergroundAcrossValue", { across: UndergroundReading.across(app, node) })),
                 row("FILRODENSWMB.UI.UndergroundRockOver", UndergroundReading.metres(node.rockM)),
                 row("FILRODENSWMB.UI.UndergroundTunnels", map ? tunnelWords(map, index) : null),
+                row("FILRODENSWMB.UI.UndergroundMade", node.record ? UndergroundReading.made(node.record.generated) : null),
             ].filter(Boolean),
             description: null,
             edit: null,
@@ -155,11 +160,13 @@ const JOINS = Object.freeze({
     lake: Object.freeze({ one: "FILRODENSWMB.UI.UndergroundJoinsLake", two: "FILRODENSWMB.UI.UndergroundJoinsTwoLakes" }),
     sea: Object.freeze({ one: "FILRODENSWMB.UI.UndergroundJoinsSea", two: "FILRODENSWMB.UI.UndergroundJoinsTwoSeas" }),
     drowned: Object.freeze({ one: "FILRODENSWMB.UI.UndergroundJoinsDrowned", two: "FILRODENSWMB.UI.UndergroundJoinsTwoDrowned" }),
+    // An end whose cavern was deleted (Sub B2b2): the tunnel ends in the rock
+    rock: Object.freeze({ one: "FILRODENSWMB.UI.UndergroundJoinsRock", two: "FILRODENSWMB.UI.UndergroundJoinsTwoRock" }),
 });
 
 /** A tunnel's ends in words ("a dry cavern and a dark lake", "two dry caverns"). */
 function joins(network, tunnel) {
-    const kindOf = (index) => JOINS[network.nodes[index]?.kind] ?? JOINS.cavern;
+    const kindOf = (index) => (index < 0 || !network.nodes[index] ? JOINS.rock : (JOINS[network.nodes[index].kind] ?? JOINS.cavern));
     const a = kindOf(tunnel.a);
     const b = kindOf(tunnel.b);
     if (a === b) return localize(a.two);
@@ -197,6 +204,7 @@ const TUNNELS = Object.freeze({
                 ...(map ? [{ label: localize("FILRODENSWMB.UI.UndergroundJoins"), value: joins(map.network, tunnel) }] : []),
                 // The style it is drawn with (Sub B2a2b2b2): its class's, Flooded tunnel by the band's water (Sub B2b1b), or one the reader gave it
                 { label: localize("FILRODENSWMB.UI.InspectorStyle"), value: TunnelStyles.ofRoute(app, tunnel.route ?? { class: tunnel.class }).name },
+                ...(tunnel.route ? [{ label: localize("FILRODENSWMB.UI.UndergroundMade"), value: UndergroundReading.made(tunnel.route.generated, true) }] : []),
             ],
             description: null,
             edit: null,

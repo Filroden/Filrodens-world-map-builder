@@ -20,7 +20,9 @@ import { Noise } from "./Noise.js";
  * Every one is keyed by the cavern's heart and the map's caverns' seed, so the same records always
  * get the same heights, and a record made before them (by B2b1) is given them on reading (fit).
  *
- * Two waters, from Map setup's **Water level** and **Lakes** (its Terrain card, applied at once):
+ * Two waters, from the Terrain card's **Water level** and **Lakes** (applied at once), unless the
+ * reader chose a cavern's water in its inspector (its record's `water`: dry, a dark lake of its own,
+ * or drowned; Sub B2b2):
  * - **The band's water:** one level a band, Water level 0 at the band's bottom and 1 at its top. A
  *   cavern whose lowest mouth lies below it is open to it and fills to it: it lies in the
  *   **underground sea**, with a shore where its floor rises above the level, or is **drowned**
@@ -85,6 +87,9 @@ const M_PER_KM = 1000;
 
 /** What a pixel holds in the water mask. */
 export const HOLDS = Object.freeze({ ROCK: 0, FLOOR: 1, SHORE: 2, POOL: 3, SEA: 4, DROWNED: 5 });
+
+/** The water a reader may choose for a cavern (its record's `water`; none: from Water level and Lakes). */
+export const WATER_CHOICES = Object.freeze(["dry", "lake", "drowned"]);
 
 /** A cavern's kinds by its water: dry, with a dark lake, in the underground sea, drowned. */
 export const WATER_KINDS = Object.freeze(["cavern", "lake", "sea", "drowned"]);
@@ -178,6 +183,10 @@ export class Water {
         const levelM = Water.levelM(band, waterLevel);
         return records.map((record) => {
             const heightM = record.floorM - record.ceilingM;
+            // The reader's own choice in the cavern's inspector (Sub B2b2) wins over its heights
+            if (record.water === "dry") return { kind: "cavern", source: null, share: 0 };
+            if (record.water === "drowned") return { kind: "drowned", source: "band", share: 1 };
+            if (record.water === "lake") return { kind: "lake", source: "pool", share: (WATER.POOL_MAX * (1 - WATER.POOL_SPREAD + WATER.POOL_SPREAD * record.fill) * (record.floorM - record.mouthM)) / heightM };
             // Open to the band's water: its lowest mouth below the level
             if (record.mouthM > levelM) {
                 const share = (record.floorM - levelM) / heightM;

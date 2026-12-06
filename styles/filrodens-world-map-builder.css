@@ -9691,14 +9691,41 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
     gap: var(--fwmb-size-8);
     flex-wrap: wrap;
 }
-.fwmb-rule-editor-section-heading h3 {
+/* Every property Foundry's h3 and h4 set is the module's own here (Ken, 2026-12-06: Foundry's
+   font and colour won in the light theme) */
+.fwmb-rule-editor-section-heading h3,
+.fwmb-rule-editor-section-heading h4 {
     margin: 0;
-    font-family: var(--fwmb-font-display);
+    padding: 0;
+    border: none;
+    line-height: normal;
     font-weight: 600;
+    color: var(--fwmb-text-primary);
+}
+.fwmb-rule-editor-section-heading h3 {
+    font-family: var(--fwmb-font-display);
     font-size: var(--fwmb-size-14);
 }
-.fwmb-rule-editor-section-heading h3.fwmb-heading--muted {
+.fwmb-rule-editor-section-heading h4 {
+    font-family: var(--fwmb-font-ui);
+    font-size: var(--fwmb-size-13);
+}
+.fwmb-rule-editor-section-heading h3.fwmb-heading--muted,
+.fwmb-rule-editor-section-heading h4.fwmb-heading--muted {
     color: var(--fwmb-text-muted);
+}
+/* An underground biome's rules in short, in its inspector: the list's own indent, not Foundry's ul (its scan, 2026-12-06) */
+.fwmb-underground-rules {
+    margin: 0;
+    padding: 0 0 0 var(--fwmb-size-16);
+}
+/* The underground rule editor's places (dry floor, shore): each its own biomes and built-in ones */
+.fwmb-rule-editor-place {
+    display: flex;
+    flex-direction: column;
+    gap: var(--fwmb-size-10);
+    padding-top: var(--fwmb-size-12);
+    border-top: 1px solid var(--fwmb-border-main);
 }
 .fwmb-rule-editor-count {
     font-size: var(--fwmb-size-12);

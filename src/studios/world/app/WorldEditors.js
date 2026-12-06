@@ -50,7 +50,7 @@ const STATE = Object.freeze({
     cultures: Object.freeze(["cultures"]),
     ages: Object.freeze(["generatorSettings.ages"]),
     nameStyle: Object.freeze(["generatorSettings.nameBase"]),
-    biomes: Object.freeze(["customBiomes", "nextCustomBiomeId", "@customBiomeColors"]),
+    biomes: Object.freeze(["customBiomes", "nextCustomBiomeId", "@customBiomeColors", "undergroundBiomes", "undergroundBiomeColors"]),
     geology: Object.freeze(["customRocks", "customDeposits", "nextCustomRockId", "nextCustomDepositId", "geologyColors"]),
 });
 

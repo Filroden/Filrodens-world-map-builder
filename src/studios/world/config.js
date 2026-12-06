@@ -415,7 +415,7 @@ export const WORLD_CONFIG = {
         // Inspect's map card (EX1): defined in the shell's config (SHELL_PARTS), which reads it
         INSPECT_REST_MS: SHELL_PARTS.INSPECT_REST_MS,
         VISIBILITY_STATES: ["all", "gm", "none"],
-        EDITABLE_TOOLS: ["scene", "terrain", "biomes", "features", "influences", "infrastructure", "regions", "labels", "cartography", "geologyRock"],
+        EDITABLE_TOOLS: ["scene", "terrain", "biomes", "features", "influences", "infrastructure", "regions", "labels", "cartography", "geologyRock", "undergroundCaverns"],
         VECTOR_TOOLS: ["scene", "features", "influences", "infrastructure", "regions", "labels", "cartography"],
         // How far (in screen pixels) the pointer must travel after pressing on a node, pin, label or
         // decoration before it counts as a drag. A press-and-release below this - such as either
@@ -519,6 +519,11 @@ export const WORLD_CONFIG = {
                 geologyPaint: ["PaintRock", "PickRock"],
                 geologyErase: ["EraseRock"],
                 geologyPlace: ["PlaceDeposit", "DeleteDeposit"],
+                // The Caverns tool on an Underground map, by mode (see CavernTool)
+                cavernsSelect: ["SelectCavern", "MoveCavernPoint", "AddCavernPoint", "RemoveCavernPoint"],
+                cavernsDraw: ["DrawCavernPoint", "DrawCavernStroke", "FinishCavern", "UndoCavernPoint", "CancelCavern"],
+                cavernsMove: ["MoveCavern"],
+                cavernsResize: ["ResizeCavern"],
                 cartography: ["MoveDecoration", "RotateDecoration", "ResizeDecoration", "EditDecoration"],
                 heldLabel: ["RotateHeldLabel", "ResizeHeldLabel"],
                 heldDecoration: ["RotateHeldDecoration", "ResizeHeldDecoration"],
@@ -653,6 +658,15 @@ export const WORLD_CONFIG = {
                     tables: [
                         { caption: "FILRODENSWMB.UI.ShortcutsSelect", context: "cartographySelect" },
                         { caption: "FILRODENSWMB.UI.ShortcutsMove", context: "cartography" },
+                    ],
+                },
+                {
+                    title: "FILRODENSWMB.UI.ToolCaverns",
+                    tables: [
+                        { caption: "FILRODENSWMB.UI.ShortcutsSelect", context: "cavernsSelect" },
+                        { caption: "FILRODENSWMB.UI.ShortcutsCavernDraw", context: "cavernsDraw" },
+                        { caption: "FILRODENSWMB.UI.ShortcutsMove", context: "cavernsMove" },
+                        { caption: "FILRODENSWMB.UI.ShortcutsResize", context: "cavernsResize" },
                     ],
                 },
                 {
@@ -968,40 +982,60 @@ export const WORLD_CONFIG = {
             PALETTE: Object.freeze(["#1b9e77", "#d95f02", "#7570b3", "#e7298a", "#66a61e", "#e6ab02", "#a6761d", "#666666"]),
         }),
     }),
-    // An Underground map's floor (Sub B2a2b2a; see UndergroundFloor), fixed here until B2b moves its
-    // biomes into the world's Biomes table. The biomes are the layers prototype's draft table
-    // (layer-cells.mjs' UNDERGROUND_BIOMES): a cavern's floor by the seepage above it (the
-    // digest's moisture, 0 to 1), the dry floor beside dark water a shore. Dark water lies by height
-    // (Sub B2b1b, see Water): a cavern's own pool (a dark lake), the band's water (an underground
-    // sea), or a cavern that water fills to its roof (drowned)
+    // An Underground map's floor (Sub B2a2b2a; its biomes from the world's table since Sub B2b2, see
+    // UndergroundBiomes). Each part of a cavern's floor is read on three axes, as the surface's biome
+    // rules are, and by where it lies (dry floor, or a shore beside dark water), and takes the first
+    // biome whose every range holds it: the world's own underground biomes first, then these.
+    // Ranges are segments [min, max, openMin, openMax] on 0 to 1, as a rule row's (see
+    // BiomeRuleEngine): Depth is a share of DEPTH_KM (the deepest a band reaches), Wetness the
+    // seepage above varied across the cavern, Floor height 0 at its lowest floor and 1 at its
+    // highest. Dark water lies by height (Sub B2b1b, see Water): a cavern's own pool or the band's
+    // water, one colour (Ken, 2026-12-05: both only mean standing water), and a cavern drowned to
+    // its roof
     UNDERGROUND: Object.freeze({
-        // A dry cavern's floor, the first whose moisture range holds the seepage above it; Lichen
-        // floor where none does (a cavern made before its seepage was kept, with no digest to read)
+        // Depth's track runs 0 to DEPTH_KM below the datum (BAND_LIMITS.BOTTOM_KM)
+        DEPTH_KM: 10,
+        // The built-in underground biomes, in the order they are tried. `where` is floor (dry floor
+        // away from water) or shore (beside dark water; `beside` narrows a built-in shore to a dark
+        // lake or the underground sea). An axis a rule leaves out holds every value
         BIOMES: Object.freeze([
-            Object.freeze({ key: "fungusForest", label: "FILRODENSWMB.UI.UndergroundBiomeFungusForest", colour: "#8f7bb8", moisture: Object.freeze([0.6, 1]) }),
-            Object.freeze({ key: "lichenFloor", label: "FILRODENSWMB.UI.UndergroundBiomeLichenFloor", colour: "#a9a27a", moisture: Object.freeze([0.35, 0.6]) }),
-            Object.freeze({ key: "crystalCavern", label: "FILRODENSWMB.UI.UndergroundBiomeCrystalCavern", colour: "#9cc3cf", moisture: Object.freeze([0, 0.35]) }),
+            Object.freeze({ key: "hotSprings", label: "FILRODENSWMB.UI.UndergroundBiomeHotSprings", colour: "#c98b4e", where: "shore", beside: "lake", rules: Object.freeze([{ depth: [[0.4, 1, false, true]] }]) }),
+            // One shore for both waters (Ken, 2026-12-06: as dark lake and sea share one colour, their shores are one biome)
+            Object.freeze({ key: "shore", label: "FILRODENSWMB.UI.UndergroundBiomeShore", colour: "#8fa3c0", where: "shore", rules: Object.freeze([{}]) }),
+            Object.freeze({ key: "ventField", label: "FILRODENSWMB.UI.UndergroundBiomeVentField", colour: "#b5a35b", where: "floor", rules: Object.freeze([{ depth: [[0.5, 1, false, true]], wetness: [[0, 0.3, true, false]], height: [[0.45, 1, false, true]] }]) }),
+            Object.freeze({ key: "scree", label: "FILRODENSWMB.UI.UndergroundBiomeScree", colour: "#857a6c", where: "floor", rules: Object.freeze([{ height: [[0.9, 1, false, true]] }]) }),
+            Object.freeze({ key: "mudFlats", label: "FILRODENSWMB.UI.UndergroundBiomeMudFlats", colour: "#6f5c45", where: "floor", rules: Object.freeze([{ height: [[0, 0.22, true, false]], wetness: [[0.55, 1, false, true]] }]) }),
+            Object.freeze({ key: "flowstone", label: "FILRODENSWMB.UI.UndergroundBiomeFlowstone", colour: "#e0cfaa", where: "floor", rules: Object.freeze([{ wetness: [[0.3, 0.6, false, false]], height: [[0.6, 1, false, true]] }]) }),
+            Object.freeze({ key: "crystalCavern", label: "FILRODENSWMB.UI.UndergroundBiomeCrystalCavern", colour: "#9cc3cf", where: "floor", rules: Object.freeze([{ wetness: [[0, 0.25, true, false]], height: [[0.5, 1, false, true]] }]) }),
+            Object.freeze({ key: "rootHollow", label: "FILRODENSWMB.UI.UndergroundBiomeRootHollow", colour: "#8a7a3e", where: "floor", rules: Object.freeze([{ depth: [[0, 0.08, true, false]], wetness: [[0.45, 1, false, true]] }]) }),
+            Object.freeze({ key: "glowcapForest", label: "FILRODENSWMB.UI.UndergroundBiomeGlowcapForest", colour: "#5fae9a", where: "floor", rules: Object.freeze([{ depth: [[0.3, 1, false, true]], wetness: [[0.6, 1, false, true]] }]) }),
+            Object.freeze({ key: "fungusForest", label: "FILRODENSWMB.UI.UndergroundBiomeFungusForest", colour: "#8f7bb8", where: "floor", rules: Object.freeze([{ wetness: [[0.6, 1, false, true]] }]) }),
+            Object.freeze({ key: "lichenFloor", label: "FILRODENSWMB.UI.UndergroundBiomeLichenFloor", colour: "#a9a27a", where: "floor", rules: Object.freeze([{ wetness: [[0.35, 1, false, true]] }]) }),
+            Object.freeze({ key: "bareFloor", label: "FILRODENSWMB.UI.UndergroundBiomeBareFloor", colour: "#b6a892", where: "floor", rules: Object.freeze([{}]) }),
         ]),
-        FALLBACK_BIOME: "lichenFloor",
-        // The dry floor beside dark water, by the water it lies beside
-        SHORES: Object.freeze({
-            lake: Object.freeze({ key: "lakeShore", label: "FILRODENSWMB.UI.UndergroundBiomeLakeShore", colour: "#6e9fb8" }),
-            sea: Object.freeze({ key: "seaShore", label: "FILRODENSWMB.UI.UndergroundBiomeSeaShore", colour: "#5a7fa8" }),
-        }),
-        // Dark water's three kinds (see Water): a pool, the band's water, a cavern drowned to its roof
+        // Where nothing fits, and the floor of a cavern whose chosen biome the world no longer has
+        FALLBACK_BIOME: "bareFloor",
+        // What each part of the floor is read by (see UndergroundBiomes): the wetness noise's first
+        // cell in km (so a small cavern is one wetness and a large one varies), its octaves and how
+        // far it moves the seepage (±WET_VARY at most); the floor within WATER_REACH_KM of dark water
+        // is up to WATER_WET wetter, most at the water; a shore is the dry floor within SHORE_KM of
+        // dark water (and at least SHORE_MIN_PX on the map)
+        READING: Object.freeze({ WET_CELL_KM: 9, WET_OCTAVES: 2, WET_VARY: 0.5, WATER_REACH_KM: 5, WATER_WET: 0.35, SHORE_KM: 1.6, SHORE_MIN_PX: 1 }),
+        // Dark water's kinds (see Water): a pool and the band's water one colour, a cavern drowned to its roof
         WATER: Object.freeze({
-            lake: Object.freeze({ key: "darkLake", label: "FILRODENSWMB.UI.UndergroundDarkLake", colour: "#355d7a" }),
+            lake: Object.freeze({ key: "darkLake", label: "FILRODENSWMB.UI.UndergroundDarkLake", colour: "#22405e" }),
             sea: Object.freeze({ key: "darkSea", label: "FILRODENSWMB.UI.UndergroundDarkSea", colour: "#22405e" }),
-            drowned: Object.freeze({ key: "drowned", label: "FILRODENSWMB.UI.UndergroundDrowned", colour: "#16263f" }),
+            drowned: Object.freeze({ key: "drowned", label: "FILRODENSWMB.UI.UndergroundDrowned", colour: "#331c5c" }),
         }),
         // The rock between the caverns
         ROCK: "#26221e",
         // The dry floor is one flat tone (Ken, 2026-12-03: a lit floor reads as raised or sunk by
-        // turns); dark water deepens towards its middle, DEPTH_SHADE darker from RISE_PX in from
-        // its wall
-        RELIEF: Object.freeze({ RISE_PX: 4, DEPTH_SHADE: 0.3 }),
-        // Shores: dry floor within SHORE_PX of dark water
-        SHORE_PX: 1.5,
+        // turns); dark water deepens towards its middle, DEPTH_SHADE darker from RISE_PX in from its
+        // wall, and where it meets the rock it has a one-pixel rim RIM of the way to white, so a
+        // drowned cavern keeps its edge against the rock (Ken, 2026-12-05)
+        RELIEF: Object.freeze({ RISE_PX: 4, DEPTH_SHADE: 0.3, RIM: 0.35 }),
+        // The world's own underground biomes (World › Biomes): at most this many, their ids 1 to it
+        MAX_CUSTOM_BIOMES: 64,
     }),
     // The map controls' Detail menu (see DetailLevel): a level shows every pin and region level at
     // or below it. Pins take theirs from their style (PINS.DEFAULT_STYLES) and a Political set's

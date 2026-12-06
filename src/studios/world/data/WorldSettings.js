@@ -19,7 +19,8 @@ import { LINKED_GROUPS, WORLD_GROUPS, WorldRecord } from "../../../kernel/worlds
  * - `styles` (Styles and icons): the four style lists. The custom pin icons are the world's too
  *   (`icons`, see the pin icon registry), but they are not part of a map's data, so they are kept
  *   by the world record alone.
- * - `biomes`: the custom biomes, their id counter and the built-in biomes' changed colours.
+ * - `biomes`: the custom biomes, their id counter and the built-in biomes' changed colours; the
+ *   world's own underground biomes and the built-in underground biomes' changed colours.
  * - `geology` (Rocks and deposits): the custom rock and deposit types, their id counters and the
  *   built-in rock types' changed colours (see GeologyTypes).
  * - `climate` (Climate base): global temperature, season offset, altitude cooling, the freezing
@@ -70,6 +71,10 @@ const FIELDS = Object.freeze({
         custom: ["customBiomes"],
         nextId: ["nextCustomBiomeId"],
         colors: ["params", "customColors"],
+        // The underground biomes (Sub B2b2; see UndergroundBiomes): the world's own and the
+        // built-in ones' changed colours, absent until the reader adds or changes one
+        underground: ["undergroundBiomes"],
+        undergroundColors: ["undergroundBiomeColors"],
     },
     geology: {
         rocks: ["customRocks"],

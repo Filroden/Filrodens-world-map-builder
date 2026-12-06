@@ -95,7 +95,10 @@ export const WORLD_DEFINITION = defineStudio({
         tool("geologyRock", "shape", "landslide", "FILRODENSWMB.UI.ToolGeologyRock", { mapTypes: GEOLOGY, next: next("export", "FILRODENSWMB.UI.NextReasonGeologyRock"), stateWord: { paint: "painting", erase: "painting", place: "placing" } }),
         // An Underground map's Map setup (Sub B2a2): its band, its cavern settings, Refresh from
         // surface and Remove; its Export comes in B2a2b2b2
-        tool("undergroundSetup", "shape", "grid-on", "FILRODENSWMB.UI.ToolCreateMap", { mapTypes: UNDERGROUND, lede: "FILRODENSWMB.UI.LedeUndergroundSetup", next: next("infrastructure", "FILRODENSWMB.UI.NextReasonUndergroundSetup") }),
+        tool("undergroundSetup", "shape", "grid-on", "FILRODENSWMB.UI.ToolCreateMap", { mapTypes: UNDERGROUND, lede: "FILRODENSWMB.UI.LedeUndergroundSetup", next: next("undergroundCaverns", "FILRODENSWMB.UI.NextReasonUndergroundSetup") }),
+        // The Caverns tool (Sub B2b2): draw, reshape, move, resize and delete caverns, with the
+        // Terrain card (Cavern fracture, Water level, Lakes); its icon the Surface map's Terrain tool's
+        tool("undergroundCaverns", "shape", "landscape", "FILRODENSWMB.UI.ToolCaverns", { mapTypes: UNDERGROUND, lede: "FILRODENSWMB.UI.LedeCaverns", next: next("infrastructure", "FILRODENSWMB.UI.NextReasonUndergroundCaverns"), stateWord: "shaping" }),
         tool("inspect", "explore", "info", "FILRODENSWMB.UI.ToolInspect", { mode: "explore", mapTypes: ALL }),
         tool("history", "explore", "history", "FILRODENSWMB.UI.ToolHistory", { mode: "explore" }),
         tool("travel", "explore", "travel-explore", "FILRODENSWMB.UI.ToolTravel", { mode: "explore" }),

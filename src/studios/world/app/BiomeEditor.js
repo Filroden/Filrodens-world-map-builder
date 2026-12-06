@@ -9,6 +9,7 @@ import { anyUsesBiomes } from "../generator/CultureClimate.js";
 import { startingNumbers } from "../generator/ModelBiomes.js";
 import { platform } from "../../../platform/index.js";
 import { typed } from "../data/MapRules.js";
+import { RuleEditorDialog } from "./RuleEditorDialog.js";
 
 const TEMPLATE = "modules/filrodens-world-map-builder/templates/world/parts/inspector-biome.hbs";
 const TEMPLATE_BUILT_IN = "modules/filrodens-world-map-builder/templates/world/parts/inspector-biome-builtin.hbs";
@@ -55,7 +56,10 @@ export class BiomeEditor {
         header: (_app, biome) => ({ title: biome.name, subtitle: platform.i18n.localize("FILRODENSWMB.UI.InspectorSubtitleBiome"), swatch: ColorMath.rgbToHex(biome.color) }),
         context: (_app, biome) => BiomeEditor.#context(biome),
         apply: (app, biome, _ref, form) => BiomeEditor.#apply(app, biome, form.elements),
+        // Rule editor… is the inspector's own action: the studio's [data-action] clicks are not
+        // taken inside a dialogue, and the inspector is one (Ken, 2026-12-06: it opened nothing)
         actions: {
+            rules: (app) => RuleEditorDialog.open(app),
             delete: (app, biome) => BiomeEditor.delete(app, biome.id),
         },
     });
@@ -90,7 +94,9 @@ export class BiomeEditor {
         header: (_app, biome) => ({ title: biome.name, subtitle: platform.i18n.localize("FILRODENSWMB.UI.InspectorSubtitleBuiltInBiome"), swatch: biome.hex }),
         context: (_app, biome) => ({ biome, palette: FILRODENSWMB.LABELS?.PRESETS || [] }),
         apply: (app, biome, _ref, form) => BiomeEditor.#applyBuiltIn(app, biome, form.elements),
-        actions: {},
+        actions: {
+            rules: (app) => RuleEditorDialog.open(app),
+        },
     });
 
     /** A built-in biome's colour, as the world's: the map repainted, the table drawn again. */

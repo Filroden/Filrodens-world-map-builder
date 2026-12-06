@@ -237,7 +237,15 @@ export class GenerateAll {
             }
             // An Underground map refreshed, without asking again (Sub B2a2)
             if (map.type === "underground") {
-                if (await app.refreshUndergroundNow?.(map.id)) ran = true;
+                if (await app.refreshUndergroundNow?.(map.id)) {
+                    ran = true;
+                    // Its refresh line (Sub B2b2): what of the reader's it kept, where there was any
+                    const report = app.underground?.find(map.id)?.report;
+                    if (report && (report.caverns.kept || report.tunnels.kept)) {
+                        const number = (value) => value.toLocaleString(platform.i18n.lang);
+                        platform.notify.info(platform.i18n.format("FILRODENSWMB.UI.GenerateAllUndergroundKept", { name: chosen.name, caverns: number(report.caverns.kept), tunnels: number(report.tunnels.kept) }));
+                    }
+                }
                 continue;
             }
             // The Surface map, the one open; later map types are opened in turn

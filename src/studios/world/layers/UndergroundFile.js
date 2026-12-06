@@ -3,7 +3,7 @@ import { RULES, clean, cleanContext } from "../data/MapRules.js";
 import { createRoute } from "../mesh/Schema.js";
 import { FRACTURE } from "./Caverns.js";
 import { REALM_DEFAULTS, REALM_VERSION } from "./Realm.js";
-import { WATER_DEFAULTS, Water } from "./Water.js";
+import { WATER_CHOICES, WATER_DEFAULTS, Water } from "./Water.js";
 
 /**
  * An Underground map's saved file. Since Sub B2b1 it holds the map's **records**: its caverns as
@@ -81,6 +81,8 @@ const MAX_ROCK_M = 1e5;
 /** A blob's hash (see Blobs): 32 hex. */
 const HASH = /^[0-9a-f]{32}$/;
 /** A generated cavern's id is its grid cell (see Realm); a hand-drawn one's is "h" and its own id. */
+/** A cavern's chosen floor: a built-in underground biome's key, or a world's own ("u<id>"). */
+const FLOOR_KEY = /^[a-zA-Z][a-zA-Z0-9]{0,31}$/;
 const CAVERN_ID = /^(c\d{1,7}_\d{1,7}|h[0-9A-Za-z_-]{1,40})$/;
 const UINT32 = 0xffffffff;
 /** The mesh block's numbers that must be positive (the rest whole numbers of zero or more). */
@@ -263,6 +265,10 @@ export class UndergroundFile {
         if (Water.hasHeights(record, band)) Object.assign(out, Water.fieldsOf(record));
         // A name is plain text (markup kept as it was typed, never read as markup)
         if (typeof record.name === "string" && record.name.trim()) out.name = record.name.trim().slice(0, MAX_MAP_NAME);
+        // The reader's choices in its inspector (Sub B2b2): its floor's biome by key (one the world
+        // no longer has falls back when drawn), and its water
+        if (typeof record.floor === "string" && FLOOR_KEY.test(record.floor)) out.floor = record.floor;
+        if (WATER_CHOICES.includes(record.water)) out.water = record.water;
         return out;
     }
 

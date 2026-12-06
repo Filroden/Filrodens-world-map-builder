@@ -1,22 +1,30 @@
 import { FILRODENSWMB } from "../../../config.js";
 import { ColorMath } from "../../../kernel/util/ColorMath.js";
-import { HOLDS, Water } from "./Water.js";
+import { Caverns } from "./Caverns.js";
+import { Noise } from "./Noise.js";
+import { UndergroundBiomes } from "./UndergroundBiomes.js";
+import { HOLDS, WATER, Water } from "./Water.js";
 
 /**
  * An Underground map's floor (Sub B2a2b2a), as its picture, its thumbnail and its Report's legend
  * read it: what lies at each pixel of the world's frame, and how far it is from the cavern's wall.
  *
- * - **Dry floor:** a cavern's biome, from the draft table (FILRODENSWMB.UNDERGROUND.BIOMES) by
- *   the seepage above it, which each cavern keeps (see Realm); a cavern that keeps none reads it
- *   from the digest the Surface map gives now (`moistureOf`), or is Lichen floor. The dry floor
- *   within SHORE_PX of dark water is its shore (a lake's, or the sea's beside the band's water).
+ * - **Dry floor, several biomes a cavern** (Sub B2b2): each pixel is read on the world's
+ *   underground biome table's three axes (see UndergroundBiomes): the cavern's **depth**, the
+ *   **wetness** there (the seepage above the cavern, varied across its floor by noise keyed in the
+ *   root world and wetter near dark water) and its **floor height** (Water's relief: the bowl
+ *   rising to the wall, tilted and pocked), and by where it lies: dry **floor**, or a **shore**
+ *   (within SHORE_KM of dark water, by the water it lies beside). It takes the first biome that
+ *   holds it, so a large cavern reads as a landscape and a small one is often one biome. A cavern
+ *   given a floor of its own (its record's `floor`, a biome's key) takes that biome on all its dry
+ *   floor; its shores are still read from the table.
  * - **Dark water by height** (Sub B2b1b, see Water): a cavern's own pool (a dark lake) or the
  *   band's water (the underground sea) lies wherever the floor's relief is below it, so it fills
- *   part of a cavern, off its middle, and its shore wanders; a cavern the band's water fills to its
- *   roof is **drowned**, all of it dark water with no shore.
+ *   part of a cavern, off its middle; a cavern the band's water fills to its roof is **drowned**,
+ *   all of it dark water with no shore.
  * - **Flat floor, deepening water:** each kind of floor is one tone (Ken, 2026-12-03: a lit floor
  *   reads as raised or sunk by turns, whichever way the light falls); dark water deepens towards
- *   its middle by the distance to its wall.
+ *   its middle by the distance to its wall, with a pale rim where it meets the rock.
  *
  * Pure: typed arrays in and out, so a test reads it as the canvas does.
  */
@@ -33,34 +41,54 @@ const ALPHA = Object.freeze({ ROCK_OVER_SURFACE: 150, SOLID: 255 });
 const CHANNEL_MAX = 255;
 /** The water a pixel lies by or under, as the water distance's label keeps it. */
 const WATER_KIND = Object.freeze({ NONE: 0, LAKE: 1, SEA: 2 });
+/** The wetness noise's draw (its purpose named, so no two share a stream; see Water's DRAW). */
+const DRAW_WETNESS = 81;
+/** A cavern with no heights (a network made by hand, the tests) lies this deep, as a share of DEPTH_KM. */
+const UNKNOWN_DEPTH = 0.1;
+/** A cavern that keeps no seepage and has none to read is this wet. */
+const UNKNOWN_SEEPAGE = 0.5;
+
+/** The kinds a table's floor holds, by table (see kindsFor). */
+const KINDS_BY_TABLE = new WeakMap();
 
 /**
- * Every kind of floor, by its number in a floor's `classes`: rock first (0), then the dry biomes in
- * the table's order, the two shores, then dark water's two kinds. Each with its colour as RGB and
- * its group: `rock`, `floor` (shown with Caverns) or `water` (shown with Dark water).
+ * Every kind of floor a table gives, by its number in a floor's `classes`: rock first (0), then the
+ * table's biomes in its order, then dark water's three kinds. Each with its colour as RGB and its
+ * group: `rock`, `floor` (shown with Caverns) or `water` (shown with Dark water).
  */
-function kindsOf(config) {
+function kindsFor(table) {
+    const kept = KINDS_BY_TABLE.get(table);
+    if (kept) return kept;
+    const config = FILRODENSWMB.UNDERGROUND;
     const kind = (entry, group) => Object.freeze({ ...entry, group, rgb: Object.freeze(ColorMath.hexToRgb(entry.colour)) });
-    return Object.freeze([
+    const kinds = Object.freeze([
         kind({ key: "rock", label: null, colour: config.ROCK }, "rock"),
-        ...config.BIOMES.map((biome) => kind(biome, "floor")),
-        kind(config.SHORES.lake, "floor"),
-        kind(config.SHORES.sea, "floor"),
+        ...table.map((row) => kind({ key: row.key, label: row.label, name: row.name, colour: row.colour, where: row.where, custom: row.custom }, "floor")),
         kind(config.WATER.lake, "water"),
         kind(config.WATER.sea, "water"),
         kind(config.WATER.drowned, "water"),
     ]);
+    KINDS_BY_TABLE.set(table, kinds);
+    return kinds;
 }
 
+/** The built-in table (no world's own biomes), made once. */
+const BUILT_IN_TABLE = UndergroundBiomes.table();
+
 export const UndergroundFloor = Object.freeze({
-    /** Every kind of floor, rock first (see kindsOf). */
+    /** Every kind of floor with the built-in table, rock first (a floor carries its own: `floor.kinds`). */
     get kinds() {
-        return KINDS;
+        return kindsFor(BUILT_IN_TABLE);
     },
 
-    /** A kind's number by its key ("fungusForest", "darkLake", …), or -1. */
-    kindOf(key) {
-        return KINDS.findIndex((kind) => kind.key === key);
+    /** The kinds a table's floor holds (see kindsFor). */
+    kindsFor(table = BUILT_IN_TABLE) {
+        return kindsFor(table);
+    },
+
+    /** A kind's number by its key ("fungusForest", "darkLake", …) in a table's kinds (the built-in's by default), or -1. */
+    kindOf(key, kinds = kindsFor(BUILT_IN_TABLE)) {
+        return kinds.findIndex((kind) => kind.key === key);
     },
 
     /**
@@ -75,42 +103,102 @@ export const UndergroundFloor = Object.freeze({
      * @param {number} [spec.seed] - The caverns' seed (its network's).
      * @param {(node: object) => number|null} [spec.moistureOf] - The seepage above a dry cavern
      *   whose network doesn't keep it (one made before B2a2b2a), or null where none can be read.
-     * @returns {{width: number, height: number, classes: Uint8Array, wall: Uint16Array, caverns: Uint8Array}} Each
-     *   pixel's kind (KINDS' number), and its distance to the cavern's wall (chamfer steps of
-     *   STEP.SIDE a pixel; 0 for rock); and each cavern's own floor by its index in the network (its
-     *   biome, or Drowned), which Inspect names.
+     * @param {object[]} [spec.table] - The world's underground biome table (UndergroundBiomes.table); the built-in one by default.
+     * @returns {{width: number, height: number, classes: Uint8Array, wall: Uint16Array, caverns: Uint8Array, kinds: object[]}}
+     *     Each pixel's kind (its number in `kinds`), and its distance to the cavern's wall (chamfer
+     *     steps of STEP.SIDE a pixel; 0 for rock); each cavern's own floor by its index in the
+     *     network (the biome most of its dry floor takes, or its water's kind), which Inspect names;
+     *     and the kinds its classes number.
      */
-    of({ mask, network, width, height, frame = null, seed = 0, moistureOf = () => null }) {
+    of({ mask, network, width, height, frame = null, seed = 0, moistureOf = () => null, table = BUILT_IN_TABLE }) {
         const config = FILRODENSWMB.UNDERGROUND;
+        const reading = config.READING;
+        const kinds = kindsFor(table);
+        const compiled = UndergroundBiomes.compile(table);
         const count = width * height;
         const nodes = network.nodes;
-        // Each cavern's own floor: its biome, or Drowned (all water)
-        const cavernKind = nodes.map((node) => (node.kind === "drowned" ? DROWNED : biomeOf(node, config, moistureOf)));
-        const wall = distances(width, height, (pixel) => mask[pixel] < 0);
         const at = frame ?? { width, height, originX: 0, originY: 0, zoom: 1 };
+        const wall = distances(width, height, (pixel) => mask[pixel] < 0);
         // Where the water lies, by the floor's relief (see Water.wet)
         const stand = nodes.some((node) => !node.record) ? standIns(mask, nodes.length, at) : null;
-        const holds = Water.wet(
-            mask,
-            nodes.map((node, k) => node.record ?? stand[k]),
-            nodes.map((node) => node.water ?? waterOf(node)),
-            at,
-            seed,
-            { wall: wall.distance, step: STEP.SIDE },
-        );
+        const records = nodes.map((node, k) => node.record ?? stand[k]);
+        const waters = nodes.map((node) => node.water ?? waterOf(node));
+        const holds = Water.wet(mask, records, waters, at, seed, { wall: wall.distance, step: STEP.SIDE });
         const isWater = (pixel) => holds[pixel] >= HOLDS.POOL;
         const { distance: toWater, label: waterBy } = distances(width, height, isWater, (pixel) => (holds[pixel] === HOLDS.POOL ? WATER_KIND.LAKE : WATER_KIND.SEA));
-        const shoreSteps = config.SHORE_PX * STEP.SIDE;
-        const shore = { [WATER_KIND.LAKE]: UndergroundFloor.kindOf(config.SHORES.lake.key), [WATER_KIND.SEA]: UndergroundFloor.kindOf(config.SHORES.sea.key) };
-        const water = { [HOLDS.POOL]: LAKE, [HOLDS.SEA]: SEA, [HOLDS.DROWNED]: DROWNED };
+        // Distances in km a chamfer step (the frame's own scale, so a crop reads as its parent does)
+        const rootKm = Number(network.kmPerPx) > 0 ? network.kmPerPx : Number(at.kmPerPx) > 0 ? at.kmPerPx * at.zoom : 1;
+        const kmPerStep = rootKm / at.zoom / STEP.SIDE;
+        const shoreSteps = Math.max(reading.SHORE_MIN_PX * STEP.SIDE, reading.SHORE_KM / kmPerStep);
+        const reachSteps = reading.WATER_REACH_KM / kmPerStep;
+        const wetCell = reading.WET_CELL_KM / rootKm;
+        const wetSeed = Noise.hashInts(seed, DRAW_WETNESS);
+        const firstWater = kinds.length - 3;
+        const water = { [HOLDS.POOL]: firstWater, [HOLDS.SEA]: firstWater + 1, [HOLDS.DROWNED]: firstWater + 2 };
+        const besideOf = { [WATER_KIND.LAKE]: "lake", [WATER_KIND.SEA]: "sea" };
+        // Each cavern's own reading: its depth, its seepage, its relief's scale and tilt, its own floor if chosen
+        const depthKm = config.DEPTH_KM;
+        const deepest = new Float32Array(nodes.length);
+        for (let pixel = 0; pixel < count; pixel++) {
+            const index = mask[pixel];
+            if (index >= 0 && wall.distance[pixel] > deepest[index]) deepest[index] = wall.distance[pixel];
+        }
+        const own = nodes.map((node, k) => {
+            const record = records[k];
+            const seepage = Number.isFinite(node.moisture) ? node.moisture : (moistureOf(node) ?? UNKNOWN_SEEPAGE);
+            const floorM = Number.isFinite(record?.floorM) ? record.floorM : null;
+            const chosen = node.record?.floor ? table.findIndex((row) => row.key === node.record.floor) : -1;
+            return {
+                depth: floorM === null ? UNKNOWN_DEPTH : Math.min(1, Math.max(0, floorM / 1000 / depthKm)),
+                seepage: Number.isFinite(seepage) ? seepage : UNKNOWN_SEEPAGE,
+                radius: Math.max(1 / at.zoom, Caverns.radiusOf(record)),
+                tilt: Water.tiltOf(record, seed),
+                chosen,
+            };
+        });
         const classes = new Uint8Array(count);
+        const tally = nodes.map(() => new Map());
         for (let pixel = 0; pixel < count; pixel++) {
             const cavern = mask[pixel];
             if (cavern < 0) continue;
-            if (isWater(pixel)) classes[pixel] = water[holds[pixel]];
-            else classes[pixel] = toWater[pixel] <= shoreSteps ? shore[waterBy[pixel]] : cavernKind[cavern];
+            if (isWater(pixel)) {
+                classes[pixel] = water[holds[pixel]];
+                continue;
+            }
+            const reads = own[cavern];
+            const shore = toWater[pixel] <= shoreSteps;
+            let row;
+            if (!shore && reads.chosen >= 0) row = reads.chosen;
+            else {
+                const x = pixel % width;
+                const y = (pixel - x) / width;
+                const rootX = at.originX + (x + 0.5) / at.zoom;
+                const rootY = at.originY + (y + 0.5) / at.zoom;
+                const near = toWater[pixel] < reachSteps ? reading.WATER_WET * (1 - toWater[pixel] / reachSteps) : 0;
+                const wetness = Math.min(1, Math.max(0, reads.seepage + reading.WET_VARY * 2 * Noise.fbm(rootX, rootY, wetCell, reading.WET_OCTAVES, wetSeed) + near));
+                const tilt = reads.tilt;
+                const across = ((rootX - tilt.hx) * tilt.dx + (rootY - tilt.hy) * tilt.dy) / reads.radius;
+                const inward = wall.distance[pixel] / Math.max(STEP.SIDE, deepest[cavern]);
+                const floorHeight = Math.min(1, Math.max(0, Water.relief(rootX, rootY, inward, reads.radius, seed) + WATER.TILT * across));
+                row = UndergroundBiomes.pick(compiled, { where: shore ? "shore" : "floor", beside: shore ? besideOf[waterBy[pixel]] : null, depth: reads.depth, wetness, height: floorHeight });
+            }
+            classes[pixel] = row + 1;
+            const counts = tally[cavern];
+            counts.set(row + 1, (counts.get(row + 1) ?? 0) + 1);
         }
-        return { width, height, classes, wall: wall.distance, caverns: Uint8Array.from(cavernKind) };
+        // Each cavern's own floor: the biome most of its dry floor takes, its chosen one, or its water's kind
+        const caverns = Uint8Array.from(nodes, (node, k) => {
+            if (waters[k].kind === "drowned") return firstWater + 2;
+            if (own[k].chosen >= 0) return own[k].chosen + 1;
+            let best = 0;
+            let most = 0;
+            for (const [value, n] of tally[k]) if (n > most) [best, most] = [value, n];
+            if (best) return best;
+            if (waters[k].kind === "sea") return firstWater + 1;
+            if (waters[k].kind === "lake") return firstWater;
+            return compiled.fallback + 1;
+        });
+        return { width, height, classes, wall: wall.distance, caverns, kinds };
     },
 
     /**
@@ -118,10 +206,11 @@ export const UndergroundFloor = Object.freeze({
      * hidden (Caverns for the dry floor and its shores, Dark water for dark water).
      * @param {number} value - A pixel's class (see of).
      * @param {{caverns: boolean, water: boolean}} show
+     * @param {object[]} [kinds] - The floor's kinds (the built-in table's by default).
      * @returns {number} Its kind's number (0 for rock).
      */
-    shownKind(value, show) {
-        const group = KINDS[value].group;
+    shownKind(value, show, kinds = kindsFor(BUILT_IN_TABLE)) {
+        const group = kinds[value]?.group;
         if (group === "floor") return show.caverns ? value : 0;
         if (group === "water") return show.water ? value : 0;
         return 0;
@@ -129,31 +218,52 @@ export const UndergroundFloor = Object.freeze({
 
     /**
      * The floor as RGBA pixels, as the canvas and the thumbnail draw it: each kind in its colour,
-     * the dry floor one flat tone, dark water deepening towards its middle, the rock see-through
-     * over the surface shown beneath, or solid. `part` draws one part alone, the other clear: the
-     * `rock` between the caverns, or the `caverns` and dark water, so the canvas can draw the
-     * tunnels between the two (they run through the rock and under a cavern's edge).
-     * @param {{width: number, height: number, classes: Uint8Array, wall: Uint16Array}} floor
-     * @param {{surface?: boolean, caverns?: boolean, water?: boolean, part?: "all"|"rock"|"caverns"}} [show]
+     * the dry floor one flat tone, dark water deepening towards its middle with a pale rim where it
+     * meets the rock, the rock see-through over the surface shown beneath, or solid. `part` draws
+     * one part alone, the other clear: the `rock` between the caverns, or the `caverns` and dark
+     * water, so the canvas can draw the tunnels between the two (they run through the rock and
+     * under a cavern's edge).
+     * @param {{width: number, height: number, classes: Uint8Array, wall: Uint16Array, kinds?: object[]}} floor
+     * `test` lights the dry floor a built-in biome takes, so the reader sees what the world's own
+     * underground biomes leave (the rule editor's Test, as the Biomes tool's coverage preview on the
+     * Surface map, in its colour).
+     * @param {{surface?: boolean, caverns?: boolean, water?: boolean, part?: "all"|"rock"|"caverns", test?: boolean}} [show]
      * @returns {Uint8Array}
      */
-    pixels(floor, { surface = false, caverns = true, water = true, part = "all" } = {}) {
+    pixels(floor, { surface = false, caverns = true, water = true, part = "all", test = false } = {}) {
         const { width, height, classes, wall } = floor;
+        const kinds = floor.kinds ?? kindsFor(BUILT_IN_TABLE);
         const relief = FILRODENSWMB.UNDERGROUND.RELIEF;
         const rise = relief.RISE_PX * STEP.SIDE;
         const lift = (pixel) => Math.min(wall[pixel], rise) / rise;
         const show = { caverns, water };
+        const shown = (pixel) => UndergroundFloor.shownKind(classes[pixel], show, kinds);
+        // Water meets the rock where a side neighbour is drawn as rock
+        const meetsRock = (pixel) => {
+            const x = pixel % width;
+            return (x > 0 && shown(pixel - 1) === 0) || (x < width - 1 && shown(pixel + 1) === 0) || (pixel >= width && shown(pixel - width) === 0) || (pixel + width < classes.length && shown(pixel + width) === 0);
+        };
         const pixels = new Uint8Array(width * height * CHANNELS);
         const rockAlpha = surface ? ALPHA.ROCK_OVER_SURFACE : ALPHA.SOLID;
         for (let pixel = 0; pixel < classes.length; pixel++) {
-            const kind = UndergroundFloor.shownKind(classes[pixel], show);
-            const entry = KINDS[kind];
-            // Only dark water is shaded: deeper towards its middle
-            const shade = entry.group === "water" ? 1 - relief.DEPTH_SHADE * lift(pixel) : 1;
+            const kind = shown(pixel);
+            const entry = kinds[kind];
             const at = pixel * CHANNELS;
-            pixels[at] = channel(entry.rgb[0] * shade);
-            pixels[at + 1] = channel(entry.rgb[1] * shade);
-            pixels[at + 2] = channel(entry.rgb[2] * shade);
+            if (entry.group === "water") {
+                // Deeper towards its middle; a pale rim where it meets the rock
+                const shade = 1 - relief.DEPTH_SHADE * lift(pixel);
+                const rim = meetsRock(pixel) ? relief.RIM : 0;
+                for (let c = 0; c < 3; c++) {
+                    const value = entry.rgb[c] * shade;
+                    pixels[at + c] = channel(value + (CHANNEL_MAX - value) * rim);
+                }
+            } else if (test && entry.group === "floor" && !entry.custom) {
+                for (let c = 0; c < 3; c++) pixels[at + c] = channel(entry.rgb[c] + (TEST.COLOR[c] - entry.rgb[c]) * TEST.ALPHA);
+            } else {
+                pixels[at] = entry.rgb[0];
+                pixels[at + 1] = entry.rgb[1];
+                pixels[at + 2] = entry.rgb[2];
+            }
             pixels[at + 3] = kind === 0 ? rockAlpha : ALPHA.SOLID;
             // One part alone (the layer draws the tunnels between them): the other left clear
             if ((part === "rock" && kind !== 0) || (part === "caverns" && kind === 0)) pixels[at + 3] = 0;
@@ -162,10 +272,15 @@ export const UndergroundFloor = Object.freeze({
     },
 });
 
-const KINDS = kindsOf(FILRODENSWMB.UNDERGROUND);
-const LAKE = UndergroundFloor.kindOf(FILRODENSWMB.UNDERGROUND.WATER.lake.key);
-const SEA = UndergroundFloor.kindOf(FILRODENSWMB.UNDERGROUND.WATER.sea.key);
-const DROWNED = UndergroundFloor.kindOf(FILRODENSWMB.UNDERGROUND.WATER.drowned.key);
+/** The Test's light over the floor a built-in biome takes: the Surface map's coverage preview's. */
+const TEST = Object.freeze({
+    get COLOR() {
+        return FILRODENSWMB.DISPLAY.FALLBACK_HIGHLIGHT_COLOR;
+    },
+    get ALPHA() {
+        return FILRODENSWMB.DISPLAY.FALLBACK_HIGHLIGHT_ALPHA;
+    },
+});
 
 /** A colour channel rounded and held to 0 to 255. */
 function channel(value) {
@@ -203,13 +318,6 @@ function standIns(mask, count, frame) {
         const half = Math.sqrt(n) / 2 / frame.zoom;
         return { id: `stand-in-${k}`, heart: [cx, cy], points: [cx - half, cy - half, cx + half, cy - half, cx + half, cy + half, cx - half, cy + half] };
     });
-}
-
-/** A cavern's biome by the seepage above it. */
-function biomeOf(node, config, moistureOf) {
-    const moisture = Number.isFinite(node.moisture) ? node.moisture : moistureOf(node);
-    const biome = Number.isFinite(moisture) ? config.BIOMES.find((entry) => moisture >= entry.moisture[0] && moisture <= entry.moisture[1]) : null;
-    return UndergroundFloor.kindOf(biome?.key ?? config.FALLBACK_BIOME);
 }
 
 /**

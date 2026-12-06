@@ -25,6 +25,7 @@ export const SHELL_CONFIG = {
             painting: "Painting",
             drawing: "Drawing",
             placing: "Placing",
+            shaping: "Shaping",
         },
         // The bar's modes that fold into More when the bar runs short (see BarFold), per tool and
         // group, least used first. Modes not listed stay on the bar at every width, as does the

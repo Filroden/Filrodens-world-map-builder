@@ -58,7 +58,8 @@ export class UndergroundReading {
         const py = Math.floor(y);
         if (px < 0 || py < 0 || px >= floor.width || py >= floor.height) return null;
         const pixel = py * floor.width + px;
-        const kind = UndergroundFloor.kinds[UndergroundFloor.shownKind(floor.classes[pixel], map.view)];
+        const kinds = floor.kinds ?? UndergroundFloor.kinds;
+        const kind = kinds[UndergroundFloor.shownKind(floor.classes[pixel], map.view, kinds)];
         // The cavern under the point, while the map draws it (a hidden part reads as the rock)
         const cavern = kind.group === "rock" ? null : (map.network.nodes[map.mask[pixel]] ?? null);
         return {
@@ -90,6 +91,8 @@ export class UndergroundReading {
 
     /** A floor kind's name ("Fungus forest", "Dark lake"), or the rock's. */
     static kindName(kind) {
+        // A world's own underground biome by the name the reader gave it (Sub B2b2)
+        if (kind.custom) return kind.name || platform.i18n.localize("FILRODENSWMB.UI.UndergroundBiomeUnnamed");
         return kind.label ? platform.i18n.localize(kind.label) : platform.i18n.localize("FILRODENSWMB.UI.UndergroundRockHere");
     }
 
@@ -123,9 +126,35 @@ export class UndergroundReading {
         return platform.i18n.format("FILRODENSWMB.UI.UndergroundBelowDatum", { depth: `${formatDistance(metres / M_PER_KM)} ${cleanUnit(app.uiState?.mapUnit)}` });
     }
 
-    /** A cavern's lowest point below the datum, or null where it keeps no heights. */
+    /**
+     * A height in the band in words, measured up from the band's bottom ("0.4 km above the band's
+     * bottom"; Ken, 2026-12-05: as Water level and the cavern's inspector measure it), or below the
+     * datum where no Underground map is in view.
+     * @param {object} app
+     * @param {number} metres - Below the datum.
+     */
+    static aboveBottom(app, metres) {
+        const band = app.undergroundShown?.file?.band;
+        if (!band) return UndergroundReading.depth(app, metres);
+        return platform.i18n.format("FILRODENSWMB.UI.UndergroundAboveBottom", { height: `${formatDistance(Math.max(0, band.bottom * M_PER_KM - metres) / M_PER_KM)} ${cleanUnit(app.uiState?.mapUnit)}` });
+    }
+
+    /** A cavern's lowest point above the band's bottom, or null where it keeps no heights. */
     static floorDepth(app, node) {
-        return Number.isFinite(node.record?.floorM) ? UndergroundReading.depth(app, node.record.floorM) : null;
+        return Number.isFinite(node.record?.floorM) ? UndergroundReading.aboveBottom(app, node.record.floorM) : null;
+    }
+
+    /**
+     * How a cavern or tunnel was made, in words: generated (made again by a remake), generated and
+     * edited or locked (kept as it is), or drawn by hand (Sub B2b2).
+     * @param {object|null} generated - Its record's `generated`.
+     * @param {boolean} [tunnel]
+     */
+    static made(generated, tunnel = false) {
+        const { i18n } = platform;
+        if (!generated) return i18n.localize(tunnel ? "FILRODENSWMB.UI.UndergroundMadeTunnelByHand" : "FILRODENSWMB.UI.UndergroundMadeByHand");
+        if (generated.locked) return i18n.localize("FILRODENSWMB.UI.UndergroundMadeLocked");
+        return i18n.localize(generated.edited ? "FILRODENSWMB.UI.UndergroundMadeEdited" : "FILRODENSWMB.UI.UndergroundMadeGenerated");
     }
 
     /**
@@ -136,9 +165,9 @@ export class UndergroundReading {
         const record = node.record;
         const water = node.water;
         if (!water || !Number.isFinite(record?.floorM) || !(water.share > 0)) return platform.i18n.localize("FILRODENSWMB.UI.UndergroundWaterNone");
-        const surface = UndergroundReading.depth(app, record.floorM - water.share * (record.floorM - record.ceilingM));
+        const surface = UndergroundReading.aboveBottom(app, record.floorM - water.share * (record.floorM - record.ceilingM));
         const keys = { lake: "FILRODENSWMB.UI.UndergroundWaterPool", sea: "FILRODENSWMB.UI.UndergroundWaterBand", drowned: "FILRODENSWMB.UI.UndergroundWaterDrowned" };
-        if (water.kind === "drowned") return platform.i18n.format(keys.drowned, { depth: UndergroundReading.depth(app, Water.levelM(app.undergroundShown?.band ?? { top: 0, bottom: 0 }, app.undergroundShown?.file.settings.waterLevel ?? 0)) });
+        if (water.kind === "drowned") return platform.i18n.format(keys.drowned, { depth: UndergroundReading.aboveBottom(app, Water.levelM(app.undergroundShown?.band ?? { top: 0, bottom: 0 }, app.undergroundShown?.file.settings.waterLevel ?? 0)) });
         return platform.i18n.format(keys[water.kind] ?? keys.lake, { depth: surface });
     }
 

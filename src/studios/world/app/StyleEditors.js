@@ -22,8 +22,10 @@ const STROKE_LABELS = Object.freeze({ solid: "FILRODENSWMB.UI.StyleSolid", dashe
 const PATTERN_LABELS = Object.freeze({ solid: "FILRODENSWMB.UI.StyleSolid", diagonal: "FILRODENSWMB.UI.StyleDiagonalHatch", crosshatch: "FILRODENSWMB.UI.StyleCrossHatch" });
 
 /**
- * The transports a route style can be for: any (none stored), road, sea or river. A Tunnel style's
- * is fixed (TUNNEL_CHOICE; see TunnelStyles), so it is never offered to the Surface map's routes.
+ * The transports a route style can be for: any (none stored), road, sea or river, and tunnel (Sub
+ * B2b2: a style of the reader's own for the Underground maps' tunnels; a style for tunnels is only
+ * offered to a tunnel, see InspectorFields.forTransport). A Tunnel style's is fixed (TUNNEL_CHOICE;
+ * see TunnelStyles).
  */
 const TRANSPORT_CHOICES = Object.freeze([
     Object.freeze({ value: "", label: "FILRODENSWMB.UI.TransportAny" }),
@@ -136,14 +138,10 @@ export class StyleEditors {
         app.markDirty();
     }
 
-    /**
-     * The transports a route style's field offers: a Tunnel style's alone (fixed), and Tunnel beside
-     * the rest for a style of the reader's own that is for tunnels (a Tunnel style duplicated), so the
-     * field shows what it holds.
-     */
+    /** The transports a route style's field offers: a Tunnel style's alone (fixed); every one, Tunnel last, for a style of the reader's own. */
     static #transports(style) {
         if (TunnelStyles.is(style.id)) return TUNNEL_CHOICE;
-        return style.transport === FILRODENSWMB.ROUTES.TUNNEL_TRANSPORT ? [...TRANSPORT_CHOICES, ...TUNNEL_CHOICE] : TRANSPORT_CHOICES;
+        return [...TRANSPORT_CHOICES, ...TUNNEL_CHOICE];
     }
 
     static #choices(labels, selected) {

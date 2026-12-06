@@ -94,6 +94,8 @@ export class RegionalExtractor {
             gridSize: state.gridSize,
             params: newParams,
             customBiomes: state.customBiomes,
+            ...(state.undergroundBiomes?.length ? { undergroundBiomes: state.undergroundBiomes } : {}),
+            ...(Object.keys(state.undergroundBiomeColors ?? {}).length ? { undergroundBiomeColors: state.undergroundBiomeColors } : {}),
             // The world's rock and deposit types, which its Geology map's strokes and deposits name
             customRocks: state.customRocks ?? [],
             customDeposits: state.customDeposits ?? [],

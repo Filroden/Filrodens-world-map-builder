@@ -52,7 +52,7 @@ export class MapSerializer {
         "generationEngine", "terrainVersion", "world", "generatorStale", "generatorRevision", "generatorSettings",
         "cultures", "terrainUpgradeDismissed", "mapWidth", "mapHeight", "gridType", "gridSize", "gridVisible",
         "detailLevel", "avoidLabelOverlaps", "symbolSize", "hiddenLabelStyles", "hiddenLevels", "hideRegionFills",
-        "customBiomes", "nextCustomBiomeId", "customRocks", "customDeposits", "nextCustomRockId", "nextCustomDepositId",
+        "customBiomes", "nextCustomBiomeId", "undergroundBiomes", "undergroundBiomeColors", "customRocks", "customDeposits", "nextCustomRockId", "nextCustomDepositId",
         "geologyColors", "mapSeed", "flatTexture", "seaLevel", "globalTemp", "seasonOffset",
         "latTop", "latBottom", "globalMoisture", "noise.offsetX", "noise.offsetY", "noise.elevation.scale",
         "noise.elevation.octaves", "noise.elevation.stretch", "noise.moisture.scale", "noise.moisture.octaves",
@@ -85,7 +85,7 @@ export class MapSerializer {
         "regionPaintMode", "regionShowAll", "activeRegionQuickStyle", "labelFontFamily", "labelFontSize",
         "labelFillColor", "labelMaxChars", "labelJustify", "labelBold", "labelItalic", "activeLabelQuickStyle",
         "nextLabelText", "historyAge", "travel", "regionalTargetWidth", "regionalTargetHeight", "regionalInfill",
-        "regionalAlignGrid", "geologyMode", "geologyRock", "geologyDeposit"
+        "regionalAlignGrid", "geologyMode", "geologyRock", "geologyDeposit", "cavernMode", "cavernDetail"
     ]);
 
     /**
@@ -221,6 +221,9 @@ export class MapSerializer {
         // ID must never come back into circulation, on a freshly loaded map any more than on
         // one that's stayed open the whole time.
         host.uiState.nextCustomBiomeId = payload.nextCustomBiomeId;
+        // The world's underground biomes (Sub B2b2): absent until the reader adds or changes one
+        host.uiState.undergroundBiomes = Array.isArray(payload.undergroundBiomes) ? payload.undergroundBiomes : [];
+        host.uiState.undergroundBiomeColors = payload.undergroundBiomeColors && typeof payload.undergroundBiomeColors === "object" ? payload.undergroundBiomeColors : {};
         // The world's rock and deposit types (World › Rocks and deposits; see GeologyTypes): each a new
         // list, so the types in use are made again from them
         host.uiState.customRocks = Array.isArray(payload.customRocks) ? payload.customRocks : [];
@@ -413,6 +416,9 @@ export class MapSerializer {
             params: params,
             customBiomes: host.uiState.customBiomes,
             nextCustomBiomeId: host.uiState.nextCustomBiomeId,
+            // Written only once the reader has some, so a world without them saves as it did
+            ...(host.uiState.undergroundBiomes?.length ? { undergroundBiomes: host.uiState.undergroundBiomes } : {}),
+            ...(Object.keys(host.uiState.undergroundBiomeColors ?? {}).length ? { undergroundBiomeColors: host.uiState.undergroundBiomeColors } : {}),
             customRocks: host.uiState.customRocks ?? [],
             customDeposits: host.uiState.customDeposits ?? [],
             nextCustomRockId: host.uiState.nextCustomRockId,

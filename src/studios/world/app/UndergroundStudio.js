@@ -219,9 +219,10 @@ export const UndergroundStudio = Object.freeze({
      * @param {object} map
      * @param {{before: object}} done
      * @param {string} key - The step's name, for Undo's tooltip.
+     * @param {object} [values] - The name's values (a cavern's name).
      */
-    record(map, done, key) {
-        GeologyHistory.push(map, { type: "refresh", snapshot: done.before, label: { key, values: {} } });
+    record(map, done, key, values = {}) {
+        GeologyHistory.push(map, { type: "refresh", snapshot: done.before, label: { key, values } });
         const document = map.document;
         document.globalHistoryLedger.push(UndergroundStudio.LEDGER);
         document.globalRedoLedger = [];
@@ -354,17 +355,18 @@ export const UndergroundStudio = Object.freeze({
     /**
      * An Underground map's thumbnail: its floor drawn as its picture is (its biomes, relief and dark
      * water, every part shown), with no surface beneath,
-     * at most THUMBNAIL_SIDE on its long side, kept until the map changes (its stamp).
+     * at most THUMBNAIL_SIDE on its long side, kept until its floor is made again (the map changes,
+     * or the world's underground biomes; Sub B2b2).
      * @param {object} map - An UndergroundMap.
      * @returns {string|null} A data URL.
      */
     thumbnail(map) {
         if (!map?.exists) return null;
-        const kept = map.drawnThumbnail;
-        if (kept?.stamp === map.stamp) return kept.url;
         const floor = map.floor();
+        const kept = map.drawnThumbnail;
+        if (kept?.floor === floor) return kept.url;
         const url = RasterThumbnail.of(UndergroundFloor.pixels(floor), floor.width, floor.height);
-        map.drawnThumbnail = { stamp: map.stamp, url };
+        map.drawnThumbnail = { floor, url };
         return url;
     },
 

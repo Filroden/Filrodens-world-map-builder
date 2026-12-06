@@ -14,6 +14,8 @@ import { Generation } from "./Generation.js";
 
 /** Per studio: the network asked for, with what it was built from. */
 const networks = new WeakMap();
+/** What a network is kept by: the map document in view (Sub B2b2; plan §1.6: it reads that map's routes), the studio without one. */
+const keyOf = (app) => app.document ?? app;
 
 /** What a network is built from besides the mesh: the counted inputs and the map's generator rules. */
 const inputsOf = (app) => `${app.travelInputs ?? 0}:${GeneratorRevision.of(app.uiState)}`;
@@ -36,7 +38,7 @@ export class TravelNetwork {
         const mesh = app.meshSession?.mesh ?? null;
         if (!mesh || !app.currentElevationData) return Promise.resolve(null);
         const inputs = inputsOf(app);
-        const cached = networks.get(app);
+        const cached = networks.get(keyOf(app));
         if (cached?.mesh === mesh && cached.inputs === inputs) return cached.promise;
         const entry = { mesh, inputs, promise: null, value: null };
         const grid = gridFor(mesh);
@@ -56,15 +58,15 @@ export class TravelNetwork {
         });
         // A failed build is not kept, so the next ask tries again
         entry.promise.catch(() => {
-            if (networks.get(app) === entry) networks.delete(app);
+            if (networks.get(keyOf(app)) === entry) networks.delete(keyOf(app));
         });
-        networks.set(app, entry);
+        networks.set(keyOf(app), entry);
         return entry.promise;
     }
 
     /** The network if it is built and still current, else null (without starting a build). */
     static ready(app) {
-        const cached = networks.get(app);
+        const cached = networks.get(keyOf(app));
         return cached?.mesh === app.meshSession?.mesh && cached.inputs === inputsOf(app) ? cached.value : null;
     }
 }
