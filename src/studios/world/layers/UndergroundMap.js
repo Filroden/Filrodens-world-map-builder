@@ -965,7 +965,7 @@ export class UndergroundMap {
         this.changed = false;
     }
 
-    /** The map's readable page (Foundry's journal): its band, its caverns by kind and its tunnels. */
+    /** The map's readable page (Foundry's journal): its band, its caverns by kind, its tunnels and its links. */
     async #page() {
         const { i18n } = platform;
         const summary = this.summary;
@@ -979,6 +979,8 @@ export class UndergroundMap {
             seas: number(summary.kinds.sea),
             drowned: number(summary.kinds.drowned),
             tunnels: i18n.format("FILRODENSWMB.UI.UndergroundTunnelsValue", { main: number(summary.tunnels.main), side: number(summary.tunnels.side) }),
+            // Its links to the maps above and below (Sub B2b3), each a line
+            links: this.#app.linkLines?.(this.id) ?? [],
         });
         return { name: this.names.full, html };
     }

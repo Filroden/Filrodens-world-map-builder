@@ -893,3 +893,34 @@ test("an Underground map's file (Sub B2b1, B2b1b): hostile caverns and tunnels k
     // Whatever the file held, writing it again gives only what was read
     assert.deepEqual(UndergroundFile.read(UndergroundFile.write(raw)), read);
 });
+
+test("the world's links (Sub B2b3): a link to a map not in the world, a shaft between bands that aren't neighbours, a cave mouth on a deeper band and a point outside the world dropped; names and readings kept as plain text", async () => {
+    const { LINK_KINDS, MAP_TYPES, WorldRecord } = await import("../../src/kernel/worlds/WorldRecord.js");
+    const world = {
+        maps: [
+            { id: "s", type: MAP_TYPES.SURFACE },
+            { id: "u1", type: MAP_TYPES.UNDERGROUND, band: { top: 0.5, bottom: 2 } },
+            { id: "u2", type: MAP_TYPES.UNDERGROUND, band: { top: 2, bottom: 4 } },
+            { id: "u3", type: MAP_TYPES.UNDERGROUND, band: { top: 4, bottom: 6 } },
+        ],
+    };
+    const root = { width: 1000, height: 500 };
+    const base = { kind: LINK_KINDS.CAVE_MOUTH, x: 10, y: 10, upper: "s", lower: "u1" };
+    const hostile = [
+        { ...base, id: "a1", lower: "elsewhere" },
+        { ...base, id: "a2", kind: LINK_KINDS.SHAFT, upper: "u1", lower: "u3" },
+        { ...base, id: "a3", lower: "u2" },
+        { ...base, id: "a4", x: 1001 },
+        { ...base, id: "a5", y: Number.NaN },
+        { ...base, id: "a6", __proto__: { polluted: true }, name: "<script>alert(1)</script>Kineley Delve", description: "<b>deep</b>", reading: { digest: "0123456789abcdef0123456789abcdef", height: 1240, slope: 4, land: "land", faces: 210, road: "<a href=x>the Kingsway</a>", nearest: [{ name: "<img onerror=x>Castford", km: 31, bearing: 12 }], culture: "<i>Hillfolk</i>" } },
+    ];
+    const links = WorldRecord.validLinks(world, hostile, root);
+    assert.deepEqual(links.map((link) => link.id), ["a6"]);
+    const [kept] = links;
+    assert.equal(kept.name, "scriptalert(1)/scriptKineley Delve");
+    assert.equal(kept.description, "bdeep/b");
+    assert.equal(kept.reading.road, "a href=xthe Kingsway/a");
+    assert.equal(kept.reading.nearest[0].name, "img onerror=xCastford");
+    assert.equal(kept.reading.culture, "iHillfolk/i");
+    assert.equal(Object.hasOwn(kept, "polluted"), false, "only its own fields copied");
+});

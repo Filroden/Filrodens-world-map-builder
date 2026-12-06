@@ -208,6 +208,14 @@ export class StudioCanvas {
         // with the places, so it goes when they do and is switched on its own
         this.layers.mines = new PIXI.Container();
         this.layers.infrastructure.addChild(this.layers.mines);
+        // The world's links on the map in view (Sub B2b3; see renderLinks): a layer of their own over
+        // the pins, never covered as the Surface map's layers are under an Underground map (see
+        // #coverSurface), so they are drawn on both maps they join
+        this.layers.links = new PIXI.Container();
+        this.linkContainer = new PIXI.Container();
+        this.linkRing = new PIXI.Graphics();
+        this.layers.links.addChild(this.linkContainer);
+        this.layers.links.addChild(this.linkRing);
         // Whether a pin's mine is marked (its deposit drawn under the Visibility filters), given by
         // the studio, which knows the Geology map's deposits; none marks nothing
         this.mineMarkFor = null;
@@ -277,6 +285,7 @@ export class StudioCanvas {
             this.layers.features,
             this.layers.regions,
             this.layers.infrastructure,
+            this.layers.links,
             this.layers.travel,
             this.layers.reference,
             this.gridLayer,
@@ -1699,7 +1708,7 @@ export class StudioCanvas {
     #workingAids() {
         // The surface shown beneath the Geology map or an Underground map is exported as shown, at
         // its opacity (Ken, 2026-12-04): its Show the surface decides, as the map controls decide exports
-        return [this.layers.reference, this.layers.landMasks, this.cropGraphics, ...this.regionOverlays.displayObjects, ...this.routeOverlays.displayObjects, ...this.homelandMarkers.displayObjects, ...this.inspectOverlay.displayObjects, this.brushCursor].filter(Boolean);
+        return [this.layers.reference, this.layers.landMasks, this.cropGraphics, ...this.regionOverlays.displayObjects, ...this.routeOverlays.displayObjects, ...this.homelandMarkers.displayObjects, ...this.inspectOverlay.displayObjects, this.linkRing, this.brushCursor].filter(Boolean);
     }
 
     /** Draws with the working aids hidden (see #workingAids), and puts them back. */
@@ -1724,7 +1733,8 @@ export class StudioCanvas {
      */
     #exportHidden(pass, surface = false) {
         const hidden = this.#workingAids();
-        if (surface) hidden.push(this.layers.thematic, this.layers.trade, this.layers.travel);
+        // A settlement report's inset of the Surface map holds no key for links either (Sub B2b3)
+        if (surface) hidden.push(this.layers.thematic, this.layers.trade, this.layers.travel, this.linkContainer);
         if (pass) hidden.push(this.gridLayer);
         if (pass === "gm") {
             // The GM overlay holds only what players must not see; a thematic layer is in the
@@ -2244,6 +2254,14 @@ export class StudioCanvas {
             collect(pin.name, ensureLabelData(pin), pin.x + pinWidth(pin) * FILRODENSWMB.PINS.LABEL_OFFSET, pin.y, pin.visibility, pin.id, "pin", null, { pin, pinWidth: pinWidth(pin) });
         });
 
+        // Links' names (Sub B2b3b), as a pin's beside its link, laid out last (LABELS.PLACEMENT.PIN_TIERS.link)
+        const linkPins = this.#links.map((link) => ({ id: `link-${link.id}`, x: link.x, y: link.y, icon: true, scale: link.scale, visibility: link.visibility, generated: { tier: "link" } }));
+        this.#links.forEach((link, index) => {
+            if (!link.name || !link.label) return;
+            const pin = linkPins[index];
+            collect(link.name, link.label, pin.x + pinWidth(pin) * FILRODENSWMB.PINS.LABEL_OFFSET, pin.y, link.visibility, `link:${link.id}`, "pin", null, { pin, pinWidth: pinWidth(pin) });
+        });
+
         this.#collectMeshLabels(collect, ensureLabelData, mapRoutes, meshSession);
 
         // Custom rivers' names, along their course (see RiverLabels); placed at its middle without placement
@@ -2254,7 +2272,8 @@ export class StudioCanvas {
         }
 
         // 2. Where each goes
-        const shownPins = mapPins.filter((pin) => pin.icon && this.#isVisibleInCurrentPass(pin.visibility, "all", false));
+        // Links are icons names keep clear of, as pins are (Sub B2b3b)
+        const shownPins = [...mapPins.filter((pin) => pin.icon && this.#isVisibleInCurrentPass(pin.visibility, "all", false)), ...linkPins];
         const layout = this.#labelLayout.layout(items, { pins: shownPins, pinWidth, meshSession, pass: this.renderPassMode, avoid: this.#avoidLabelOverlaps, bounds: { width: this.mapWidth, height: this.mapHeight, inset: this.#nameInset }, obstacles: this.#labelObstacles() });
 
         // 3. Drawn there; a name with no room only while labels are edited, faintly
@@ -2325,6 +2344,54 @@ export class StudioCanvas {
      * How big a pin or label of size 1 is drawn, beyond its own size: it grows with the map's
      * pixel size (SYMBOLS) and with the map's symbol size.
      */
+    /**
+     * Draws the world's links with an end on the map in view (Sub B2b3), each its Link style's
+     * icon, colour and size at its point in map pixels, the chosen one ringed; none clears them.
+     * They are drawn by the studio, not picked by the canvas (the Links tool picks them; see LinkTool).
+     * Each is drawn as its visibility allows in the pass (Sub B2b3b), and its name is laid out with
+     * the map's other names at the next renderLabels, as a pin's, last of all.
+     * @param {{id: string, x: number, y: number, path: string, color: string, scale: number, chosen?: boolean, visibility?: string, name?: string, label?: object}[]} links
+     */
+    renderLinks(links = []) {
+        this.linkContainer.removeChildren().forEach((child) => child.destroy());
+        this.linkRing.clear();
+        const { PIN_PX, UNIT } = FILRODENSWMB.SYMBOLS;
+        const resScale = this.#symbolSizeScale();
+        this.#links = links.filter((link) => this.#isVisibleInCurrentPass(link.visibility, "all", false));
+        for (const link of this.#links) {
+            const sprite = new PIXI.Sprite(PIXI.Texture.from(platform.assets.url(link.path)));
+            if (link.color) sprite.tint = ColorMath.hexToPackedInt(link.color);
+            const size = PIN_PX * UNIT * resScale * (link.scale || FILRODENSWMB.PINS.DEFAULT_SCALE);
+            sprite.width = size;
+            sprite.height = size;
+            sprite.anchor.set(0.5);
+            sprite.x = link.x;
+            sprite.y = link.y;
+            this.linkContainer.addChild(sprite);
+            if (link.chosen) {
+                const width = Math.max(1, size * 0.08);
+                this.linkRing.lineStyle({ width: width * 2, color: 0x000000, alpha: 0.6 });
+                this.linkRing.drawCircle(link.x, link.y, size * 0.75);
+                this.linkRing.lineStyle({ width, color: 0xffffff, alpha: 1 });
+                this.linkRing.drawCircle(link.x, link.y, size * 0.75);
+            }
+        }
+    }
+
+    /** The links drawn now (see renderLinks), which names keep clear of and whose names are laid out with the rest. */
+    #links = [];
+
+    /** The ids of the links drawn now (Inspect reads only what the map shows). */
+    get drawnLinkIds() {
+        return new Set(this.#links.map((link) => link.id));
+    }
+
+    /** How big a link of scale 1 is drawn on the map now, in map pixels (for the Links tool's picking). */
+    linkSize(scale = 1) {
+        const { PIN_PX, UNIT } = FILRODENSWMB.SYMBOLS;
+        return PIN_PX * UNIT * this.#symbolSizeScale() * (scale || FILRODENSWMB.PINS.DEFAULT_SCALE);
+    }
+
     #symbolSizeScale() {
         return (Math.max(this.mapWidth, this.mapHeight) / FILRODENSWMB.LIMITS.BASELINE_DIMENSION) * this.#symbolScale;
     }

@@ -1,10 +1,11 @@
 {{!--
     Remove…'s confirmation for an Underground map (board Sb1b): what goes with it, that it can't be
-    undone, and how to keep a copy (close without saving, or export the world first).
+    undone (its links between maps counted, Sub B2b3), and how to keep a copy (close without saving, or export the world first).
 --}}
 <p>{{localize "FILRODENSWMB.UI.RemoveMapLine" world=world}}</p>
 <ul class="fwmb-steps">
     <li>{{localize "FILRODENSWMB.UI.RemoveMapCaverns"}}</li>
+    {{#if links}}<li>{{links}}</li>{{/if}}
 </ul>
 <p>{{localize "FILRODENSWMB.UI.RemoveMapUndo"}}</p>
 {{#if saved}}<p>{{localize "FILRODENSWMB.UI.RemoveMapKeep"}}</p>{{else}}<p>{{localize "FILRODENSWMB.UI.RemoveMapKeepUnsaved"}}</p>{{/if}}

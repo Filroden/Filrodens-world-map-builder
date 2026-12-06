@@ -3,6 +3,7 @@ import { MapDialogManager } from "./MapDialogManager.js";
 import { MapStateManager } from "./MapStateManager.js";
 import { StyleEditors } from "./StyleEditors.js";
 import { TunnelStyles } from "./TunnelStyles.js";
+import { LinkStyles } from "./LinkStyles.js";
 import { Inspector } from "./Inspector.js";
 import { ListNav } from "../../../shell/ListNav.js";
 import { getPinIconPickerList } from "../../../kernel/data/pinIcons.js";
@@ -63,6 +64,8 @@ export class ReservedStyles {
                 if (TunnelStyles.is(style.id)) return i18n.localize(TunnelStyles.isFlooded(style.id) ? "FILRODENSWMB.UI.ReservedFloodedTunnel" : "FILRODENSWMB.UI.ReservedTunnel");
                 return Object.values(GENERATOR.ROUTE_STYLES).some((classes) => Object.values(classes).includes(style.id)) ? i18n.localize("FILRODENSWMB.UI.ReservedRoute") : null;
             case "Label": {
+                // The Link label style names every link (Sub B2b3b)
+                if (LinkStyles.isLabel(style)) return i18n.localize("FILRODENSWMB.UI.ReservedLinkLabel");
                 if (Object.values(GENERATOR.REGION_LABEL_STYLES).includes(style.id)) return i18n.localize("FILRODENSWMB.UI.ReservedRegionLabel");
                 if (PINS.DEFAULT_STYLES.some((seed) => seed.labelStyle === style.id)) return i18n.localize("FILRODENSWMB.UI.ReservedPlaceLabel");
                 if (FEATURE_LABEL_IDS.has(style.id)) return i18n.localize("FILRODENSWMB.UI.ReservedFeatureLabel");

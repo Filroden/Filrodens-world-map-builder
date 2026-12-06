@@ -62,6 +62,9 @@
                     {{#if this.surfacePin}}
                     <button type="button" class="fwmb-btn" data-action="inspectShowSurface" data-pin-id="{{this.surfacePin}}"><span class="fwmb-icon fwmb-icon--center-focus" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.InspectShowOnSurface"}}</button>
                     {{/if}}
+                    {{#if this.linkEnd}}
+                    <button type="button" class="fwmb-btn" data-action="inspectLinkOtherEnd" data-link-id="{{this.linkEnd}}"><span class="fwmb-icon fwmb-icon--link-vertical" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.LinkGoToOtherEnd"}}</button>
+                    {{/if}}
                     {{#if this.settlementMap}}
                     <button type="button" class="fwmb-btn" data-action="inspectOpenSettlementMap" data-settlement-id="{{this.settlementMap}}"><span class="fwmb-icon fwmb-icon--map" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.OpenSettlementMap"}}</button>
                     {{/if}}

@@ -50,5 +50,7 @@
     "FILRODENSWMB.UI.GeologyRockAbout.metamorphic": "Generated from the surface on the flanks of ranges and old worn uplands. Its name and what it does are the module's; its colour is the world's to change.",
     "FILRODENSWMB.UI.GeologyRockAbout.granite": "Generated from the surface in the cores of high ranges, where the ground stands well above the land round it. Its name and what it does are the module's; its colour is the world's to change.",
     "FILRODENSWMB.UI.GeologyRockAbout.volcanic": "Generated from the surface along rift, subduction and hotspot faults, and the arcs of high coastal ranges. Its name and what it does are the module's; its colour is the world's to change.",
-    "FILRODENSWMB.UI.GeologyRockAbout.alluvium": "Generated from the surface on low, flat ground along rivers. Its name and what it does are the module's; its colour is the world's to change."
+    "FILRODENSWMB.UI.GeologyRockAbout.alluvium": "Generated from the surface on low, flat ground along rivers. Its name and what it does are the module's; its colour is the world's to change.",
+    "FILRODENSWMB.UI.LinksGeneratedNone": "None placed by the model yet. Cave mouths come with the top band, shafts with two neighbouring bands.",
+    "FILRODENSWMB.UI.LinksNoneToJoin": "No map to join: links need the Surface map and an Underground map, or two neighbouring bands."
 }

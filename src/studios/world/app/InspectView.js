@@ -231,6 +231,8 @@ export class InspectView {
                 within: (fold.within ?? []).map((link) => ({ ...link, index: keys.indexOf(link.key) })),
                 canShow: !row.ground,
                 canEdit: edit && !!fold.edit,
+                // A link's Go to the other end (Sub B2b3)
+                linkEnd: fold.linkEnd ?? null,
                 settlementMap: card?.id && (card.card || card.heldOwn) ? card.id : null,
                 // A worked deposit's place on the Surface map (U-surface), from the Geology map
                 surfacePin: app.mapType === "geology" ? (fold.surfacePin ?? null) : null,
@@ -327,6 +329,10 @@ export class InspectView {
                 app.uiState.activeInfraMode = "pin";
                 await app.switchTool("infrastructure", { force: true });
                 await PinEditor.open(app, ref.id);
+                break;
+            case "link":
+                await app.switchTool("links", { force: true });
+                await Inspector.openById(app, "link", { id: ref.id });
                 break;
             case "route":
                 app.uiState.activeInfraMode = "route";

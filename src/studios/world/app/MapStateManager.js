@@ -170,6 +170,10 @@ export class MapStateManager {
             // The Caverns tool on an Underground map (see CavernTool): its mode, and Draw's Detail
             cavernMode: "select",
             cavernDetail: 2,
+            // The Links tool (see LinkTool): its mode and Place's kind; and whether Show's Links is on
+            linkMode: "select",
+            linkKind: "caveMouth",
+            linksShown: true,
             riverDensity: FILRODENSWMB.HYDROLOGY.RIVER_DENSITY,
             springsBaked: false,
             faultType: "convergent",

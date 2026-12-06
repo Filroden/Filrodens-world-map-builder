@@ -1,0 +1,25 @@
+{{!--
+    The Links tool's panel (tool id "links"; see LinkTool; board Sb6), on the Surface map and every
+    Underground map: the world's links with an end on the map in view as the pins and routes lists
+    (Sub B2b3b: searched and filtered, each row with its visibility, Lock, Focus view and Delete,
+    its rows rendered only when they change; see ListQuery), what the generator placed, and how
+    Place works here. The state block (Placing) above it is the studio's. Read only in view only and
+    on a held regional world, whose links are its parent's.
+--}}
+{{#if links.none}}
+<p class="fwmb-hint">{{links.none}}</p>
+{{else}}
+{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="linksThisMap" title="FILRODENSWMB.UI.LinksOnThisMap" count=links.list.total}}
+    {{> "modules/filrodens-world-map-builder/templates/shell/parts/list-query.hbs" query=links.list.controls kindLabel="FILRODENSWMB.UI.ListKindLink"}}
+    <div role="listbox" aria-label="{{localize 'FILRODENSWMB.UI.LinksOnThisMap'}}" data-list-nav id="fwmb-scroll-links" data-list-version="{{links.list.version}}" data-list-rows="link" data-list-selected="{{links.list.selected}}" class="fwmb-list-container fwmb-scrollable fwmb-scrollable--stable"></div>
+{{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
+
+{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="linksGenerated" title="FILRODENSWMB.UI.LinksGeneratedTitle"}}
+    <p class="fwmb-hint">{{links.generated}}</p>
+{{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
+
+{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="linksNew" title="FILRODENSWMB.UI.LinksNew"}}
+    <p class="fwmb-hint">{{links.placeLine}}</p>
+    <p class="fwmb-hint">{{links.later}}</p>
+{{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
+{{/if}}

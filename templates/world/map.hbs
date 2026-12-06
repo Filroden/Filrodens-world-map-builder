@@ -157,6 +157,13 @@
                             <span class="fwmb-layer-check" aria-hidden="true"></span>{{localize this.label}}
                         </button>
                         {{/if}}
+                        {{!-- The world's links between its maps (Sub B2b3; board Sb6), after Mines and before
+                             Regions as on the rail (Ken, 2026-12-06); on the Surface map and every Underground map --}}
+                        {{#if (eq this.id "mines")}}
+                        <button type="button" role="menuitemcheckbox" aria-checked="true" data-action="toggleLinks" data-map-part="links">
+                            <span class="fwmb-layer-check" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.ShowLinks"}}
+                        </button>
+                        {{/if}}
                         {{/each}}
                         <button type="button" class="fwmb-show-row" role="menuitem" aria-haspopup="menu" aria-expanded="false" data-action="openShowPart" data-show-part="aids" data-state="on" data-map-part="aids">
                             <span class="fwmb-layer-check" aria-hidden="true"></span><span class="fwmb-show-name">{{localize "FILRODENSWMB.UI.ShowMapAids"}}</span><span class="fwmb-show-chevron" aria-hidden="true"></span>

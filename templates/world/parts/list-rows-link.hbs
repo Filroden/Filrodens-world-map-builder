@@ -1,0 +1,36 @@
+{{!--
+    The Links list's rows (see LinkTool.panel and ListQuery.html; Sub B2b3b), as the pins and routes
+    lists' rows: who sees it, its icon, its name over its kind and the map at its other end (an
+    out-of-date reading flagged), then Lock for a generated link, Focus view and Delete. Rendered on
+    their own and kept while unchanged; the chosen row is marked after each draw (ListQuery.settle).
+    Context: rows, noMatches, readOnly.
+--}}
+{{#each rows}}
+<div role="option" tabindex="-1" data-list-item class="fwmb-list-item fwmb-link-item" aria-selected="false" data-id="{{this.id}}" data-type="link" data-action="chooseLink">
+    <button type="button" class="fwmb-btn fwmb-btn--subtle fwmb-btn--square" data-action="toggleLinkVisibility" aria-label="{{localize 'FILRODENSWMB.UI.ToggleVisibility'}}" data-tooltip="{{localize 'FILRODENSWMB.UI.ToggleVisibility'}}" {{#if @root.readOnly}}disabled{{/if}}>
+        <i class="fwmb-icon {{#if (eq this.visibility 'none')}}fwmb-icon--visibility-off{{else if (eq this.visibility 'gm')}}fwmb-icon--security{{else}}fwmb-icon--visibility{{/if}}"></i>
+    </button>
+    <i class="fwmb-icon fwmb-list-icon fwmb-icon--link-vertical"></i>
+    <span class="fwmb-link-item-text fwmb-flex-1">
+        <span class="fwmb-name" title="{{this.name}}">{{this.name}}</span>
+        <span class="fwmb-link-item-line">{{this.line}}{{#if this.stale}} · <span class="fwmb-link-item-stale" data-tooltip="{{localize 'FILRODENSWMB.UI.LinkReadOldHint'}}">{{localize "FILRODENSWMB.UI.LinkReadOld"}}</span>{{/if}}</span>
+    </span>
+    <span class="fwmb-actions">
+        {{#if this.generated}}
+        <button type="button" class="fwmb-btn fwmb-btn--subtle fwmb-btn--square fwmb-lock-toggle" data-action="toggleLinkLock" aria-pressed="{{#if this.locked}}true{{else}}false{{/if}}" aria-label="{{localize 'FILRODENSWMB.UI.GeneratedLock'}}" data-tooltip="{{#if this.locked}}{{localize 'FILRODENSWMB.UI.ListLockedHint'}}{{else if this.edited}}{{localize 'FILRODENSWMB.UI.ListEditedHint'}}{{else}}{{localize 'FILRODENSWMB.UI.ListUnlockedHint'}}{{/if}}" {{#if @root.readOnly}}disabled{{/if}}>
+            <i class="fwmb-icon {{#if this.locked}}fwmb-icon--lock{{else}}fwmb-icon--lock-open{{/if}}"></i>
+        </button>
+        {{/if}}
+        <button type="button" class="fwmb-btn fwmb-btn--subtle fwmb-btn--square" data-action="zoomToLink" aria-label="{{localize 'FILRODENSWMB.UI.ZoomTo'}}" data-tooltip="{{localize 'FILRODENSWMB.UI.ZoomTo'}}">
+            <i class="fwmb-icon fwmb-icon--center-focus"></i>
+        </button>
+        {{#unless @root.readOnly}}
+        <button type="button" class="fwmb-btn fwmb-btn--square fwmb-btn--danger-quiet" data-action="deleteLink" aria-label="{{localize 'FILRODENSWMB.UI.LinkDelete'}}" data-tooltip="{{localize 'FILRODENSWMB.UI.LinkDelete'}}">
+            <i class="fwmb-icon fwmb-icon--delete"></i>
+        </button>
+        {{/unless}}
+    </span>
+</div>
+{{else}}
+<div class="fwmb-list-empty" role="none">{{#if @root.noMatches}}{{localize "FILRODENSWMB.UI.ListNoMatches"}}{{else}}{{localize "FILRODENSWMB.UI.LinksNone"}}{{/if}}</div>
+{{/each}}

@@ -354,6 +354,14 @@
         </tbody>
     </table>
 
+    {{!-- Its links to the Underground maps (Sub B2b3), when it has any --}}
+    {{#if journalLinks.length}}
+    <h3 class="fwmb-summary-title">{{localize "FILRODENSWMB.UI.LinksOnThisMap"}}</h3>
+    <ul>
+        {{#each journalLinks}}<li>{{this}}</li>{{/each}}
+    </ul>
+    {{/if}}
+
     <h3 class="fwmb-summary-title">{{localize "FILRODENSWMB.JOURNAL.SectionBiomePalette"}}</h3>
     <table class="fwmb-summary-table">
         <thead>
@@ -383,4 +391,4 @@
             {{/each}}
         </tbody>
     </table>
-</div>
+</div>

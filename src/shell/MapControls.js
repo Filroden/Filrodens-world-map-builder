@@ -65,9 +65,11 @@ export function menuDots(state) {
     const rows = shows("surface") ? showStates(state) : {};
     const geologyOff = shows("geology") && !!state.geology && (!state.geology.rock || !state.geology.deposits);
     const undergroundOff = shows("underground") && !!state.underground && UNDERGROUND_PARTS.some((part) => !state.underground[part]);
+    // Links (Sub B2b3), where the map type shows them
+    const linksOff = !!state.mapControls?.show.includes("links") && state.links === false;
     return {
         visibility: !state.viewFilters.all || !state.viewFilters.gm,
-        show: geologyOff || undergroundOff || Object.entries(rows).some(([id, value]) => id !== "aids" && value !== "on"),
+        show: geologyOff || undergroundOff || linksOff || Object.entries(rows).some(([id, value]) => id !== "aids" && value !== "on"),
     };
 }
 
@@ -104,6 +106,7 @@ export function syncRegistered(root, controls) {
  *   thematic views' menu (see ThematicView.controlState).
  * @param {{caverns: boolean, water: boolean, tunnels: boolean, title: string}|null} [state.underground] - The
  *   Underground map in view's own parts of Show, and its full name heading them.
+ * @param {boolean} [state.links] - Whether Show's Links part is on (Sub B2b3).
  * @param {{menus: string[], show: string[]}} [state.mapControls] - The menus and Show's parts the
  *   map type in view registers (see syncRegistered).
  * @param {(level: number) => string} detailName - The name of a detail level, at Show's Detail row's end.
@@ -117,6 +120,7 @@ export function syncMapControls(root, state, detailName, autoLabel = (percent) =
     each('[data-action="toggleLayer"]', (element) => setOn(element, state.layers[element.dataset.layer]));
     each('[data-action="toggleGrid"]', (element) => setOn(element, state.grid));
     each('[data-action="threeDView"]', (element) => setOn(element, state.threeD));
+    each('[data-action="toggleLinks"]', (element) => setOn(element, state.links !== false));
 
     for (const group of state.contentGroups ?? []) syncContentGroup(root, group);
     if (state.thematic) syncThematic(root, state.thematic);

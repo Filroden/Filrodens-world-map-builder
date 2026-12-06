@@ -1,0 +1,612 @@
+import { FILRODENSWMB } from "../../../config.js";
+import { LINK_KINDS, MAP_TYPES } from "../../../kernel/worlds/WorldRecord.js";
+import { platform } from "../../../platform/index.js";
+import { CavernRemake } from "../layers/CavernRemake.js";
+import { Inspector } from "./Inspector.js";
+import { ListQuery } from "./ListQuery.js";
+import { LinkStyles } from "./LinkStyles.js";
+import { WorldLinks } from "./WorldLinks.js";
+
+/**
+ * The Links tool (Populate, on the Surface map and every Underground map; Sub B2b3, boards Sb6 and
+ * Sb6b): the world's links with an end on the map in view, listed in its panel, drawn on the map
+ * with the reserved Link style (see LinkStyles) and chosen into the inspector.
+ *
+ * Editing is started and stopped with the state block (**Placing**), as on every editing tool.
+ * While placing, the bar's modes:
+ * - **Select:** a click chooses a link (within PICK_PX on screen) and opens it in the inspector.
+ * - **Place:** a click on a cavern places a link of the bar's **Kind**: a cave mouth (the Surface
+ *   map and the top band; on the Surface map, over a cavern of the top band) or a shaft to the map
+ *   below or above (between neighbouring bands, inside a cavern of the map in view).
+ * - **Move:** drag a link to move it; a cave mouth reads the surface again where it is put.
+ *
+ * Every change is one undo step **of the map it is made on** (WorldLinks.change; plan §9), though
+ * the link is the world's. A generated link moved or renamed is marked edited, so the generator
+ * keeps it; one deleted stays deleted (the world's `removedLinks`).
+ */
+
+/** The bar's modes, in order, with their icons. */
+const MODES = Object.freeze([
+    { value: "select", icon: "select", label: "FILRODENSWMB.UI.ModeSelect", tooltip: "FILRODENSWMB.UI.LinkModeSelect" },
+    { value: "place", icon: "add", label: "FILRODENSWMB.UI.LinkPlace", tooltip: "FILRODENSWMB.UI.LinkModePlace" },
+    { value: "move", icon: "open-with", label: "FILRODENSWMB.UI.ModeMove", tooltip: "FILRODENSWMB.UI.LinkModeMove" },
+]);
+export const LINK_MODES = Object.freeze(MODES.map((mode) => mode.value));
+/** Place's kinds: a cave mouth, a shaft to the map below, a shaft to the map above. */
+export const LINK_PLACE_KINDS = Object.freeze(["caveMouth", "shaftDown", "shaftUp"]);
+/** A press that moves less than this (screen pixels) before it is let go is a click, not a drag. */
+const DRAG_PX = 4;
+/** The links list's name for ListQuery, its rows' template, and its kinds' prefix for the map at the other end. */
+const LIST = "link";
+const ROWS_TEMPLATE = "modules/filrodens-world-map-builder/templates/world/parts/list-rows-link.hbs";
+const TO_PREFIX = "to:";
+/** Who may see a link, as a pin's visibility (Sub B2b3b). */
+const VISIBILITY_CHOICES = Object.freeze([
+    ["all", "FILRODENSWMB.UI.VisibleToAll"],
+    ["gm", "FILRODENSWMB.UI.VisibleToGM"],
+    ["none", "FILRODENSWMB.UI.VisibleToNone"],
+]);
+/** How far Zoom to frames a link, in map pixels at the world's scale, as a share of the map's longer side. */
+const ZOOM_SHARE = 0.04;
+
+/** The tool's working state on a map document (chosen link, drag), so switching maps never carries a drag across. */
+const STATE = new WeakMap();
+
+const localize = (key) => platform.i18n.localize(key);
+
+export class LinkTool {
+    /** The tool's id. */
+    static ID = "links";
+
+    /** The bar's mode. */
+    static mode(app) {
+        const mode = app.uiState.linkMode;
+        return LINK_MODES.includes(mode) ? mode : "select";
+    }
+
+    /** Sets the bar's mode (a drag under way is dropped). */
+    static setMode(app, mode) {
+        app.uiState.linkMode = LINK_MODES.includes(mode) ? mode : "select";
+        const state = LinkTool.#state(app);
+        if (state) state.drag = null;
+        LinkTool.refresh(app);
+        return true;
+    }
+
+    /** The bar's modes (see MapStudio#barModeGroups). */
+    static toolbarModes(app) {
+        const current = this.mode(app);
+        return MODES.map((mode) => ({ ...mode, active: mode.value === current }));
+    }
+
+    /**
+     * The kinds Place offers on the map in view: a cave mouth on the Surface map (with a top band)
+     * and on the top band (with the Surface map); a shaft down where a band lies below, up where one
+     * lies above. Each with the map it joins.
+     * @returns {{value: string, kind: string, other: string, label: string}[]}
+     */
+    static kinds(app) {
+        const here = WorldLinks.here(app);
+        const maps = WorldLinks.maps(app);
+        if (!here) return [];
+        const kinds = [];
+        const at = maps.bands.indexOf(here);
+        const shaft = (value, other) => kinds.push({ value, kind: LINK_KINDS.SHAFT, other, label: platform.i18n.format(value === "shaftDown" ? "FILRODENSWMB.UI.LinkKindShaftDown" : "FILRODENSWMB.UI.LinkKindShaftUp", { map: WorldLinks.mapName(app, other) }) });
+        if (here === maps.surface && maps.bands.length) kinds.push({ value: "caveMouth", kind: LINK_KINDS.CAVE_MOUTH, other: maps.bands[0], label: localize("FILRODENSWMB.UI.LinkKindCaveMouth") });
+        if (at === 0 && maps.surface) kinds.push({ value: "caveMouth", kind: LINK_KINDS.CAVE_MOUTH, other: maps.surface, label: localize("FILRODENSWMB.UI.LinkKindCaveMouth") });
+        if (at >= 0 && at + 1 < maps.bands.length) shaft("shaftDown", maps.bands[at + 1]);
+        if (at > 0) shaft("shaftUp", maps.bands[at - 1]);
+        return kinds;
+    }
+
+    /** Place's kind on the map in view: the bar's, if the map offers it, else its first. */
+    static kind(app) {
+        const kinds = LinkTool.kinds(app);
+        return kinds.find((kind) => kind.value === app.uiState.linkKind) ?? kinds[0] ?? null;
+    }
+
+    /** What the bar shows besides its modes (see toolbar-links.hbs). */
+    static barContext(app) {
+        const kinds = LinkTool.kinds(app);
+        const current = LinkTool.kind(app);
+        const chosen = LinkTool.chosen(app);
+        const link = chosen ? WorldLinks.find(app, chosen) : null;
+        return {
+            placing: this.mode(app) === "place",
+            kinds: kinds.map((kind) => ({ value: kind.value, label: kind.label, selected: kind.value === current?.value })),
+            none: !kinds.length ? localize("FILRODENSWMB.UI.LinksNoneToJoin") : null,
+            chosen: link ? WorldLinks.nameOf(link) : null,
+        };
+    }
+
+    // ------------------------------------------------------------------ the panel
+
+    /**
+     * The panel's context (see tools-links.hbs; board Sb6; since Sub B2b3b the pins and routes
+     * lists' look and tools, Ken 2026-12-06): the links on the map in view as a list searched and
+     * filtered (kind, who made it, the map at the other end), its rows rendered only when they change
+     * (see ListQuery); what the generator placed; how Place works on this map.
+     */
+    static async panel(app) {
+        const { i18n } = platform;
+        const here = WorldLinks.here(app);
+        if (!here) return { none: localize("FILRODENSWMB.UI.LinksNoMap") };
+        const view = ListQuery.view(app, LIST, LinkTool.rows(app), LinkTool.listKinds(app), { kept: true });
+        const { version } = await ListQuery.html(app, LIST, ROWS_TEMPLATE, { rows: view.rows, noMatches: view.controls.noMatches, readOnly: LinkTool.#readOnly(app) }, (row) => [row.id, row.name, row.line, row.visibility, row.generated, row.locked, row.edited, row.stale]);
+        const generated = WorldLinks.all(app).filter((link) => link.generated);
+        const count = (kind) => generated.filter((link) => link.kind === kind).length;
+        const lang = i18n.lang;
+        return {
+            list: { ...view, rows: null, version, selected: LinkTool.chosen(app) ?? "" },
+            generated: generated.length ? i18n.format("FILRODENSWMB.UI.LinksGenerated", { mouths: count(LINK_KINDS.CAVE_MOUTH).toLocaleString(lang), shafts: count(LINK_KINDS.SHAFT).toLocaleString(lang) }) : localize("FILRODENSWMB.UI.LinksGeneratedNone"),
+            placeLine: LinkTool.kinds(app).length ? localize(app.mapType === MAP_TYPES.SURFACE ? "FILRODENSWMB.UI.LinksPlaceSurface" : "FILRODENSWMB.UI.LinksPlaceUnderground") : localize("FILRODENSWMB.UI.LinksNoneToJoin"),
+            later: localize("FILRODENSWMB.UI.LinkKindsLater"),
+            readOnly: LinkTool.#readOnly(app),
+        };
+    }
+
+    /**
+     * The list's rows (see ListQuery): every link on the map in view, by name, with its kind and
+     * the map at its other end (also a kind the filter finds it by), who made it, its Lock, its
+     * visibility and whether its reading is out of date.
+     */
+    static rows(app) {
+        const here = WorldLinks.here(app);
+        if (!here) return [];
+        const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+        return WorldLinks.on(app, here)
+            .map((link) => {
+                const other = WorldLinks.otherEnd(link, here);
+                return {
+                    id: link.id,
+                    name: WorldLinks.nameOf(link),
+                    kind: link.kind,
+                    also: [`${TO_PREFIX}${other}`],
+                    line: platform.i18n.format("FILRODENSWMB.UI.LinkRowTo", { kind: LinkTool.kindName(link), map: WorldLinks.mapName(app, other) }),
+                    visibility: link.visibility ?? "all",
+                    generated: !!link.generated,
+                    locked: link.generated?.locked === true,
+                    edited: link.generated?.edited === true,
+                    stale: WorldLinks.stale(app, link),
+                };
+            })
+            .sort((a, b) => collator.compare(a.name, b.name));
+    }
+
+    /** The list's kinds (besides All): Cave mouth and Shaft, then each map a link here leads to. */
+    static listKinds(app) {
+        const here = WorldLinks.here(app);
+        const kinds = { [LINK_KINDS.CAVE_MOUTH]: "FILRODENSWMB.UI.LinkKindCaveMouth", [LINK_KINDS.SHAFT]: "FILRODENSWMB.UI.LinkKindShaft" };
+        if (!here) return kinds;
+        const others = [...new Set(WorldLinks.on(app, here).map((link) => WorldLinks.otherEnd(link, here)))];
+        // A map's name is shown as it is (localize gives back what is not a key)
+        for (const other of others) kinds[`${TO_PREFIX}${other}`] = platform.i18n.format("FILRODENSWMB.UI.LinkLeadsToFilter", { map: WorldLinks.mapName(app, other) });
+        return kinds;
+    }
+
+    /** A link's visibility moved on (Everyone, GM only, Hidden), one undo step of the map in view. */
+    static cycleVisibility(app, id) {
+        const link = WorldLinks.find(app, id);
+        if (!link || LinkTool.#readOnly(app)) return false;
+        const states = FILRODENSWMB.UI.VISIBILITY_STATES;
+        const next = states[(states.indexOf(link.visibility ?? "all") + 1) % states.length];
+        return LinkTool.update(app, id, { visibility: next }, "FILRODENSWMB.UI.LinkUndoVisibility");
+    }
+
+    /** A generated link's Lock turned on or off, one undo step of the map in view. */
+    static toggleLock(app, id) {
+        const link = WorldLinks.find(app, id);
+        if (!link?.generated) return false;
+        return LinkTool.update(app, id, { locked: !link.generated.locked }, "FILRODENSWMB.UI.LinkUndoLock");
+    }
+
+    /**
+     * What Inspect's fold reads of a link beside what it joins (see LinkKinds): how it was made, and
+     * for a cave mouth the surface above it as read, said when out of date.
+     * @returns {{label: string, value: string}[]}
+     */
+    static inspectRows(app, link) {
+        const context = LinkEditor.context(app, link);
+        const rows = [{ label: localize("FILRODENSWMB.UI.UndergroundMade"), value: localize(LinkTool.madeKey(link)) }, ...(context.surface ?? [])];
+        if (context.stale) rows.push({ label: localize("FILRODENSWMB.UI.LinkRead"), value: localize("FILRODENSWMB.UI.LinkReadOld") });
+        return rows;
+    }
+
+    /** How a link was made, as a key: placed by hand, generated, generated then edited, generated and locked. */
+    static madeKey(link) {
+        if (!link?.generated) return "FILRODENSWMB.UI.LinkMadeByHand";
+        if (link.generated.locked) return "FILRODENSWMB.UI.LinkMadeLocked";
+        return link.generated.edited ? "FILRODENSWMB.UI.LinkMadeEdited" : "FILRODENSWMB.UI.LinkMadeGenerated";
+    }
+
+    /** A link's kind as words ("Cave mouth", "Shaft"). */
+    static kindName(link) {
+        return localize(link?.kind === LINK_KINDS.SHAFT ? "FILRODENSWMB.UI.LinkKindShaft" : "FILRODENSWMB.UI.LinkKindCaveMouth");
+    }
+
+    // ------------------------------------------------------------------ the chosen link
+
+    /** The link chosen on the map in view (its id), or null. */
+    static chosen(app) {
+        const state = LinkTool.#state(app);
+        if (state?.chosen && !WorldLinks.find(app, state.chosen)) state.chosen = null;
+        return state?.chosen ?? null;
+    }
+
+    /** Chooses a link (opening it in the inspector), or none. */
+    static choose(app, id, { open = true } = {}) {
+        const state = LinkTool.#state(app);
+        if (!state) return;
+        state.chosen = id && WorldLinks.find(app, id) ? id : null;
+        if (state.chosen && open) void LinkEditor.open(app, state.chosen);
+        else if (!state.chosen && Inspector.current(app)?.kind.id === LinkEditor.KIND.id) Inspector.close(app);
+        LinkTool.refresh(app);
+        app.view?.render(["editToolbar", "context"]);
+    }
+
+    /** Zoom to a link on the map in view. */
+    static zoomTo(app, id) {
+        const link = WorldLinks.find(app, id);
+        if (!link) return;
+        const at = WorldLinks.toMap(app, link);
+        const m = Math.max(app.mapWidth, app.mapHeight) * ZOOM_SHARE;
+        app.canvasEngine?.zoomToFeature([{ x: at.x - m, y: at.y - m }, { x: at.x + m, y: at.y + m }]);
+    }
+
+    /**
+     * Go to the other end (board Sb6): the map at a link's other end shown, the link chosen there
+     * and framed, and the inspector open on it.
+     */
+    static async goToOtherEnd(app, id) {
+        const link = WorldLinks.find(app, id);
+        const here = WorldLinks.here(app);
+        if (!link || !here) return;
+        const other = WorldLinks.otherEnd(link, here);
+        const maps = WorldLinks.maps(app);
+        if (other === maps.surface) await app.showMap();
+        else await app.showLayer(other);
+        if (WorldLinks.here(app) !== other) return;
+        if (app.activeTool !== LinkTool.ID) await app.switchTool?.(LinkTool.ID, { force: true });
+        LinkTool.choose(app, id);
+        LinkTool.zoomTo(app, id);
+    }
+
+    /** Deletes a link, one undo step of the map in view; a generated one stays deleted. */
+    static remove(app, id) {
+        const link = WorldLinks.find(app, id);
+        if (!link || LinkTool.#readOnly(app)) return false;
+        const removed = link.generated ? [...new Set([...(app.removedLinks ?? []), link.id])] : undefined;
+        const done = WorldLinks.change(app, WorldLinks.all(app).filter((each) => each.id !== id), { key: "FILRODENSWMB.UI.LinkUndoDelete", values: { name: WorldLinks.nameOf(link) } }, removed);
+        if (done) LinkTool.choose(app, null);
+        return done;
+    }
+
+    /**
+     * Changes a link's fields, one undo step of the map in view; a generated link moved or renamed
+     * is marked edited, and a cave mouth moved reads the surface again.
+     * @param {object} app
+     * @param {string} id
+     * @param {{name?: string, x?: number, y?: number, locked?: boolean, visibility?: string}} fields
+     * @param {string} key - The step's name, for Undo.
+     */
+    static update(app, id, fields, key) {
+        const link = WorldLinks.find(app, id);
+        if (!link || LinkTool.#readOnly(app)) return false;
+        const next = { ...link };
+        if (fields.name !== undefined) {
+            const name = String(fields.name).trim();
+            if (name) next.name = name;
+            else delete next.name;
+        }
+        if (fields.visibility !== undefined) {
+            if (fields.visibility === "all") delete next.visibility;
+            else next.visibility = fields.visibility;
+        }
+        const moved = fields.x !== undefined && (fields.x !== link.x || fields.y !== link.y);
+        if (moved) {
+            next.x = fields.x;
+            next.y = fields.y;
+            next.reading = WorldLinks.readingOf(app, next);
+        }
+        if (next.generated) {
+            // Moved, renamed or given another visibility: the reader's, kept by the generator
+            const edited = next.generated.edited || moved || fields.visibility !== undefined || (fields.name !== undefined && (next.name ?? "") !== (link.name ?? ""));
+            next.generated = { ...next.generated, edited, locked: fields.locked ?? next.generated.locked };
+        }
+        const links = WorldLinks.all(app).map((each) => (each.id === id ? next : each));
+        return WorldLinks.change(app, WorldLinks.asLinks(app, links), { key, values: { name: WorldLinks.nameOf(next) } });
+    }
+
+    /** Reads the surface above a cave mouth again (Read from an older surface), one undo step. */
+    static reread(app, id) {
+        const link = WorldLinks.find(app, id);
+        if (!link || link.kind !== LINK_KINDS.CAVE_MOUTH || LinkTool.#readOnly(app)) return false;
+        const reading = WorldLinks.readingOf(app, link);
+        if (!reading) return false;
+        const links = WorldLinks.all(app).map((each) => (each.id === id ? { ...link, reading } : each));
+        return WorldLinks.change(app, links, { key: "FILRODENSWMB.UI.LinkUndoRead", values: { name: WorldLinks.nameOf(link) } });
+    }
+
+    /**
+     * Places a link by hand at a map point, of Place's kind, one undo step; null when the point is
+     * not over a cavern it can join.
+     * @returns {object|null} The link placed.
+     */
+    static place(app, x, y, reach = 0) {
+        const kind = LinkTool.kind(app);
+        const here = WorldLinks.here(app);
+        if (!kind || !here || LinkTool.#readOnly(app)) return null;
+        const root = WorldLinks.toRoot(app, x, y);
+        // Over a cavern: the map in view's, or on the Surface map the top band's beneath
+        const band = app.underground?.find(app.mapType === MAP_TYPES.SURFACE ? kind.other : here);
+        if (!band?.exists || !CavernRemake.cavernAt(band.caverns, root.x, root.y, reach / (band.frame?.().zoom ?? 1))) {
+            platform.notify.info(localize("FILRODENSWMB.UI.LinkPlaceNoCavern"));
+            return null;
+        }
+        const surfaceEnd = kind.kind === LINK_KINDS.CAVE_MOUTH;
+        const below = kind.value === "shaftDown" || (surfaceEnd && here === WorldLinks.maps(app).surface);
+        const link = {
+            id: `h${platform.utils.randomID()}`.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40),
+            kind: kind.kind,
+            x: root.x,
+            y: root.y,
+            upper: below ? here : kind.other,
+            lower: below ? kind.other : here,
+            place: null,
+            reading: null,
+            generated: null,
+        };
+        link.reading = WorldLinks.readingOf(app, link);
+        // Named as the generator names its own (Sub B2b3b), so its name can be shown on the map
+        link.name = WorldLinks.nameFor(app, link);
+        const links = WorldLinks.asLinks(app, [...WorldLinks.all(app), link]);
+        const placed = links.find((each) => each.id === link.id);
+        if (!placed) return null;
+        WorldLinks.change(app, links, { key: "FILRODENSWMB.UI.LinkUndoPlace", values: { name: WorldLinks.nameOf(placed) } });
+        LinkTool.choose(app, placed.id);
+        return placed;
+    }
+
+    // ------------------------------------------------------------------ the pointer
+
+    /** The canvas's pointer tool while the Links tool is placing (see StudioCanvas.pointerToolProvider). */
+    static tool(app) {
+        app.linkPointerTool ??= {
+            down: (x, y) => this.#down(app, x, y),
+            move: (x, y) => this.#move(app, x, y),
+            up: (x, y) => this.#up(app, x, y),
+            hover: (x, y) => this.#hover(app, x, y),
+            doubleClick: () => {},
+            leave: () => {},
+        };
+        return app.linkPointerTool;
+    }
+
+    /** Drops a drag under way (the tool or the map changed), keeping the chosen link. */
+    static cancel(app) {
+        const state = LinkTool.#state(app);
+        if (!state) return;
+        state.drag = null;
+        state.press = null;
+        LinkTool.refresh(app);
+    }
+
+    /**
+     * Delete and Escape while placing: the chosen link deleted, or let go of.
+     * @returns {boolean} Whether the key was the tool's.
+     */
+    static handleKey(app, event) {
+        const state = LinkTool.#state(app);
+        if (!state?.chosen || !app.uiState.isEditMode) return false;
+        if (event.key === "Delete" || event.key === "Backspace") return (LinkTool.remove(app, state.chosen), true);
+        if (event.key === "Escape") return (LinkTool.choose(app, null), true);
+        return false;
+    }
+
+    /**
+     * The link with an end on the map in view nearest a map point, within `reach` map pixels of
+     * where it is drawn, or null.
+     */
+    static linkAt(app, x, y, reach) {
+        const here = WorldLinks.here(app);
+        if (!here || !LinkTool.shown(app)) return null;
+        const frame = WorldLinks.frame(app);
+        let best = null;
+        for (const link of WorldLinks.on(app, here)) {
+            const at = WorldLinks.toMap(app, link, frame);
+            const distance = Math.hypot(at.x - x, at.y - y);
+            if (distance <= reach && (!best || distance < best.distance)) best = { link, distance };
+        }
+        return best?.link ?? null;
+    }
+
+    /** How near (map pixels) a press must be to a link to take it: its drawn size, or PICK_PX on screen. */
+    static #reach(app) {
+        const { PICK_PX } = FILRODENSWMB.LINKS;
+        const drawn = (app.canvasEngine?.linkSize?.(LinkStyles.look().scale) ?? 0) / 2;
+        return Math.max(drawn, PICK_PX / LinkTool.#scale(app));
+    }
+
+    static #down(app, x, y) {
+        const state = LinkTool.#state(app);
+        if (!state || LinkTool.#readOnly(app)) return;
+        const reach = LinkTool.#reach(app);
+        const mode = this.mode(app);
+        state.press = { x, y, moved: false };
+        if (mode === "place") return;
+        const hit = LinkTool.linkAt(app, x, y, reach);
+        if (hit && hit.id !== state.chosen) LinkTool.choose(app, hit.id);
+        else if (!hit && mode === "select") LinkTool.choose(app, null);
+        if (hit && mode === "move") {
+            const at = WorldLinks.toMap(app, hit);
+            state.drag = { id: hit.id, x: at.x, y: at.y, dx: at.x - x, dy: at.y - y };
+        }
+    }
+
+    static #move(app, x, y) {
+        const state = LinkTool.#state(app);
+        if (!state?.press) return this.#hover(app, x, y);
+        if (!state.press.moved && Math.hypot(x - state.press.x, y - state.press.y) * LinkTool.#scale(app) >= DRAG_PX) state.press.moved = true;
+        if (!state.drag) return;
+        state.drag.x = x + state.drag.dx;
+        state.drag.y = y + state.drag.dy;
+        LinkTool.refresh(app);
+    }
+
+    static #up(app, x, y) {
+        const state = LinkTool.#state(app);
+        if (!state) return;
+        const press = state.press;
+        state.press = null;
+        const mode = this.mode(app);
+        if (mode === "place") {
+            if (press && !press.moved) LinkTool.place(app, x, y, LinkTool.#reach(app));
+            return;
+        }
+        const drag = state.drag;
+        state.drag = null;
+        if (!drag || !press?.moved) return LinkTool.refresh(app);
+        const root = WorldLinks.toRoot(app, drag.x, drag.y);
+        LinkTool.update(app, drag.id, { x: root.x, y: root.y }, "FILRODENSWMB.UI.LinkUndoMove");
+        if (Inspector.shows(app, LinkEditor.KIND.id, drag.id)) void LinkEditor.open(app, drag.id, { keepFocus: true });
+    }
+
+    static #hover(app, x, y) {
+        const engine = app.canvasEngine;
+        const canvas = engine?.app?.canvas ?? engine?.app?.view;
+        if (!canvas) return;
+        const mode = this.mode(app);
+        const over = mode === "place" ? null : LinkTool.linkAt(app, x, y, LinkTool.#reach(app));
+        const cursor = mode === "place" ? "crosshair" : over ? (mode === "move" ? "move" : "pointer") : "default";
+        if (canvas.style.cursor !== cursor) canvas.style.cursor = cursor;
+    }
+
+    /** The camera's scale (screen pixels per map pixel). */
+    static #scale(app) {
+        return app.canvasEngine?.stage?.scale?.x || 1;
+    }
+
+    /** Whether the world's links can't be changed here: view only, or a held regional world's (its parent's). */
+    static #readOnly(app) {
+        return !!app.viewOnly || !!app.world?.held;
+    }
+
+    /** The tool's state on the map document in view (made on first use). */
+    static #state(app) {
+        const document = app.document;
+        if (!document) return null;
+        let state = STATE.get(document);
+        if (!state) {
+            state = { chosen: null, drag: null, press: null };
+            STATE.set(document, state);
+        }
+        return state;
+    }
+
+    // ------------------------------------------------------------------ drawing
+
+    /** Whether Show's Links part is on. */
+    static shown(app) {
+        return app.uiState?.linksShown !== false;
+    }
+
+    /**
+     * Draws the links with an end on the map in view (StudioCanvas.renderLinks), with the Link
+     * style, the chosen one ringed and one being dragged where it would go; none off Show's Links,
+     * or on the Geology map.
+     */
+    static refresh(app) {
+        const engine = app.canvasEngine;
+        if (!engine?.renderLinks) return;
+        const here = WorldLinks.here(app);
+        if (!here || !LinkTool.shown(app) || app.inSettlement) return engine.renderLinks([]);
+        const look = LinkStyles.look();
+        // Their names in the Link label style (Sub B2b3b), found by Show's Labels rows by its id
+        const { id: quickStyle, name: _styleName, ...labelStyle } = LinkStyles.labelOf(app);
+        const state = LinkTool.#state(app);
+        const chosen = app.activeTool === LinkTool.ID || Inspector.current(app)?.kind.id === LinkEditor.KIND.id ? state?.chosen : null;
+        const frame = WorldLinks.frame(app);
+        engine.renderLinks(
+            WorldLinks.on(app, here).map((link) => {
+                const at = state?.drag?.id === link.id ? state.drag : WorldLinks.toMap(app, link, frame);
+                return { id: link.id, x: at.x, y: at.y, path: look.path, color: look.color, scale: look.scale, chosen: link.id === chosen, visibility: link.visibility ?? "all", name: link.name ?? null, label: { ...labelStyle, quickStyle, visibility: link.visibility ?? "all" } };
+            }),
+        );
+    }
+}
+
+/**
+ * A link in the inspector (inspector-link.hbs; board Sb6): its name and kind, what it joins and how
+ * it was made (with Lock for a generated one), the surface above a cave mouth as it was read (Read
+ * from an older surface when the Surface map has changed there since), Go to the other end, Zoom to
+ * and Delete link.
+ */
+export class LinkEditor {
+    /** @returns {Promise<boolean>} */
+    static open(app, id, options) {
+        return Inspector.open(app, this.KIND, { id }, options);
+    }
+
+    static KIND = Inspector.register(
+        Object.freeze({
+            id: "link",
+            template: "modules/filrodens-world-map-builder/templates/world/parts/inspector-link.hbs",
+            find: (app, { id }) => (WorldLinks.here(app) ? WorldLinks.find(app, id) : null),
+            header: (app, link) => ({ title: WorldLinks.nameOf(link), subtitle: LinkTool.kindName(link) }),
+            opened: (app, link) => {
+                if (LinkTool.chosen(app) !== link.id) LinkTool.choose(app, link.id, { open: false });
+            },
+            closed: (app) => LinkTool.refresh(app),
+            context: (app, link) => LinkEditor.context(app, link),
+            apply: (app, link, _ref, form) => LinkEditor.#apply(app, link, form),
+            actions: {
+                go: (app, link) => LinkTool.goToOtherEnd(app, link.id),
+                zoom: (app, link) => LinkTool.zoomTo(app, link.id),
+                delete: (app, link) => LinkTool.remove(app, link.id),
+                read: (app, link) => LinkTool.reread(app, link.id) && LinkEditor.open(app, link.id, { keepFocus: true }),
+                lock: (app, link) => LinkTool.update(app, link.id, { locked: !link.generated?.locked }, "FILRODENSWMB.UI.LinkUndoLock"),
+            },
+        }),
+    );
+
+    /** The inspector's context. */
+    static context(app, link) {
+        const { i18n } = platform;
+        const lang = i18n.lang;
+        const here = WorldLinks.here(app);
+        const other = WorldLinks.otherEnd(link, here);
+        const reading = link.reading ?? null;
+        const landWord = reading ? localize({ sea: "FILRODENSWMB.UI.LinkLandSea", lake: "FILRODENSWMB.UI.LinkLandLake" }[reading.land] ?? "FILRODENSWMB.UI.LinkLandLand") : null;
+        const surface = reading
+            ? [
+                  { label: localize("FILRODENSWMB.UI.LinkSurfaceAbove"), value: i18n.format("FILRODENSWMB.UI.LinkSurfaceAboveValue", { land: landWord, height: reading.height.toLocaleString(lang), slope: reading.slope.toLocaleString(lang) }) },
+                  { label: localize("FILRODENSWMB.UI.LinkFaces"), value: reading.faces === null ? localize("FILRODENSWMB.UI.LinkFacesFlat") : reading.road ? i18n.format("FILRODENSWMB.UI.LinkFacesRoad", { road: reading.road, bearing: reading.faces }) : i18n.format("FILRODENSWMB.UI.LinkFacesDownhill", { bearing: reading.faces }) },
+                  { label: localize("FILRODENSWMB.UI.LinkNearest"), value: reading.nearest.length ? reading.nearest.map((place) => i18n.format("FILRODENSWMB.UI.LinkNearestPlace", { name: place.name, km: place.km.toLocaleString(lang) })).join(", ") : localize("FILRODENSWMB.UI.LinkNearestNone") },
+                  { label: localize("FILRODENSWMB.UI.LinkCulture"), value: reading.culture ? reading.culture : localize("FILRODENSWMB.UI.LinkCultureNone") },
+                  { label: localize("FILRODENSWMB.UI.LinkRead"), value: reading.at ? i18n.format("FILRODENSWMB.UI.LinkReadValue", { date: new Date(reading.at).toLocaleDateString(lang, { day: "numeric", month: "short" }) }) : localize("FILRODENSWMB.UI.LinkReadUndated") },
+              ]
+            : null;
+        const made = LinkTool.madeKey(link);
+        return {
+            link: { name: link.name ?? "", placeholder: WorldLinks.nameOf({ ...link, name: null }), kind: LinkTool.kindName(link) },
+            joins: i18n.format("FILRODENSWMB.UI.LinkJoins", { here: WorldLinks.mapName(app, here), other: WorldLinks.mapName(app, other), made: localize(made) }),
+            caveMouth: link.kind === LINK_KINDS.CAVE_MOUTH,
+            surface,
+            noReading: link.kind === LINK_KINDS.CAVE_MOUTH && !reading ? localize("FILRODENSWMB.UI.LinkReadNone") : null,
+            stale: WorldLinks.stale(app, link),
+            goLabel: i18n.format("FILRODENSWMB.UI.LinkGoToOtherEndNamed", { map: WorldLinks.mapName(app, other) }),
+            generated: link.generated ? { locked: link.generated.locked } : null,
+            visibility: VISIBILITY_CHOICES.map(([value, label]) => ({ value, label, selected: value === (link.visibility ?? "all") })),
+            readOnly: app.viewOnly || !!app.world?.held,
+        };
+    }
+
+    /** Reads the form and applies what changed, one undo step. */
+    static #apply(app, link, form) {
+        const visibility = form.elements.linkVisibility?.value;
+        if (visibility && visibility !== (link.visibility ?? "all")) return LinkTool.update(app, link.id, { visibility }, "FILRODENSWMB.UI.LinkUndoVisibility");
+        const name = form.elements.linkName?.value;
+        if (name === undefined || name.trim() === (link.name ?? "")) return false;
+        return LinkTool.update(app, link.id, { name }, "FILRODENSWMB.UI.LinkUndoRename");
+    }
+}

@@ -1,0 +1,22 @@
+{{!-- The Links tool's bar (see LinkTool; board Sb6): the modes, then Place's Kind (the kinds the map
+     in view offers: a cave mouth, a shaft to the map below or above), or the link chosen. --}}
+{{#each bar.modeGroups}}{{> "modules/filrodens-world-map-builder/templates/shell/parts/bar-modes.hbs" group=this}}{{/each}}
+
+{{#if linkBar.placing}}
+    <span class="fwmb-sep"></span>
+    {{#if linkBar.kinds.length}}
+    <label class="fwmb-bar-field">
+        <span class="fwmb-label">{{localize "FILRODENSWMB.UI.LinkKind"}}</span>
+        <select name="linkKind">
+            {{#each linkBar.kinds}}
+            <option value="{{this.value}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+            {{/each}}
+        </select>
+    </label>
+    {{else}}
+    <span class="fwmb-readout">{{linkBar.none}}</span>
+    {{/if}}
+{{else if linkBar.chosen}}
+    <span class="fwmb-sep"></span>
+    <span class="fwmb-readout fwmb-link-chosen">{{localize "FILRODENSWMB.UI.LinkChosen" name=linkBar.chosen}}</span>
+{{/if}}

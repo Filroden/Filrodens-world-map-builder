@@ -48,8 +48,8 @@ test("defineStudio checks and freezes a studio's inspect, and gives it by map ty
     assert.throws(() => defineStudio({ ...base, inspect: { surface: { kinds: [kind("a")] } } }), /ground/);
 });
 
-test("the World studio registers Inspect for the Surface map, first in Explore; the Local studio none", () => {
-    assert.deepEqual(WORLD_DEFINITION.inspectFor("surface").kinds.map((each) => each.id), ["pins", "routes", "rivers", "features", "regions"]);
+test("the World studio registers Inspect for the Surface map (links since Sub B2b3), first in Explore; the Local studio none", () => {
+    assert.deepEqual(WORLD_DEFINITION.inspectFor("surface").kinds.map((each) => each.id), ["pins", "routes", "rivers", "features", "regions", "links"]);
     assert.equal(WORLD_DEFINITION.tool("inspect").mode, "explore");
     assert.equal(WORLD_DEFINITION.stageTools("inspect", "surface")[0].id, "inspect");
     assert.equal(LocalStudio.definition.inspectFor?.("settlement") ?? null, null);

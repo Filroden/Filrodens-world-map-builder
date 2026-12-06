@@ -3,6 +3,8 @@ import { GeologyCut } from "../layers/GeologyCut.js";
 import { TerrainVersion } from "../tools/TerrainVersion.js";
 import { INFLUENCE_KINDS } from "../mesh/Influences.js";
 import { routeMarkedLine } from "../mesh/Resample.js";
+import { Links } from "../layers/Links.js";
+import { WorldLinks } from "./WorldLinks.js";
 
 /**
  * The crop fingerprint: a hash of what a cut takes from its parent for one crop, so a held regional
@@ -53,7 +55,31 @@ export class CropFingerprint {
         // map has some, so a world whose caverns are all the generator's keeps its fingerprint
         const underground = CropFingerprint.#underground(app, plan.cropBox);
         if (underground) hash.value({ underground });
+        // The reader's own links inside the crop (Sub B2b3: placed by hand, edited or locked, and the
+        // generated ones deleted), hashed only where there are some, so earlier fingerprints stand
+        const links = CropFingerprint.#links(app, plan.cropBox);
+        if (links) hash.value({ links });
         return hash.hex();
+    }
+
+    /**
+     * The reader's own links inside the crop (placed by hand, edited or locked), in id order, and
+     * the generated links deleted; null where there are none.
+     * @returns {{own: object[], removed: string[]}|null}
+     */
+    static #links(app, crop) {
+        const all = WorldLinks.all(app);
+        const removed = [...(app.removedLinks ?? [])].sort();
+        const frame = WorldLinks.frame(app);
+        const own = all
+            .filter((link) => Links.isKept(link))
+            .filter((link) => {
+                const at = WorldLinks.toMap(app, link, frame);
+                return at.x >= crop.x && at.x <= crop.x + crop.width && at.y >= crop.y && at.y <= crop.y + crop.height;
+            })
+            .map(({ reading: _reading, ...link }) => link)
+            .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+        return own.length || removed.length ? { own, removed } : null;
     }
 
     /**

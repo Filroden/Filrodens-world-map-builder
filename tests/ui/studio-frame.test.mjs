@@ -50,7 +50,7 @@ test("the rail holds the stages in order (the optional one last), then the occas
         STAGES.map((stage) => [stage.id, stage.tools]),
         [
             ["shape", ["scene", "terrain", "climate", "biomes", "features"]],
-            ["populate", ["influences", "generate", "regions", "infrastructure", "labels"]],
+            ["populate", ["influences", "generate", "regions", "infrastructure", "links", "labels"]],
             ["finish", ["cartography", "export"]],
             ["explore", ["inspect", "history", "travel", "threeD"]],
         ],
@@ -81,12 +81,12 @@ test("the Geology map's rail is its Map setup, Rock and deposits, Export and Ins
     assert.equal(WORLD_DEFINITION.toolForMapType("geologySetup", "surface"), "scene");
 });
 
-test("an Underground map's rail is its Map setup (Sub B2a2a), Caverns (Sub B2b2), Routes and pins (Sub B2b1), Export (Sub B2a2b2b2) and Inspect (Sub B2a2b2b1); switching to one keeps Worlds and the world's tools", () => {
+test("an Underground map's rail is its Map setup (Sub B2a2a), Caverns (Sub B2b2), Routes and pins (Sub B2b1), Links (Sub B2b3), Export (Sub B2a2b2b2) and Inspect (Sub B2a2b2b1); switching to one keeps Worlds and the world's tools", () => {
     assert.deepEqual(
         railOf("underground").map((stage) => [stage.id, stage.tools]),
         [
             ["shape", ["undergroundSetup", "undergroundCaverns"]],
-            ["populate", ["infrastructure"]],
+            ["populate", ["infrastructure", "links"]],
             ["finish", ["export"]],
             ["explore", ["inspect"]],
         ],
@@ -101,7 +101,7 @@ test("an Underground map's rail is its Map setup (Sub B2a2a), Caverns (Sub B2b2)
     assert.equal(WORLD_DEFINITION.toolForMapType("undergroundCaverns", "underground"), "undergroundCaverns");
     assert.equal(WORLD_DEFINITION.tool("undergroundCaverns").icon, "landscape", "the Surface map's Terrain tool's icon (Ken, 2026-12-05)");
     // Its Show menu: its own parts (Caverns, Dark water, Tunnels; Sub B2a2b2a), the map aids and the surface beneath
-    assert.deepEqual(WORLD_DEFINITION.mapControlsFor("underground"), { menus: ["show"], show: ["underground", "aids", "otherMaps", "otherMapsOpacity"] });
+    assert.deepEqual(WORLD_DEFINITION.mapControlsFor("underground"), { menus: ["show"], show: ["underground", "links", "aids", "otherMaps", "otherMapsOpacity"] });
 });
 
 test("every tool on the rail has an icon with a mask and a name in en.json, and a panel", () => {

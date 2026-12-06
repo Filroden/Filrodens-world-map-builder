@@ -81,9 +81,10 @@ test("the map controls are three labelled menus, Visibility, Show and Thematic v
 test("Show holds a row for each part of the map in today's order, Detail last, then Show the surface; the Geology map's own rows first", () => {
     const root = drawMap();
     const menu = root.querySelector('.fwmb-layer-group[data-layer-group="show"] > .fwmb-layer-menu:not(.fwmb-layer-submenu)');
-    const rows = [...menu.querySelectorAll(":scope > button")].map((row) => row.dataset.showPart ?? row.dataset.layer ?? (row.dataset.action === "toggleShowSurface" ? "surface" : "?"));
-    // Mines (U-surface): the mark beside each settlement working one, after the places it marks
-    assert.deepEqual(rows, ["terrain", "biomes", "infrastructure", "mines", "regions", "labels", "cartography", "aids", "detail", "surface"]);
+    const rows = [...menu.querySelectorAll(":scope > button")].map((row) => row.dataset.showPart ?? row.dataset.layer ?? (row.dataset.action === "toggleShowSurface" ? "surface" : row.dataset.action === "toggleLinks" ? "links" : "?"));
+    // Mines (U-surface): the mark beside each settlement working one, after the places it marks;
+    // Links (Sub B2b3) after Mines, as on the rail, on the Surface map and every Underground map
+    assert.deepEqual(rows, ["terrain", "biomes", "infrastructure", "mines", "links", "regions", "labels", "cartography", "aids", "detail", "surface"]);
     for (const id of ["terrain", "biomes", "regions", "labels", "aids", "detail"]) {
         assert.equal(showRow(root, id).getAttribute("aria-haspopup"), "menu", `${id} opens a submenu`);
         assert.ok(showPanel(root, id), `${id}'s submenu is drawn`);

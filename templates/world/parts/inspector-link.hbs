@@ -1,0 +1,59 @@
+{{!--
+    A link in the inspector (see LinkEditor; board Sb6): its name (its kind until named) and kind;
+    who sees it (Sub B2b3b: Everyone, GM only, Hidden), what it joins and how it was made, with Lock
+    for a generated one; for a cave mouth, the surface
+    above it as it was read (Read from an older surface when the Surface map has changed there
+    since); Go to the other end, Zoom to and Delete link. The name applies when committed, one undo
+    step of the map in view.
+--}}
+<fieldset class="fwmb-group"{{#if readOnly}} disabled{{/if}}>
+    <div class="fwmb-form-group">
+        <label class="fwmb-label" for="fwmb-inspector-name">{{localize "FILRODENSWMB.UI.Name"}}</label>
+        <div class="fwmb-form-fields">
+            <input type="text" id="fwmb-inspector-name" name="linkName" maxlength="{{fwmbTextLimit 'name'}}" value="{{link.name}}" placeholder="{{link.placeholder}}" />
+        </div>
+    </div>
+    <div class="fwmb-form-group">
+        <span class="fwmb-label">{{localize "FILRODENSWMB.UI.LinkKind"}}</span>
+        <div class="fwmb-form-fields"><span class="fwmb-readout">{{link.kind}}</span></div>
+    </div>
+    <div class="fwmb-form-group">
+        <label class="fwmb-label" for="fwmb-inspector-link-visibility">{{localize "FILRODENSWMB.UI.LinkVisibility"}}</label>
+        <div class="fwmb-form-fields">
+            <select id="fwmb-inspector-link-visibility" name="linkVisibility">
+                {{#each visibility}}<option value="{{this.value}}" {{#if this.selected}}selected{{/if}}>{{localize this.label}}</option>{{/each}}
+            </select>
+        </div>
+    </div>
+    <p class="fwmb-hint fwmb-link-joins">{{joins}}</p>
+    {{#if generated}}
+    <label class="fwmb-checkbox-label" data-tooltip="{{localize 'FILRODENSWMB.UI.GeneratedLockHint'}}">
+        <input type="checkbox" class="fwmb-checkbox" data-inspector-action="lock" {{#if generated.locked}}checked{{/if}}{{#if readOnly}} disabled{{/if}} />
+        {{localize "FILRODENSWMB.UI.GeneratedLock"}}
+    </label>
+    {{/if}}
+</fieldset>
+
+{{#if caveMouth}}
+{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="inspectorLinkSurface" title="FILRODENSWMB.UI.LinkSurfaceHere"}}
+    {{#if stale}}
+    <div class="fwmb-link-stale">
+        <p class="fwmb-hint">{{localize "FILRODENSWMB.UI.LinkReadOldHint"}}</p>
+        {{#unless readOnly}}<button type="button" class="fwmb-btn fwmb-btn--subtle" data-inspector-action="read"><i class="fwmb-icon fwmb-icon--sync" aria-hidden="true"></i>{{localize "FILRODENSWMB.UI.LinkReadOld"}}</button>{{/unless}}
+    </div>
+    {{/if}}
+    {{#if surface}}
+    <dl class="fwmb-geology-made fwmb-link-surface">
+        {{#each surface}}<dt>{{this.label}}</dt><dd>{{this.value}}</dd>{{/each}}
+    </dl>
+    {{else}}
+    <p class="fwmb-hint">{{noReading}}</p>
+    {{/if}}
+{{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
+{{/if}}
+
+<div class="fwmb-inspector-actions">
+    <button type="button" class="fwmb-btn" data-inspector-action="go" data-tooltip="{{goLabel}}"><i class="fwmb-icon fwmb-icon--link-vertical" aria-hidden="true"></i>{{localize "FILRODENSWMB.UI.LinkGoToOtherEnd"}}</button>
+    <button type="button" class="fwmb-btn fwmb-btn--subtle" data-inspector-action="zoom"><i class="fwmb-icon fwmb-icon--center-focus" aria-hidden="true"></i>{{localize "FILRODENSWMB.UI.ZoomTo"}}</button>
+    {{#unless readOnly}}<button type="button" class="fwmb-btn fwmb-btn--danger-quiet fwmb-inspector-delete" data-inspector-action="delete"><i class="fwmb-icon fwmb-icon--delete" aria-hidden="true"></i>{{localize "FILRODENSWMB.UI.LinkDelete"}}</button>{{/unless}}
+</div>

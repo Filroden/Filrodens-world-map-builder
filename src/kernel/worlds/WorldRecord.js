@@ -16,6 +16,9 @@ import { RegionalRecord } from "./RegionalRecord.js";
  *       datum,                               // the absolute height the surface digest measures
  *                                            // heights from (its sea level when the world's first
  *                                            // digest was taken), or null before that
+ *       links: [link],                       // the world's links between its maps (Sub B2b3; see
+ *                                            // link): cave mouths and shafts, the world's and
+ *                                            // neither map's, absent until it has one
  *       settlements: [card],                 // its settlement maps (L-surface; see settlementCard),
  *                                            // each kept by the store as part of the world (a
  *                                            // page of its journal in Foundry), never a saved map
@@ -84,6 +87,18 @@ export const SETTLEMENT_TYPE = "settlement";
 export const SETTLEMENT_PARTS = Object.freeze(["people", "style", "routes", "rivers", "ground", "cultures", "run", "supply"]);
 /** A settlement map's supply figures on its card (SettlementRecord.supplyOf), each with its bound. */
 const SETTLEMENT_SUPPLY = Object.freeze({ density: 1e6, country: 100, bought: 100, imports: 100, exports: 100 });
+
+/**
+ * The links between a world's maps (Sub B2b3; plan §2.3): its kinds in v5.0 and the maps each
+ * joins, the most a world keeps, and how long its words may be. A **cave mouth** joins the Surface
+ * map and the top band; a **shaft** joins two neighbouring bands (the prototype's LINK_JOINS).
+ */
+export const LINK_KINDS = Object.freeze({ CAVE_MOUTH: "caveMouth", SHAFT: "shaft" });
+export const LINK_LIMITS = Object.freeze({ MAX: 2000, NAME: 120, DESCRIPTION: 2000, NEAREST: 3, ROAD: 120, CULTURE: 120 });
+/** A link's id: a generated one from its caverns (`m<cavern>`, `s<upper>-<lower>`), a hand-placed one from the id factory. */
+const LINK_ID = /^[A-Za-z0-9_-]{1,80}$/;
+/** Plain text: no markup kept (a name is shown as text everywhere, but a reading's names come from another map). */
+const plain = (value, most) => (typeof value === "string" ? value.replace(/[<>]/g, "").trim().slice(0, most) : "");
 
 /** A record id (Foundry's and the web's random ids, and ids a test gives). */
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -310,6 +325,137 @@ export class WorldRecord {
         if (Number.isInteger(card.revision) && card.revision >= 1) out.revision = card.revision;
         if (typeof card.savedAt === "string" && card.savedAt.length <= 40 && Number.isFinite(Date.parse(card.savedAt))) out.savedAt = card.savedAt;
         return out;
+    }
+
+    /**
+     * The maps a link may join in a world (Sub B2b3): its Surface map, and its Underground maps
+     * from the top band down, each with the map above and below it.
+     * @param {object} world - A world record, or anything with its `maps`.
+     * @returns {{surface: string|null, bands: string[]}} The map ids.
+     */
+    static linkMaps(world) {
+        const maps = world?.maps ?? [];
+        const surface = maps.find((map) => map.type === MAP_TYPES.SURFACE)?.id ?? null;
+        const bands = maps
+            .filter((map) => map.type === MAP_TYPES.UNDERGROUND && WorldRecord.band(map.band))
+            .sort((a, b) => a.band.top - b.band.top)
+            .map((map) => map.id);
+        return { surface, bands };
+    }
+
+    /**
+     * Whether a link of a kind may join two maps (plan §2.3): a cave mouth the Surface map (upper)
+     * and the top band (lower); a shaft a band (upper) and the band right below it (lower).
+     * @param {string} kind
+     * @param {string} upper
+     * @param {string} lower
+     * @param {{surface: string|null, bands: string[]}} maps - See linkMaps.
+     * @returns {boolean}
+     */
+    static linkJoins(kind, upper, lower, maps) {
+        if (kind === LINK_KINDS.CAVE_MOUTH) return !!maps.surface && upper === maps.surface && lower === maps.bands[0];
+        if (kind === LINK_KINDS.SHAFT) {
+            const at = maps.bands.indexOf(upper);
+            return at >= 0 && maps.bands[at + 1] === lower;
+        }
+        return false;
+    }
+
+    /**
+     * A link read safely (Sub B2b3; plan §2.3), or null when it is not one: its kind and the maps
+     * it joins by the rules (linkJoins), its point finite and, given the world's size, inside it,
+     * its words plain text, its reading's numbers bounded and names plain, `generated` as the
+     * module's other generated records.
+     * @param {*} raw
+     * @param {{surface: string|null, bands: string[]}} maps - See linkMaps.
+     * @param {{width: number, height: number}|null} [root] - The world's root size in pixels, when known.
+     * @returns {object|null}
+     */
+    static link(raw, maps, root = null) {
+        if (!raw || typeof raw !== "object" || !LINK_ID.test(raw.id ?? "")) return null;
+        if (!Object.values(LINK_KINDS).includes(raw.kind)) return null;
+        const x = Number(raw.x);
+        const y = Number(raw.y);
+        if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0) return null;
+        if (root && (x > root.width || y > root.height)) return null;
+        if (typeof raw.upper !== "string" || typeof raw.lower !== "string" || !WorldRecord.linkJoins(raw.kind, raw.upper, raw.lower, maps)) return null;
+        const out = { id: raw.id, kind: raw.kind, x: Math.round(x * 16) / 16, y: Math.round(y * 16) / 16, upper: raw.upper, lower: raw.lower };
+        const name = plain(raw.name, LINK_LIMITS.NAME);
+        if (name) out.name = name;
+        const description = plain(raw.description, LINK_LIMITS.DESCRIPTION);
+        if (description) out.description = description;
+        // Who sees it (Sub B2b3b): GM only or hidden kept, everyone (the default) left out
+        if (raw.visibility === "gm" || raw.visibility === "none") out.visibility = raw.visibility;
+        out.place = null;
+        const reading = raw.kind === LINK_KINDS.CAVE_MOUTH ? WorldRecord.#linkReading(raw.reading) : null;
+        out.reading = reading;
+        const generated = raw.generated;
+        out.generated =
+            generated && typeof generated === "object" && generated.kind === "link" && typeof generated.key === "string" && LINK_ID.test(generated.key)
+                ? { kind: "link", key: generated.key, edited: generated.edited === true, locked: generated.locked === true }
+                : null;
+        return out;
+    }
+
+    /** A cave mouth's reading of the surface above it, read safely, or null. */
+    static #linkReading(raw) {
+        if (!raw || typeof raw !== "object" || !BLOB_HASH.test(raw.digest ?? "")) return null;
+        const number = (value, low, high) => (Number.isFinite(Number(value)) ? Math.min(high, Math.max(low, Number(value))) : null);
+        const out = {
+            digest: raw.digest,
+            height: number(raw.height, -20000, 20000),
+            slope: number(raw.slope, 0, 90),
+            land: ["land", "sea", "lake"].includes(raw.land) ? raw.land : "land",
+            faces: number(raw.faces, 0, 360),
+            road: plain(raw.road, LINK_LIMITS.ROAD) || null,
+            nearest: (Array.isArray(raw.nearest) ? raw.nearest : [])
+                .slice(0, LINK_LIMITS.NEAREST)
+                .map((place) => ({ name: plain(place?.name, LINK_LIMITS.NAME), km: number(place?.km, 0, 1e5), bearing: number(place?.bearing, 0, 360) }))
+                .filter((place) => place.name && place.km !== null),
+            culture: plain(raw.culture, LINK_LIMITS.CULTURE) || null,
+        };
+        if (typeof raw.at === "string" && raw.at.length <= 40 && Number.isFinite(Date.parse(raw.at))) out.at = raw.at;
+        return out;
+    }
+
+    /**
+     * A world's links read safely (Sub B2b3): each through link, each id once, at most
+     * LINK_LIMITS.MAX. A link that breaks a rule is dropped alone, as a card is.
+     * @param {object} world - Its maps decide what a link may join.
+     * @param {*} [links] - The links to read (the world's own when left out).
+     * @param {{width: number, height: number}|null} [root]
+     * @returns {object[]}
+     */
+    static validLinks(world, links = world?.links, root = null) {
+        const maps = WorldRecord.linkMaps(world);
+        const seen = new Set();
+        const out = [];
+        for (const raw of Array.isArray(links) ? links : []) {
+            if (out.length >= LINK_LIMITS.MAX) break;
+            const link = WorldRecord.link(raw, maps, root);
+            if (!link || seen.has(link.id)) continue;
+            seen.add(link.id);
+            out.push(link);
+        }
+        return out;
+    }
+
+    /**
+     * The ids of the generated links the reader deleted (Sub B2b3), so the generator never places
+     * them again (as an Underground map's `removed` caverns): each a link id, once, at most LINK_LIMITS.MAX.
+     */
+    static removedLinks(ids) {
+        return [...new Set((Array.isArray(ids) ? ids : []).filter((id) => typeof id === "string" && LINK_ID.test(id) && /^[ms]/.test(id)))].slice(0, LINK_LIMITS.MAX);
+    }
+
+    /** The links with one end on a map. */
+    static linksOf(links, mapId) {
+        return (Array.isArray(links) ? links : []).filter((link) => link.upper === mapId || link.lower === mapId);
+    }
+
+    /** The links with neither end on a map (a map removed takes its links). */
+    static withoutMap(links, mapId) {
+        return (Array.isArray(links) ? links : []).filter((link) => link.upper !== mapId && link.lower !== mapId);
     }
 
     /** A world's settlement map cards, read safely (each once). */

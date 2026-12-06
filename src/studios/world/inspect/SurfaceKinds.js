@@ -11,6 +11,7 @@ import { MeshIntegration } from "../app/MeshIntegration.js";
 import { PinStyles } from "../app/PinStyles.js";
 import { UserFigures } from "../app/UserFigures.js";
 import { SettlementSource } from "../settlement/SettlementSource.js";
+import { LINKS_INSPECT } from "./LinkKinds.js";
 
 /**
  * What Inspect reads on the Surface map (EX1), registered with the shell in the World studio's
@@ -502,6 +503,6 @@ const GROUND = Object.freeze({
 
 /** Inspect's registration for the Surface map (see StudioRegistry's InspectKind). */
 export const SURFACE_INSPECT = Object.freeze({
-    kinds: [PINS, ROUTES, RIVERS, FEATURES, REGIONS],
+    kinds: [PINS, ROUTES, RIVERS, FEATURES, REGIONS, LINKS_INSPECT],
     ground: GROUND,
 });

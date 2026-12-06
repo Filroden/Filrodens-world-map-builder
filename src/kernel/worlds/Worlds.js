@@ -141,7 +141,8 @@ export class Worlds {
      * @param {object} options.settings - The world's settings as they are now (for a held world,
      *     only its setup is written).
      * @param {Array<{id: string|null, type: string, data: object, owners?: object, modelRun?: object|null, summary?: object, page?: object, changed: boolean, card?: object, blobs?: Array<{hash: string, bytes: Uint8Array}>}>} options.maps
-     *     Each map, with `card` what Worlds shows of it (WorldRecord.mapCard: its thumbnail, whether
+     *     Each map, with `linkId` the id the world's links name it by in the open world (an
+     *     unsaved map's open id; its `id` when left out), and `card` what Worlds shows of it (WorldRecord.mapCard: its thumbnail, whether
      *     it has a run, whether an older generator made it, its digests); left out keeps the
      *     world's. `blobs` are written with the map (only those it doesn't keep already); `page`
      *     is its readable page in Foundry's journal, when it is not the Surface map's summary.
@@ -158,13 +159,19 @@ export class Worlds {
      *     The settlement maps kept or changed since the last save (each its record, its card and,
      *     for Foundry, its readable page `{name, html}`), and the ids of those deleted. The others
      *     are left as they are (Save as copies them).
+     * @param {object[]} [options.links] - The world's links as they are now (Sub B2b3; see
+     *     WorldRecord.link), each end by the id its map had before the save (an unsaved map's open
+     *     id), turned to the map's saved id here; left out keeps the world's. Either way a link
+     *     whose map is gone, or that breaks a rule, is dropped.
+     * @param {string[]} [options.removedLinks] - The generated links the reader deleted, so the
+     *     generator never places them again; left out keeps the world's.
      * @param {string[]} [options.removed] - The ids of maps removed from the world since it was
      *     saved (an Underground map's Remove…, Sub B2a2): dropped from its record and deleted from
      *     the store. A world's Surface map is never removed so; Save as leaves them behind.
      * @returns {Promise<{world: object, maps: Array<{id: string, type: string, from: string|null}>, settlements: Array<{from: string, id: string}>}|null>}
      *     The maps in the order given, each with its saved id and the id it was given (`from`).
      */
-    static async save({ world, name, settings, maps, asNew = false, settingsChanged = undefined, regional = undefined, settlements = {}, datum = null, removed = [] }) {
+    static async save({ world, name, settings, maps, asNew = false, settingsChanged = undefined, regional = undefined, settlements = {}, datum = null, removed = [], links = undefined, removedLinks = undefined }) {
         const stamp = Worlds.now();
         const fresh = !world || asNew;
         if (!fresh && (await Worlds.refused([world.id], "Saving the world"))) return null;
@@ -204,7 +211,7 @@ export class Worlds {
             if (map.studio) meta.studio = map.studio;
             const saved = await platform.store.saveMapData(name, map.data, existingId, { owners: map.owners ?? null, modelRun: map.modelRun, meta, summary: map.summary ?? null, page: map.page ?? null });
             if (!saved || !(await Worlds.#writeBlobs(saved.id, map.blobs))) return null;
-            savedMaps.push({ id: saved.id, type: map.type, from: map.id ?? null, card: map.card ?? null, revision: meta.revision, savedAt: meta.savedAt });
+            savedMaps.push({ id: saved.id, type: map.type, from: map.id ?? null, linkId: map.linkId ?? map.id ?? null, card: map.card ?? null, revision: meta.revision, savedAt: meta.savedAt });
         }
         if (fresh && record.regional) {
             // Save as: the copy's maps take their part of the record, and its blobs, under their new ids
@@ -215,6 +222,19 @@ export class Worlds {
         // Each map's card (WorldRecord.mapCard): as the save gives it, else as the world held it
         // (by id, Sub B2a1: a world may hold several maps of a type)
         record.maps = mergeMaps(record.maps, savedMaps.map(({ id, type, from, card, revision, savedAt }) => ({ ...WorldRecord.mapCard({ ...(card ?? heldEntry(record.maps, { id: from, type })), revision, savedAt }), id, type, from })));
+        // The world's links (Sub B2b3), each end under its map's saved id, read against the maps
+        // the world now holds: a removed map takes its links, and Save as carries them to the copy
+        // (by the id the links name each map by in the open world: its `linkId`, else its id)
+        const renamedMaps = new Map(savedMaps.filter((map) => map.linkId).map((map) => [map.linkId, map.id]));
+        const linkSource = links !== undefined ? links : (record.links ?? []);
+        record.links = WorldRecord.validLinks(
+            record,
+            (Array.isArray(linkSource) ? linkSource : []).map((link) => ({ ...link, upper: renamedMaps.get(link?.upper) ?? link?.upper, lower: renamedMaps.get(link?.lower) ?? link?.lower })),
+        );
+        // Absent until the world has one, so a world without links saves as it did (the round trip)
+        if (!record.links.length) delete record.links;
+        if (removedLinks !== undefined || record.removedLinks) record.removedLinks = WorldRecord.removedLinks(removedLinks ?? record.removedLinks);
+        if (!record.removedLinks?.length) delete record.removedLinks;
         // With the cards in place, so a Geology map keeps the digest its card names
         for (const map of savedMaps) await Worlds.#keepBlobs(record, map.id);
 
@@ -292,6 +312,12 @@ export class Worlds {
     static pageOf = null;
 
     /** Copies a world's settlement maps into another world, each under a new id, made from `surfaceId`. */
+    /** A world's links for its copy (Sub B2b3): each end under its map's new id, read against the copy's maps. */
+    static #remapLinks(copy, links, renamed) {
+        const moved = (Array.isArray(links) ? links : []).map((link) => ({ ...link, upper: renamed.get(link?.upper) ?? link?.upper, lower: renamed.get(link?.lower) ?? link?.lower }));
+        return WorldRecord.validLinks(copy, moved);
+    }
+
     static async #copySettlements(from, to, surfaceId) {
         const cards = [];
         const stamp = Worlds.now();
@@ -323,6 +349,8 @@ export class Worlds {
         copy.maps = await Worlds.#copyMaps(world, copy, name, renamed);
         // The copied maps carry their blobs (the store copies a map whole); the record follows them
         copy.regional = RegionalRecord.remap(copy.regional ?? null, renamed);
+        copy.links = Worlds.#remapLinks(copy, world.links, renamed);
+        if (!copy.links.length) delete copy.links;
         copy.settlements = [];
         await platform.store.saveWorld(copy);
         // Its settlement maps, once its journal exists to hold them
@@ -345,7 +373,10 @@ export class Worlds {
         const settings = await Worlds.settingsOf(world);
         const copy = { ...structuredClone(world), id: Worlds.newWorldId(), name, settings, settingsRevision: 1, settingsSavedAt: Worlds.now(), parentWorldId: null, held: false, regional: null };
         delete copy.migration;
-        copy.maps = await Worlds.#copyMaps(world, copy, name);
+        const renamed = new Map();
+        copy.maps = await Worlds.#copyMaps(world, copy, name, renamed);
+        copy.links = Worlds.#remapLinks(copy, world.links, renamed);
+        if (!copy.links.length) delete copy.links;
         // No record, so no blobs
         for (const map of copy.maps) await Worlds.#keepBlobs(copy, map.id);
         copy.settlements = [];

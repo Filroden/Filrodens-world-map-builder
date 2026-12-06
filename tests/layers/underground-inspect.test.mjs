@@ -22,7 +22,7 @@ const { UNDERGROUND_INSPECT } = await import("../../src/studios/world/inspect/Un
 const { UndergroundReading } = await import("../../src/studios/world/app/UndergroundReading.js");
 const { UndergroundFloor } = await import("../../src/studios/world/layers/UndergroundFloor.js");
 
-const [CAVERNS, DARK_WATER, TUNNELS] = UNDERGROUND_INSPECT.kinds;
+const [, CAVERNS, DARK_WATER, TUNNELS] = UNDERGROUND_INSPECT.kinds;
 const GROUND = UNDERGROUND_INSPECT.ground;
 /** The rock code the stub Geology map gives everywhere, and its name (see rockOfCode). */
 const GRANITE = 1;
@@ -55,11 +55,11 @@ function pixelOf({ mask, frame }, index) {
 
 const label = (rows, key) => rows.find((row) => row.label === key)?.value ?? null;
 
-test("Inspect is registered for the Underground map: caverns, dark water and tunnels, then the ground", () => {
+test("Inspect is registered for the Underground map: links (Sub B2b3, first: drawn over everything), caverns, dark water and tunnels, then the ground", () => {
     const inspect = WORLD_DEFINITION.inspectFor("underground");
     assert.deepEqual(
         inspect.kinds.map((kind) => kind.id),
-        ["caverns", "darkWater", "tunnels"],
+        ["links", "caverns", "darkWater", "tunnels"],
     );
     assert.equal(inspect.ground.id, "ground");
     assert.ok(WORLD_DEFINITION.tools.find((tool) => tool.id === "inspect").mapTypes.includes("underground"));

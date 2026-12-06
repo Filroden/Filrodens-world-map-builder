@@ -1,4 +1,5 @@
 import { platform } from "../../../platform/index.js";
+import { LinkStyles } from "./LinkStyles.js";
 
 /**
  * The rows of the map controls' Labels and Regions menus: which names and which region levels
@@ -81,6 +82,8 @@ export class ContentRows {
         for (const route of app.mapRoutes ?? []) if (route.name) add(route.label);
         for (const set of app.layerSets ?? []) for (const level of set.levels) for (const region of level.regions) if (region.name) add(region.label);
         for (const river of app.manualRivers ?? []) if (river.name && river.label) add(river.label);
+        // Links' names (Sub B2b3b), on the Surface map, in the Link label style
+        if (app.mapType !== "underground" && (app.worldLinks ?? []).some((link) => link.name)) add({ quickStyle: LinkStyles.LABEL_ID });
         return used;
     }
 

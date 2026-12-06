@@ -1,6 +1,6 @@
 {{!--
     An Underground map's readable page in Foundry's journal (see UndergroundMap): its band, its
-    caverns by kind and its tunnels.
+    caverns by kind, its tunnels and its links to the maps above and below (Sub B2b3).
 --}}
 <p>{{band}}</p>
 <h2>{{localize "FILRODENSWMB.UI.UndergroundHolds"}}</h2>
@@ -11,3 +11,9 @@
     <li><strong>{{localize "FILRODENSWMB.UI.UndergroundDrownedCount"}}</strong>: {{drowned}}</li>
     <li><strong>{{localize "FILRODENSWMB.UI.UndergroundTunnels"}}</strong>: {{tunnels}}</li>
 </ul>
+{{#if links.length}}
+<h2>{{localize "FILRODENSWMB.UI.LinksOnThisMap"}}</h2>
+<ul>
+    {{#each links}}<li>{{this}}</li>{{/each}}
+</ul>
+{{/if}}

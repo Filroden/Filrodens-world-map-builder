@@ -46,7 +46,7 @@ test("the rail is the registration's: one mode's stages (every mode's when none 
     const ids = (stages) => stages.map((stage) => [stage.id, stage.tools.map((tool) => tool.id)]);
     assert.deepEqual(ids(WORLD_DEFINITION.railStages("surface")), [
         ["shape", ["scene", "terrain", "climate", "biomes", "features"]],
-        ["populate", ["influences", "generate", "regions", "infrastructure", "labels"]],
+        ["populate", ["influences", "generate", "regions", "infrastructure", "links", "labels"]],
         ["finish", ["cartography", "export"]],
         ["explore", ["inspect", "history", "travel", "threeD"]],
     ]);

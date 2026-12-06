@@ -82,6 +82,9 @@ import { UndergroundPanel } from "../layers/UndergroundPanel.js";
 import { UndergroundReading } from "./UndergroundReading.js";
 import { UndergroundStudio } from "./UndergroundStudio.js";
 import { TunnelStyles } from "./TunnelStyles.js";
+import { LinkStyles } from "./LinkStyles.js";
+import { WorldLinks } from "./WorldLinks.js";
+import { LinkEditor, LinkTool } from "./LinkTool.js";
 import { Tunnels } from "../layers/Tunnels.js";
 import { InfluencePainter } from "./InfluencePainter.js";
 import { InfluenceView } from "./InfluenceView.js";
@@ -368,6 +371,16 @@ export class MapStudio {
         toggleUndergroundPart(_e, t)    { const map = this.undergroundShown; if (map) this.#setUndergroundView({ [t.dataset.part]: !map.view[t.dataset.part] }); },
         setGeologyMode(_e, t)           { this.#modeChosen(GeologyRockTool.setMode(this, t.dataset.mode)); },
         setCavernMode(_e, t)            { this.#modeChosen(CavernTool.setMode(this, t.dataset.mode)); },
+        // The Links tool (Sub B2b3): its modes, a link chosen from its list, Show's Links
+        setLinkMode(_e, t)              { this.#modeChosen(LinkTool.setMode(this, t.dataset.mode)); },
+        chooseLink(e, t)                { if (!MapStudio.#fromRowControl(e, t)) LinkTool.choose(this, t.dataset.id); },
+        // The links list's row controls (Sub B2b3b): visibility, Lock, Focus view and Delete
+        toggleLinkVisibility(_e, t)     { LinkTool.cycleVisibility(this, t.closest("[data-id]")?.dataset.id); },
+        toggleLinkLock(_e, t)           { LinkTool.toggleLock(this, t.closest("[data-id]")?.dataset.id); },
+        zoomToLink(_e, t)               { LinkTool.zoomTo(this, t.closest("[data-id]")?.dataset.id); },
+        deleteLink(_e, t)               { LinkTool.remove(this, t.closest("[data-id]")?.dataset.id); },
+        inspectLinkOtherEnd(_e, t)      { LinkTool.goToOtherEnd(this, t.dataset.linkId); },
+        toggleLinks()                   { this.uiState.linksShown = !LinkTool.shown(this); LinkTool.refresh(this); this.#syncMapControls(); },
         geologyChooseDeposit(e, t)      { if (!MapStudio.#fromRowControl(e, t)) GeologyRockTool.choose(this, MapStudio.#rowId(t)); },
         geologyZoomDeposit(_e, t)       { GeologyRockTool.zoomToDeposit(this, t.dataset.id); },
         geologyRemoveDeposit(_e, t)     { GeologyRockTool.remove(this, t.dataset.id); },
@@ -1907,6 +1920,8 @@ export class MapStudio {
                 return [group(ui("ModesGeologyRock"), "geologyRock", GeologyRockTool.toolbarModes(this).map((entry) => mode("setGeologyMode", "mode", entry.value, entry.label, entry.tooltip, entry.icon, entry.active)))];
             case CavernTool.ID:
                 return [group(ui("ModesCaverns"), "caverns", CavernTool.toolbarModes(this).map((entry) => mode("setCavernMode", "mode", entry.value, entry.label, entry.tooltip, entry.icon, entry.active)))];
+            case LinkTool.ID:
+                return [group(ui("ModesLinks"), "links", LinkTool.toolbarModes(this).map((entry) => mode("setLinkMode", "mode", entry.value, entry.label, entry.tooltip, entry.icon, entry.active)))];
             case "scene": {
                 if (s.generationEngine !== "guided") return [];
                 const current = s.sceneMode;
@@ -2114,6 +2129,7 @@ export class MapStudio {
         if (regionId === "editToolbar") context.faultThickness = FaultThickness.limits(this.mapWidth, this.uiState.faultThickness);
         if (regionId === "editToolbar" && this.activeTool === GeologyRockTool.ID) context.geologyBar = GeologyRockTool.barContext(this);
         if (regionId === "editToolbar" && this.activeTool === CavernTool.ID) context.cavernBar = CavernTool.barContext(this);
+        if (regionId === "editToolbar" && this.activeTool === LinkTool.ID) context.linkBar = LinkTool.barContext(this);
 
         if (regionId === "editToolbar") {
             const editableTools = FILRODENSWMB.UI.EDITABLE_TOOLS;
@@ -2322,6 +2338,7 @@ export class MapStudio {
             if (this.activeTool === "geologySetup") context.geologySetup = GeologyPanel.context(this);
         if (this.activeTool === UndergroundPanel.TOOL) context.undergroundSetup = UndergroundPanel.context(this);
         if (this.activeTool === CavernTool.ID) context.undergroundCaverns = CavernTool.panel(this, UndergroundPanel.terrainRows(this));
+        if (this.activeTool === LinkTool.ID) context.links = await LinkTool.panel(this);
             if (this.activeTool === GeologyRockTool.ID) context.geologyRock = GeologyRockTool.panel(this);
             if (this.activeTool === "influences") context.influences = InfluenceView.context(this);
             // The climate is the world's: a held regional world reads its parent's, read only
@@ -2731,6 +2748,11 @@ export class MapStudio {
             event.preventDefault();
             return;
         }
+        // The Links tool takes Delete and Escape while placing (the link chosen)
+        if (this.activeTool === LinkTool.ID && LinkTool.handleKey(this, event)) {
+            event.preventDefault();
+            return;
+        }
         if (this.#isRouteMode() && RouteTool.handleKey(this, event)) {
             event.preventDefault();
             return;
@@ -3031,6 +3053,13 @@ export class MapStudio {
     #undergroundStepName(direction) {
         const underground = this.#onUndergroundMap();
         const ledger = direction === "undo" ? this.globalHistoryLedger : this.globalRedoLedger;
+        // A link's step (Sub B2b3), named on whichever map it was made on
+        if (ledger?.at(-1) === WorldLinks.LEDGER) {
+            const label = WorldLinks.next(this, direction === "undo");
+            if (!label) return null;
+            const what = platform.i18n.format(label.key, label.values ?? {});
+            return platform.i18n.format(direction === "undo" ? "FILRODENSWMB.UI.LinkUndoNamed" : "FILRODENSWMB.UI.LinkRedoNamed", { what });
+        }
         if (!underground || ledger?.at(-1) !== UndergroundStudio.LEDGER) return null;
         const step = GeologyHistory.next(underground, direction === "undo");
         if (!step) return null;
@@ -3521,6 +3550,7 @@ export class MapStudio {
             if (this.activeTool === "influences") return InfluencePainter.tool(this);
             if (this.activeTool === GeologyRockTool.ID) return GeologyRockTool.tool(this);
             if (this.activeTool === CavernTool.ID) return CavernTool.tool(this);
+            if (this.activeTool === LinkTool.ID) return LinkTool.tool(this);
             if (this.#isRouteMode()) return RouteTool.tool(this);
             return PickTool.tool(this);
         };
@@ -3725,6 +3755,7 @@ export class MapStudio {
             inspecting: InspectView.active(this),
             geologyMode: GeologyRockTool.mode(this),
             cavernMode: CavernTool.mode(this),
+            linkMode: LinkTool.mode(this),
         });
 
         const touch = CanvasHints.isTouchScreen(element.ownerDocument.defaultView ?? globalThis);
@@ -4610,6 +4641,8 @@ export class MapStudio {
                 tooltip: platform.i18n.localize("FILRODENSWMB.UI.ShowTheSurfaceHint"),
                 offLine: platform.i18n.localize("FILRODENSWMB.UI.ShowTheSurfaceOff"),
             },
+            // Show's Links (Sub B2b3)
+            links: LinkTool.shown(this),
             // The Underground map in view's own parts (Sub B2a2b2a), headed by its full name
             underground: this.undergroundShown?.exists ? { ...this.undergroundShown.view, title: this.undergroundShown.names.full } : null,
         };
@@ -5038,11 +5071,15 @@ export class MapStudio {
             this.canvasEngine.renderCartography(this.uiState, this.mapWidth, this.mapHeight, isCartographyEdit, this.mapDecorations);
         }
 
-        // 5. Render Labels
+        // 5. The world's links with an end on the map in view (Sub B2b3), before the labels, which
+        // keep clear of them and lay out their names last (Sub B2b3b)
+        LinkTool.refresh(this);
+
+        // 6. Render Labels
         const isLabelEdit = this.activeTool === "labels" && isEditModeActive;
         this.canvasEngine.renderLabels(this.mapLabels, shownPins, shownRoutes, isLabelEdit, past ? past.session : this.meshSession, RiverLabels.items(this));
 
-        // 6. Render Land Masks
+        // 7. Render Land Masks
         if (this.canvasEngine.renderLandMasks) {
             // Visible if in Guided Mode and on the Scene Tool, regardless of Edit Mode
             const isGuidedScene = this.uiState.generationEngine === "guided" && this.activeTool === "scene";
@@ -5050,10 +5087,10 @@ export class MapStudio {
             this.canvasEngine.renderLandMasks(this.landMasks, isEditModeActive && !picking, this.activeLandMaskId, isGuidedScene);
         }
 
-        // 7. The Labels and Regions menus follow the map's styles and levels
+        // 8. The Labels and Regions menus follow the map's styles and levels
         this.#syncContentRows();
 
-        // 8. The Underground map in view, whose tunnels follow the world's Tunnel styles (Sub B2a2b2b2),
+        // 9. The Underground map in view, whose tunnels follow the world's Tunnel styles (Sub B2a2b2b2),
         // read again (the Routes tool edits them in place; Sub B2b1)
         this.undergroundShown?.routesTouched();
         this.#drawUnderground();
@@ -5764,17 +5801,24 @@ export class MapStudio {
         if (geology) geology.card.thumbnail = UndergroundStudio.geologyThumbnail(this) ?? undefined;
         // Its Underground maps, each with its thumbnail (Sub B2a2), and those removed since the last save
         const underground = this.surfaceMade ? await this.underground.saveEntries({ asNew: asNew || createsNewMap, thumbnail: (map) => UndergroundStudio.thumbnail(map) }) : [];
-        const surfaceEntry = { id: createsNewMap ? null : this.currentSaveId, type: MAP_TYPES.SURFACE, data: mapData, owners, modelRun, summary: payload, changed: this.#dirty || createsNewMap, card: { ...this.#mapCard(payload, modelRun, this.#dirty || createsNewMap), ...this.geology.surfaceCard() } };
+        // The Surface map's journal page lists its links too (Sub B2b3), beside the summary the save reads
+        const surfaceLinks = this.surfaceMade ? this.linkLines(this.#surface.id) : [];
+        const surfaceEntry = { id: createsNewMap ? null : this.currentSaveId, type: MAP_TYPES.SURFACE, data: mapData, owners, modelRun, summary: surfaceLinks.length ? { ...payload, journalLinks: surfaceLinks } : payload, changed: this.#dirty || createsNewMap, card: { ...this.#mapCard(payload, modelRun, this.#dirty || createsNewMap), ...this.geology.surfaceCard() } };
         // Every map the world holds, each found again in the result by its place in the list (Sub
         // B2a1: by entry, not by type); a world with no maps saves its settings alone (board N3)
         // The Underground map in view, found again after the save by its number, as its id changes
         const shownNumber = this.#undergroundNumber();
         const entries = this.surfaceMade ? [surfaceEntry, ...(geology ? [geology] : []), ...underground.map(({ entry }) => entry)] : [];
+        // Each map named as the world's links name it in the open world (Sub B2b3), so the save puts its saved id in their place
+        surfaceEntry.linkId = this.#surface.id;
+        for (const { map, entry } of underground) entry.linkId = map.id;
         const result = await Worlds.save({
             world: this.world,
             name: this.currentSaveName,
             settings,
             maps: entries,
+            links: this.surfaceMade ? WorldLinks.all(this) : undefined,
+            removedLinks: this.surfaceMade ? (this.removedLinks ?? []) : undefined,
             datum: this.geology.worldDatum,
             settlements,
             removed: this.underground.removed,
@@ -5785,6 +5829,8 @@ export class MapStudio {
         });
         if (!result) return null;
         const savedId = (entry) => (entry ? (result.maps[entries.indexOf(entry)]?.id ?? null) : null);
+        // The links and their undo steps now name each map by its saved id (Sub B2b3)
+        WorldLinks.saved(this, result.world, new Map(entries.filter((entry) => entry.linkId && savedId(entry)).map((entry) => [entry.linkId, savedId(entry)])));
         this.geology.saved(savedId(geology));
         for (const { map, entry } of underground) map.saved(savedId(entry));
         this.underground.saved();
@@ -5961,6 +6007,8 @@ export class MapStudio {
         if (!this.canvasEngine) return;
         // An Underground map's own steps cover the whole map: nothing to outline
         if (this.#onUndergroundMap() && (direction === "undo" ? this.globalHistoryLedger : this.globalRedoLedger)?.at(-1) === UndergroundStudio.LEDGER) return;
+        // A link's step is one point: nothing to outline (Sub B2b3)
+        if ((direction === "undo" ? this.globalHistoryLedger : this.globalRedoLedger)?.at(-1) === WorldLinks.LEDGER) return;
         // On the Geology map, a stroke's area, named as the button names it
         if (this.#onGeologyMap()) {
             const step = GeologyHistory.next(this.geology, direction === "undo");
@@ -6241,6 +6289,8 @@ export class MapStudio {
     async #stepHistoryAction(action, isUndo, targetLedger) {
         if (action === "vector") return this.#stepVectorHistory(isUndo, targetLedger);
         if (action === UndergroundStudio.LEDGER) return this.#stepUndergroundHistory(isUndo, targetLedger);
+        // A link changed on this map (Sub B2b3): the world's links as they were
+        if (action === WorldLinks.LEDGER) return WorldLinks.step(this, isUndo, targetLedger);
         if (action === "raster") return this.#stepRasterHistory(isUndo, targetLedger);
         return false;
     }
@@ -6248,8 +6298,11 @@ export class MapStudio {
     /** Steps the Underground map in view's own history (Remake caverns, Refresh from surface, Cavern fracture). */
     #stepUndergroundHistory(isUndo, targetLedger) {
         const underground = this.#onUndergroundMap();
-        if (!underground || !GeologyHistory.step(underground, isUndo)) return false;
+        const step = underground ? GeologyHistory.step(underground, isUndo) : null;
+        if (!step) return false;
         targetLedger.push(UndergroundStudio.LEDGER);
+        // The links the step placed again (Remake caverns, Refresh from surface; Sub B2b3) go back with it
+        WorldLinks.restore(this, step, isUndo);
         this.showUnsaved();
         this.undergroundChanged();
         this._repaintVectors();
@@ -6790,6 +6843,7 @@ export class MapStudio {
         }
         this.#drawGeology();
         this.#drawUnderground();
+        LinkTool.refresh(this);
         this.#syncMapControls();
         this.#syncReadout();
         this.#updateHistoryButtons();
@@ -6836,7 +6890,10 @@ export class MapStudio {
      * refresh, made while a map is read, is not.
      */
     #ensureTunnelStyles() {
-        if (!TunnelStyles.ensure(this)) return;
+        // And the Link label style links' names are drawn in (Sub B2b3b)
+        const tunnels = TunnelStyles.ensure(this);
+        const links = LinkStyles.ensure(this);
+        if (!tunnels && !links) return;
         const styles = structuredClone(this.#worldSettingsNow().styles);
         if (this.worldSettingsOpened) this.worldSettingsOpened = { ...this.worldSettingsOpened, styles };
         if (this.#editorBaseline) {
@@ -6872,6 +6929,46 @@ export class MapStudio {
         this.view?.render(["worldbar"]);
         if (this.activeTool === UndergroundPanel.TOOL || this.activeTool === CavernTool.ID || this.activeTool === "worldOverview" || this.activeTool === "manage") this.view?.render(["context"]);
         CavernTool.refresh(this);
+    }
+
+    /**
+     * A map's links as its Foundry journal page lists them (Sub B2b3): each its name, its kind and
+     * the map at its other end ("Kineley Delve: cave mouth to the Surface map").
+     * @param {string} mapId - Its id in the open world.
+     * @returns {string[]}
+     */
+    linkLines(mapId) {
+        const { i18n } = platform;
+        return WorldLinks.on(this, mapId).map((link) => i18n.format("FILRODENSWMB.UI.LinkJournalLine", { name: WorldLinks.nameOf(link), kind: LinkTool.kindName(link).toLocaleLowerCase(i18n.lang), map: WorldLinks.mapName(this, WorldLinks.otherEnd(link, mapId)) }));
+    }
+
+    /**
+     * Told when the world's links change (a link placed, moved, renamed or deleted, a step undone,
+     * the generator placing them again, a map removed; Sub B2b3), with the maps at their ends: those
+     * maps marked changed, the links drawn again, Save world's mark,
+     * Undo and Redo, and the Links tool's panel and the link inspector shown again.
+     */
+    linksChanged(touched = new Set()) {
+        if (!this.#isOpen) return;
+        // Drawn again with the names round them (see _repaintVectors)
+        this._repaintVectors();
+        // Each map at an end of a changed link is written again at the next save, so its journal
+        // page lists its links as they are; a world open view only writes nothing
+        if (!this.viewOnly) {
+            if (touched.has(this.#surface.id)) this.#dirty = true;
+            for (const id of touched) {
+                const map = this.underground.find(id);
+                if (map) map.changed = true;
+            }
+        }
+        this.showUnsaved();
+        this.#updateHistoryButtons();
+        if (this.activeTool === LinkTool.ID) this.view?.render(["context", "editToolbar"]);
+        const open = Inspector.current(this);
+        if (open?.kind.id === LinkEditor.KIND.id) {
+            if (WorldLinks.find(this, open.ref.id)) void LinkEditor.open(this, open.ref.id, { keepFocus: true });
+            else Inspector.close(this);
+        }
     }
 
     /** The Show menu's Geology section changed (rock, deposits, the surface beneath and its opacity). */
@@ -7488,6 +7585,7 @@ export class MapStudio {
         InfluencePainter.cancel(this);
         GeologyRockTool.cancel(this);
         CavernTool.cancel(this);
+        LinkTool.cancel(this);
         RouteTool.cancel(this);
         RouteTool.updateOverlays(this);
 
@@ -7992,6 +8090,10 @@ export class MapStudio {
             // Its Underground maps: each its parent's records carried into the crop (Sub B2b1)
             await this.underground.ready();
             const underground = this.underground.filesForCut(payload);
+            // Its links inside the crop (Sub B2b3), with their ids, each end its map's in the regional world
+            const parentBands = this.underground.ordered.filter((map) => map.exists).map((map) => map.id);
+            const cutRoot = [WorldLinks.toRoot(this, plan.cropBox.x, plan.cropBox.y), WorldLinks.toRoot(this, plan.cropBox.x + plan.cropBox.width, plan.cropBox.y + plan.cropBox.height)];
+            const links = WorldLinks.all(this).filter((link) => link.x >= cutRoot[0].x && link.y >= cutRoot[0].y && link.x < cutRoot[1].x && link.y < cutRoot[1].y);
 
             const { settings, mapData } = WorldSettings.split(payload);
             const result = await Worlds.save({
@@ -8002,12 +8104,14 @@ export class MapStudio {
                 // Its heights measured from its parent's datum, so the two worlds' Geology maps agree
                 datum: this.geology.worldDatum,
                 maps: [
-                    { id: null, type: MAP_TYPES.SURFACE, data: mapData, owners, modelRun: null, summary: payload, changed: true, card: { run: !!payload.parentRun, older: GeneratorRevision.isOlder(payload) } },
+                    { id: null, linkId: this.#surface.id, type: MAP_TYPES.SURFACE, data: mapData, owners, modelRun: null, summary: payload, changed: true, card: { run: !!payload.parentRun, older: GeneratorRevision.isOlder(payload) } },
                     // Its Geology map: the parent's edits inside the crop, made when the world first opens
                     { id: null, type: MAP_TYPES.GEOLOGY, data: geology, changed: true, card: { madeFrom: null }, blobs: [], page: null },
                     // Carried, so never out of date by the regional world's own surface (plan §3, question 6)
-                    ...underground.map((file) => ({ id: null, type: MAP_TYPES.UNDERGROUND, data: file, changed: true, card: { number: file.number, band: file.band, ...(file.name ? { name: file.name } : {}) }, blobs: [], page: null })),
+                    ...underground.map((file, index) => ({ id: null, linkId: parentBands[index], type: MAP_TYPES.UNDERGROUND, data: file, changed: true, card: { number: file.number, band: file.band, ...(file.name ? { name: file.name } : {}) }, blobs: [], page: null })),
                 ],
+                links,
+                removedLinks: this.removedLinks ?? [],
             });
             const mapId = result?.maps.find((map) => map.type === MAP_TYPES.SURFACE)?.id ?? result?.maps[0]?.id;
             if (!mapId) throw new Error("the regional world could not be saved");
@@ -8671,6 +8775,9 @@ export class MapStudio {
             this.#undergroundId = null;
             if (!thumbnailOnly) this.underground.open(world);
             else this.underground.reset();
+            // Its links between its maps (Sub B2b3), each end under its map's saved id
+            WorldLinks.reset(this);
+            WorldLinks.load(this, world);
             await this.#ingestMapPayload(payload, owners, modelRun, { report: announce && !thumbnailOnly });
             // The settings as loaded (the defaults a load fills in included): a save that leaves
             // them so does not raise their revision. Nothing below changes them.
@@ -8783,7 +8890,9 @@ export class MapStudio {
         this.#creatingWorld = false;
         this.isDirty = false;
         this.geology.reset();
+        WorldLinks.reset(this);
         this.underground.reset();
+        WorldLinks.load(this, null);
         this.#undergroundId = null;
         this.#setMapType(MAP_TYPES.SURFACE);
         this.#mapTool = "scene";

@@ -3,6 +3,7 @@ import { lineDistance, lineReach } from "../app/LineReach.js";
 import { TunnelStyles } from "../app/TunnelStyles.js";
 import { UndergroundReading } from "../app/UndergroundReading.js";
 import { UndergroundFloor } from "../layers/UndergroundFloor.js";
+import { LINKS_INSPECT } from "./LinkKinds.js";
 
 /**
  * What Inspect reads on an Underground map (Sub B2a2b2b1; board Sb5), registered with the shell in
@@ -246,6 +247,7 @@ const GROUND = Object.freeze({
 
 /** Inspect's registration for an Underground map (see StudioRegistry's InspectKind). */
 export const UNDERGROUND_INSPECT = Object.freeze({
-    kinds: [CAVERNS, DARK_WATER, TUNNELS],
+    // Links first: they are drawn over everything on an Underground map (Sub B2b3b)
+    kinds: [LINKS_INSPECT, CAVERNS, DARK_WATER, TUNNELS],
     ground: GROUND,
 });

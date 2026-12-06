@@ -10,6 +10,7 @@ import { UndergroundFile } from "../layers/UndergroundFile.js";
 import { UndergroundFloor } from "../layers/UndergroundFloor.js";
 import { BandGauge } from "./BandGauge.js";
 import { MapMarks } from "./MapMarks.js";
+import { WorldLinks } from "./WorldLinks.js";
 import { WorldsPanel } from "./WorldsPanel.js";
 
 const DIALOGS = "modules/filrodens-world-map-builder/templates/world/dialogs/";
@@ -119,6 +120,12 @@ export const UndergroundStudio = Object.freeze({
             platform.notify.warn(i18n.localize("FILRODENSWMB.UI.AddMapFailed"));
             return;
         }
+        // Its generated links (Sub B2b3); a map added between two bands takes the place of their shafts
+        const gone = UndergroundStudio.placeLinks(app, [map.id]).filter((link) => link.upper !== map.id && link.lower !== map.id);
+        if (gone.length) {
+            const [upper, lower] = [gone[0].upper, gone[0].lower].map((id) => WorldLinks.mapName(app, id));
+            platform.notify.info(i18n.format("FILRODENSWMB.UI.AddMapShafts", { count: gone.length, upper: `“${upper}”`, lower: `“${lower}”`, map: `“${map.names.full}”` }));
+        }
         app.showUnsaved?.();
         app.undergroundChanged();
         await app.showLayer(map.id);
@@ -134,7 +141,9 @@ export const UndergroundStudio = Object.freeze({
         const { i18n } = platform;
         const map = app.underground.find(id);
         if (!map || app.viewOnly) return;
-        const content = await platform.templates.render(`${DIALOGS}remove-map.hbs`, { world: app.world?.name || i18n.localize("FILRODENSWMB.UI.UnnamedWorld"), saved: !!app.world });
+        // Its links go with it (Sub B2b3), counted
+        const links = WorldLinks.withoutMap(app, map.id).gone.length;
+        const content = await platform.templates.render(`${DIALOGS}remove-map.hbs`, { world: app.world?.name || i18n.localize("FILRODENSWMB.UI.UnnamedWorld"), saved: !!app.world, links: links ? i18n.format(links === 1 ? "FILRODENSWMB.UI.RemoveMapLinksOne" : "FILRODENSWMB.UI.RemoveMapLinks", { count: links }) : null });
         const buttons = [
             { action: "cancel", label: i18n.localize("FILRODENSWMB.UI.Cancel"), callback: () => "cancel" },
             { action: "remove", label: i18n.localize("FILRODENSWMB.UI.RemoveMapConfirm"), icon: "fwmb-icon fwmb-icon--delete", tone: "negative", callback: () => "remove" },
@@ -151,7 +160,11 @@ export const UndergroundStudio = Object.freeze({
             break;
         }
         const shown = app.undergroundShown === map;
+        const neighbours = UndergroundStudio.neighbours(app, map.id);
+        WorldLinks.replace(app, WorldLinks.withoutMap(app, map.id).kept);
         app.underground.remove(map.id);
+        // The bands either side, neighbours now, are given the generator's shafts between them
+        if (neighbours.length === 2) UndergroundStudio.placeLinks(app, neighbours);
         app.showUnsaved?.();
         if (shown) await app.showMap();
         app.undergroundChanged();
@@ -201,9 +214,12 @@ export const UndergroundStudio = Object.freeze({
         if (!map?.stale || map.busy || app.viewOnly) return false;
         await app.startWork?.(platform.i18n.localize("FILRODENSWMB.UI.UndergroundRefreshing"));
         try {
+            const before = WorldLinks.all(app);
             const done = await map.refresh();
             if (!done) return false;
-            UndergroundStudio.record(map, done, "FILRODENSWMB.UI.UndergroundUndoRefresh");
+            // Its generated links placed again, and the top band's cave mouths read again (Sub B2b3)
+            UndergroundStudio.placeLinks(app, [map.id], { reread: true });
+            UndergroundStudio.record(map, done, "FILRODENSWMB.UI.UndergroundUndoRefresh", {}, WorldLinks.stepOf(app, before));
             app.showUnsaved?.();
             app.undergroundChanged();
             return true;
@@ -220,13 +236,38 @@ export const UndergroundStudio = Object.freeze({
      * @param {{before: object}} done
      * @param {string} key - The step's name, for Undo's tooltip.
      * @param {object} [values] - The name's values (a cavern's name).
+     * @param {{before: object[], after: object[]}} [links] - The world's links the step placed again (WorldLinks.stepOf), put back with it.
      */
-    record(map, done, key, values = {}) {
-        GeologyHistory.push(map, { type: "refresh", snapshot: done.before, label: { key, values } });
+    record(map, done, key, values = {}, links = undefined) {
+        GeologyHistory.push(map, { type: "refresh", snapshot: done.before, label: { key, values }, ...(links ? { links } : {}) });
         const document = map.document;
         document.globalHistoryLedger.push(UndergroundStudio.LEDGER);
         document.globalRedoLedger = [];
         if (document.globalHistoryLedger.length > FILRODENSWMB.LIMITS.HISTORY_MAX) document.globalHistoryLedger.shift();
+    },
+
+    /**
+     * The generator's links placed again for some maps (all when none are named; Sub B2b3), and
+     * every link the maps' new order refuses dropped (a shaft between bands no longer neighbours).
+     * Part of the step that called it.
+     * @param {object} app
+     * @param {string[]|null} maps
+     * @param {{reread?: boolean}} [options] - Read the surface again above every cave mouth on these maps.
+     * @returns {object[]} The links that went.
+     */
+    placeLinks(app, maps, { reread = false } = {}) {
+        if (app.world?.held) return [];
+        const before = WorldLinks.all(app);
+        WorldLinks.generate(app, { maps, reread });
+        const now = new Set(WorldLinks.all(app).map((link) => link.id));
+        return before.filter((link) => !now.has(link.id));
+    },
+
+    /** The bands right above and below a band, by id (those it has). */
+    neighbours(app, id) {
+        const bands = WorldLinks.maps(app).bands;
+        const at = bands.indexOf(id);
+        return at < 0 ? [] : [bands[at - 1], bands[at + 1]].filter(Boolean);
     },
 
     /** The ledger's name for an Underground map's own steps (see record). */
@@ -295,9 +336,11 @@ export const UndergroundStudio = Object.freeze({
             // A band moved past another map (Ken, 2026-12-03): the map's place by depth changes,
             // and the question says so, naming the maps it passes
             const passed = changes.band ? passedMaps(app, map, changes.band) : [];
+            // Its shafts to the maps it leaves go (Sub B2b3)
+            const shafts = passed.length ? WorldLinks.on(app, map.id).filter((link) => link.kind === "shaft").length : 0;
             const ok = await platform.dialogs.confirm({
                 title: i18n.format("FILRODENSWMB.UI.RemakeCavernsTitle", { map: map.names.full }),
-                content: await platform.templates.render(`${DIALOGS}remake-caverns.hbs`, { keeps: keepsLine(map), reorder: passed.length ? i18n.format("FILRODENSWMB.UI.RemakeCavernsReorder", { maps: passed.map((other) => `“${other.names.full}”`).join(", ") }) : null }),
+                content: await platform.templates.render(`${DIALOGS}remake-caverns.hbs`, { keeps: keepsLine(map), reorder: passed.length ? i18n.format("FILRODENSWMB.UI.RemakeCavernsReorder", { maps: passed.map((other) => `“${other.names.full}”`).join(", ") }) : null, shafts: shafts ? i18n.format("FILRODENSWMB.UI.RemakeCavernsShafts", { count: shafts }) : null }),
                 confirmLabel: i18n.localize("FILRODENSWMB.UI.RemakeCaverns"),
                 confirmIcon: "fwmb-icon fwmb-icon--sync",
                 destructive: false,
@@ -306,9 +349,13 @@ export const UndergroundStudio = Object.freeze({
         }
         if (remakes) await app.startWork?.(i18n.localize("FILRODENSWMB.UI.RemakingCaverns"));
         try {
+            const before = WorldLinks.all(app);
             const done = await map.remake(changes);
             if (!done) return back();
-            UndergroundStudio.record(map, done, remakes ? "FILRODENSWMB.UI.UndergroundUndoRemake" : "FILRODENSWMB.UI.UndergroundUndoRename");
+            // Its generated links placed again (Sub B2b3): every band's when it moved past another,
+            // whose shafts to its old neighbours go in the same step
+            if (remakes) UndergroundStudio.placeLinks(app, changes.band ? null : [map.id]);
+            UndergroundStudio.record(map, done, remakes ? "FILRODENSWMB.UI.UndergroundUndoRemake" : "FILRODENSWMB.UI.UndergroundUndoRename", {}, WorldLinks.stepOf(app, before));
             app.showUnsaved?.();
             app.undergroundChanged();
         } finally {

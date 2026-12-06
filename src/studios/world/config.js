@@ -415,7 +415,7 @@ export const WORLD_CONFIG = {
         // Inspect's map card (EX1): defined in the shell's config (SHELL_PARTS), which reads it
         INSPECT_REST_MS: SHELL_PARTS.INSPECT_REST_MS,
         VISIBILITY_STATES: ["all", "gm", "none"],
-        EDITABLE_TOOLS: ["scene", "terrain", "biomes", "features", "influences", "infrastructure", "regions", "labels", "cartography", "geologyRock", "undergroundCaverns"],
+        EDITABLE_TOOLS: ["scene", "terrain", "biomes", "features", "influences", "infrastructure", "regions", "labels", "cartography", "geologyRock", "undergroundCaverns", "links"],
         VECTOR_TOOLS: ["scene", "features", "influences", "infrastructure", "regions", "labels", "cartography"],
         // How far (in screen pixels) the pointer must travel after pressing on a node, pin, label or
         // decoration before it counts as a drag. A press-and-release below this - such as either
@@ -524,6 +524,10 @@ export const WORLD_CONFIG = {
                 cavernsDraw: ["DrawCavernPoint", "DrawCavernStroke", "FinishCavern", "UndoCavernPoint", "CancelCavern"],
                 cavernsMove: ["MoveCavern"],
                 cavernsResize: ["ResizeCavern"],
+                // The Links tool on the Surface map and every Underground map, by mode (see LinkTool)
+                linksSelect: ["SelectLink", "DeleteLink"],
+                linksPlace: ["PlaceLink"],
+                linksMove: ["MoveLink"],
                 cartography: ["MoveDecoration", "RotateDecoration", "ResizeDecoration", "EditDecoration"],
                 heldLabel: ["RotateHeldLabel", "ResizeHeldLabel"],
                 heldDecoration: ["RotateHeldDecoration", "ResizeHeldDecoration"],
@@ -667,6 +671,14 @@ export const WORLD_CONFIG = {
                         { caption: "FILRODENSWMB.UI.ShortcutsCavernDraw", context: "cavernsDraw" },
                         { caption: "FILRODENSWMB.UI.ShortcutsMove", context: "cavernsMove" },
                         { caption: "FILRODENSWMB.UI.ShortcutsResize", context: "cavernsResize" },
+                    ],
+                },
+                {
+                    title: "FILRODENSWMB.UI.LinksTool",
+                    tables: [
+                        { caption: "FILRODENSWMB.UI.ShortcutsSelect", context: "linksSelect" },
+                        { caption: "FILRODENSWMB.UI.ShortcutsPlace", context: "linksPlace" },
+                        { caption: "FILRODENSWMB.UI.ShortcutsMove", context: "linksMove" },
                     ],
                 },
                 {
@@ -992,6 +1004,38 @@ export const WORLD_CONFIG = {
     // highest. Dark water lies by height (Sub B2b1b, see Water): a cavern's own pool or the band's
     // water, one colour (Ken, 2026-12-05: both only mean standing water), and a cavern drowned to
     // its roof
+    // The world's links between its maps (Sub B2b3; see Links and WorldRecord.link)
+    LINKS: Object.freeze({
+        // A cave mouth comes up under dry ground at least this steep (the digest's slope, a block's
+        // mean: on P0JBVA nine top-band caverns in ten lie under less than 1.4°), this far from every
+        // settlement on the Surface map (Y2), on this share of the top band's caverns, the steepest first;
+        // moved this share of the way in from the wall towards the cavern's heart
+        STEEP_DEG: 1,
+        CLEAR_OF_SURFACE_KM: 25,
+        ENTRANCE_SHARE: 0.1,
+        INSET: 0.3,
+        // Shafts a pair of neighbouring bands, the largest overlaps first
+        SHAFTS_PER_PAIR: 5,
+        // A cave mouth's reading: roads and places this near, this many places, the step downhill is read over
+        NEAREST_KM: 40,
+        NEAREST_PLACES: 3,
+        DOWNHILL_STEP_KM: 2,
+        // Picking a link on the map: within this many screen pixels
+        PICK_PX: 10,
+        // How every link is drawn (see LinkStyles; Sub B2b3b: not a pin style, so never a pin's): the
+        // interface's own Swap vertical circle (Material Symbols, Apache 2.0, with the other
+        // interface icons), tinted a pale gold, at a pin's size 1
+        LOOK: Object.freeze({ ICON: "assets/icons/swap_vertical_circle.svg", COLOR: "#e8d9a8", SCALE: 1 }),
+        // A link's name (Sub B2b3b; Ken, 2026-12-06): a name in its culture's language (a cave
+        // mouth's, the surface culture's above it; a shaft's, the world's default until the
+        // bands have cultures of their own, B3) in one of its kind's forms, keyed by its id
+        FORMS: Object.freeze({
+            caveMouth: Object.freeze(["FILRODENSWMB.UI.NameFormMouth", "FILRODENSWMB.UI.NameFormDelve", "FILRODENSWMB.UI.NameFormGate"]),
+            shaft: Object.freeze(["FILRODENSWMB.UI.NameFormShaft", "FILRODENSWMB.UI.NameFormWell", "FILRODENSWMB.UI.NameFormDrop"]),
+        }),
+        // The reserved label style links' names are drawn in: a small italic in the Link style's colour
+        LABEL_STYLE: Object.freeze({ id: "label-style-link", nameKey: "FILRODENSWMB.LABELS.StyleLink", fontFamily: "EB Garamond", fontSize: 1.1, fillColor: "#E8D9A8", maxChars: 0, justify: "left", bold: false, italic: true }),
+    }),
     UNDERGROUND: Object.freeze({
         // Depth's track runs 0 to DEPTH_KM below the datum (BAND_LIMITS.BOTTOM_KM)
         DEPTH_KM: 10,
@@ -1535,6 +1579,8 @@ export const WORLD_CONFIG = {
                 undergroundLargeTown: Object.freeze({ order: 5, weight: 2.5 }),
                 undergroundTown: Object.freeze({ order: 5, weight: 1.2 }),
                 mine: Object.freeze({ order: 5, weight: 1 }),
+                // A link's name (Sub B2b3b): placed last and dropped first, so links never crowd places out
+                link: Object.freeze({ order: 8, weight: 0.5 }),
             }),
             OTHER_PIN: Object.freeze({ order: 5, weight: 2 }),
             // Region names by their level's depth in its set: realms, then duchies, then counties

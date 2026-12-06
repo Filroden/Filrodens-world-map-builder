@@ -12,6 +12,10 @@ import { GroundReading } from "./GroundReading.js";
 import { MapStateManager } from "./MapStateManager.js";
 import { ThematicRun } from "./ThematicRun.js";
 import { ThematicView } from "./ThematicView.js";
+import { LINK_KINDS } from "../../../kernel/worlds/WorldRecord.js";
+import { LinkStyles } from "./LinkStyles.js";
+import { LinkTool } from "./LinkTool.js";
+import { WorldLinks } from "./WorldLinks.js";
 
 /**
  * What a World studio map's Report holds in its Legend box (see MapLegend, MapReport), by map
@@ -77,6 +81,7 @@ export const SURFACE_LEGEND = Object.freeze({
                 }
                 const classes = layer && ThematicSource.isClassLayer(layer.id) ? cultures().in(area) : null;
                 sections.push(...ThematicView.legendSections(app, { cultures: classes }));
+                sections.push(...linkSections(app, area));
                 return { sections };
             },
         };
@@ -127,6 +132,32 @@ function cultureIndex(app) {
         },
         { step: CULTURE_STEP_PX },
     );
+}
+
+// ------------------------------------------------------------------ links (both maps)
+
+/** The glyph a link's legend row is drawn with (the Link style's icon is a picture, not a letter). */
+const LINK_GLYPH = "⇅";
+
+/**
+ * The Links section (Sub B2b3): a row for each kind of link (cave mouth, shaft) with an end on
+ * the map in view inside the area, while Show's Links is on, in the Link style's colour.
+ * @returns {object[]} No section, or one.
+ */
+function linkSections(app, area) {
+    const { i18n } = platform;
+    const here = WorldLinks.here(app);
+    if (!here || !LinkTool.shown(app)) return [];
+    const frame = WorldLinks.frame(app);
+    const kinds = new Set();
+    for (const link of WorldLinks.on(app, here)) {
+        const at = WorldLinks.toMap(app, link, frame);
+        if (at.x >= area.x && at.y >= area.y && at.x < area.x + area.width && at.y < area.y + area.height) kinds.add(link.kind);
+    }
+    if (!kinds.size) return [];
+    const colour = LinkStyles.look().color;
+    const entries = [LINK_KINDS.CAVE_MOUTH, LINK_KINDS.SHAFT].filter((kind) => kinds.has(kind)).map((kind) => ({ kind: "symbol", glyph: LINK_GLYPH, colour, label: LinkTool.kindName({ kind }) }));
+    return [{ title: i18n.localize("FILRODENSWMB.UI.LegendLinks"), entries }];
 }
 
 // ------------------------------------------------------------------ the Geology map
@@ -197,7 +228,7 @@ export const UNDERGROUND_LEGEND = Object.freeze({
         const kinds = later(() => (floor ? new AreaKinds({ width: floor.width, height: floor.height }, (x, y) => UndergroundFloor.shownKind(floor.classes[y * floor.width + x], show, table) || null) : null));
         return {
             describe(area) {
-                if (!floor || !kinds()) return { sections: [] };
+                if (!floor || !kinds()) return { sections: linkSections(app, area) };
                 const found = kinds().in(area);
                 // Kinds of one colour share a row, named together (a dark lake and the underground sea, both shores; Sub B2b2)
                 const entries = (group) => {
@@ -219,6 +250,7 @@ export const UNDERGROUND_LEGEND = Object.freeze({
                 if (floorEntries.length) sections.push({ title: i18n.localize("FILRODENSWMB.UI.UndergroundFloorLegend"), entries: floorEntries });
                 const waterEntries = entries("water");
                 if (waterEntries.length) sections.push({ title: i18n.localize("FILRODENSWMB.UI.UndergroundDarkWater"), entries: waterEntries });
+                sections.push(...linkSections(app, area));
                 return { sections };
             },
         };

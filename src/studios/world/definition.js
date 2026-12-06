@@ -85,7 +85,9 @@ export const WORLD_DEFINITION = defineStudio({
         tool("generate", "populate", "generate", "FILRODENSWMB.UI.ToolGenerate", { next: next("regions", "FILRODENSWMB.UI.NextReasonGenerate") }),
         tool("regions", "populate", "pentagon", "FILRODENSWMB.UI.ToolRegions", { next: next("infrastructure", "FILRODENSWMB.UI.NextReasonRegions"), stateWord: "painting" }),
         // Also on an Underground map (Sub B2b1): its tunnels, in Route mode only until its places (B3)
-        tool("infrastructure", "populate", "location-city", "FILRODENSWMB.UI.ToolInfrastructure", { mapTypes: ["surface", "underground"], ledes: { underground: "FILRODENSWMB.UI.LedeInfrastructureUnderground" }, next: next("labels", "FILRODENSWMB.UI.NextReasonInfrastructure"), stateWord: { pin: "placing", route: "drawing" } }),
+        tool("infrastructure", "populate", "location-city", "FILRODENSWMB.UI.ToolInfrastructure", { mapTypes: ["surface", "underground"], ledes: { underground: "FILRODENSWMB.UI.LedeInfrastructureUnderground" }, next: next("links", "FILRODENSWMB.UI.NextReasonInfrastructure"), stateWord: { pin: "placing", route: "drawing" } }),
+        // The world's links between its maps (Sub B2b3; boards Sb6 and Sb6b): cave mouths and shafts
+        tool("links", "populate", "link-vertical", "FILRODENSWMB.UI.LinksTool", { mapTypes: ["surface", "underground"], lede: "FILRODENSWMB.UI.LinksToolHint", next: next("labels", "FILRODENSWMB.UI.NextReasonLinks"), stateWord: "placing" }),
         tool("labels", "populate", "insert-text", "FILRODENSWMB.UI.ToolLabels", { next: next("cartography", "FILRODENSWMB.UI.NextReasonLabels"), stateWord: "placing" }),
         tool("cartography", "finish", "explore", "FILRODENSWMB.UI.ToolCartography", { next: next("export", "FILRODENSWMB.UI.NextReasonCartography"), stateWord: "placing" }),
         tool("export", "finish", "png", "FILRODENSWMB.UI.ToolExport", { mapTypes: ALL }),
@@ -138,11 +140,12 @@ export const WORLD_DEFINITION = defineStudio({
     inspect: { surface: SURFACE_INSPECT, geology: GEOLOGY_INSPECT, underground: UNDERGROUND_INSPECT },
     // The map controls each map type offers (see StudioRegistry's MapControlsDefinition, map.hbs)
     mapControls: {
-        surface: { menus: ["visibility", "show", "thematic"], show: ["surface", "aids", "detail", "otherMaps"] },
+        // Links (Sub B2b3) on the Surface map and every Underground map, which they join
+        surface: { menus: ["visibility", "show", "thematic"], show: ["surface", "links", "aids", "detail", "otherMaps"] },
         geology: { menus: ["visibility", "show"], show: ["geology", "aids", "otherMaps", "otherMapsOpacity"] },
         // An Underground map's Show: its caverns, dark water and tunnels (Sub B2a2b2a), the map
         // aids and the surface beneath
-        underground: { menus: ["show"], show: ["underground", "aids", "otherMaps", "otherMapsOpacity"] },
+        underground: { menus: ["show"], show: ["underground", "links", "aids", "otherMaps", "otherMapsOpacity"] },
     },
     // What each map type's Report holds as its legend (see MapLegends)
     legend: { surface: SURFACE_LEGEND, geology: GEOLOGY_LEGEND, underground: UNDERGROUND_LEGEND },
