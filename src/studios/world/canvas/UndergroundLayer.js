@@ -171,16 +171,33 @@ export class UndergroundLayer {
         const show = { caverns: true, water: true, tunnels: true, test: false, ...(map.show ?? {}) };
         const drawn = this.#drawn;
         if (drawn?.floor !== map.floor || drawn.surface !== map.surface || drawn.caverns !== show.caverns || drawn.water !== show.water || drawn.test !== show.test) {
+            const pixels = {};
             for (const [sprite, part] of [[this.#floor, "rock"], [this.#caverns, "caverns"]]) {
                 const old = sprite.texture;
-                const pixels = UndergroundFloor.pixels(map.floor, { surface: map.surface, caverns: show.caverns, water: show.water, part, test: show.test });
-                sprite.texture = this.#pixi.Texture.fromBuffer(pixels, map.frame.width, map.frame.height);
+                pixels[part] = UndergroundFloor.pixels(map.floor, { surface: map.surface, caverns: show.caverns, water: show.water, part, test: show.test });
+                sprite.texture = this.#pixi.Texture.fromBuffer(pixels[part], map.frame.width, map.frame.height);
                 if (old && old !== this.#pixi.Texture.EMPTY) old.destroy(true);
             }
-            this.#drawn = { floor: map.floor, surface: map.surface, caverns: show.caverns, water: show.water, test: show.test };
+            this.#drawn = { floor: map.floor, surface: map.surface, caverns: show.caverns, water: show.water, test: show.test, pixels };
         }
         this.#tunnels.visible = show.tunnels;
         this.#drawTunnels();
+    }
+
+    /**
+     * Draws again the part of the floor a biome stroke under way has painted (Sub B2b4), from the
+     * floor shown (which the stroke changes in place), into the pixels already drawn, without making
+     * new textures.
+     * @param {{minX: number, minY: number, maxX: number, maxY: number}} bounds
+     */
+    refreshFloor(bounds) {
+        const drawn = this.#drawn;
+        if (!drawn?.pixels || !bounds) return;
+        const show = { surface: drawn.surface, caverns: drawn.caverns, water: drawn.water, test: drawn.test, bounds };
+        for (const [sprite, part] of [[this.#floor, "rock"], [this.#caverns, "caverns"]]) {
+            UndergroundFloor.pixels(drawn.floor, { ...show, part, out: drawn.pixels[part] });
+            sprite.texture.baseTexture.update();
+        }
     }
 
     /**

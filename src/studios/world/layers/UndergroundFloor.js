@@ -136,7 +136,7 @@ export const UndergroundFloor = Object.freeze({
         const firstWater = kinds.length - 3;
         const water = { [HOLDS.POOL]: firstWater, [HOLDS.SEA]: firstWater + 1, [HOLDS.DROWNED]: firstWater + 2 };
         const besideOf = { [WATER_KIND.LAKE]: "lake", [WATER_KIND.SEA]: "sea" };
-        // Each cavern's own reading: its depth, its seepage, its relief's scale and tilt, its own floor if chosen
+        // Each cavern's own reading: its depth, its seepage, its relief's scale and tilt
         const depthKm = config.DEPTH_KM;
         const deepest = new Float32Array(nodes.length);
         for (let pixel = 0; pixel < count; pixel++) {
@@ -147,13 +147,11 @@ export const UndergroundFloor = Object.freeze({
             const record = records[k];
             const seepage = Number.isFinite(node.moisture) ? node.moisture : (moistureOf(node) ?? UNKNOWN_SEEPAGE);
             const floorM = Number.isFinite(record?.floorM) ? record.floorM : null;
-            const chosen = node.record?.floor ? table.findIndex((row) => row.key === node.record.floor) : -1;
             return {
                 depth: floorM === null ? UNKNOWN_DEPTH : Math.min(1, Math.max(0, floorM / 1000 / depthKm)),
                 seepage: Number.isFinite(seepage) ? seepage : UNKNOWN_SEEPAGE,
                 radius: Math.max(1 / at.zoom, Caverns.radiusOf(record)),
                 tilt: Water.tiltOf(record, seed),
-                chosen,
             };
         });
         const classes = new Uint8Array(count);
@@ -167,29 +165,24 @@ export const UndergroundFloor = Object.freeze({
             }
             const reads = own[cavern];
             const shore = toWater[pixel] <= shoreSteps;
-            let row;
-            if (!shore && reads.chosen >= 0) row = reads.chosen;
-            else {
-                const x = pixel % width;
-                const y = (pixel - x) / width;
-                const rootX = at.originX + (x + 0.5) / at.zoom;
-                const rootY = at.originY + (y + 0.5) / at.zoom;
-                const near = toWater[pixel] < reachSteps ? reading.WATER_WET * (1 - toWater[pixel] / reachSteps) : 0;
-                const wetness = Math.min(1, Math.max(0, reads.seepage + reading.WET_VARY * 2 * Noise.fbm(rootX, rootY, wetCell, reading.WET_OCTAVES, wetSeed) + near));
-                const tilt = reads.tilt;
-                const across = ((rootX - tilt.hx) * tilt.dx + (rootY - tilt.hy) * tilt.dy) / reads.radius;
-                const inward = wall.distance[pixel] / Math.max(STEP.SIDE, deepest[cavern]);
-                const floorHeight = Math.min(1, Math.max(0, Water.relief(rootX, rootY, inward, reads.radius, seed) + WATER.TILT * across));
-                row = UndergroundBiomes.pick(compiled, { where: shore ? "shore" : "floor", beside: shore ? besideOf[waterBy[pixel]] : null, depth: reads.depth, wetness, height: floorHeight });
-            }
+            const x = pixel % width;
+            const y = (pixel - x) / width;
+            const rootX = at.originX + (x + 0.5) / at.zoom;
+            const rootY = at.originY + (y + 0.5) / at.zoom;
+            const near = toWater[pixel] < reachSteps ? reading.WATER_WET * (1 - toWater[pixel] / reachSteps) : 0;
+            const wetness = Math.min(1, Math.max(0, reads.seepage + reading.WET_VARY * 2 * Noise.fbm(rootX, rootY, wetCell, reading.WET_OCTAVES, wetSeed) + near));
+            const tilt = reads.tilt;
+            const across = ((rootX - tilt.hx) * tilt.dx + (rootY - tilt.hy) * tilt.dy) / reads.radius;
+            const inward = wall.distance[pixel] / Math.max(STEP.SIDE, deepest[cavern]);
+            const floorHeight = Math.min(1, Math.max(0, Water.relief(rootX, rootY, inward, reads.radius, seed) + WATER.TILT * across));
+            const row = UndergroundBiomes.pick(compiled, { where: shore ? "shore" : "floor", beside: shore ? besideOf[waterBy[pixel]] : null, depth: reads.depth, wetness, height: floorHeight });
             classes[pixel] = row + 1;
             const counts = tally[cavern];
             counts.set(row + 1, (counts.get(row + 1) ?? 0) + 1);
         }
-        // Each cavern's own floor: the biome most of its dry floor takes, its chosen one, or its water's kind
+        // Each cavern's own floor: the biome most of its dry floor takes, or its water's kind
         const caverns = Uint8Array.from(nodes, (node, k) => {
             if (waters[k].kind === "drowned") return firstWater + 2;
-            if (own[k].chosen >= 0) return own[k].chosen + 1;
             let best = 0;
             let most = 0;
             for (const [value, n] of tally[k]) if (n > most) [best, most] = [value, n];
@@ -227,10 +220,12 @@ export const UndergroundFloor = Object.freeze({
      * `test` lights the dry floor a built-in biome takes, so the reader sees what the world's own
      * underground biomes leave (the rule editor's Test, as the Biomes tool's coverage preview on the
      * Surface map, in its colour).
-     * @param {{surface?: boolean, caverns?: boolean, water?: boolean, part?: "all"|"rock"|"caverns", test?: boolean}} [show]
+     * `out` and `bounds` draw again only the pixels within the bounds, into pixels drawn before (a
+     * biome stroke under way, Sub B2b4).
+     * @param {{surface?: boolean, caverns?: boolean, water?: boolean, part?: "all"|"rock"|"caverns", test?: boolean, out?: Uint8Array, bounds?: {minX: number, minY: number, maxX: number, maxY: number}}} [show]
      * @returns {Uint8Array}
      */
-    pixels(floor, { surface = false, caverns = true, water = true, part = "all", test = false } = {}) {
+    pixels(floor, { surface = false, caverns = true, water = true, part = "all", test = false, out = null, bounds = null } = {}) {
         const { width, height, classes, wall } = floor;
         const kinds = floor.kinds ?? kindsFor(BUILT_IN_TABLE);
         const relief = FILRODENSWMB.UNDERGROUND.RELIEF;
@@ -243,30 +238,37 @@ export const UndergroundFloor = Object.freeze({
             const x = pixel % width;
             return (x > 0 && shown(pixel - 1) === 0) || (x < width - 1 && shown(pixel + 1) === 0) || (pixel >= width && shown(pixel - width) === 0) || (pixel + width < classes.length && shown(pixel + width) === 0);
         };
-        const pixels = new Uint8Array(width * height * CHANNELS);
+        const pixels = out ?? new Uint8Array(width * height * CHANNELS);
         const rockAlpha = surface ? ALPHA.ROCK_OVER_SURFACE : ALPHA.SOLID;
-        for (let pixel = 0; pixel < classes.length; pixel++) {
-            const kind = shown(pixel);
-            const entry = kinds[kind];
-            const at = pixel * CHANNELS;
-            if (entry.group === "water") {
-                // Deeper towards its middle; a pale rim where it meets the rock
-                const shade = 1 - relief.DEPTH_SHADE * lift(pixel);
-                const rim = meetsRock(pixel) ? relief.RIM : 0;
-                for (let c = 0; c < 3; c++) {
-                    const value = entry.rgb[c] * shade;
-                    pixels[at + c] = channel(value + (CHANNEL_MAX - value) * rim);
+        // Within the bounds and a pixel beyond (water's rim reads its neighbours), or all of it
+        const minX = bounds ? Math.max(0, Math.floor(bounds.minX) - 1) : 0;
+        const maxX = bounds ? Math.min(width - 1, Math.ceil(bounds.maxX) + 1) : width - 1;
+        const minY = bounds ? Math.max(0, Math.floor(bounds.minY) - 1) : 0;
+        const maxY = bounds ? Math.min(height - 1, Math.ceil(bounds.maxY) + 1) : height - 1;
+        for (let y = minY; y <= maxY; y++) {
+            for (let pixel = y * width + minX; pixel <= y * width + maxX; pixel++) {
+                const kind = shown(pixel);
+                const entry = kinds[kind];
+                const at = pixel * CHANNELS;
+                if (entry.group === "water") {
+                    // Deeper towards its middle; a pale rim where it meets the rock
+                    const shade = 1 - relief.DEPTH_SHADE * lift(pixel);
+                    const rim = meetsRock(pixel) ? relief.RIM : 0;
+                    for (let c = 0; c < 3; c++) {
+                        const value = entry.rgb[c] * shade;
+                        pixels[at + c] = channel(value + (CHANNEL_MAX - value) * rim);
+                    }
+                } else if (test && entry.group === "floor" && !entry.custom) {
+                    for (let c = 0; c < 3; c++) pixels[at + c] = channel(entry.rgb[c] + (TEST.COLOR[c] - entry.rgb[c]) * TEST.ALPHA);
+                } else {
+                    pixels[at] = entry.rgb[0];
+                    pixels[at + 1] = entry.rgb[1];
+                    pixels[at + 2] = entry.rgb[2];
                 }
-            } else if (test && entry.group === "floor" && !entry.custom) {
-                for (let c = 0; c < 3; c++) pixels[at + c] = channel(entry.rgb[c] + (TEST.COLOR[c] - entry.rgb[c]) * TEST.ALPHA);
-            } else {
-                pixels[at] = entry.rgb[0];
-                pixels[at + 1] = entry.rgb[1];
-                pixels[at + 2] = entry.rgb[2];
+                pixels[at + 3] = kind === 0 ? rockAlpha : ALPHA.SOLID;
+                // One part alone (the layer draws the tunnels between them): the other left clear
+                if ((part === "rock" && kind !== 0) || (part === "caverns" && kind === 0)) pixels[at + 3] = 0;
             }
-            pixels[at + 3] = kind === 0 ? rockAlpha : ALPHA.SOLID;
-            // One part alone (the layer draws the tunnels between them): the other left clear
-            if ((part === "rock" && kind !== 0) || (part === "caverns" && kind === 0)) pixels[at + 3] = 0;
         }
         return pixels;
     },

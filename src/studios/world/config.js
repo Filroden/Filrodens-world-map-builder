@@ -415,7 +415,7 @@ export const WORLD_CONFIG = {
         // Inspect's map card (EX1): defined in the shell's config (SHELL_PARTS), which reads it
         INSPECT_REST_MS: SHELL_PARTS.INSPECT_REST_MS,
         VISIBILITY_STATES: ["all", "gm", "none"],
-        EDITABLE_TOOLS: ["scene", "terrain", "biomes", "features", "influences", "infrastructure", "regions", "labels", "cartography", "geologyRock", "undergroundCaverns", "links"],
+        EDITABLE_TOOLS: ["scene", "terrain", "biomes", "features", "influences", "infrastructure", "regions", "labels", "cartography", "geologyRock", "undergroundCaverns", "undergroundBiomes", "links"],
         VECTOR_TOOLS: ["scene", "features", "influences", "infrastructure", "regions", "labels", "cartography"],
         // How far (in screen pixels) the pointer must travel after pressing on a node, pin, label or
         // decoration before it counts as a drag. A press-and-release below this - such as either
@@ -524,6 +524,9 @@ export const WORLD_CONFIG = {
                 cavernsDraw: ["DrawCavernPoint", "DrawCavernStroke", "FinishCavern", "UndoCavernPoint", "CancelCavern"],
                 cavernsMove: ["MoveCavern"],
                 cavernsResize: ["ResizeCavern"],
+                // The Biomes tool on an Underground map, by mode (see UndergroundBiomeTool)
+                undergroundBiomesPaint: ["PaintBiomes", "PickBiome"],
+                undergroundBiomesErase: ["EraseBiomes"],
                 // The Links tool on the Surface map and every Underground map, by mode (see LinkTool)
                 linksSelect: ["SelectLink", "DeleteLink"],
                 linksPlace: ["PlaceLink"],
@@ -671,6 +674,13 @@ export const WORLD_CONFIG = {
                         { caption: "FILRODENSWMB.UI.ShortcutsCavernDraw", context: "cavernsDraw" },
                         { caption: "FILRODENSWMB.UI.ShortcutsMove", context: "cavernsMove" },
                         { caption: "FILRODENSWMB.UI.ShortcutsResize", context: "cavernsResize" },
+                    ],
+                },
+                {
+                    title: "FILRODENSWMB.UI.ShortcutsUndergroundBiomes",
+                    tables: [
+                        { caption: "FILRODENSWMB.UI.ShortcutsPaint", context: "undergroundBiomesPaint" },
+                        { caption: "FILRODENSWMB.UI.ShortcutsErase", context: "undergroundBiomesErase" },
                     ],
                 },
                 {

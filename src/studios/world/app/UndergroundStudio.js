@@ -237,9 +237,10 @@ export const UndergroundStudio = Object.freeze({
      * @param {string} key - The step's name, for Undo's tooltip.
      * @param {object} [values] - The name's values (a cavern's name).
      * @param {{before: object[], after: object[]}} [links] - The world's links the step placed again (WorldLinks.stepOf), put back with it.
+     * @param {{minX: number, minY: number, maxX: number, maxY: number}|null} [bounds] - The map pixels it changed (a stroke, a cavern), which hovering Undo or Redo outlines (Sub B2b4).
      */
-    record(map, done, key, values = {}, links = undefined) {
-        GeologyHistory.push(map, { type: "refresh", snapshot: done.before, label: { key, values }, ...(links ? { links } : {}) });
+    record(map, done, key, values = {}, links = undefined, bounds = null) {
+        GeologyHistory.push(map, { type: "refresh", snapshot: done.before, label: { key, values }, ...(links ? { links } : {}), ...(bounds ? { bounds } : {}) });
         const document = map.document;
         document.globalHistoryLedger.push(UndergroundStudio.LEDGER);
         document.globalRedoLedger = [];

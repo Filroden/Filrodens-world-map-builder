@@ -1,7 +1,8 @@
 {{!--
     Biomes: the climate and moisture the biomes are worked out from (which rebuild climate and
     biomes, so they pause while painting), the biomes' colours and the custom biomes with their
-    rules, how strongly the biome layer is drawn, and the legend. The paint brush is on the bar.
+    rules, what the map shows painted (parts/painted-list.hbs, as on the Geology and Underground
+    maps), how strongly the biome layer is drawn, and the legend. The paint brush is on the bar.
 --}}
 <div class="fwmb-goto">
     <p>{{localize "FILRODENSWMB.UI.BiomesWorldGo"}} <b>{{localize "FILRODENSWMB.UI.WorldMenuBiomesPath"}}</b></p>
@@ -21,6 +22,10 @@
         <i class="fwmb-icon fwmb-icon--visibility" aria-hidden="true"></i>{{localize "FILRODENSWMB.UI.PreviewFallbackCoverage"}}
     </button>
 </div>
+
+{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="biomePainted" title="FILRODENSWMB.UI.PaintedBiomes" count=surfacePainted.length}}
+    {{> "modules/filrodens-world-map-builder/templates/world/parts/painted-list.hbs" painted=surfacePainted label="FILRODENSWMB.UI.PaintedBiomes" empty="FILRODENSWMB.UI.NoPaintedBiomes" action="surfaceZoomBiome" hint="FILRODENSWMB.UI.SurfacePaintedHint"}}
+{{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
 
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="biomeDisplay" title="FILRODENSWMB.UI.SectionDisplay" badge="FILRODENSWMB.UI.BadgeInstant" instant=true closed=true}}
     {{> "modules/filrodens-world-map-builder/templates/shell/parts/shared-range.hbs" name="biomeAlphaActive" label="FILRODENSWMB.UI.ActiveBiomeOpacity" value=(lookup uiState 'biomeAlphaActive') min=0 max=1 step=0.05}}

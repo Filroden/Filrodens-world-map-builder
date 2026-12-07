@@ -11,21 +11,7 @@
 <p class="fwmb-hint fwmb-geology-making">{{geologyRock.line}}</p>
 {{else}}
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="geologyPainted" title="FILRODENSWMB.UI.GeologyPaintedRock" count=geologyRock.painted.length}}
-    <div role="listbox" aria-label="{{localize 'FILRODENSWMB.UI.GeologyPaintedRock'}}" data-list-nav class="fwmb-list-container">
-        {{#each geologyRock.painted}}
-        <div role="option" tabindex="-1" data-list-item class="fwmb-list-item" aria-selected="false" data-rock="{{this.rock}}">
-            <span class="fwmb-geology-swatch" style="background:{{this.colour}}" aria-hidden="true"></span>
-            <span class="fwmb-name fwmb-flex-1" title="{{this.name}}">{{this.name}}</span>
-            <span class="fwmb-meta">{{this.area}}</span>
-            <span class="fwmb-actions">
-                <button type="button" class="fwmb-btn fwmb-btn--subtle fwmb-btn--square" data-action="geologyZoomRock" data-rock="{{this.rock}}" aria-label="{{localize 'FILRODENSWMB.UI.ZoomTo'}}" data-tooltip="{{localize 'FILRODENSWMB.UI.ZoomTo'}}"><i class="fwmb-icon fwmb-icon--center-focus" aria-hidden="true"></i></button>
-            </span>
-        </div>
-        {{else}}
-        <div class="fwmb-list-empty" role="none">{{localize "FILRODENSWMB.UI.GeologyNoPaintedRock"}}</div>
-        {{/each}}
-    </div>
-    <p class="fwmb-hint">{{localize "FILRODENSWMB.UI.GeologyEraseHint"}}</p>
+    {{> "modules/filrodens-world-map-builder/templates/world/parts/painted-list.hbs" painted=geologyRock.painted label="FILRODENSWMB.UI.GeologyPaintedRock" empty="FILRODENSWMB.UI.GeologyNoPaintedRock" action="geologyZoomRock" hint="FILRODENSWMB.UI.GeologyEraseHint"}}
 {{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
 
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="geologyPlaced" title="FILRODENSWMB.UI.GeologyPlacedDeposits" count=geologyRock.placed.length}}

@@ -100,7 +100,10 @@ export const WORLD_DEFINITION = defineStudio({
         tool("undergroundSetup", "shape", "grid-on", "FILRODENSWMB.UI.ToolCreateMap", { mapTypes: UNDERGROUND, lede: "FILRODENSWMB.UI.LedeUndergroundSetup", next: next("undergroundCaverns", "FILRODENSWMB.UI.NextReasonUndergroundSetup") }),
         // The Caverns tool (Sub B2b2): draw, reshape, move, resize and delete caverns, with the
         // Terrain card (Cavern fracture, Water level, Lakes); its icon the Surface map's Terrain tool's
-        tool("undergroundCaverns", "shape", "landscape", "FILRODENSWMB.UI.ToolCaverns", { mapTypes: UNDERGROUND, lede: "FILRODENSWMB.UI.LedeCaverns", next: next("infrastructure", "FILRODENSWMB.UI.NextReasonUndergroundCaverns"), stateWord: "shaping" }),
+        tool("undergroundCaverns", "shape", "landscape", "FILRODENSWMB.UI.ToolCaverns", { mapTypes: UNDERGROUND, lede: "FILRODENSWMB.UI.LedeCaverns", next: next("undergroundBiomes", "FILRODENSWMB.UI.NextReasonUndergroundCaverns"), stateWord: "shaping" }),
+        // The Biomes tool on an Underground map (Sub B2b4; see UndergroundBiomeTool): its floor's
+        // biomes painted over the world's rules, laid out as the Surface map's Biomes tool, its icon too
+        tool("undergroundBiomes", "shape", "forest", "FILRODENSWMB.UI.ToolBiomes", { mapTypes: UNDERGROUND, lede: "FILRODENSWMB.UI.LedeUndergroundBiomes", next: next("infrastructure", "FILRODENSWMB.UI.NextReasonUndergroundBiomes"), stateWord: "painting" }),
         tool("inspect", "explore", "info", "FILRODENSWMB.UI.ToolInspect", { mode: "explore", mapTypes: ALL }),
         tool("history", "explore", "history", "FILRODENSWMB.UI.ToolHistory", { mode: "explore" }),
         tool("travel", "explore", "travel-explore", "FILRODENSWMB.UI.ToolTravel", { mode: "explore" }),

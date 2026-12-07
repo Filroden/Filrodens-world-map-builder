@@ -85,6 +85,7 @@ async function studio() {
             stage: { scale: { x: 1 } },
             app: {},
             updateBrushCursor() {},
+            brushCursorCss: (fallback) => fallback,
             renderRegionLevels() {},
             regionOverlays: {
                 setOutline() {},

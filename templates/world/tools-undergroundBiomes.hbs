@@ -1,0 +1,55 @@
+{{!--
+    The Biomes tool's panel on an Underground map (tool id "undergroundBiomes"; see
+    UndergroundBiomeTool, Sub B2b4), laid out as the Surface map's Biomes panel: a Go to World ›
+    Biomes, where the floor's biomes and their rules are the world's; the rule coverage preview
+    (moved here from the Caverns tool), which lights the floor no underground biome of the world's
+    own takes; what is painted, by biome (parts/painted-list.hbs, as the Geology map's rock); how painting works; and the biomes by where they lie, as the
+    Surface map's legend. The brush is on the bar. Read only in view only and on a regional world,
+    whose map is its parent's.
+--}}
+{{#if undergroundBiomes.making}}
+<p class="fwmb-hint fwmb-geology-making">{{undergroundBiomes.line}}</p>
+{{else}}
+{{#if undergroundBiomes.carried}}<p class="fwmb-hint fwmb-geology-making fwmb-underground-carried">{{undergroundBiomes.carried}}</p>{{/if}}
+<div class="fwmb-goto">
+    <p>{{localize "FILRODENSWMB.UI.UndergroundBiomesWorldGo"}} <b>{{localize "FILRODENSWMB.UI.WorldMenuBiomesPath"}}</b></p>
+    <div class="fwmb-goto-row"><button type="button" class="fwmb-btn fwmb-btn--go" data-action="openWorldTool" data-tool="worldBiomes" data-section="undergroundBiomes">{{localize "FILRODENSWMB.UI.Go"}}</button></div>
+</div>
+
+{{!-- The rule editor's Test on this map (Ken, 2026-12-05): hover to light the floor a built-in
+     underground biome takes, so the world's own rules' gaps show --}}
+<div class="fwmb-btn-row">
+    <button type="button" class="fwmb-btn" id="fwmb-preview-underground-coverage-btn" data-tooltip="{{localize 'FILRODENSWMB.UI.PreviewUndergroundCoverageHint'}}">
+        <i class="fwmb-icon fwmb-icon--visibility" aria-hidden="true"></i>{{localize "FILRODENSWMB.UI.PreviewFallbackCoverage"}}
+    </button>
+</div>
+
+{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="undergroundBiomesPainted" title="FILRODENSWMB.UI.PaintedBiomes" count=undergroundBiomes.biomes.length}}
+    {{> "modules/filrodens-world-map-builder/templates/world/parts/painted-list.hbs" painted=undergroundBiomes.biomes label="FILRODENSWMB.UI.PaintedBiomes" empty="FILRODENSWMB.UI.NoPaintedBiomes" action="undergroundZoomBiome"}}
+{{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
+
+{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="undergroundBiomesPainting" title="FILRODENSWMB.UI.UndergroundBiomesPainting"}}
+    <dl class="fwmb-geology-made">
+        <dt>{{localize "FILRODENSWMB.UI.UndergroundBiomesPainted"}}</dt><dd>{{undergroundBiomes.painted}}</dd>
+    </dl>
+    <ul class="fwmb-hint fwmb-caverns-modes">
+        <li>{{localize "FILRODENSWMB.UI.UndergroundBiomesPaintHint"}}</li>
+        <li>{{localize "FILRODENSWMB.UI.UndergroundBiomesEraseHint"}}</li>
+        <li>{{localize "FILRODENSWMB.UI.UndergroundBiomesKeptHint"}}</li>
+    </ul>
+{{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
+
+{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="undergroundBiomesLegend" title="FILRODENSWMB.UI.BiomeLegend" closed=true}}
+    {{#each undergroundBiomes.places}}
+    <h4 class="fwmb-label">{{this.label}}</h4>
+    <div class="fwmb-biome-legend">
+        {{#each this.biomes}}
+            <div class="fwmb-biome-item">
+                <div class="fwmb-swatch" style="background-color: {{this.colour}};"></div>
+                <span>{{this.name}}</span>
+            </div>
+        {{/each}}
+    </div>
+    {{/each}}
+{{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
+{{/if}}

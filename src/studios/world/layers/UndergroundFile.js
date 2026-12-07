@@ -1,6 +1,7 @@
 import { BAND_LIMITS, MAX_MAP_NAME, MAX_UNDERGROUND, WorldRecord } from "../../../kernel/worlds/WorldRecord.js";
 import { RULES, clean, cleanContext } from "../data/MapRules.js";
 import { createRoute } from "../mesh/Schema.js";
+import { PaintStrokes } from "../tools/PaintStrokes.js";
 import { FRACTURE } from "./Caverns.js";
 import { REALM_DEFAULTS, REALM_VERSION } from "./Realm.js";
 import { WATER_CHOICES, WATER_DEFAULTS, Water } from "./Water.js";
@@ -29,6 +30,8 @@ import { WATER_CHOICES, WATER_DEFAULTS, Water } from "./Water.js";
  *       removed: [cavernId, …],        // generated caverns the reader deleted
  *       routes: [route, …],            // its tunnels (Schema.createRoute, transport "tunnel"), each field
  *                                      // that is createRoute's default left out
+ *       strokes: [stroke, …],          // its painted biomes (Sub B2b4; see UndergroundPaint), in order, in
+ *                                      // map pixels: {biome: key | null (Erase), size, points}; absent while none
  *     }
  *
  * **Still version 1** (Ken, 2026-12-04): no Underground map was released, so the file took its new
@@ -36,7 +39,9 @@ import { WATER_CHOICES, WATER_DEFAULTS, Water } from "./Water.js";
  * caverns) reads as a map not made yet, and is made again from the surface as it opens. A cavern
  * saved by B2b1, before water came from heights (Sub B2b1b), has a kind and no heights: its kind is
  * left behind and it is given its heights as it is read (Water.fit), so the reader's caverns are
- * kept, their water now following from those heights.
+ * kept, their water now following from those heights. A cavern's whole-floor choice (`floor`,
+ * B2b2's, given way to painting in B2b4) is left behind as it is read, so that cavern's floor takes
+ * the world's rules again.
  *
  * The file is read and written only here, and reading checks every field, since files come from
  * saved worlds, backups and imported world files: a setting out of range takes its default, a
@@ -80,9 +85,9 @@ const MAX_COORDINATE = 1e6;
 const MAX_ROCK_M = 1e5;
 /** A blob's hash (see Blobs): 32 hex. */
 const HASH = /^[0-9a-f]{32}$/;
+/** A painted biome's key: a built-in underground biome's, or a world's own ("u<id>"). */
+const BIOME_KEY = /^[a-zA-Z][a-zA-Z0-9]{0,31}$/;
 /** A generated cavern's id is its grid cell (see Realm); a hand-drawn one's is "h" and its own id. */
-/** A cavern's chosen floor: a built-in underground biome's key, or a world's own ("u<id>"). */
-const FLOOR_KEY = /^[a-zA-Z][a-zA-Z0-9]{0,31}$/;
 const CAVERN_ID = /^(c\d{1,7}_\d{1,7}|h[0-9A-Za-z_-]{1,40})$/;
 const UINT32 = 0xffffffff;
 /** The mesh block's numbers that must be positive (the rest whole numbers of zero or more). */
@@ -145,7 +150,7 @@ export class UndergroundFile {
         const made = !!network && !!mesh && Array.isArray(raw.caverns);
         const caverns = made ? UndergroundFile.caverns(raw.caverns, network) : [];
         const ids = new Set(caverns.map((cavern) => cavern.id));
-        return {
+        const out = {
             version: UNDERGROUND_FILE_VERSION,
             number: raw.number,
             name: typeof raw.name === "string" ? raw.name.trim().slice(0, MAX_MAP_NAME) : "",
@@ -160,6 +165,20 @@ export class UndergroundFile {
             removed: made ? UndergroundFile.#removed(raw.removed, ids) : [],
             routes: made ? UndergroundFile.routes(raw.routes, caverns.length) : [],
         };
+        // Its painted biomes (Sub B2b4), absent while none, so a map never painted reads and saves as before
+        const strokes = UndergroundFile.strokes(raw.strokes);
+        if (strokes.length) out.strokes = strokes;
+        return out;
+    }
+
+    /**
+     * A map's painted biomes' strokes read safely (see PaintStrokes.read): each naming a biome by
+     * key (one the world no longer has is kept, and simply not drawn), or null to erase.
+     * @param {*} raw
+     * @returns {object[]}
+     */
+    static strokes(raw) {
+        return PaintStrokes.read(raw, "biome", (key) => typeof key === "string" && BIOME_KEY.test(key));
     }
 
     /**
@@ -265,9 +284,8 @@ export class UndergroundFile {
         if (Water.hasHeights(record, band)) Object.assign(out, Water.fieldsOf(record));
         // A name is plain text (markup kept as it was typed, never read as markup)
         if (typeof record.name === "string" && record.name.trim()) out.name = record.name.trim().slice(0, MAX_MAP_NAME);
-        // The reader's choices in its inspector (Sub B2b2): its floor's biome by key (one the world
-        // no longer has falls back when drawn), and its water
-        if (typeof record.floor === "string" && FLOOR_KEY.test(record.floor)) out.floor = record.floor;
+        // The reader's choice of its water in its inspector (Sub B2b2). Its floor's biome, chosen there
+        // until B2b4, is left behind: biomes are painted now (see UndergroundPaint)
         if (WATER_CHOICES.includes(record.water)) out.water = record.water;
         return out;
     }

@@ -1,0 +1,5 @@
+{{!-- An Underground map's Biomes bar (Sub B2b4; see UndergroundBiomeTool), as the Surface map's:
+     Paint and Erase, then the shared brush's fields (toolbar-shared-paint.hbs): the brush size, and
+     the biome painted by where it lies, Erase standing in as its value while erasing. --}}
+{{#each bar.modeGroups}}{{> "modules/filrodens-world-map-builder/templates/shell/parts/bar-modes.hbs" group=this}}{{/each}}
+{{> "modules/filrodens-world-map-builder/templates/world/parts/toolbar-shared-paint.hbs" paint=undergroundBiomesBar}}

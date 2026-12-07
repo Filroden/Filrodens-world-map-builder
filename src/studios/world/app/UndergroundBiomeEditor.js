@@ -37,8 +37,8 @@ const rangeText = (segment) => {
  * in view reads its floor again (UndergroundMap.biomeTable keys on them).
  */
 export class UndergroundBiomeEditor {
-    /** The map tools that read the underground biomes, for the table's Read by: the Caverns tool's floor and Inspect. */
-    static READ_BY = Object.freeze(["undergroundCaverns", "inspect"]);
+    /** The map tools that read the underground biomes, for the table's Read by: the Biomes tool, which paints them (Sub B2b4), and Inspect. */
+    static READ_BY = Object.freeze(["undergroundBiomes", "inspect"]);
 
     /** A world's own underground biome by its id, or null. */
     static find(app, id) {

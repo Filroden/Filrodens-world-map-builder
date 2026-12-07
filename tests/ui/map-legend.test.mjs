@@ -154,6 +154,7 @@ test("each map type registers its report's legend", () => {
 
 const { GEOLOGY_LEGEND } = await import("../../src/studios/world/app/MapLegends.js");
 const { GeologyTypes } = await import("../../src/studios/world/layers/GeologyTypes.js");
+const { UndergroundPaint } = await import("../../src/studios/world/layers/UndergroundPaint.js");
 
 /** A 40 × 20 Geology map: its left half the first rock type, its right half the second, a strip of water. */
 function geologyApp({ view = {}, filters = { all: true, gm: true, none: false } } = {}) {
@@ -210,10 +211,15 @@ function undergroundApp(view = {}) {
         for (let x = 22; x < 38; x++) mask[y * width + x] = 1;
     }
     // A dry cavern, a cavern part in the band's water (its dry floor fungus forest, its shore), a drowned one (Sub B2b1b)
-    // Both dry floors given Fungus forest for their own (Sub B2b2: a cavern's floor otherwise varies across it)
-    const record = (id, x0, x1) => ({ id, points: [x0, 2, x1, 2, x1, 18, x0, 18], heart: [(x0 + x1) / 2, 10], floor: "fungusForest" });
+    // Both dry floors painted Fungus forest (Sub B2b4; a cavern's floor otherwise varies across it)
+    const record = (id, x0, x1) => ({ id, points: [x0, 2, x1, 2, x1, 18, x0, 18], heart: [(x0 + x1) / 2, 10] });
     const network = { nodes: [{ kind: "cavern", moisture: 0.8, record: record("c0_0", 2, 14) }, { kind: "sea", moisture: 0.8, water: { kind: "sea", source: "band", share: 0.6 }, record: record("c1_0", 22, 38) }, { kind: "drowned", water: { kind: "drowned", source: "band", share: 1.2 } }] };
-    const floor = UndergroundFloor.of({ mask, network, width, height });
+    const ruled = UndergroundFloor.of({ mask, network, width, height });
+    const floor = { ...ruled, base: ruled.classes, baseCaverns: ruled.caverns, classes: ruled.classes.slice(), caverns: ruled.caverns.slice() };
+    const codes = UndergroundPaint.codes([{ biome: "fungusForest" }]);
+    const paint = UndergroundPaint.blank(width, height);
+    paint.floor.fill(1);
+    UndergroundPaint.compose(floor, paint, UndergroundPaint.kindsOf(codes, floor.kinds), mask);
     return { mapWidth: width, mapHeight: height, undergroundShown: { floor: () => floor, view: { caverns: true, water: true, tunnels: true, ...view } } };
 }
 

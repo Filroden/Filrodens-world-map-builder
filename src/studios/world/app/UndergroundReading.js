@@ -68,7 +68,8 @@ export class UndergroundReading {
             map,
             kind,
             cavern,
-            here: UndergroundReading.kindName(kind),
+            // A biome painted with the Biomes tool says so (Sub B2b4), as painted rock does on the Geology map
+            here: kind.group === "floor" && map.paintedAt(px, py) ? platform.i18n.format("FILRODENSWMB.UI.UndergroundPaintedHere", { biome: UndergroundReading.kindName(kind) }) : UndergroundReading.kindName(kind),
             rockOver: cavern ? UndergroundReading.metres(cavern.rockM) : null,
             rockAbove: UndergroundReading.rockAbove(app, px, py),
             surface: app.geology ? GeologyReadout.surfaceText(app, px, py) : "–",

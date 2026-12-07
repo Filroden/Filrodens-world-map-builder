@@ -1,0 +1,23 @@
+{{!--
+    A painting tool's Painted list (Sub B2b4b; Ken, 2026-12-07): what the map shows painted, by
+    what was painted, each with its colour, name, share and a Zoom to. Laid out the same on the
+    Geology map (rock), an Underground map and the Surface map (biomes); see PaintedAreas.
+
+    painted: {key, name, colour, area}[]; label: the list's name; empty: the line when nothing is
+    painted; action: the Zoom to's action, given the row's data-key; hint: the line under the list.
+--}}
+<div role="listbox" aria-label="{{localize label}}" data-list-nav class="fwmb-list-container">
+    {{#each painted}}
+    <div role="option" tabindex="-1" data-list-item class="fwmb-list-item" aria-selected="false" data-key="{{this.key}}">
+        <span class="fwmb-geology-swatch" style="background:{{this.colour}}" aria-hidden="true"></span>
+        <span class="fwmb-name fwmb-flex-1" title="{{this.name}}">{{this.name}}</span>
+        <span class="fwmb-meta">{{this.area}}</span>
+        <span class="fwmb-actions">
+            <button type="button" class="fwmb-btn fwmb-btn--subtle fwmb-btn--square" data-action="{{../action}}" data-key="{{this.key}}" aria-label="{{localize 'FILRODENSWMB.UI.ZoomTo'}}" data-tooltip="{{localize 'FILRODENSWMB.UI.ZoomTo'}}"><i class="fwmb-icon fwmb-icon--center-focus" aria-hidden="true"></i></button>
+        </span>
+    </div>
+    {{else}}
+    <div class="fwmb-list-empty" role="none">{{localize empty}}</div>
+    {{/each}}
+</div>
+{{#if hint}}<p class="fwmb-hint">{{localize hint}}</p>{{/if}}

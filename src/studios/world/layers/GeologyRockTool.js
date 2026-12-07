@@ -7,6 +7,7 @@ import { DEPOSIT_VISIBILITIES } from "./GeologyFile.js";
 import { GeologyHistory } from "./GeologyHistory.js";
 import { GeologyTypes, depositSymbolPx } from "./GeologyTypes.js";
 import { PAINTABLE, ROCK_BRUSH, RockStrokes, rockOfCode } from "./RockStrokes.js";
+import { PaintedAreas } from "../app/PaintedAreas.js";
 
 /**
  * Rock and deposits, the Geology map's tool (Shape, after Map setup): its bar, its panel, its
@@ -41,8 +42,6 @@ const BRUSH_MODES = new Set(["paint", "erase"]);
 const PICK_MARGIN_PX = 6;
 /** How far Zoom to frames a deposit: this many map pixels around it. */
 const ZOOM_MARGIN_PX = 60;
-/** A share (0 to 1) as a percentage. */
-const PERCENT = 100;
 /** The visibilities' names, as a pin's are given. */
 const VISIBILITY_LABELS = Object.freeze({ all: "FILRODENSWMB.UI.VisibleToAll", gm: "FILRODENSWMB.UI.VisibleToGM", none: "FILRODENSWMB.UI.VisibleToNone" });
 
@@ -81,16 +80,21 @@ export class GeologyRockTool {
         return GeologyTypes.current.hasDeposit(app.uiState.geologyDeposit) ? app.uiState.geologyDeposit : GeologyTypes.current.deposits[0].key;
     }
 
-    /** What the bar shows besides its modes (see toolbar-geologyRock.hbs). */
+    /** What the bar shows besides its modes (see toolbar-geologyRock.hbs; `paint` the shared brush's fields, toolbar-shared-paint.hbs). */
     static barContext(app) {
         const mode = this.mode(app);
         const rock = this.rock(app);
         const kind = this.kind(app);
+        const rocks = GeologyTypes.current.rocks.map((type) => ({ id: type.key, name: type.name, selected: type.key === rock }));
         return {
             brush: BRUSH_MODES.has(mode),
             painting: mode === "paint",
             placing: mode === "place",
-            rocks: GeologyTypes.current.rocks.map((type) => ({ id: type.key, name: type.name, selected: type.key === rock })),
+            paint: {
+                brush: BRUSH_MODES.has(mode),
+                select: mode === "paint" ? { name: "geologyRock", label: localize("FILRODENSWMB.UI.GeologyBarRock"), options: rocks.map((entry) => ({ value: entry.id, text: entry.name, selected: entry.selected })) } : null,
+            },
+            rocks,
             kinds: GeologyTypes.current.deposits.map((type) => ({ id: type.key, name: type.name, symbol: type.symbol, selected: type.key === kind })),
         };
     }
@@ -101,13 +105,12 @@ export class GeologyRockTool {
     static panel(app) {
         const geology = app.geology;
         if (!geology.exists) return { making: true, line: localize("FILRODENSWMB.UI.GeologyMaking") };
-        const lang = platform.i18n.lang;
         const summary = geology.summary;
         const chosen = Inspector.current(app)?.kind.id === DepositEditor.KIND.id ? Inspector.current(app).ref.id : null;
         const row = (deposit, what, removed = false) => ({ id: deposit.id, symbol: DepositText.symbol(deposit.kind), name: DepositText.name(deposit), what, removed, chosen: deposit.id === chosen });
         const edits = geology.depositEdits;
         return {
-            painted: geology.paintedRock.map(({ rock, share }) => ({ rock, name: DepositText.rockName(rock), colour: DepositText.rockColour(rock), area: GeologyRockTool.#paintedShare(share, lang) })),
+            painted: PaintedAreas.rows(geology.paintedRock.map(({ rock, share }) => ({ key: rock, share })), { nameOf: DepositText.rockName, colourOf: DepositText.rockColour, shareKey: "FILRODENSWMB.UI.GeologyPaintedShare", tinyKey: "FILRODENSWMB.UI.GeologyPaintedTiny" }),
             placed: (edits.hand ?? []).map((deposit) => row(deposit, format("FILRODENSWMB.UI.GeologyDepositWhat", { type: DepositText.kindName(deposit.kind), word: DepositText.richnessWord(deposit.richness) }))),
             changed: DepositEdits.changed(edits, geology.made.generatedDeposits).map(({ deposit, removed, fields }) => row(deposit, GeologyRockTool.#changedWhat(removed, fields), removed)),
             rocks: DepositText.rockKey(summary),
@@ -141,16 +144,7 @@ export class GeologyRockTool {
 
     /** Zoom to the rock of a type still painted (not the strokes, which Erase may have taken back). */
     static zoomToRock(app, rock) {
-        const bounds = app.geology.paintedRock.find((area) => area.rock === rock)?.bounds;
-        if (!bounds) return;
-        app.canvasEngine?.zoomToFeature([{ x: bounds.minX, y: bounds.minY }, { x: bounds.maxX, y: bounds.maxY }]);
-    }
-
-    /** A painted rock's share of the land, as the rock list gives shares (a percentage to one place), or "under 0.1%" for less. */
-    static #paintedShare(share, lang) {
-        const percent = +(share * PERCENT).toFixed(1);
-        if (percent === 0) return localize("FILRODENSWMB.UI.GeologyPaintedTiny");
-        return format("FILRODENSWMB.UI.GeologyPaintedShare", { share: percent.toLocaleString(lang) });
+        PaintedAreas.zoomTo(app, app.geology.paintedRock.find((area) => area.rock === rock)?.bounds);
     }
 
     /** Removes a deposit, one undo step. */
@@ -286,7 +280,7 @@ export class GeologyRockTool {
         const brush = BRUSH_MODES.has(this.mode(app));
         engine.updateBrushCursor(x, y, this.#size(app), brush);
         const canvas = engine.app?.canvas ?? engine.app?.view;
-        const cursor = brush ? "none" : this.depositAt(app, x, y) ? "pointer" : this.mode(app) === "place" ? "crosshair" : "default";
+        const cursor = brush ? engine.brushCursorCss("none") : this.depositAt(app, x, y) ? "pointer" : this.mode(app) === "place" ? "crosshair" : "default";
         if (canvas && canvas.style.cursor !== cursor) canvas.style.cursor = cursor;
     }
 

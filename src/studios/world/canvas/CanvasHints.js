@@ -38,6 +38,7 @@ export class CanvasHints {
      * @param {boolean} [state.inspecting]  Whether Inspect reads the map (see InspectView).
      * @param {string} [state.geologyMode]  Rock and deposits' mode: select, paint, erase or place (see GeologyRockTool).
      * @param {string} [state.cavernMode]  The Caverns tool's mode: select, draw, move or resize (see CavernTool).
+     * @param {string} [state.undergroundPaintMode]  An Underground map's Biomes tool's mode: paint or erase (see UndergroundBiomeTool).
      * @param {string} [state.linkMode]  The Links tool's mode: select, place or move (see LinkTool).
      * @param {string|null} [state.heldItem]  What the pointer holds: label, decoration, pin or
      *   mask (a land mask).
@@ -87,6 +88,8 @@ export class CanvasHints {
                 return CanvasHints.#modeContext("geology", state.geologyMode, "select");
             case "undergroundCaverns":
                 return CanvasHints.#modeContext("caverns", state.cavernMode, "select");
+            case "undergroundBiomes":
+                return CanvasHints.#modeContext("undergroundBiomes", state.undergroundPaintMode, "paint");
             case "links":
                 return CanvasHints.#modeContext("links", state.linkMode, "select");
             case "scene":

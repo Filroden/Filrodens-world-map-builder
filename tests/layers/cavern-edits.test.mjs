@@ -94,17 +94,17 @@ test("scaled about its heart and its area set in the inspector: its lowest point
     assert.ok(high.ceilingM >= map.file.band.top * 1000, "never above the band");
 });
 
-test("fields: name, water, floor and Lock; Lock alone is not an edit; a change that changes nothing is no step", { skip: SURFACE_SKIP }, async () => {
+test("fields: name, water and Lock (a floor is painted since B2b4, never a field); Lock alone is not an edit; a change that changes nothing is no step", { skip: SURFACE_SKIP }, async () => {
     const { map, cavern } = await made();
     assert.ok(await map.changeCavern(cavern.id, { locked: true }));
     assert.equal(map.cavern(cavern.id).generated.locked, true);
     assert.ok(!map.cavern(cavern.id).generated.edited, "Lock is not an edit");
     assert.ok(await map.changeCavern(cavern.id, { name: "  the Hall  ", water: "drowned", floor: "fungusForest" }));
     const changed = map.cavern(cavern.id);
-    assert.deepEqual([changed.name, changed.water, changed.floor, changed.generated.edited], ["the Hall", "drowned", "fungusForest", true]);
+    assert.deepEqual([changed.name, changed.water, changed.floor, changed.generated.edited], ["the Hall", "drowned", undefined, true], "a floor is no field of a cavern's (Sub B2b4)");
     assert.equal(map.waters()[map.caverns.indexOf(changed)].kind, "drowned", "the reader's water wins over its heights");
     assert.equal(await map.changeCavern(cavern.id, { name: "the Hall" }), null);
-    assert.ok(await map.changeCavern(cavern.id, { water: null, floor: null, name: "" }));
+    assert.ok(await map.changeCavern(cavern.id, { water: null, name: "" }));
     const back = map.cavern(cavern.id);
     assert.ok(!("water" in back) && !("floor" in back) && !("name" in back));
     assert.ok(await map.changeCavern(cavern.id, { water: "lake" }));

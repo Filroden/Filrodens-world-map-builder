@@ -76,6 +76,7 @@ import { RegionPainter } from "./RegionPainter.js";
 import { GeologyHistory } from "../layers/GeologyHistory.js";
 import { GeologyReadout } from "../layers/GeologyReadout.js";
 import { CavernTool } from "../layers/CavernTool.js";
+import { UndergroundBiomeTool } from "../layers/UndergroundBiomeTool.js";
 import { GeologyRockTool } from "../layers/GeologyRockTool.js";
 import { UndergroundMaps } from "../layers/UndergroundMaps.js";
 import { UndergroundPanel } from "../layers/UndergroundPanel.js";
@@ -147,6 +148,7 @@ import { Blobs } from "../../../kernel/data/Blobs.js";
 import { WorldMaps } from "../data/WorldMaps.js";
 import { WorldMigration } from "../data/WorldMigration.js";
 import { SettlementMaps } from "./SettlementMaps.js";
+import { PaintedAreas } from "./PaintedAreas.js";
 
 // Turns a fraction into a percentage for the timing summary
 const PERCENT = 100;
@@ -371,6 +373,8 @@ export class MapStudio {
         toggleUndergroundPart(_e, t)    { const map = this.undergroundShown; if (map) this.#setUndergroundView({ [t.dataset.part]: !map.view[t.dataset.part] }); },
         setGeologyMode(_e, t)           { this.#modeChosen(GeologyRockTool.setMode(this, t.dataset.mode)); },
         setCavernMode(_e, t)            { this.#modeChosen(CavernTool.setMode(this, t.dataset.mode)); },
+        // The Biomes tool on an Underground map (Sub B2b4): Paint or Erase
+        setUndergroundPaintMode(_e, t)  { this.#modeChosen(UndergroundBiomeTool.setMode(this, t.dataset.mode)); },
         // The Links tool (Sub B2b3): its modes, a link chosen from its list, Show's Links
         setLinkMode(_e, t)              { this.#modeChosen(LinkTool.setMode(this, t.dataset.mode)); },
         chooseLink(e, t)                { if (!MapStudio.#fromRowControl(e, t)) LinkTool.choose(this, t.dataset.id); },
@@ -385,7 +389,9 @@ export class MapStudio {
         geologyZoomDeposit(_e, t)       { GeologyRockTool.zoomToDeposit(this, t.dataset.id); },
         geologyRemoveDeposit(_e, t)     { GeologyRockTool.remove(this, t.dataset.id); },
         geologyRestoreDeposit(_e, t)    { GeologyRockTool.restore(this, t.dataset.id); },
-        geologyZoomRock(_e, t)          { GeologyRockTool.zoomToRock(this, t.dataset.rock); },
+        geologyZoomRock(_e, t)          { GeologyRockTool.zoomToRock(this, t.dataset.key); },
+        undergroundZoomBiome(_e, t)     { UndergroundBiomeTool.zoomTo(this, t.dataset.key); },
+        surfaceZoomBiome(_e, t)         { PaintedAreas.zoomTo(this, PaintedAreas.surface(this).find((area) => area.key === Number(t.dataset.key))?.bounds); },
         selectMapCard(e)                { this.#selectMapCard(e); },
         openWorldTool(_e, t)            { this.openWorldTool(t.dataset.tool, t.dataset.section); },
         revertWorldGroup(_e, t)         { this.revertWorldGroup(t.dataset.tool); },
@@ -832,6 +838,12 @@ export class MapStudio {
         this.debouncedCanvasClimate = platform.utils.debounce(this.#whileOpen((bounds) => this.generateClimate(bounds)), FILRODENSWMB.UI.DEBOUNCE_MS.CANVAS);
 
         this.debouncedRepaintCanvas = platform.utils.debounce(this.#whileOpen(() => this._repaintCanvas()), FILRODENSWMB.UI.DEBOUNCE_MS.DISPLAY);
+
+        // The Biomes panel's Painted biomes after a stroke (Sub B2b4b): a stroke ending redraws
+        // nothing else, and the list counts the whole map, so a run of strokes waits for the last
+        this.debouncedPaintedList = platform.utils.debounce(this.#whileOpen(() => {
+            if (this.activeTool === "biomes") this.view?.render(["context"]);
+        }), FILRODENSWMB.UI.DEBOUNCE_MS.DISPLAY);
 
         this.debouncedHistoryRebuild = platform.utils.debounce(this.#whileOpen(() => this.#requestChangedTerrain("Brush stroke rebuild")), FILRODENSWMB.UI.DEBOUNCE_MS.CANVAS);
 
@@ -1920,6 +1932,8 @@ export class MapStudio {
                 return [group(ui("ModesGeologyRock"), "geologyRock", GeologyRockTool.toolbarModes(this).map((entry) => mode("setGeologyMode", "mode", entry.value, entry.label, entry.tooltip, entry.icon, entry.active)))];
             case CavernTool.ID:
                 return [group(ui("ModesCaverns"), "caverns", CavernTool.toolbarModes(this).map((entry) => mode("setCavernMode", "mode", entry.value, entry.label, entry.tooltip, entry.icon, entry.active)))];
+            case UndergroundBiomeTool.ID:
+                return [group(ui("ModesBrush"), "undergroundBiomes", UndergroundBiomeTool.toolbarModes(this).map((entry) => mode("setUndergroundPaintMode", "mode", entry.value, entry.label, entry.tooltip, entry.icon, entry.active)))];
             case LinkTool.ID:
                 return [group(ui("ModesLinks"), "links", LinkTool.toolbarModes(this).map((entry) => mode("setLinkMode", "mode", entry.value, entry.label, entry.tooltip, entry.icon, entry.active)))];
             case "scene": {
@@ -2129,6 +2143,8 @@ export class MapStudio {
         if (regionId === "editToolbar") context.faultThickness = FaultThickness.limits(this.mapWidth, this.uiState.faultThickness);
         if (regionId === "editToolbar" && this.activeTool === GeologyRockTool.ID) context.geologyBar = GeologyRockTool.barContext(this);
         if (regionId === "editToolbar" && this.activeTool === CavernTool.ID) context.cavernBar = CavernTool.barContext(this);
+        // The painting tools' shared brush fields (toolbar-shared-paint.hbs, Sub B2b4)
+        if (regionId === "editToolbar" && this.activeTool === UndergroundBiomeTool.ID) context.undergroundBiomesBar = UndergroundBiomeTool.barContext(this);
         if (regionId === "editToolbar" && this.activeTool === LinkTool.ID) context.linkBar = LinkTool.barContext(this);
 
         if (regionId === "editToolbar") {
@@ -2196,6 +2212,10 @@ export class MapStudio {
         }
         if (this.activeTool === GeologyTypeEditor.TOOL) context.geologyTypes = GeologyTypeEditor.table(this);
         context.biomeGroups = MapStudio.#groupBiomesByPlacement(context.biomeList);
+        if (this.activeTool === "biomes") {
+            context.paintBar = MapStudio.#surfacePaintBar(context.biomeGroups, this.uiState.brushBiome);
+            context.surfacePainted = MapStudio.#surfacePainted(this, context.biomeList);
+        }
         context.layerGroups = this.#layerGroupsContext();
 
         // The fault types on offer depend on the map's terrain version (see
@@ -2338,6 +2358,7 @@ export class MapStudio {
             if (this.activeTool === "geologySetup") context.geologySetup = GeologyPanel.context(this);
         if (this.activeTool === UndergroundPanel.TOOL) context.undergroundSetup = UndergroundPanel.context(this);
         if (this.activeTool === CavernTool.ID) context.undergroundCaverns = CavernTool.panel(this, UndergroundPanel.terrainRows(this));
+        if (this.activeTool === UndergroundBiomeTool.ID) context.undergroundBiomes = UndergroundBiomeTool.panel(this);
         if (this.activeTool === LinkTool.ID) context.links = await LinkTool.panel(this);
             if (this.activeTool === GeologyRockTool.ID) context.geologyRock = GeologyRockTool.panel(this);
             if (this.activeTool === "influences") context.influences = InfluenceView.context(this);
@@ -3121,6 +3142,11 @@ export class MapStudio {
         this.#syncCropLiveEdits(name);
         // The next-route style offers the styles for the transport chosen
         if (name === "routeTransport") this.view?.render(["editToolbar"]);
+        // A biome chosen on an Underground map's Biomes bar is painted next, as on the Surface map's (Sub B2b4)
+        if (name === "undergroundBrushBiome") {
+            UndergroundBiomeTool.chosen(this);
+            this.view?.render(["editToolbar"]);
+        }
     }
 
     /**
@@ -3550,6 +3576,7 @@ export class MapStudio {
             if (this.activeTool === "influences") return InfluencePainter.tool(this);
             if (this.activeTool === GeologyRockTool.ID) return GeologyRockTool.tool(this);
             if (this.activeTool === CavernTool.ID) return CavernTool.tool(this);
+            if (this.activeTool === UndergroundBiomeTool.ID && this.uiState.isEditMode) return UndergroundBiomeTool.tool(this);
             if (this.activeTool === LinkTool.ID) return LinkTool.tool(this);
             if (this.#isRouteMode()) return RouteTool.tool(this);
             return PickTool.tool(this);
@@ -3593,6 +3620,42 @@ export class MapStudio {
             this.root.querySelector("#fwmb-readout-mois").textContent = GroundReading.percentText(ground.moisture);
             this.root.querySelector("#fwmb-readout-temp").textContent = GroundReading.percentText(ground.temperature);
             this.root.querySelector("#fwmb-readout-biome").textContent = ground.biome;
+        };
+    }
+
+    /**
+     * The Surface map's Painted biomes list (parts/painted-list.hbs, Sub B2b4b): each biome the map
+     * shows painted, with its name and colour as the legend has them, and its share of the map.
+     */
+    static #surfacePainted(app, biomeList) {
+        const byId = new Map(biomeList.map((biome) => [biome.id, biome]));
+        return PaintedAreas.rows(PaintedAreas.surface(app).filter((area) => byId.has(area.key)), {
+            nameOf: (id) => (byId.get(id).isCustom ? byId.get(id).label : platform.i18n.localize(byId.get(id).label)),
+            colourOf: (id) => byId.get(id).hex,
+            shareKey: "FILRODENSWMB.UI.PaintedShareMap",
+            tinyKey: "FILRODENSWMB.UI.PaintedTinyMap",
+        });
+    }
+
+    /**
+     * The Surface map's Biomes bar's brush fields (toolbar-shared-paint.hbs, Sub B2b4): the brush
+     * size, and the biome painted by placement, Erase (id 0) standing in as its value while erasing.
+     * Its strokes stay BrushEngine's (PaintStrokes says why); only the bar is shared.
+     */
+    static #surfacePaintBar(groups, brushBiome) {
+        const { localize } = platform.i18n;
+        const eraser = FILRODENSWMB.BIOME_IDS.ERASER;
+        return {
+            brush: true,
+            select: {
+                name: "brushBiome",
+                label: localize("FILRODENSWMB.UI.BrushBiome"),
+                placeholder: { value: String(eraser), text: localize("FILRODENSWMB.UI.ToolEraseBiome"), selected: brushBiome === eraser },
+                groups: groups.map((group) => ({
+                    label: localize(group.label),
+                    options: group.biomes.map((biome) => ({ value: biome.id, text: biome.isCustom ? biome.label : localize(biome.label), selected: brushBiome === biome.id })),
+                })),
+            },
         };
     }
 
@@ -3755,6 +3818,7 @@ export class MapStudio {
             inspecting: InspectView.active(this),
             geologyMode: GeologyRockTool.mode(this),
             cavernMode: CavernTool.mode(this),
+            undergroundPaintMode: UndergroundBiomeTool.mode(this),
             linkMode: LinkTool.mode(this),
         });
 
@@ -3940,6 +4004,7 @@ export class MapStudio {
         this.markDirty();
         // A terrain or biome stroke changes what the generator reads
         if (this.brushEngine?.history?.length > prevLength) this.#markGeneratorStale();
+        if (this.activeTool === "biomes" && this.brushEngine?.history?.length > prevLength) this.debouncedPaintedList();
 
         // Rebuild history if vector features exist so they re-carve and re-deform the newly painted
         // terrain. The area painted so far stays in pendingTerrainBounds for that rebuild to pick up.
@@ -6005,8 +6070,15 @@ export class MapStudio {
      */
     #previewActionBounds(direction) {
         if (!this.canvasEngine) return;
-        // An Underground map's own steps cover the whole map: nothing to outline
-        if (this.#onUndergroundMap() && (direction === "undo" ? this.globalHistoryLedger : this.globalRedoLedger)?.at(-1) === UndergroundStudio.LEDGER) return;
+        // An Underground map's own steps: a stroke's or a cavern's area, named as the button names it
+        // (Sub B2b4); Remake, Refresh and the Terrain card's settings cover the whole map, so nothing
+        if (this.#onUndergroundMap() && (direction === "undo" ? this.globalHistoryLedger : this.globalRedoLedger)?.at(-1) === UndergroundStudio.LEDGER) {
+            const step = GeologyHistory.next(this.undergroundShown, direction === "undo");
+            if (!step?.bounds) return;
+            const prefix = platform.i18n.localize(direction === "undo" ? "FILRODENSWMB.UI.ActionUndo" : "FILRODENSWMB.UI.ActionRedo");
+            this.canvasEngine.showActionPreview(step.bounds, `${prefix} ${platform.i18n.format(step.label.key, step.label.values ?? {})}`);
+            return;
+        }
         // A link's step is one point: nothing to outline (Sub B2b3)
         if ((direction === "undo" ? this.globalHistoryLedger : this.globalRedoLedger)?.at(-1) === WorldLinks.LEDGER) return;
         // On the Geology map, a stroke's area, named as the button names it
@@ -6248,7 +6320,10 @@ export class MapStudio {
         // its own history (Sub B2a2), ordered with its tunnels' steps by its document's ledger (B2b1)
         const underground = this.#onUndergroundMap();
         if (underground && (this.viewOnly || underground.busy)) return;
-        if (underground) CavernTool.cancel(this);
+        if (underground) {
+            CavernTool.cancel(this);
+            UndergroundBiomeTool.cancel(this);
+        }
         // The Geology map keeps its own history: Undo and Redo step it while it is in view
         if (this.#onGeologyMap()) {
             GeologyRockTool.cancel(this);
@@ -6927,7 +7002,7 @@ export class MapStudio {
         this.#syncMapControls();
         this.#updateHistoryButtons();
         this.view?.render(["worldbar"]);
-        if (this.activeTool === UndergroundPanel.TOOL || this.activeTool === CavernTool.ID || this.activeTool === "worldOverview" || this.activeTool === "manage") this.view?.render(["context"]);
+        if (this.activeTool === UndergroundPanel.TOOL || this.activeTool === CavernTool.ID || this.activeTool === UndergroundBiomeTool.ID || this.activeTool === "worldOverview" || this.activeTool === "manage") this.view?.render(["context"]);
         CavernTool.refresh(this);
     }
 
@@ -7585,6 +7660,7 @@ export class MapStudio {
         InfluencePainter.cancel(this);
         GeologyRockTool.cancel(this);
         CavernTool.cancel(this);
+        UndergroundBiomeTool.cancel(this);
         LinkTool.cancel(this);
         RouteTool.cancel(this);
         RouteTool.updateOverlays(this);
@@ -9558,6 +9634,8 @@ export class MapStudio {
             RegionPanel.settleActive(this);
         } else {
             this.#returnToSelect();
+            // A cavern chosen while shaping is let go of with it: out of shaping nothing can choose another (Ken, 2026-12-07)
+            if (this.activeTool === CavernTool.ID) CavernTool.choose(this, null);
 
             // Leaving edit mode ends the pause: the Apply button goes with the editing, so
             // deferred changes are generated now (covering a mask completed below) and the next

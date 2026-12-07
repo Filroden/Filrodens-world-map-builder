@@ -46,6 +46,11 @@ const BUFFERED_NODE_TYPES = Object.freeze(["landMask", "fault"]);
 // held, however often the browser reports pointer moves
 const BRUSH_MOVE_INTERVAL_MS = 100;
 
+// The largest brush outline the browser is asked to draw as the pointer, in device pixels (Chromium
+// draws no larger), and the room its rings take beyond the brush's diameter
+const BRUSH_CSS_MAX_PX = 128;
+const BRUSH_CSS_RING_PX = 4;
+
 // Furthest (in screen pixels) the pointer may travel between pressing and releasing the right
 // button for it to count as a right-click rather than the end of a pan
 const RIGHT_CLICK_MAX_TRAVEL_PX = 5;
@@ -341,6 +346,7 @@ export class StudioCanvas {
         this.resizeObserver.observe(this.container);
         const renderLoop = (time) => {
             const activeWindow = this.container.ownerDocument.defaultView || window;
+            this.#flushHover();
             this.app.ticker.update(time);
             this.app.renderer.render(this.stage);
             this.animationFrameId = activeWindow.requestAnimationFrame(renderLoop);
@@ -617,6 +623,8 @@ export class StudioCanvas {
     }
 
     #handlePointerDown(e, canvasElement) {
+        // The last move's hover first, so a press acts on what the pointer showed
+        this.#flushHover();
         // A finger is captured by the element it lands on without asking (and a touch press is
         // passed on here after a delay, when the finger may already have lifted)
         if (e.pointerType !== "touch") canvasElement.setPointerCapture(e.pointerId);
@@ -738,9 +746,17 @@ export class StudioCanvas {
         }
         const tool = this.#pointerTool();
         if (tool) {
-            if (this.onCanvasHover) this.onCanvasHover(coords.x, coords.y);
-            if (this.pointerToolPressed) tool.move(coords.x, coords.y, e);
-            else tool.hover(coords.x, coords.y, e);
+            // A stroke follows every move; what the pointer shows, once a frame (see #hoverLater)
+            if (this.pointerToolPressed) {
+                if (this.onCanvasHover) this.#hoverLater(() => this.onCanvasHover?.(coords.x, coords.y));
+                tool.move(coords.x, coords.y, e);
+            } else {
+                this.#hoverLater(() => {
+                    if (this.onCanvasHover) this.onCanvasHover(coords.x, coords.y);
+                    // The tool may have changed, or a press begun, since the move
+                    if (!this.pointerToolPressed) this.#pointerTool()?.hover(coords.x, coords.y, e);
+                });
+            }
             return;
         }
         if (this.activeDrag) {
@@ -752,8 +768,36 @@ export class StudioCanvas {
             return;
         }
 
-        this.#hover(e, coords, canvasElement);
+        this.#hoverLater(() => this.#hover(e, coords, canvasElement));
     }
+
+    /**
+     * Runs a move's hover (the information bar, the brush's outline, the pointer's look, a tool's
+     * hover) at the start of the next frame, the latest move's only.
+     *
+     * Foundry's desktop app hands every move of a fast mouse to the page, several a frame (Ken,
+     * 2026-12-07: about 460 a second, where a browser gives one a frame). Each hover changes the
+     * page (the bar's values), and the next move's reading of where the canvas lies (Pixi's and the
+     * canvas's own) then makes the browser lay the page out again at once: at that rate the moves
+     * left no time to draw, and the outline drawn on the map stalled for most of a second. Pressed,
+     * nothing hovers, which is why painting kept up. Now a move only notes where the pointer is;
+     * strokes still follow every move.
+     * @param {function(): void} run
+     */
+    #hoverLater(run) {
+        this.#pendingHover = run;
+    }
+
+    /** Runs the hover a move left for the frame, if any (see #hoverLater). */
+    #flushHover() {
+        const run = this.#pendingHover;
+        if (!run) return;
+        this.#pendingHover = null;
+        run();
+    }
+
+    /** The latest move's hover, waiting for the next frame (see #hoverLater). */
+    #pendingHover = null;
 
     /** Shows which part of the crop box (a corner, the middle, or outside) the pointer is over. */
     #showCropCursor(coords, canvasElement) {
@@ -797,8 +841,10 @@ export class StudioCanvas {
         if (this.onInfraDrag) this.onInfraDrag();
     }
 
-    /** Paints a brush stamp at the pointer, at most once every BRUSH_MOVE_INTERVAL_MS. */
+    /** Paints a brush stamp at the pointer, at most once every BRUSH_MOVE_INTERVAL_MS; the outline follows every move. */
     #paintBrushMove(coords) {
+        // The outline drawn on the map follows every move, not only the stamps
+        if (this.brushCursor.visible) this.brushCursor.position.set(coords.x, coords.y);
         const now = performance.now();
         if (now - this.lastBrushTime <= BRUSH_MOVE_INTERVAL_MS) return;
 
@@ -812,7 +858,8 @@ export class StudioCanvas {
         if (!this.isEditMode) return;
 
         const hit = this.#getHitTarget(coords.x, coords.y);
-        canvasElement.style.cursor = StudioCanvas.#hoverCursor(hit, e.shiftKey);
+        const cursor = hit ? StudioCanvas.#hoverCursor(hit, e.shiftKey) : this.brushCursorCss("crosshair");
+        if (canvasElement.style.cursor !== cursor) canvasElement.style.cursor = cursor;
     }
 
     /**
@@ -1107,6 +1154,8 @@ export class StudioCanvas {
     }
 
     #handlePointerLeave(_e, _canvasElement) {
+        // A hover still waiting would show the outline again once the pointer has gone
+        this.#pendingHover = null;
         if (!this.pointerToolPressed) this.#pointerTool()?.leave();
         if (!this.isDragging && !this.activeDrag && this.onCanvasHover) {
             this.onCanvasHover(null, null);
@@ -2090,6 +2139,11 @@ export class StudioCanvas {
         if (this.#geology && bounds) this.geologyLayer.refreshRock(bounds, this.mapWidth);
     }
 
+    /** Draws again the part of an Underground map's floor a biome stroke under way has painted (Sub B2b4). */
+    refreshUndergroundFloor(bounds) {
+        if (bounds) this.undergroundLayer?.refreshFloor(bounds);
+    }
+
     /** The Geology map shown (see showGeology), or null on the Surface map. */
     #geology = null;
     /** Whether an export is drawing the Geology map (no deposit chosen, its deposits at 1×). */
@@ -2188,24 +2242,96 @@ export class StudioCanvas {
         if (isActive) canvasElement.style.cursor = "crosshair";
     }
 
+    /**
+     * The brush's outline at the pointer, or hidden.
+     *
+     * Drawn by the browser as the pointer itself while it fits a pointer's image (Ken, 2026-12-07:
+     * the outline drawn on the map trailed a fast pointer, showing only where a quick move started
+     * and ended), so it moves with the mouse however fast; the tools' own pointers give way to it
+     * (brushCursorCss). A brush too large for that, zoomed in, is drawn on the map as before: its
+     * two circles drawn once for a radius and a zoom about the outline's own origin, and only
+     * moved as the pointer moves.
+     * @param {number|null} x
+     * @param {number|null} y
+     * @param {number} radius - In map pixels.
+     * @param {boolean} isVisible
+     */
     updateBrushCursor(x, y, radius, isVisible) {
+        const cursor = this.brushCursor;
         if (!isVisible || x === null || y === null) {
-            this.brushCursor.visible = false;
+            cursor.visible = false;
+            this.#brushCss = null;
             return;
         }
+        const scale = this.stage.scale.x || 1;
+        const css = StudioCanvas.#outlineCursor(radius * scale);
+        this.#brushCss = css;
+        if (css) {
+            cursor.visible = false;
+            const canvas = this.app.canvas ?? this.app.view;
+            if (canvas && this.#brushCssApplied !== canvas.style.cursor) {
+                canvas.style.cursor = css;
+                this.#brushCssApplied = canvas.style.cursor;
+            }
+            return;
+        }
+        // Each line stays one screen pixel thick whatever the map's zoom, so a new zoom draws it again
+        const drawn = this.#brushCursorDrawn;
+        if (!drawn || drawn.radius !== radius || drawn.scale !== scale) {
+            const thickness = 1 / scale;
+            cursor.clear();
+            // A white circle with a slight dark edge, to be seen on light terrain too
+            cursor.lineStyle({ width: thickness * 3, color: 0x000000, alpha: 0.3 });
+            cursor.drawCircle(0, 0, radius);
+            cursor.lineStyle({ width: thickness, color: 0xffffff, alpha: 0.9 });
+            cursor.drawCircle(0, 0, radius);
+            this.#brushCursorDrawn = { radius, scale };
+        }
+        cursor.position.set(x, y);
+        cursor.visible = true;
+    }
 
-        this.brushCursor.visible = true;
-        this.brushCursor.clear();
+    /**
+     * The pointer a tool shows while its brush is out: the brush's outline, while the browser draws
+     * it (see updateBrushCursor), else the tool's own.
+     * @param {string} fallback - The tool's pointer for a brush drawn on the map ("none", "crosshair").
+     */
+    brushCursorCss(fallback) {
+        return this.#brushCss ?? fallback;
+    }
 
-        // Ensure the line stays exactly 1 screen-pixel thick regardless of map zoom
-        const thickness = 1 / this.stage.scale.x;
+    /** The radius and zoom the brush's outline was last drawn for (see updateBrushCursor). */
+    #brushCursorDrawn = null;
 
-        // Draw a white circle with a slight drop-shadow effect for visibility on light terrain
-        this.brushCursor.lineStyle({ width: thickness * 3, color: 0x000000, alpha: 0.3 });
-        this.brushCursor.drawCircle(x, y, radius);
+    /** The brush's outline as the pointer, while it fits one (see updateBrushCursor), else null. */
+    #brushCss = null;
 
-        this.brushCursor.lineStyle({ width: thickness, color: 0xffffff, alpha: 0.9 });
-        this.brushCursor.drawCircle(x, y, radius);
+    /** The canvas's pointer as read back once the outline was set (the browser's own spelling of it). */
+    #brushCssApplied = null;
+
+    /** The outline pointers made, by their diameter in screen pixels. */
+    static #outlineCursors = new Map();
+
+    /**
+     * A pointer drawing a brush's outline of this radius on screen, as the map's outline is drawn (a
+     * white ring over a faint dark one) with its hot spot at the centre; null when it is larger
+     * than the browser draws a pointer (BRUSH_CSS_MAX_PX device pixels).
+     * @param {number} screenRadius - In screen (CSS) pixels.
+     * @returns {string|null}
+     */
+    static #outlineCursor(screenRadius) {
+        const diameter = Math.max(2, Math.round(screenRadius * 2));
+        const size = diameter + BRUSH_CSS_RING_PX;
+        if (size * (globalThis.devicePixelRatio || 1) > BRUSH_CSS_MAX_PX) return null;
+        const kept = StudioCanvas.#outlineCursors.get(diameter);
+        if (kept) return kept;
+        const centre = size / 2;
+        const ring = (colour, opacity, width) => `<circle cx="${centre}" cy="${centre}" r="${diameter / 2}" fill="none" stroke="${colour}" stroke-opacity="${opacity}" stroke-width="${width}"/>`;
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${ring("#000", 0.3, 3)}${ring("#fff", 0.9, 1)}</svg>`;
+        const hot = Math.floor(centre);
+        const css = `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${hot} ${hot}, crosshair`;
+        StudioCanvas.#outlineCursors.set(diameter, css);
+        return css;
     }
 
     /**

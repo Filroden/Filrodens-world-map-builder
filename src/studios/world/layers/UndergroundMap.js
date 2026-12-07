@@ -19,6 +19,10 @@ import { TERRAIN_SETTINGS, UndergroundFile } from "./UndergroundFile.js";
 import { UndergroundBiomes } from "./UndergroundBiomes.js";
 import { UndergroundFloor } from "./UndergroundFloor.js";
 import { WATER_CHOICES, Water } from "./Water.js";
+import { StrokeHistory } from "../tools/StrokeHistory.js";
+import { PaintStrokes } from "../tools/PaintStrokes.js";
+import { UndergroundPaint } from "./UndergroundPaint.js";
+import { PaintedAreas } from "../app/PaintedAreas.js";
 
 /** How strongly the surface shows beneath the caverns, at first (Show the surface's opacity; board Sb4). */
 const DEFAULT_SURFACE_OPACITY = 0.35;
@@ -68,6 +72,9 @@ function edited(generated) {
  * its file names no digest, so it is never out of date by its own surface, and it is neither
  * refreshed nor remade here; Cut again… brings its parent's.
  */
+/** A map's strokes while it has none (one array, so the paint made from none is kept; see #paintNow). */
+const NO_STROKES = Object.freeze([]);
+
 export class UndergroundMap {
     /**
      * @param {object} app - The studio (MapStudio).
@@ -136,6 +143,12 @@ export class UndergroundMap {
     #app;
     /** Its floor as last made, with the mask and caverns it was made from (see floor). */
     #floor = null;
+    /** Its floor with the paint over it (see floor), with what it was made from. */
+    #painted = null;
+    /** Its painted biomes (see UndergroundPaint): the strokes they were made from, their codes and the paint. */
+    #paint = null;
+    /** The biome stroke under way (see beginStroke): the stroke, its last stamp, and the map as it was. */
+    #stroke = null;
     /** Its network as Inspect and the floor read it, made for its caverns and tunnels (see network). */
     #view = null;
     /** The tunnels' cost cells on its mesh, with what they were read for. */
@@ -279,11 +292,154 @@ export class UndergroundMap {
         const network = this.network;
         const table = this.biomeTable();
         const kept = this.#floor;
-        if (kept?.mask === this.mask && kept.nodes === network.nodes && kept.table === table) return kept.floor;
-        const frame = this.frame();
-        const floor = UndergroundFloor.of({ mask: this.mask, network, width: frame.width, height: frame.height, frame, seed: this.file.network.seed, moistureOf: this.#moistureNow(), table });
-        this.#floor = { mask: this.mask, nodes: network.nodes, table, floor };
+        let ruled = kept?.floor ?? null;
+        if (!(kept?.mask === this.mask && kept.nodes === network.nodes && kept.table === table)) {
+            const frame = this.frame();
+            ruled = UndergroundFloor.of({ mask: this.mask, network, width: frame.width, height: frame.height, frame, seed: this.file.network.seed, moistureOf: this.#moistureNow(), table });
+            this.#floor = { mask: this.mask, nodes: network.nodes, table, floor: ruled };
+        }
+        // The painted biomes over the rules' floor (Sub B2b4): kept as long as both are the same
+        const paint = this.#paintNow();
+        const painted = this.#painted;
+        if (painted?.ruled === ruled && painted.paint === paint) return painted.floor;
+        const floor = { ...ruled, base: ruled.classes, baseCaverns: ruled.caverns, classes: ruled.classes.slice(), caverns: ruled.caverns.slice() };
+        if (paint.paint) UndergroundPaint.compose(floor, paint.paint, UndergroundPaint.kindsOf(paint.codes, floor.kinds), this.mask);
+        this.#painted = { ruled, paint, floor };
         return floor;
+    }
+
+    // ------------------------------------------------------------------ painted biomes (the Biomes tool, Sub B2b4)
+
+    /** Its painted biomes made from its strokes, kept until the strokes change (see UndergroundPaint). */
+    #paintNow() {
+        const strokes = this.file.strokes ?? NO_STROKES;
+        // Made again when the biomes change too: a biome's place, or a biome come back, decides where its strokes paint
+        const table = this.biomeTable();
+        if (this.#paint?.strokes === strokes && this.#paint.table === table) return this.#paint;
+        const frame = this.frame();
+        const codes = UndergroundPaint.codes(strokes);
+        this.#paint = { strokes, table, codes, paint: UndergroundPaint.paint(strokes, frame.width, frame.height, codes, (key) => this.#placeOf(key)) };
+        return this.#paint;
+    }
+
+    /** Where a biome lies now in the world's table ("floor" or "shore"), or null where the world has none. */
+    #placeOf(key) {
+        return this.biomeTable().find((row) => row.key === key)?.where ?? null;
+    }
+
+    /** Whether the reader may paint its biomes now (as editing its caverns). */
+    get paintable() {
+        return this.#editable();
+    }
+
+    /** The biome painted at a map pixel (its key), or null where none is drawn there (see Inspect). */
+    paintedAt(x, y) {
+        const floor = this.floor();
+        const paint = this.#paint?.paint;
+        if (!floor || !paint) return null;
+        const pixel = Math.floor(y) * floor.width + Math.floor(x);
+        if (pixel < 0 || pixel >= floor.classes.length || floor.classes[pixel] === floor.base[pixel]) return null;
+        return floor.kinds[floor.classes[pixel]]?.key ?? null;
+    }
+
+    /**
+     * Its painted biomes as shown now (Sub B2b4b): each biome painted and showing, by key, with its
+     * pixels, its share of the open floor (dry floor and shore) and its box; not the strokes, so
+     * Erase and paint that can't show where it lies are left out. Worked out again when the floor
+     * or the strokes change.
+     * @returns {{key: string, pixels: number, share: number, bounds: object}[]}
+     */
+    get paintedBiomes() {
+        const floor = this.floor();
+        if (!floor) return [];
+        const strokes = this.file.strokes ?? NO_STROKES;
+        const kept = this.#paintedBiomes;
+        if (!this.#stroke && kept?.floor === floor && kept.strokes === strokes) return kept.areas;
+        const { classes, base, kinds, width } = floor;
+        const tally = new Map();
+        let open = 0;
+        for (let pixel = 0; pixel < classes.length; pixel++) {
+            if (kinds[base[pixel]]?.group !== "floor") continue;
+            open++;
+            if (classes[pixel] !== base[pixel]) PaintedAreas.grow(tally, classes[pixel], pixel % width, Math.floor(pixel / width));
+        }
+        const areas = [...tally].sort(([a], [b]) => a - b).map(([value, area]) => ({ key: kinds[value].key, pixels: area.pixels, share: open ? area.pixels / open : 0, bounds: area.bounds }));
+        this.#paintedBiomes = { floor, strokes, areas };
+        return areas;
+    }
+
+    /** Its painted biomes last worked out, with what they were worked out from (see paintedBiomes). */
+    #paintedBiomes = null;
+
+    /** How many strokes of paint it holds. */
+    get strokeCount() {
+        return (this.file.strokes ?? []).length;
+    }
+
+    /**
+     * Starts a biome stroke (the Biomes tool's Paint or Erase).
+     * @param {string|null} biome - The biome's key, or null to erase.
+     * @param {number} size - The brush's radius in map pixels.
+     * @returns {boolean} Whether it started.
+     */
+    beginStroke(biome, size) {
+        if (!this.#editable()) return false;
+        const floor = this.floor();
+        const paint = this.#paintNow();
+        // The first stroke on a map unpainted: a paint of its own, which the stroke paints into
+        if (!paint.paint) paint.paint = UndergroundPaint.blank(floor.width, floor.height);
+        const targets = UndergroundPaint.targets(paint.paint, biome || null, (key) => this.#placeOf(key));
+        if (!targets.length) return false;
+        this.#stroke = { stroke: { biome: biome || null, size: PaintStrokes.size(size), points: [] }, targets, cursor: null, before: this.snapshot(), bounds: null, kinds: null, codes: -1 };
+        return true;
+    }
+
+    /**
+     * The stroke under way taken on to a point, its floor painted there.
+     * @returns {{minX: number, minY: number, maxX: number, maxY: number}|null} The pixels it changed, or null.
+     */
+    extendStroke(x, y) {
+        const live = this.#stroke;
+        if (!live) return null;
+        const floor = this.floor();
+        const paint = this.#paint;
+        live.stroke.points.push({ x, y });
+        const code = UndergroundPaint.codeOf(live.stroke.biome, paint.codes);
+        // A biome named for the first time has its code now, so the codes' kinds are read again
+        if (live.codes !== paint.codes.size) {
+            live.kinds = UndergroundPaint.kindsOf(paint.codes, floor.kinds);
+            live.codes = paint.codes.size;
+        }
+        const { bounds, cursor } = PaintStrokes.stampTo(live.stroke, code, live.cursor, x, y, live.targets, floor.width, floor.height);
+        live.cursor = cursor;
+        if (!bounds) return null;
+        UndergroundPaint.compose(floor, paint.paint, live.kinds, this.mask, bounds, { owns: false });
+        live.bounds = PaintStrokes.union(live.bounds, bounds);
+        return bounds;
+    }
+
+    /**
+     * Ends the stroke under way: it joins the map's strokes, one undo step.
+     * @returns {{before: object, stroke: object}|null} Null when it painted nothing.
+     */
+    endStroke() {
+        const live = this.#stroke;
+        this.#stroke = null;
+        if (!live?.stroke.points.length) return null;
+        const floor = this.floor();
+        const strokes = [...(this.file.strokes ?? []), live.stroke];
+        this.file = { ...this.file, strokes };
+        // The paint already holds the stroke (painted live as it would be replayed): kept, as is the floor
+        this.#paint.strokes = strokes;
+        if (live.kinds) UndergroundPaint.compose(floor, this.#paint.paint, live.kinds, this.mask, live.bounds);
+        this.changed = true;
+        this.stamp++;
+        return { before: live.before, stroke: live.stroke };
+    }
+
+    /** Whether a biome stroke is under way. */
+    get stroking() {
+        return !!this.#stroke;
     }
 
     /** The world's underground biome table as last read, with what it was read from (see biomeTable). */
@@ -720,10 +876,9 @@ export class UndergroundMap {
     /**
      * A cavern's fields from its inspector, one undo step: its name, its area (km², scaled about its
      * heart), its lowest point (km above the band's bottom; its roof and lowest mouth move with it),
-     * its water (null: from Water level and Lakes; or dry, lake, drowned), its floor (a biome's key,
-     * or null: from the table) and Lock. A generated cavern is marked edited by any but Lock.
+     * its water (null: from Water level and Lakes; or dry, lake, drowned) and Lock. A generated cavern is marked edited by any but Lock.
      * @param {string} id
-     * @param {{name?: string, areaKm2?: number, lowestKm?: number, water?: string|null, floor?: string|null, locked?: boolean}} fields
+     * @param {{name?: string, areaKm2?: number, lowestKm?: number, water?: string|null, locked?: boolean}} fields
      * @returns {Promise<{before: object}|null>}
      */
     async changeCavern(id, fields) {
@@ -747,10 +902,6 @@ export class UndergroundMap {
         if (fields.water !== undefined) {
             if (WATER_CHOICES.includes(fields.water)) next.water = fields.water;
             else delete next.water;
-        }
-        if (fields.floor !== undefined) {
-            if (fields.floor) next.floor = fields.floor;
-            else delete next.floor;
         }
         if (Number.isFinite(fields.lowestKm)) next = this.#lowered(next, fields.lowestKm);
         const changed = JSON.stringify({ ...next, generated: null }) !== JSON.stringify({ ...old, generated: null });
@@ -900,7 +1051,9 @@ export class UndergroundMap {
     /**
      * Its file as a regional world cut from this one takes it (see UndergroundMaps.filesForCut):
      * the caverns meeting the crop whole, the tunnels traced again on the crop's own band mesh along
-     * their drawn lines at the crop's zoom, the crop's mesh block, and no digest named.
+     * their drawn lines at the crop's zoom, the painted biomes' strokes reaching the crop moved into
+     * its pixels (as the Geology map's are: StrokeHistory.translate), the crop's mesh block, and no
+     * digest named.
      * @param {object} crop - The regional map's data (mapWidth, mapHeight, world, params).
      * @returns {object}
      */
@@ -934,7 +1087,11 @@ export class UndergroundMap {
                 routes.push({ ...structuredClone(route), id: i ? `${route.id}-${i + 1}` : route.id, waypoints: piece.waypoints, legs: piece.legs });
             });
         }
-        return UndergroundFile.write({ ...this.file, madeFrom: null, madeAt: null, mesh: block, caverns, removed: this.removed, routes });
+        // The crop in this map's pixels, and how much finer the regional world's are
+        const zoomScale = child.zoom / parent.zoom;
+        const cropBox = { x: (child.originX - parent.originX) * parent.zoom, y: (child.originY - parent.originY) * parent.zoom, width: child.width / zoomScale, height: child.height / zoomScale };
+        const strokes = StrokeHistory.translate(this.file.strokes ?? [], cropBox, zoomScale, child.width, child.height);
+        return UndergroundFile.write({ ...this.file, madeFrom: null, madeAt: null, mesh: block, caverns, removed: this.removed, routes, strokes });
     }
 
     /**

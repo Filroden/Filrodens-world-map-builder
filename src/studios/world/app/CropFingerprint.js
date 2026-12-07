@@ -5,6 +5,7 @@ import { INFLUENCE_KINDS } from "../mesh/Influences.js";
 import { routeMarkedLine } from "../mesh/Resample.js";
 import { Links } from "../layers/Links.js";
 import { WorldLinks } from "./WorldLinks.js";
+import { PaintStrokes } from "../tools/PaintStrokes.js";
 
 /**
  * The crop fingerprint: a hash of what a cut takes from its parent for one crop, so a held regional
@@ -85,8 +86,9 @@ export class CropFingerprint {
     /**
      * What a cut carries of the reader's own from each Underground map (see UndergroundMaps.filesForCut),
      * inside the crop: the caverns drawn or edited by hand (their outline meeting the crop), the
-     * tunnels drawn, edited or locked (a waypoint inside it), and the generated caverns deleted;
-     * with the map's band and settings. Null where no map has any. The generated caverns and
+     * tunnels drawn, edited or locked (a waypoint inside it), the generated caverns deleted, and
+     * the painted biomes' strokes reaching it (Sub B2b4; a part only where there are some, so
+     * earlier fingerprints stand); with the map's band and settings. Null where no map has any. The generated caverns and
      * tunnels are the surface's and the settings', which the rest of the fingerprint covers.
      * @returns {object[]|null}
      */
@@ -98,7 +100,11 @@ export class CropFingerprint {
             if (!map.exists) continue;
             const caverns = map.caverns.filter(own);
             const routes = map.routes.filter(own);
-            if (!caverns.length && !routes.length && !map.removed.length) continue;
+            const strokes = (map.file.strokes ?? []).filter((stroke) => {
+                const box = PaintStrokes.bounds(stroke);
+                return !!box && box.maxX >= crop.x && box.minX <= crop.x + crop.width && box.maxY >= crop.y && box.minY <= crop.y + crop.height;
+            });
+            if (!caverns.length && !routes.length && !map.removed.length && !strokes.length) continue;
             const meets = (record) => {
                 const points = map.toMap(record.points);
                 let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
@@ -119,6 +125,7 @@ export class CropFingerprint {
                 caverns: caverns.filter(meets),
                 removed: [...map.removed].sort(),
                 routes: routes.filter(passes).map((route) => ({ id: route.id, waypoints: route.waypoints, class: route.class ?? null, quickStyle: route.quickStyle ?? null, name: route.name ?? null })),
+                ...(strokes.length ? { strokes } : {}),
             });
         }
         return parts.length ? parts : null;

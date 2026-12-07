@@ -67,6 +67,20 @@ const TERRAIN_MODE = Object.freeze({ NONE: 0, RAISE: 1, LOWER: 2, SMOOTH: 3, SLO
 /** Roughness of ground carrying all of the surface texture (0 is none of it). */
 const FULL_ROUGHNESS = FILRODENSWMB.GENERATION.SURFACE_TEXTURE.FULL_ROUGHNESS;
 
+/**
+ * The Surface map's brush: its terrain strokes and its biome paint, in one history.
+ *
+ * **Why the other maps paint with PaintStrokes, not with this** (Sub B2b4, Ken, 2026-12-07): the
+ * Geology map's rock, an Underground map's biomes and, later, the Aerial map's ground are painted
+ * as strokes of their own (tools/PaintStrokes.js), over a generated layer with no terrain strokes
+ * beneath. The Surface map's biome strokes stay here because they are ordered with its terrain
+ * strokes: a biome stamp writes only where the ground is the right kind (land or sea) at that point
+ * in the history (see #stampBiome), so where it lands depends on the terrain strokes before it, and
+ * the history is woven into the brushed layer's cache, Undo, a regional map's inherited strokes and
+ * the cut. Moving them would change what some saved maps show, for nothing a reader sees. Both
+ * brushes stamp with BrushGeometry, and the bar's brush fields are shared
+ * (templates/world/parts/toolbar-shared-paint.hbs), so painting reads the same on every map.
+ */
 export class BrushEngine {
     // Per-row first and last column a stamp needs to test; reused across stamps to avoid
     // allocating for every row of every stamp. See #computeRowSpans.

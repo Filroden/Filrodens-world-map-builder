@@ -3,8 +3,8 @@
     and area (scaled about its heart); its water, from Water level and Lakes or the reader's own
     (dry, a dark lake, drowned), with what it gives, and its lowest point above the band's bottom
     (its roof and lowest mouth move with it; the band's water stands at a height in the same terms);
-    its floor, from World › Biomes' table or one biome for all its dry floor, with the biomes it
-    holds; how it was made, with Lock for a generated one; Zoom to and Delete. Every field applies
+    the biomes its floor holds (from World › Biomes' rules and what is painted with the Biomes tool,
+    Sub B2b4: its whole-floor choice gave way to painting); how it was made, with Lock for a generated one; Zoom to and Delete. Every field applies
     when committed, one undo step each (see Inspector).
 --}}
 <fieldset class="fwmb-group"{{#if readOnly}} disabled{{/if}}>
@@ -48,14 +48,6 @@
 
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="inspectorCavernFloor" title="FILRODENSWMB.UI.CavernFloor"}}
 <fieldset class="fwmb-group"{{#if readOnly}} disabled{{/if}}>
-    <div class="fwmb-form-group">
-        <label class="fwmb-label" for="fwmb-inspector-cavern-floor">{{localize "FILRODENSWMB.UI.CavernFloor"}}</label>
-        <div class="fwmb-form-fields">
-            <select id="fwmb-inspector-cavern-floor" name="cavernFloor">
-                {{#each floors}}<option value="{{this.value}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>{{/each}}
-            </select>
-        </div>
-    </div>
     {{#if holds.length}}
     <dl class="fwmb-geology-made fwmb-cavern-holds">
         {{#each holds}}<dt>{{this.name}}</dt><dd>{{this.share}}</dd>{{/each}}

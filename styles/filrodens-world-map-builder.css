@@ -3605,7 +3605,8 @@
     border: 0;
     min-width: 0;
 }
-.fwmb .fwmb-context-panel > .fwmb-panel-scroll > .fwmb-goto {
+/* A tool panel's own rows (a Go to, a button row such as Preview rule coverage) keep the sections' margins */
+.fwmb .fwmb-context-panel > .fwmb-panel-scroll > :is(.fwmb-goto, .fwmb-btn-row) {
     margin: 0.5rem;
 }
 

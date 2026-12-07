@@ -1,10 +1,10 @@
 {{!--
     The Caverns tool's panel (tool id "undergroundCaverns"; see CavernTool; boards Sb7 and Sb7c): its
     Terrain card (moved from Map setup, Ken 2026-12-05: Cavern fracture, Water level and Lakes, each
-    applied at once, nothing remade), what the map holds of the reader's, how the modes work, and a
-    Go to World › Biomes, where the floor's biomes come from. The state block (Shaping) above it is
-    the studio's. The coverage preview lights the floor no underground biome of the world's own
-    takes. Read only in view only and on a regional world, whose caverns are its parent's.
+    applied at once, nothing remade), what the map holds of the reader's and how the modes work.
+    The state block (Shaping) above it is the studio's. The floor's biomes, their Go to World ›
+    Biomes and the rule coverage preview are the Biomes tool's (Sub B2b4). Read only in view only
+    and on a regional world, whose caverns are its parent's.
 --}}
 {{#if undergroundCaverns.making}}
 <p class="fwmb-hint fwmb-geology-making">{{undergroundCaverns.line}}</p>
@@ -34,16 +34,4 @@
     </ul>
 {{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
 
-{{!-- The rule editor's Test on this map (Ken, 2026-12-05): hover to light the floor a built-in
-     underground biome takes, so the world's own rules' gaps show --}}
-<div class="fwmb-btn-row">
-    <button type="button" class="fwmb-btn" id="fwmb-preview-underground-coverage-btn" data-tooltip="{{localize 'FILRODENSWMB.UI.PreviewUndergroundCoverageHint'}}">
-        <i class="fwmb-icon fwmb-icon--visibility" aria-hidden="true"></i>{{localize "FILRODENSWMB.UI.PreviewFallbackCoverage"}}
-    </button>
-</div>
-
-<div class="fwmb-goto">
-    <p>{{localize "FILRODENSWMB.UI.CavernsBiomesGo"}} <b>{{localize "FILRODENSWMB.UI.WorldMenuBiomesPath"}}</b></p>
-    <div class="fwmb-goto-row"><button type="button" class="fwmb-btn fwmb-btn--go" data-action="openWorldTool" data-tool="worldBiomes" data-section="undergroundBiomes">{{localize "FILRODENSWMB.UI.Go"}}</button></div>
-</div>
 {{/if}}

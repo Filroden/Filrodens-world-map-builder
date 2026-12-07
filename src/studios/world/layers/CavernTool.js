@@ -179,10 +179,28 @@ export class CavernTool {
 
     /** One of the map's edits recorded as an undo step and shown. */
     static #record(app, map, done, key, record) {
-        UndergroundStudio.record(map, done, key, { name: record ? CavernTool.nameOf(record) : "" });
+        UndergroundStudio.record(map, done, key, { name: record ? CavernTool.nameOf(record) : "" }, undefined, CavernTool.stepBounds(map, done, record?.id ?? done.id));
         app.showUnsaved?.();
         app.undergroundChanged();
         CavernTool.refresh(app);
+    }
+
+    /**
+     * The map pixels a cavern's step changed, for Undo and Redo to outline (Sub B2b4): its outline
+     * as it was and as it is now (a move, a resize, a delete or one drawn), or null for none.
+     */
+    static stepBounds(map, done, id) {
+        let box = null;
+        for (const caverns of [done.before?.caverns ?? [], map.caverns]) {
+            const record = caverns.find((each) => each.id === id);
+            if (!record) continue;
+            const points = map.toMap(record.points);
+            for (let k = 0; k < points.length; k += 2) {
+                const [x, y] = [points[k], points[k + 1]];
+                box = box ? { minX: Math.min(box.minX, x), minY: Math.min(box.minY, y), maxX: Math.max(box.maxX, x), maxY: Math.max(box.maxY, y) } : { minX: x, minY: y, maxX: x, maxY: y };
+            }
+        }
+        return box;
     }
 
     // ------------------------------------------------------------------ the pointer
@@ -471,8 +489,8 @@ export class CavernTool {
 /**
  * A cavern on an Underground map in the inspector (inspector-cavern.hbs; boards Sb7 and Sb7c):
  * its name and area; its water (from Water level and Lakes, or the reader's: dry, a dark lake,
- * drowned) and its lowest point above the band's bottom; its floor (from the world's biome table,
- * or one biome for all its dry floor) with the biomes it holds; how it was made, with Lock; Zoom to
+ * drowned) and its lowest point above the band's bottom; the biomes its floor holds (the world's
+ * rules', and what the Biomes tool painted; Sub B2b4); how it was made, with Lock; Zoom to
  * and Delete. Each field applies when committed, one undo step of the map.
  */
 export class CavernEditor {
@@ -518,7 +536,6 @@ export class CavernEditor {
         const index = map.caverns.indexOf(record);
         const water = map.waters()[index];
         const floor = map.floor();
-        const table = map.biomeTable();
         const kinds = floor?.kinds ?? [];
         // The biomes its dry floor holds, most first
         const counts = new Map();
@@ -547,7 +564,6 @@ export class CavernEditor {
             waterLine,
             bandWater: i18n.format("FILRODENSWMB.UI.CavernBandWater", { height: height(bandWater), unit }),
             units: { area: i18n.format("FILRODENSWMB.UI.CavernAreaUnit", { unit }), lowest: unit, across: unit },
-            floors: [{ value: "", label: i18n.localize("FILRODENSWMB.UI.CavernFloorFromTable"), selected: !record.floor }, ...table.filter((row) => row.where === "floor").map((row) => ({ value: row.key, label: kindName(row), selected: record.floor === row.key }))],
             holds,
             generated: record.generated ? { edited: record.generated.edited, locked: record.generated.locked } : null,
             made: localize(!record.generated ? "FILRODENSWMB.UI.UndergroundMadeByHand" : record.generated.edited ? "FILRODENSWMB.UI.UndergroundMadeEdited" : "FILRODENSWMB.UI.UndergroundMadeGenerated"),
@@ -562,7 +578,6 @@ export class CavernEditor {
         const fields = {};
         if (elements.cavernName) fields.name = elements.cavernName.value;
         if (elements.cavernWater) fields.water = elements.cavernWater.value || null;
-        if (elements.cavernFloor) fields.floor = elements.cavernFloor.value || null;
         const area = Number(elements.cavernArea?.value);
         if (Number.isFinite(area) && area > 0 && Math.round(area) !== Math.round(map.areaKm2(record))) fields.areaKm2 = area;
         const lowest = Number(elements.cavernLowest?.value);
@@ -576,7 +591,7 @@ export class CavernEditor {
         const done = await map?.changeCavern(record.id, fields);
         if (!done) return false;
         const key = fields.areaKm2 ? "FILRODENSWMB.UI.CavernUndoResize" : fields.locked !== undefined && Object.keys(fields).length === 1 ? "FILRODENSWMB.UI.CavernUndoLock" : "FILRODENSWMB.UI.CavernUndoChange";
-        UndergroundStudio.record(map, done, key, { name: CavernTool.nameOf(record) });
+        UndergroundStudio.record(map, done, key, { name: CavernTool.nameOf(record) }, undefined, CavernTool.stepBounds(map, done, record.id));
         app.showUnsaved?.();
         app.undergroundChanged();
         CavernTool.refresh(app);

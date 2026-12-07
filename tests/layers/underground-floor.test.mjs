@@ -88,30 +88,76 @@ test("each part of the dry floor takes the first biome of the world's table that
     assert.ok([...plain.classes].every((value) => !plain.kinds[value].custom));
 });
 
-test("a cavern given a floor of its own takes it on all its dry floor, its shores still read from the table", () => {
+test("painted biomes (Sub B2b4): over the rules' floor, a dry-floor biome on dry floor only and a shore biome on shore only, never on water, each place its own paint; Erase and a biome the world lacks back to the rules", async () => {
+    const { UndergroundPaint } = await import("../../src/studios/world/layers/UndergroundPaint.js");
     const spec = sample();
-    // Caverns 0 (dry) and 4 (with a dark lake) given Crystal cavern for their floor in their records
-    const withFloor = { ...spec, network: { nodes: spec.network.nodes.map((node, k) => (k === 0 || k === 4 ? { ...node, record: { id: `r${k}`, ...squareRecord(spec, k), floor: "crystalCavern" } } : node)) } };
-    const floor = UndergroundFloor.of(withFloor);
-    const crystal = UndergroundFloor.kindOf("crystalCavern");
+    const ruled = UndergroundFloor.of(spec);
+    const fresh = () => ({ ...ruled, base: ruled.classes, baseCaverns: ruled.caverns, classes: ruled.classes.slice(), caverns: ruled.caverns.slice() });
+    const floor = fresh();
+    const codes = UndergroundPaint.codes([{ biome: "crystalCavern" }, { biome: "shore" }, { biome: "u9" }]);
+    assert.deepEqual([...codes], [["crystalCavern", 1], ["shore", 2], ["u9", 3]], "codes by first naming, never saved");
+    const kinds = () => UndergroundPaint.kindsOf(codes, floor.kinds);
+    const crystal = kind("crystalCavern");
+    const shore = kind("shore");
+    const cavern4 = pixelsOf(spec, 4);
+    const whereWas = (pixel) => floor.kinds[ruled.classes[pixel]];
+    // Caverns 0 (dry) and 4 (with a dark lake) painted Crystal cavern all over, in the dry floor's paint
+    const paint = UndergroundPaint.blank(spec.width, spec.height);
+    for (const pixel of [...pixelsOf(spec, 0), ...cavern4]) paint.floor[pixel] = 1;
+    UndergroundPaint.compose(floor, paint, kinds(), spec.mask);
     for (const pixel of pixelsOf(spec, 0)) assert.equal(floor.classes[pixel], crystal, "all its dry floor");
-    const lake = pixelsOf(spec, 4).map((pixel) => floor.classes[pixel]);
-    assert.ok(lake.includes(UndergroundFloor.kindOf("shore")), "its shore beside its water kept");
-    assert.ok(lake.filter((value) => floor.kinds[value].group === "floor").every((value) => value === crystal || floor.kinds[value].where === "shore"));
-    assert.equal(floor.caverns[0], crystal, "Inspect names its chosen floor");
-    // A key the world doesn't have: the table read as for any cavern
-    const missing = UndergroundFloor.of({ ...spec, network: { nodes: withFloor.network.nodes.map((node) => (node.record ? { ...node, record: { ...node.record, floor: "u9" } } : node)) } });
-    assert.ok(new Set(pixelsOf(spec, 0).map((pixel) => missing.classes[pixel])).size >= 1);
+    for (const pixel of cavern4) {
+        const was = whereWas(pixel);
+        if (was.group === "water") assert.equal(floor.classes[pixel], ruled.classes[pixel], "water never painted");
+        else if (was.where === "shore") assert.equal(floor.classes[pixel], ruled.classes[pixel], "a dry-floor biome leaves the shore");
+        else assert.equal(floor.classes[pixel], crystal);
+    }
+    assert.equal(floor.caverns[0], crystal, "Inspect names what most of its floor is now");
+    assert.ok(ruled.classes.every((value, pixel) => floor.base[pixel] === value), "the rules' floor kept beneath");
+    // A shore biome in the shore's paint over cavern 4: its shore takes it, its dry floor keeps Crystal cavern
+    for (const pixel of cavern4) paint.shore[pixel] = 2;
+    UndergroundPaint.compose(floor, paint, kinds(), spec.mask);
+    for (const pixel of cavern4) {
+        const was = whereWas(pixel);
+        if (was.where === "shore") assert.equal(floor.classes[pixel], shore, "the shore painted");
+        else if (was.where === "floor") assert.equal(floor.classes[pixel], crystal, "a stroke on the shore leaves the dry floor's paint");
+    }
+    // Erase (both paints cleared): the rules' again
+    paint.floor.fill(0);
+    paint.shore.fill(0);
+    UndergroundPaint.compose(floor, paint, kinds(), spec.mask);
+    assert.ok(floor.classes.every((value, pixel) => value === ruled.classes[pixel]), "erased: the rules' again");
+    // A biome the world doesn't have: not drawn
+    paint.floor.fill(3);
+    UndergroundPaint.compose(floor, paint, kinds(), spec.mask);
+    assert.ok(floor.classes.every((value, pixel) => value === ruled.classes[pixel]));
+    // A stroke under way redraws its own box alone
+    paint.floor.fill(0);
+    for (const pixel of pixelsOf(spec, 0)) paint.floor[pixel] = 1;
+    const before = floor.caverns.slice();
+    UndergroundPaint.compose(floor, paint, kinds(), spec.mask, { minX: 0, minY: 0, maxX: spec.width - 1, maxY: spec.height - 1 }, { owns: false });
+    assert.deepEqual([...floor.caverns], [...before], "each cavern's own floor left for the stroke's end");
 });
 
-/** A sample cavern's square as a record's points and heart (root pixels, as the frame's zoom is 1). */
-function squareRecord(spec, cavern) {
-    const pixels = pixelsOf(spec, cavern);
-    const xs = pixels.map((pixel) => pixel % spec.width);
-    const ys = pixels.map((pixel) => Math.floor(pixel / spec.width));
-    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs) + 1, Math.min(...ys), Math.max(...ys) + 1];
-    return { points: [x0, y0, x1, y0, x1, y1, x0, y1], heart: [(x0 + x1) / 2, (y0 + y1) / 2] };
-}
+test("painted from strokes (Sub B2b4, Ken's test): a broad stroke of a dry-floor biome over a shore keeps the shore biome painted there first; Erase clears both", async () => {
+    const { UndergroundPaint } = await import("../../src/studios/world/layers/UndergroundPaint.js");
+    const spec = sample();
+    const ruled = UndergroundFloor.of(spec);
+    const floor = { ...ruled, base: ruled.classes, baseCaverns: ruled.caverns, classes: ruled.classes.slice(), caverns: ruled.caverns.slice() };
+    const placeOf = (key) => ({ hotSprings: "shore", shore: "shore", mudFlats: "floor", crystalCavern: "floor" })[key] ?? null;
+    const shorePixel = pixelsOf(spec, 4).find((pixel) => floor.kinds[ruled.classes[pixel]].where === "shore");
+    const at = { x: shorePixel % spec.width, y: Math.floor(shorePixel / spec.width) };
+    const strokes = [{ biome: "shore", size: 2, points: [at] }, { biome: "crystalCavern", size: 40, points: [at] }];
+    const codes = UndergroundPaint.codes(strokes);
+    const paint = UndergroundPaint.paint(strokes, spec.width, spec.height, codes, placeOf);
+    UndergroundPaint.compose(floor, paint, UndergroundPaint.kindsOf(codes, floor.kinds), spec.mask);
+    assert.equal(floor.classes[shorePixel], kind("shore"), "the shore's paint kept under the broad dry-floor stroke");
+    assert.ok(pixelsOf(spec, 0).every((pixel) => floor.kinds[ruled.classes[pixel]].where !== "floor" || floor.classes[pixel] === kind("crystalCavern")), "the broad stroke painted the dry floor");
+    const erased = [...strokes, { biome: null, size: 40, points: [at] }];
+    const after = UndergroundPaint.paint(erased, spec.width, spec.height, UndergroundPaint.codes(erased), placeOf);
+    assert.ok(after.floor.every((value) => !value) && after.shore.every((value) => !value), "Erase clears both");
+    assert.ok(UndergroundPaint.paint([{ biome: "u9", size: 40, points: [at] }], spec.width, spec.height, new Map(), placeOf).floor.every((value) => !value), "a biome the world lacks paints neither");
+});
 
 /** Each pixel of a cavern in the sample's mask. */
 function pixelsOf(spec, cavern) {

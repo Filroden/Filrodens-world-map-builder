@@ -1,4 +1,4 @@
-import { exactHypot, stampRuns, stampSpacing } from "../tools/BrushGeometry.js";
+import { PAINT_BRUSH, PaintStrokes } from "../tools/PaintStrokes.js";
 import { CLASSES, ROCK } from "./Geology.js";
 import { BUILT_IN_BEHAVES, GeologyKeys } from "./GeologyKeys.js";
 
@@ -9,9 +9,9 @@ import { BUILT_IN_BEHAVES, GeologyKeys } from "./GeologyKeys.js";
  * in order, into one byte per pixel: 0 where nothing is painted, else the rock's code. The rock
  * the map shows is then the generated rock wherever the paint is 0, the painted rock elsewhere.
  *
- * **The stamps are the Surface map's brush's** (BrushGeometry): a stamp every quarter radius along
- * the stroke, each a disc of the stroke's radius tested with the same distance, so a stroke painted
- * live and the same stroke replayed from its points paint exactly the same pixels.
+ * **Painted with the shared brush** (PaintStrokes, Sub B2b4), as an Underground map's biomes are:
+ * its stamps, live and replayed, are the Surface map's brush's. This file keeps what is the Geology
+ * map's own: a stroke names its rock, the code a rock paints, and where rock shows.
  *
  * **Water is never painted:** rock lies under land only, so wherever the generated rock is water
  * the rock shown is water, whatever the paint holds there. The paint itself is the strokes alone,
@@ -29,8 +29,8 @@ import { BUILT_IN_BEHAVES, GeologyKeys } from "./GeologyKeys.js";
  * Pure: strokes and buffers in, buffers changed in place.
  */
 
-/** A stroke's radius limits, in map pixels (as the Surface map's brush). */
-export const ROCK_BRUSH = Object.freeze({ MIN_SIZE: 2, MAX_SIZE: 100, DEFAULT_SIZE: 20 });
+/** A stroke's radius limits, in map pixels (the shared brush's; see PaintStrokes). */
+export const ROCK_BRUSH = PAINT_BRUSH;
 
 /** The built-in rock classes a stroke may paint: every class but water. */
 export const PAINTABLE = Object.freeze(CLASSES.filter((name) => name !== "water"));
@@ -63,83 +63,37 @@ export class RockStrokes {
     }
 
     /**
-     * The paint rebuilt from every stroke in order.
+     * The paint rebuilt from every stroke in order (see PaintStrokes.paint).
      * @param {object[]} strokes
      * @param {number} width
      * @param {number} height
      * @returns {Uint8Array} One byte a pixel: 0 for none, else a rock code.
      */
     static paint(strokes, width, height) {
-        const paint = new Uint8Array(width * height);
-        for (const stroke of strokes ?? []) RockStrokes.apply(stroke, paint, width, height);
-        return paint;
+        return PaintStrokes.paint(strokes, width, height, (stroke) => codeOf(stroke.rock));
     }
 
     /**
-     * Paints one whole stroke into the paint.
+     * Paints one whole stroke into the paint (see PaintStrokes.apply).
      * @returns {{minX: number, minY: number, maxX: number, maxY: number}|null} The pixels it may have changed, or null for none.
      */
     static apply(stroke, paint, width, height) {
-        const points = stroke?.points;
-        if (!points?.length) return null;
-        const code = codeOf(stroke.rock);
-        const { first, spacing, runs } = stampRuns(points, stroke.size);
-        let bounds = RockStrokes.stamp(paint, width, height, first.x, first.y, stroke.size, code, null);
-        for (const run of runs) {
-            for (let i = 1; i <= run.steps; i++) {
-                const lerp = (i * spacing) / run.length;
-                bounds = RockStrokes.stamp(paint, width, height, run.fromX + run.dx * lerp, run.fromY + run.dy * lerp, stroke.size, code, bounds);
-            }
-        }
-        return bounds;
+        return PaintStrokes.apply(stroke, codeOf(stroke?.rock), paint, width, height);
     }
 
     /**
-     * Paints a stroke under way on to its newest point, as the brush moves: the stamps stampRuns
-     * would place towards that point, from the last stamp placed (`cursor`), so a stroke painted
-     * live paints exactly what the same stroke replayed paints.
+     * Paints a stroke under way on to its newest point, as the brush moves (see PaintStrokes.stampTo).
      * @param {object} stroke - Its points already ending with (x, y).
      * @param {{x: number, y: number}|null} cursor - The last stamp placed, or null before the first.
      * @returns {{bounds: object|null, cursor: {x: number, y: number}}}
      */
     static stampTo(stroke, cursor, x, y, paint, width, height) {
-        const code = codeOf(stroke.rock);
-        if (!cursor) return { bounds: RockStrokes.stamp(paint, width, height, x, y, stroke.size, code, null), cursor: { x, y } };
-        const spacing = stampSpacing(stroke.size);
-        const dx = x - cursor.x;
-        const dy = y - cursor.y;
-        const length = Math.hypot(dx, dy);
-        if (length < spacing) return { bounds: null, cursor };
-        const steps = Math.floor(length / spacing);
-        let bounds = null;
-        for (let i = 1; i <= steps; i++) {
-            const lerp = (i * spacing) / length;
-            bounds = RockStrokes.stamp(paint, width, height, cursor.x + dx * lerp, cursor.y + dy * lerp, stroke.size, code, bounds);
-        }
-        const finalLerp = (steps * spacing) / length;
-        return { bounds, cursor: { x: cursor.x + dx * finalLerp, y: cursor.y + dy * finalLerp } };
+        return PaintStrokes.stampTo(stroke, codeOf(stroke.rock), cursor, x, y, paint, width, height);
     }
 
-    /**
-     * One stamp: every pixel within `size` of (cx, cy) takes `code`.
-     * @param {object|null} bounds - The changed area so far, grown to take this stamp in.
-     * @returns {object|null} The changed area.
-     */
+    /** One stamp (see PaintStrokes.stamp). */
     static stamp(paint, width, height, cx, cy, size, code, bounds) {
-        const minX = Math.max(0, Math.floor(cx - size));
-        const maxX = Math.min(width - 1, Math.ceil(cx + size));
-        const minY = Math.max(0, Math.floor(cy - size));
-        const maxY = Math.min(height - 1, Math.ceil(cy + size));
-        if (minX > maxX || minY > maxY) return bounds;
-        for (let y = minY; y <= maxY; y++) {
-            const row = y * width;
-            const dy = y - cy;
-            for (let x = minX; x <= maxX; x++) {
-                if (exactHypot(x - cx, dy) <= size) paint[row + x] = code;
-            }
-        }
-        if (!bounds) return { minX, minY, maxX, maxY };
-        return { minX: Math.min(bounds.minX, minX), minY: Math.min(bounds.minY, minY), maxX: Math.max(bounds.maxX, maxX), maxY: Math.max(bounds.maxY, maxY) };
+        return PaintStrokes.stamp(paint, width, height, cx, cy, size, code, bounds);
     }
 
     /**
@@ -173,19 +127,7 @@ export class RockStrokes {
 
     /** The area a stroke covers (its points widened by its radius), or null for none. */
     static bounds(stroke) {
-        const points = stroke?.points ?? [];
-        if (!points.length) return null;
-        let minX = Infinity;
-        let minY = Infinity;
-        let maxX = -Infinity;
-        let maxY = -Infinity;
-        for (const { x, y } of points) {
-            minX = Math.min(minX, x);
-            minY = Math.min(minY, y);
-            maxX = Math.max(maxX, x);
-            maxY = Math.max(maxY, y);
-        }
-        return { minX: minX - stroke.size, minY: minY - stroke.size, maxX: maxX + stroke.size, maxY: maxY + stroke.size };
+        return PaintStrokes.bounds(stroke);
     }
 
     /**

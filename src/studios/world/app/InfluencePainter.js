@@ -143,7 +143,8 @@ export class InfluencePainter {
         if (!engine) return;
         engine.updateBrushCursor(x, y, this.#radius(app), true);
         const canvas = engine.app?.canvas ?? engine.app?.view;
-        if (canvas && canvas.style.cursor !== CURSOR) canvas.style.cursor = CURSOR;
+        const cursor = engine.brushCursorCss(CURSOR);
+        if (canvas && canvas.style.cursor !== cursor) canvas.style.cursor = cursor;
     }
 
     // ------------------------------------------------------------------ strokes

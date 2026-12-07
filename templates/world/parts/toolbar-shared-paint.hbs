@@ -1,0 +1,25 @@
+{{!-- The brush's own fields on a painting tool's bar (Sub B2b4), shared by the Surface map's Biomes,
+     the Geology map's Rock and deposits and an Underground map's Biomes, so painting reads the same
+     on every map. `paint` (built by each tool): `brush` shows the brush's size; `select` the thing
+     painted, with its `name` and `label`, its choices in `groups` (each an optgroup) or `options`,
+     and a `placeholder` that stands as the value while erasing (disabled and hidden, so it is never
+     a choice in the list, only shown as the current one; without it the browser would show the
+     first choice while nothing is chosen). Each choice is {value, text, selected}. --}}
+{{#if paint.brush}}
+    <span class="fwmb-sep"></span>
+    {{> "modules/filrodens-world-map-builder/templates/world/parts/toolbar-shared-brush-size.hbs"}}
+{{/if}}
+{{#with paint.select}}
+    <label class="fwmb-bar-field">
+        <span class="fwmb-label">{{label}}</span>
+        <select name="{{name}}">
+            {{#if placeholder}}<option value="{{placeholder.value}}" disabled hidden {{#if placeholder.selected}}selected{{/if}}>{{placeholder.text}}</option>{{/if}}
+            {{#each groups}}
+                <optgroup label="{{this.label}}">
+                    {{#each this.options}}<option value="{{this.value}}" {{#if this.selected}}selected{{/if}}>{{this.text}}</option>{{/each}}
+                </optgroup>
+            {{/each}}
+            {{#each options}}<option value="{{this.value}}" {{#if this.selected}}selected{{/if}}>{{this.text}}</option>{{/each}}
+        </select>
+    </label>
+{{/with}}

@@ -163,7 +163,7 @@ export class RegionPainter {
         const engine = app.canvasEngine;
         if (!engine) return;
         engine.updateBrushCursor(x, y, this.#radius(app), BRUSH_MODES.has(mode));
-        this.#setCursor(engine, MODE_CURSORS[mode]);
+        this.#setCursor(engine, BRUSH_MODES.has(mode) ? engine.brushCursorCss(MODE_CURSORS[mode]) : MODE_CURSORS[mode]);
         if (mode === "fill") this.#schedulePreview(app, x, y, !!event?.shiftKey);
     }
 

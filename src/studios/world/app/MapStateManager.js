@@ -170,6 +170,9 @@ export class MapStateManager {
             // The Caverns tool on an Underground map (see CavernTool): its mode, and Draw's Detail
             cavernMode: "select",
             cavernDetail: 2,
+            // The Biomes tool on an Underground map (see UndergroundBiomeTool, Sub B2b4): Paint or Erase, and the biome painted (its key; the first dry-floor biome while none)
+            undergroundPaintMode: "paint",
+            undergroundBrushBiome: "",
             // The Links tool (see LinkTool): its mode and Place's kind; and whether Show's Links is on
             linkMode: "select",
             linkKind: "caveMouth",
