@@ -132,7 +132,7 @@ export class LinkTool {
         const here = WorldLinks.here(app);
         if (!here) return { none: localize("FILRODENSWMB.UI.LinksNoMap") };
         const view = ListQuery.view(app, LIST, LinkTool.rows(app), LinkTool.listKinds(app), { kept: true });
-        const { version } = await ListQuery.html(app, LIST, ROWS_TEMPLATE, { rows: view.rows, noMatches: view.controls.noMatches, readOnly: LinkTool.#readOnly(app) }, (row) => [row.id, row.name, row.line, row.visibility, row.generated, row.locked, row.edited, row.stale]);
+        const { version } = await ListQuery.html(app, LIST, ROWS_TEMPLATE, { rows: view.rows, noMatches: view.controls.noMatches, readOnly: LinkTool.#readOnly(app) }, (row) => [row.id, row.name, row.icon, row.line, row.visibility, row.generated, row.locked, row.edited, row.stale]);
         const generated = WorldLinks.all(app).filter((link) => link.generated);
         const count = (kind) => generated.filter((link) => link.kind === kind).length;
         const lang = i18n.lang;
@@ -161,6 +161,7 @@ export class LinkTool {
                     id: link.id,
                     name: WorldLinks.nameOf(link),
                     kind: link.kind,
+                    icon: LinkStyles.iconOf(link, here),
                     also: [`${TO_PREFIX}${other}`],
                     line: platform.i18n.format("FILRODENSWMB.UI.LinkRowTo", { kind: LinkTool.kindName(link), map: WorldLinks.mapName(app, other) }),
                     visibility: link.visibility ?? "all",
@@ -520,7 +521,8 @@ export class LinkTool {
         if (!engine?.renderLinks) return;
         const here = WorldLinks.here(app);
         if (!here || !LinkTool.shown(app) || app.inSettlement) return engine.renderLinks([]);
-        const look = LinkStyles.look();
+        // Each drawn as the way it leads from here (B2b3d)
+        const looks = { down: LinkStyles.look("down"), up: LinkStyles.look("up") };
         // Their names in the Link label style (Sub B2b3b), found by Show's Labels rows by its id
         const { id: quickStyle, name: _styleName, ...labelStyle } = LinkStyles.labelOf(app);
         const state = LinkTool.#state(app);
@@ -529,6 +531,7 @@ export class LinkTool {
         engine.renderLinks(
             WorldLinks.on(app, here).map((link) => {
                 const at = state?.drag?.id === link.id ? state.drag : WorldLinks.toMap(app, link, frame);
+                const look = looks[LinkStyles.direction(link, here)];
                 return { id: link.id, x: at.x, y: at.y, path: look.path, color: look.color, scale: look.scale, chosen: link.id === chosen, visibility: link.visibility ?? "all", name: link.name ?? null, label: { ...labelStyle, quickStyle, visibility: link.visibility ?? "all" } };
             }),
         );
@@ -595,6 +598,7 @@ export class LinkEditor {
             noReading: link.kind === LINK_KINDS.CAVE_MOUTH && !reading ? localize("FILRODENSWMB.UI.LinkReadNone") : null,
             stale: WorldLinks.stale(app, link),
             goLabel: i18n.format("FILRODENSWMB.UI.LinkGoToOtherEndNamed", { map: WorldLinks.mapName(app, other) }),
+            goIcon: LinkStyles.iconOf(link, here),
             generated: link.generated ? { locked: link.generated.locked } : null,
             visibility: VISIBILITY_CHOICES.map(([value, label]) => ({ value, label, selected: value === (link.visibility ?? "all") })),
             readOnly: app.viewOnly || !!app.world?.held,

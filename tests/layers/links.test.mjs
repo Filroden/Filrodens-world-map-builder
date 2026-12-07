@@ -360,3 +360,27 @@ test("links have a look of their own, not a pin style (Ken, 2026-12-06): never a
     assert.deepEqual(app.uiState.customLabelStyles.map((style) => style.id), [LinkStyles.LABEL_ID]);
     assert.equal(LinkStyles.ensure(app), false, "nothing more the second time");
 });
+
+test("a link is marked with the way it leads from the map in view (B2b3d): down from its upper end, up from its lower", async () => {
+    const { existsSync, readFileSync } = await import("node:fs");
+    const { LinkStyles } = await import("../../src/studios/world/app/LinkStyles.js");
+    const { LINKS_INSPECT } = await import("../../src/studios/world/inspect/LinkKinds.js");
+    const mouth = { id: "m1", kind: "caveMouth", upper: "surface", lower: "u1" };
+    const shaft = { id: "s1", kind: "shaft", upper: "u1", lower: "u2" };
+    assert.equal(LinkStyles.direction(mouth, "surface"), "down");
+    assert.equal(LinkStyles.direction(mouth, "u1"), "up");
+    assert.equal(LinkStyles.direction(shaft, "u1"), "down");
+    assert.equal(LinkStyles.direction(shaft, "u2"), "up");
+    assert.match(LinkStyles.look("down").path, /\/assets\/icons\/arrow_circle_down\.svg$/);
+    assert.match(LinkStyles.look("up").path, /\/assets\/icons\/arrow_circle_up\.svg$/);
+    assert.equal(LinkStyles.look("down").color, LinkStyles.look().color, "the same colour and size as links in general");
+    assert.equal(LinkStyles.look("up").scale, LinkStyles.look().scale);
+    assert.equal(LinkStyles.iconOf(shaft, "u1"), "arrow-circle-down");
+    assert.equal(LinkStyles.iconOf(shaft, "u2"), "arrow-circle-up");
+    assert.equal(typeof LINKS_INSPECT.iconOf, "function", "Inspect marks each link by its direction");
+    const css = readFileSync(new URL("../../styles/filrodens-world-map-builder.css", import.meta.url), "utf8");
+    for (const { path, icon } of [FILRODENSWMB.LINKS.LOOK.DOWN, FILRODENSWMB.LINKS.LOOK.UP]) {
+        assert.ok(existsSync(new URL(`../../${path}`, import.meta.url)), `${path} in the interface icons`);
+        assert.ok(css.includes(`.fwmb-icon--${icon} {`) && css.includes(`../${path}`), `fwmb-icon--${icon} in the stylesheet`);
+    }
+});

@@ -77,7 +77,7 @@ export class MapReader {
     gather(x, y) {
         const list = [];
         for (const kind of this.#inspect.kinds) {
-            for (const item of kind.at(this.#app, x, y) ?? []) list.push({ kind, icon: kind.icon, item, row: kind.row(this.#app, item), key: item.key });
+            for (const item of kind.at(this.#app, x, y) ?? []) list.push({ kind, icon: kind.iconOf?.(this.#app, item) ?? kind.icon, item, row: kind.row(this.#app, item), key: item.key });
         }
         const ground = this.#inspect.ground;
         const here = ground.at(this.#app, x, y);

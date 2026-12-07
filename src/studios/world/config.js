@@ -1022,10 +1022,18 @@ export const WORLD_CONFIG = {
         DOWNHILL_STEP_KM: 2,
         // Picking a link on the map: within this many screen pixels
         PICK_PX: 10,
-        // How every link is drawn (see LinkStyles; Sub B2b3b: not a pin style, so never a pin's): the
-        // interface's own Swap vertical circle (Material Symbols, Apache 2.0, with the other
-        // interface icons), tinted a pale gold, at a pin's size 1
-        LOOK: Object.freeze({ ICON: "assets/icons/swap_vertical_circle.svg", COLOR: "#e8d9a8", SCALE: 1 }),
+        // How every link is drawn (see LinkStyles; Sub B2b3b: not a pin style, so never a pin's):
+        // interface icons (Material Symbols, Apache 2.0, with the others), tinted a pale gold, at a
+        // pin's size 1. On a map, the way the link leads from it (Ken, 2026-12-06): Arrow circle
+        // down where the map is its upper end, Arrow circle up where it is its lower end; Swap
+        // vertical circle (ICON) for links in general, as the legend and the Links tool show them
+        LOOK: Object.freeze({
+            ICON: "assets/icons/swap_vertical_circle.svg",
+            DOWN: Object.freeze({ path: "assets/icons/arrow_circle_down.svg", icon: "arrow-circle-down" }),
+            UP: Object.freeze({ path: "assets/icons/arrow_circle_up.svg", icon: "arrow-circle-up" }),
+            COLOR: "#e8d9a8",
+            SCALE: 1,
+        }),
         // A link's name (Sub B2b3b; Ken, 2026-12-06): a name in its culture's language (a cave
         // mouth's, the surface culture's above it; a shaft's, the world's default until the
         // bands have cultures of their own, B3) in one of its kind's forms, keyed by its id

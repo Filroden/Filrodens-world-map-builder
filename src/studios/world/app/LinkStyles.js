@@ -8,9 +8,10 @@ const RETIRED_PIN_TIER = "link";
 
 /**
  * How links look (Sub B2b3, B2b3b):
- * - **On the map:** one look for every link (LINKS.LOOK: the module's own Swap vertical circle
- *   icon from its interface icons, in a pale gold, at a size), not a pin style, so it is never
- *   offered for a pin, in Routes and pins' icons or Styles and icons' pin styles (Ken, 2026-12-06).
+ * - **On the map:** one look for every link (LINKS.LOOK: interface icons in a pale gold, at a
+ *   size), not a pin style, so it is never offered for a pin, in Routes and pins' icons or Styles
+ *   and icons' pin styles (Ken, 2026-12-06). Its icon is the way it leads from the map in view
+ *   (down or up; B2b3d), on the canvas, in the Links list, in Inspect and on Go to the other end.
  * - **Its name:** the reserved **Link** label style, restylable and renamable but not deletable,
  *   which a world gains as it gains the Tunnel styles: once it holds an Underground map (ensure).
  */
@@ -31,9 +32,23 @@ export const LinkStyles = Object.freeze({
         return { ...fields, name: platform.i18n.localize(nameKey) };
     },
 
-    /** How every link is drawn: its icon's path, colour and size. */
-    look() {
-        return { path: `modules/${FILRODENSWMB.ID}/${LOOK.ICON}`, color: LOOK.COLOR, scale: LOOK.SCALE };
+    /**
+     * How a link is drawn: its icon's path, colour and size. With a direction ("down" or "up"),
+     * the arrow for it; without, Swap vertical circle, for links in general.
+     */
+    look(direction = null) {
+        const icon = direction === "down" ? LOOK.DOWN.path : direction === "up" ? LOOK.UP.path : LOOK.ICON;
+        return { path: `modules/${FILRODENSWMB.ID}/${icon}`, color: LOOK.COLOR, scale: LOOK.SCALE };
+    },
+
+    /** The way a link leads from a map (B2b3d): "down" from its upper end, else "up". */
+    direction(link, mapId) {
+        return link?.upper === mapId ? "down" : "up";
+    },
+
+    /** The interface icon (fwmb-icon--…) for a link's direction from a map. */
+    iconOf(link, mapId) {
+        return LinkStyles.direction(link, mapId) === "down" ? LOOK.DOWN.icon : LOOK.UP.icon;
     },
 
     /**

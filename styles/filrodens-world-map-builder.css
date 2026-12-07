@@ -126,6 +126,12 @@
 .fwmb-icon--link-vertical {
     --fwmb-mask: url("../assets/icons/swap_vertical_circle.svg");
 }
+.fwmb-icon--arrow-circle-down {
+    --fwmb-mask: url("../assets/icons/arrow_circle_down.svg");
+}
+.fwmb-icon--arrow-circle-up {
+    --fwmb-mask: url("../assets/icons/arrow_circle_up.svg");
+}
 .fwmb-icon--list-arrow {
     --fwmb-mask: url("../assets/icons/list_arrow.svg");
 }

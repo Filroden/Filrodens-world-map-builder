@@ -233,6 +233,7 @@ export class InspectView {
                 canEdit: edit && !!fold.edit,
                 // A link's Go to the other end (Sub B2b3)
                 linkEnd: fold.linkEnd ?? null,
+                linkIcon: fold.linkIcon ?? null,
                 settlementMap: card?.id && (card.card || card.heldOwn) ? card.id : null,
                 // A worked deposit's place on the Surface map (U-surface), from the Geology map
                 surfacePin: app.mapType === "geology" ? (fold.surfacePin ?? null) : null,

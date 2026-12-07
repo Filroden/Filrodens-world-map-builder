@@ -38,6 +38,7 @@ export const MODES = Object.freeze(["create", "explore"]);
  * @typedef {object} InspectKind
  * @property {string} id - The kind's id ("pins", "routes", …).
  * @property {string} icon - The mask icon's name, beside its rows.
+ * @property {(app: object, item: object) => string} [iconOf] - An item's own icon, where it differs from the kind's.
  * @property {function(object, number, number): object[]} at - Everything of the kind at a map point,
  *     nearest first, each item carrying a `key` unique on the map (the list is compared by keys).
  * @property {function(object, object): {name: string, kind: string, figure?: string, set?: string, gmOnly?: boolean}} row - An item's line on the card.

@@ -2345,8 +2345,9 @@ export class StudioCanvas {
      * pixel size (SYMBOLS) and with the map's symbol size.
      */
     /**
-     * Draws the world's links with an end on the map in view (Sub B2b3), each its Link style's
-     * icon, colour and size at its point in map pixels, the chosen one ringed; none clears them.
+     * Draws the world's links with an end on the map in view (Sub B2b3), each with the icon for
+     * the way it leads from this map (B2b3d), in the links' colour and size, at its point in map
+     * pixels, the chosen one ringed; none clears them.
      * They are drawn by the studio, not picked by the canvas (the Links tool picks them; see LinkTool).
      * Each is drawn as its visibility allows in the pass (Sub B2b3b), and its name is laid out with
      * the map's other names at the next renderLabels, as a pin's, last of all.

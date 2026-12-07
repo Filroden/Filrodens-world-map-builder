@@ -1,6 +1,6 @@
 {{!--
     The Links list's rows (see LinkTool.panel and ListQuery.html; Sub B2b3b), as the pins and routes
-    lists' rows: who sees it, its icon, its name over its kind and the map at its other end (an
+    lists' rows: who sees it, its icon (the way it leads from this map), its name over its kind and the map at its other end (an
     out-of-date reading flagged), then Lock for a generated link, Focus view and Delete. Rendered on
     their own and kept while unchanged; the chosen row is marked after each draw (ListQuery.settle).
     Context: rows, noMatches, readOnly.
@@ -10,7 +10,7 @@
     <button type="button" class="fwmb-btn fwmb-btn--subtle fwmb-btn--square" data-action="toggleLinkVisibility" aria-label="{{localize 'FILRODENSWMB.UI.ToggleVisibility'}}" data-tooltip="{{localize 'FILRODENSWMB.UI.ToggleVisibility'}}" {{#if @root.readOnly}}disabled{{/if}}>
         <i class="fwmb-icon {{#if (eq this.visibility 'none')}}fwmb-icon--visibility-off{{else if (eq this.visibility 'gm')}}fwmb-icon--security{{else}}fwmb-icon--visibility{{/if}}"></i>
     </button>
-    <i class="fwmb-icon fwmb-list-icon fwmb-icon--link-vertical"></i>
+    <i class="fwmb-icon fwmb-list-icon fwmb-icon--{{this.icon}}"></i>
     <span class="fwmb-link-item-text fwmb-flex-1">
         <span class="fwmb-name" title="{{this.name}}">{{this.name}}</span>
         <span class="fwmb-link-item-line">{{this.line}}{{#if this.stale}} · <span class="fwmb-link-item-stale" data-tooltip="{{localize 'FILRODENSWMB.UI.LinkReadOldHint'}}">{{localize "FILRODENSWMB.UI.LinkReadOld"}}</span>{{/if}}</span>

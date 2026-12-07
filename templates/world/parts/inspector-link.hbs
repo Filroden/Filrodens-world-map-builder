@@ -53,7 +53,7 @@
 {{/if}}
 
 <div class="fwmb-inspector-actions">
-    <button type="button" class="fwmb-btn" data-inspector-action="go" data-tooltip="{{goLabel}}"><i class="fwmb-icon fwmb-icon--link-vertical" aria-hidden="true"></i>{{localize "FILRODENSWMB.UI.LinkGoToOtherEnd"}}</button>
+    <button type="button" class="fwmb-btn" data-inspector-action="go" data-tooltip="{{goLabel}}"><i class="fwmb-icon fwmb-icon--{{goIcon}}" aria-hidden="true"></i>{{localize "FILRODENSWMB.UI.LinkGoToOtherEnd"}}</button>
     <button type="button" class="fwmb-btn fwmb-btn--subtle" data-inspector-action="zoom"><i class="fwmb-icon fwmb-icon--center-focus" aria-hidden="true"></i>{{localize "FILRODENSWMB.UI.ZoomTo"}}</button>
     {{#unless readOnly}}<button type="button" class="fwmb-btn fwmb-btn--danger-quiet fwmb-inspector-delete" data-inspector-action="delete"><i class="fwmb-icon fwmb-icon--delete" aria-hidden="true"></i>{{localize "FILRODENSWMB.UI.LinkDelete"}}</button>{{/unless}}
 </div>

@@ -9,7 +9,8 @@ import { WorldLinks } from "../app/WorldLinks.js";
  * Underground map: a link with an end on the map in view, within its drawn size or a line's reach
  * of where it is drawn, while Show's Links is on. Its card reads its kind and the map at its other
  * end; its fold what it joins, how it was made and, for a cave mouth, the surface above it as
- * read, with Go to the other end and Edit (the Links tool, its inspector open).
+ * read, with Go to the other end and Edit (the Links tool, its inspector open). Each is marked
+ * with the way it leads from the map in view (iconOf; B2b3d), as it is drawn.
  */
 
 const localize = (key) => platform.i18n.localize(key);
@@ -18,6 +19,9 @@ const format = (key, values) => platform.i18n.format(key, values);
 export const LINKS_INSPECT = Object.freeze({
     id: "links",
     icon: "link-vertical",
+    iconOf(app, { link }) {
+        return LinkStyles.iconOf(link, WorldLinks.here(app));
+    },
     at(app, x, y) {
         const here = WorldLinks.here(app);
         if (!here || !LinkTool.shown(app)) return [];
@@ -50,6 +54,7 @@ export const LINKS_INSPECT = Object.freeze({
             ],
             description: null,
             linkEnd: link.id,
+            linkIcon: LinkStyles.iconOf(link, here),
             edit: { kind: "link", id: link.id },
         };
     },
