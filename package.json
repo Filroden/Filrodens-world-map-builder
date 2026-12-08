@@ -1,5 +1,5 @@
 {
-  "name": "visage",
+  "name": "filrodens-world-map-builder",
   "type": "module",
   "scripts": {
     "pack": "node scripts/pack.mjs",
