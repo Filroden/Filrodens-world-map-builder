@@ -2,6 +2,26 @@
    --- COMMON UI ELEMENTS ---
 =================================================================== */
 
+/* --- HEADINGS ---
+   A heading in the studio has no look of its own until a class of ours gives it one: no margin,
+   padding or border, the font and colour of the text around it. Foundry's stylesheet gives every
+   h1 to h6 its own font, size, colour, margins, line height and borders, and the browser gives each
+   level its own size, weight and margins; either would show wherever a class of ours left one
+   unset (the Underground Biomes legend's place names took Foundry's, then the browser's). Each
+   heading's class sets what it needs (panel and page titles, dialogue titles, the rule editors'
+   headings, .fwmb-subhead). Zero specificity past .fwmb, and first in the file, so any rule of
+   ours for a heading wins. */
+.fwmb :where(h1, h2, h3, h4, h5, h6) {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font: inherit;
+    color: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    text-shadow: none;
+}
+
 /* --- UI ICONS --- */
 .fwmb-icon {
     display: inline-block;
@@ -2391,6 +2411,11 @@
     display: flex;
     align-items: center;
     gap: 0.375rem;
+}
+/* The Underground Biomes legend's place names (On the dry floor, On a shore): sub-headings in
+   line with the legend's rows beneath them */
+.fwmb-subhead.fwmb-legend-place {
+    padding: 0.5rem 0 0.25rem;
 }
 .fwmb-kind {
     font-size: 0.6875rem;
@@ -5291,6 +5316,10 @@ button.fwmb-format {
     padding-inline-start: 1rem;
     color: var(--fwmb-text-primary);
 }
+/* Its rows close together, not spaced by Foundry's li margin (B2b's sign-off scan, 2026-12-07) */
+.fwmb .fwmb-household-body li {
+    margin: 0;
+}
 .fwmb-household-own {
     color: var(--fwmb-text-muted);
 }
@@ -5359,6 +5388,8 @@ button.fwmb-format {
     align-items: center;
     gap: 0.3125rem;
     min-width: 0;
+    /* The list's gap spaces its rows, not Foundry's li margin (B2b's sign-off scan, 2026-12-07) */
+    margin: 0;
 }
 .fwmb-settlement-legend-keys i,
 .fwmb-share-legend i {
@@ -9728,6 +9759,14 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
     margin: 0;
     padding: 0 0 0 var(--fwmb-size-16);
 }
+/* The how-to lists in the Caverns and Biomes tools' panels on an Underground map: the browser's own
+   indent and rows, not Foundry's ul and li (B2b's sign-off scan, 2026-12-07) */
+.fwmb-caverns-modes {
+    padding: 0 0 0 2.5rem;
+}
+.fwmb-caverns-modes > li {
+    margin: 0;
+}
 /* The underground rule editor's places (dry floor, shore): each its own biomes and built-in ones */
 .fwmb-rule-editor-place {
     display: flex;
@@ -11447,6 +11486,8 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
     display: flex;
     align-items: center;
     gap: 0.5rem;
+    /* Its rows' own spacing (the list's gap), not Foundry's li margin (B2b's sign-off scan, 2026-12-07) */
+    margin: 0;
     font-size: 0.75rem;
     color: var(--fwmb-text-secondary);
 }

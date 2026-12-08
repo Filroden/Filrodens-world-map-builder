@@ -41,7 +41,7 @@
 
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="undergroundBiomesLegend" title="FILRODENSWMB.UI.BiomeLegend" closed=true}}
     {{#each undergroundBiomes.places}}
-    <h4 class="fwmb-label">{{this.label}}</h4>
+    <h4 class="fwmb-subhead fwmb-legend-place">{{this.label}}</h4>
     <div class="fwmb-biome-legend">
         {{#each this.biomes}}
             <div class="fwmb-biome-item">
