@@ -13,6 +13,7 @@ import { Regeneration, isKept } from "./Regeneration.js";
 import { RunInputs } from "./RunInputs.js";
 import { RunSources } from "./RunSources.js";
 import { MapMarks } from "./MapMarks.js";
+import { GeologyPanel } from "../layers/GeologyPanel.js";
 
 /** Why a run could not build on a settlement pin as its style asked (see Pipeline.markSeatPlaces), in the order the notices list them. */
 const SEAT_REASONS = Object.freeze(["water", "islet", "dry", "notCapital", "noPlace", "noRock"]);
@@ -325,7 +326,7 @@ export class GeneratePanel {
         if (!geology?.stale) return null;
         const reads = RunSources.geologyReads(app, settings);
         if (!reads.rock && !reads.deposits) return null;
-        return { off: app.viewOnly ? platform.i18n.localize("FILRODENSWMB.UI.GeologyRefreshViewOnly") : null, busy: !!geology.busy };
+        return GeologyPanel.notice(app, { line: "FILRODENSWMB.UI.GenerateGeologyStale", classes: "fwmb-generate-geology" });
     }
 
     /**

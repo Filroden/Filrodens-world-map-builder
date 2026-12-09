@@ -324,6 +324,8 @@ export class WorldRecord {
         }
         if (Number.isInteger(card.revision) && card.revision >= 1) out.revision = card.revision;
         if (typeof card.savedAt === "string" && card.savedAt.length <= 40 && Number.isFinite(Date.parse(card.savedAt))) out.savedAt = card.savedAt;
+        // The settlement engine's revision that kept it (FA2), absent on a card saved before
+        if (Number.isInteger(card.engineRevision) && card.engineRevision >= 1) out.engineRevision = card.engineRevision;
         return out;
     }
 

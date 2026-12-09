@@ -8,6 +8,8 @@ import { SettlementMaps } from "./SettlementMaps.js";
 import { GenerateAll } from "./GenerateAll.js";
 import { UndergroundStudio } from "./UndergroundStudio.js";
 import { MapStack } from "./MapStack.js";
+import { GeologyPanel } from "../layers/GeologyPanel.js";
+import { StaleNotice } from "./StaleNotice.js";
 
 /** The engines' short names, as World setup and Worlds name them. */
 const ENGINES = Object.freeze({
@@ -60,7 +62,7 @@ export class WorldOverview {
         const stackOf = (card, type) => {
             if (!card) return null;
             const underground = type === "underground" ? app.underground.find(card.mapId) : null;
-            return { id: card.id, type, icon: card.icon, name: card.name, short: underground?.names.short, current: !!card.selected, marks: card.marks, band: underground?.band ?? null };
+            return { id: card.id, type, icon: card.icon, name: card.name, short: underground?.names.short ?? card.name, current: !!card.selected, marks: card.marks, band: underground?.band ?? card.band ?? null };
         };
         const stack = app.surfaceMade === false ? null : MapStack.context(app, [stackOf(surfaceCard, "surface"), stackOf(geologyCard, "geology"), ...undergroundCards.map((card) => stackOf(card, "underground"))].filter(Boolean), { select: true });
 
@@ -105,7 +107,10 @@ export class WorldOverview {
         // without ids) the world's one Surface map
         const id = WorldRecord.openId("surface", app.currentSaveId ?? null);
         const map = WorldOverview.#card(app, id, "surface");
-        const state = MapMarks.state(app);
+        // Its state read from its own document, whichever map is in view (FA2, 7.4), as the layer
+        // switcher reads it (MapMarks.forMap); its marks with the world's regional mark, as there
+        const read = () => MapMarks.state(app);
+        const state = typeof app.onSurface === "function" ? app.onSurface(read) : read();
         const saved = Date.parse(map?.savedAt ?? "");
         const could = MapMarks.couldBeDone(state, { held: !!app.world?.held });
         return {
@@ -133,6 +138,7 @@ export class WorldOverview {
      */
     static geology(app) {
         const geology = app.geology;
+        if (geology?.leftOut) return WorldOverview.#leftOutGeology(app);
         if (!geology?.exists) return null;
         const { i18n } = platform;
         const id = WorldRecord.openId("geology", geology.mapId ?? null);
@@ -153,8 +159,33 @@ export class WorldOverview {
                 Number.isFinite(saved) ? WorldsPanel.savedLabel(saved) : i18n.localize("FILRODENSWMB.UI.OverviewNotSaved"),
                 map?.revision ? i18n.format("FILRODENSWMB.UI.WorldMapRevision", { revision: map.revision }) : null,
             ].filter(Boolean).join(" · "),
-            marks: MapMarks.named(MapMarks.of({ geologyStale: geology.stale })),
-            refresh: geology.stale ? { off: app.viewOnly ? i18n.localize("FILRODENSWMB.UI.GeologyRefreshViewOnly") : null } : null,
+            marks: MapMarks.named(MapMarks.geology(app)),
+            notice: geology.stale || geology.older ? GeologyPanel.notice(app, { attr: "inspector-action" }) : null,
+        };
+    }
+
+    /**
+     * The Geology map left out (FA2): its file saved by a newer version or one that can't be read,
+     * kept as it is; its card says why, with Make the Geology map again… (off in view only), and
+     * has no Go to the map.
+     */
+    static #leftOutGeology(app) {
+        const { i18n } = platform;
+        const geology = app.geology;
+        const id = WorldRecord.openId("geology", geology.mapId ?? null);
+        const map = WorldOverview.#card(app, id, "geology");
+        const saved = Date.parse(map?.savedAt ?? "");
+        return {
+            id,
+            icon: "strata",
+            go: null,
+            name: i18n.localize("FILRODENSWMB.UI.LayerGeologyFull"),
+            thumbnail: map?.thumbnail ?? null,
+            meta: i18n.localize("FILRODENSWMB.UI.OverviewLeftOut"),
+            saved: [Number.isFinite(saved) ? WorldsPanel.savedLabel(saved) : null, map?.revision ? i18n.format("FILRODENSWMB.UI.WorldMapRevision", { revision: map.revision }) : null].filter(Boolean).join(" · "),
+            marks: MapMarks.named(MapMarks.geology(app)),
+            notice: StaleNotice.leftOut({ leftOut: geology.leftOut, label: "FILRODENSWMB.UI.GeologyRemake", action: "remakeGeology", attr: "inspector-action", off: app.viewOnly ? i18n.localize("FILRODENSWMB.UI.GeologyRefreshViewOnly") : null }),
+            leftOut: true,
         };
     }
 
@@ -250,7 +281,10 @@ export const WorldMapCard = Object.freeze({
         if (WorldRecord.names(ref.id, { id: app.geology?.mapId ?? null, type: "geology" })) return WorldOverview.geology(app);
         // An Underground map, by its id (its unsaved one, from its number, before its first save)
         const underground = app.underground?.find(ref.id);
-        return underground?.exists ? UndergroundStudio.card(app, underground) : null;
+        if (underground?.exists) return UndergroundStudio.card(app, underground);
+        // One left out (FA2), by its saved id
+        const held = app.underground?.leftOutMap(ref.id);
+        return held ? UndergroundStudio.leftOutCard(app, held) : null;
     },
     header: (app, map) => ({ title: map.name, subtitle: app.world?.name || platform.i18n.localize("FILRODENSWMB.UI.OverviewUnsaved"), swatch: null }),
     context: (_app, map) => ({ map }),
@@ -259,6 +293,9 @@ export const WorldMapCard = Object.freeze({
         showMap: (app) => app.showMap(),
         showGeology: (app) => app.showGeology(),
         refreshGeology: (app) => app.refreshGeology(),
+        // A map left out (FA2): made again, asked first
+        remakeGeology: (app) => app.remakeGeology(),
+        remakeUnderground: (app, map) => UndergroundStudio.remakeLeftOut(app, map.mapId),
         // An Underground map's (Sub B2a2), by its id
         showLayer: (app, map) => app.showLayer(map.mapId),
         refreshUnderground: (app, map) => UndergroundStudio.refresh(app, map.mapId),

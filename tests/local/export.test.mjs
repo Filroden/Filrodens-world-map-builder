@@ -306,3 +306,16 @@ test("the inset: its box holds the frame and everything drawn, at least four fra
     Report.drawInset(held, { x: 0, y: 0, width: SIDE_PX, height: INSET_PX }, { ...inset, cells: [], ways: [], out: null }, { paper: "#efe7d0", ink: "#3b2f25", font: "serif" }, { foodIn: "Food in", soldOn: "Sold on", note: "Supply lines are on Tutorial world's map" });
     assert.deepEqual(held.calls.filter((call) => call[0] === "fillText").map((call) => call[1]), ["Supply lines are on Tutorial world's map"]);
 });
+
+test("a settlement Report's sheet, column and legend are always light; its map part and inset keep the map's look (FA2, 11.8)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { REPORT_STYLE } = await import("../../src/kernel/export/ReportSheet.js");
+    const { REPORT_STYLE: world } = await import("../../src/studios/world/app/MapReport.js");
+    assert.equal(world, REPORT_STYLE, "one light sheet for every map type's Report");
+    const source = readFileSync(new URL("../../src/studios/local/app/LocalController.js", import.meta.url), "utf8");
+    assert.match(source, /const paper = \{ \.\.\.look, \.\.\.REPORT_STYLE \};/);
+    assert.match(source, /Report\.drawInset\(ctx, box, inset, look, words\)/, "the inset in the map's look");
+    assert.match(source, /Report\.drawBlock\(ctx, rows, box, paper\)/);
+    assert.match(source, /MapLegend\.draw\(ctx, layout\.legend, \{ \.\.\.box, ink: paper\.ink \}\)/);
+    assert.match(source, /legend: key \}, paper\);/, "the sheet");
+});

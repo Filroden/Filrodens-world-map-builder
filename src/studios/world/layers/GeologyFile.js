@@ -1,5 +1,5 @@
 import { Sanitize } from "../../../kernel/data/Sanitize.js";
-import { KINDS } from "./Geology.js";
+import { GEOLOGY_VERSION, KINDS } from "./Geology.js";
 import { GeologyKeys } from "./GeologyKeys.js";
 import { PaintStrokes } from "../tools/PaintStrokes.js";
 import { isPaintable } from "./RockStrokes.js";
@@ -12,7 +12,8 @@ import { isPaintable } from "./RockStrokes.js";
  *
  *     {
  *       version: 1,
- *       madeFrom,                      // the digest's hash (32 hex), or null before it is made
+ *       rules,                         // the Geology rules' version it was made with (GEOLOGY_VERSION); 1 when absent
+ *       madeFrom,                    // the digest's hash (32 hex), or null before it is made
  *       madeAt,                        // when it was made from that digest (an ISO date), or null
  *       seed,                          // the Surface map's seed it was made with
  *       strokes: [],                   // painted rock, in order (see RockStrokes): {rock, size, points};
@@ -27,6 +28,11 @@ import { isPaintable } from "./RockStrokes.js";
  *
  * A file saved before strokes were kept has `paint: null` in their place, and no edits: it reads
  * with none.
+ *
+ * **Versions** (FA2): a file of this version or an older one is read; one saved by a newer version
+ * of the module is refused (see check), so the map is left out and its file kept as it is, never
+ * written over. Its `rules` stamp says which Geology rules made its rock: an older stamp is marked
+ * Older generator (see GeologyMap.older), a newer one refused as a newer file is.
  *
  * The Surface map's file is MapSerializer's alone; this file is read and written only here. Reading
  * one checks every field, since files come from saved worlds, backups and imported world files: a
@@ -68,7 +74,7 @@ export class GeologyFile {
      * @returns {object}
      */
     static create({ madeFrom, seed, madeAt = null }) {
-        return { version: GEOLOGY_FILE_VERSION, madeFrom: HASH.test(madeFrom ?? "") ? madeFrom : null, madeAt: GeologyFile.#date(madeAt), seed: GeologyFile.#text(seed) ?? "", strokes: [], deposits: { hand: [], removed: [], edits: {} } };
+        return { version: GEOLOGY_FILE_VERSION, rules: GEOLOGY_VERSION, madeFrom: HASH.test(madeFrom ?? "") ? madeFrom : null, madeAt: GeologyFile.#date(madeAt), seed: GeologyFile.#text(seed) ?? "", strokes: [], deposits: { hand: [], removed: [], edits: {} } };
     }
 
     /**
@@ -78,26 +84,47 @@ export class GeologyFile {
      * @returns {object|null}
      */
     static read(raw) {
-        if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-        if (raw.version !== GEOLOGY_FILE_VERSION) return null;
+        return GeologyFile.check(raw).file ?? null;
+    }
+
+    /**
+     * A saved or imported file checked, saying why it can't be read when it can't: saved by a newer
+     * version of the module (its file version, or its rules' stamp, newer than this one's), or not
+     * a Geology map's file at all.
+     * @param {*} raw
+     * @returns {{file: object}|{refused: "newer", version: number}|{refused: "unreadable"}}
+     */
+    static check(raw) {
+        if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { refused: "unreadable" };
+        if (!Number.isInteger(raw.version) || raw.version < 1) return { refused: "unreadable" };
+        if (raw.version > GEOLOGY_FILE_VERSION) return { refused: "newer", version: raw.version };
+        // Its rules' stamp (FA2), 1 when absent (a file saved before the stamp)
+        const rules = raw.rules === undefined ? 1 : raw.rules;
+        if (!Number.isInteger(rules) || rules < 1) return { refused: "unreadable" };
+        if (rules > GEOLOGY_VERSION) return { refused: "newer", version: rules };
         const deposits = raw.deposits && typeof raw.deposits === "object" && !Array.isArray(raw.deposits) ? raw.deposits : {};
-        return {
+        const file = {
             version: GEOLOGY_FILE_VERSION,
+            rules,
             madeFrom: HASH.test(raw.madeFrom ?? "") ? raw.madeFrom : null,
             madeAt: GeologyFile.#date(raw.madeAt),
             seed: GeologyFile.#text(raw.seed) ?? "",
             strokes: GeologyFile.#strokes(raw.strokes),
             deposits: { hand: GeologyFile.#handDeposits(deposits.hand), removed: GeologyFile.#removed(deposits.removed), edits: GeologyFile.#edits(deposits.edits) },
         };
+        return { file };
     }
 
     /**
-     * The file as it is written: a copy of the checked file.
+     * The file as it is written: a copy of the checked file. One that isn't a Geology map's file
+     * throws, never writing a blank map over the user's (as UndergroundFile.write; FA2, 13.6).
      * @param {object} file
      * @returns {object}
      */
     static write(file) {
-        return structuredClone(GeologyFile.read(file) ?? GeologyFile.create({ madeFrom: null, seed: "" }));
+        const checked = GeologyFile.read(file);
+        if (!checked) throw new Error("not a Geology map's file");
+        return structuredClone(checked);
     }
 
     /** Hand-placed deposits, each checked; those that are not deposits are dropped, and ids kept once. */

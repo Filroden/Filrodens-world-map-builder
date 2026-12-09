@@ -12,6 +12,7 @@ import { BandGauge } from "./BandGauge.js";
 import { MapMarks } from "./MapMarks.js";
 import { WorldLinks } from "./WorldLinks.js";
 import { WorldsPanel } from "./WorldsPanel.js";
+import { StaleNotice } from "./StaleNotice.js";
 
 const DIALOGS = "modules/filrodens-world-map-builder/templates/world/dialogs/";
 /** The Underground maps whose Map setup change is being asked about now (see UndergroundStudio.change). */
@@ -45,7 +46,7 @@ export const UndergroundStudio = Object.freeze({
         const underground = app.underground;
         if (!underground) return { off: i18n.localize("FILRODENSWMB.UI.SurfaceMapNotMade") };
         if (!isRoot(app)) return { off: i18n.localize("FILRODENSWMB.UI.AddMapRegional") };
-        if (underground.maps.length >= MAX_UNDERGROUND) return { off: i18n.format("FILRODENSWMB.UI.AddMapMost", { count: MAX_UNDERGROUND }) };
+        if (underground.bands.length >= MAX_UNDERGROUND) return { off: i18n.format("FILRODENSWMB.UI.AddMapMost", { count: MAX_UNDERGROUND }) };
         // No free depth a band fits in, above or below the world's bands (the depth gauge offers every one)
         if (!underground.nextBand()) return { off: i18n.localize("FILRODENSWMB.UI.AddMapNoRoom") };
         return { off: null };
@@ -372,7 +373,69 @@ export const UndergroundStudio = Object.freeze({
      * @param {string|null} [selected] - The card chosen (WorldRecord.names).
      */
     cards(app, selected = null) {
-        return (app.underground?.made ?? []).map((map) => ({ ...UndergroundStudio.card(app, map), selected: !!selected && (selected === map.id || (map.mapId && selected === map.mapId)) }));
+        const made = (app.underground?.made ?? []).map((map) => ({ ...UndergroundStudio.card(app, map), selected: !!selected && (selected === map.id || (map.mapId && selected === map.mapId)) }));
+        // Those left out (FA2), by depth among the rest, each with its notice and Make the Underground map again…
+        const leftOut = (app.underground?.leftOut ?? []).map((held) => ({ ...UndergroundStudio.leftOutCard(app, held), selected: !!selected && selected === held.mapId }));
+        return [...made, ...leftOut].sort((a, b) => a.band.top - b.band.top);
+    },
+
+    /**
+     * A left-out Underground map (FA2) as its overview card and the inspector show it: its name and
+     * band from the world's record, why it can't be opened, and Make the Underground map again…
+     * (off in view only); no Go to the map.
+     * @param {object} app
+     * @param {{mapId: string, number: number, name: string, band: object, reason: string, version: number|null}} held
+     */
+    leftOutCard(app, held) {
+        const { i18n } = platform;
+        const names = UndergroundFile.names(held, (key, values) => i18n.format(key, values));
+        return {
+            id: held.mapId,
+            icon: UNDERGROUND_ICON,
+            go: null,
+            mapId: held.mapId,
+            name: names.full,
+            band: held.band,
+            thumbnail: null,
+            meta: i18n.format("FILRODENSWMB.UI.OverviewUndergroundMeta", { band: bandWords(app, held.band), number: held.number }),
+            saved: "",
+            marks: MapMarks.named(MapMarks.of({ leftOut: true })),
+            notice: StaleNotice.leftOut({ leftOut: held, label: "FILRODENSWMB.UI.UndergroundRemakeLeftOut", action: "remakeUnderground", attr: "inspector-action", off: app.viewOnly ? app.viewOnlyHint?.() : null }),
+            leftOut: true,
+        };
+    },
+
+    /**
+     * Make the Underground map again… (FA2): a left-out map made anew from the surface, asked first,
+     * saying its own edits are lost. Can't be undone; the old file stays until the world is saved.
+     */
+    async remakeLeftOut(app, mapId) {
+        const { i18n } = platform;
+        const held = app.underground?.leftOutMap(mapId);
+        if (!held || app.viewOnly) return;
+        const name = UndergroundFile.names(held, (key, values) => i18n.format(key, values)).full;
+        const ok = await platform.dialogs.confirm({
+            title: i18n.format("FILRODENSWMB.UI.UndergroundRemakeTitle", { map: name }),
+            content: `<p>${platform.utils.escapeHtml(i18n.format("FILRODENSWMB.UI.UndergroundRemakeBody", { map: `“${name}”` }))}</p>`,
+            confirmLabel: i18n.localize("FILRODENSWMB.UI.UndergroundRemakeConfirm"),
+            confirmIcon: "fwmb-icon fwmb-icon--sync",
+            destructive: true,
+        });
+        if (!ok) return;
+        await app.startWork?.(i18n.localize("FILRODENSWMB.UI.AddMapMaking"));
+        let map;
+        try {
+            map = await app.underground.remake(mapId);
+        } finally {
+            app.endWork?.();
+        }
+        if (!map) {
+            platform.notify.warn(i18n.localize("FILRODENSWMB.UI.AddMapFailed"));
+            return;
+        }
+        UndergroundStudio.placeLinks(app, [map.id]);
+        app.showUnsaved?.();
+        app.undergroundChanged();
     },
 
     /** One Underground map as its overview card and the inspector show it. */
@@ -395,7 +458,8 @@ export const UndergroundStudio = Object.freeze({
             holds: summary ? i18n.format("FILRODENSWMB.UI.OverviewUndergroundHolds", { caverns: summary.caverns.toLocaleString(i18n.lang), tunnels: (summary.tunnels.main + summary.tunnels.side).toLocaleString(i18n.lang) }) : null,
             saved: [Number.isFinite(saved) ? WorldsPanel.savedLabel(saved) : i18n.localize("FILRODENSWMB.UI.OverviewNotSaved"), record?.revision ? i18n.format("FILRODENSWMB.UI.WorldMapRevision", { revision: record.revision }) : null].filter(Boolean).join(" · "),
             marks: MapMarks.named(MapMarks.forMap(app, map.id)),
-            refresh: map.stale ? { off, action: "refreshUnderground" } : null,
+            band: map.band,
+            notice: map.stale ? StaleNotice.refresh({ line: "FILRODENSWMB.UI.UndergroundStaleLine", action: "refreshUnderground", attr: "inspector-action", off }) : null,
             remove: { off },
         };
     },

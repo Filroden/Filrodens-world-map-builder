@@ -154,6 +154,28 @@ test("a map's blobs are base64 in a flag on its journal, kept and dropped by has
     }
 });
 
+test("a map handed neither a page nor a summary keeps its page, and a new one gets a page named for it (FA2, 12.2)", async () => {
+    const store = await import("../../src/platform/foundry/store.js");
+    const doc = { flags: {}, pages: { contents: [{ id: "p1" }] }, updates: [], update: async (changes) => doc.updates.push(changes) };
+    const created = [];
+    const pack = { collection: "world.maps", getDocument: async (wanted) => (wanted === "m1" ? doc : null) };
+    globalThis.foundry = { data: { operators: { ForcedDeletion: class {} } } };
+    globalThis.game = { packs: { get: () => pack } };
+    globalThis.JournalEntry = { create: async (data) => (created.push(data), data) };
+    try {
+        await store.saveMapData("Underground 1", { version: 1 }, "m1", { summary: null });
+        assert.equal("pages" in doc.updates[0], false, "its page kept");
+        await store.saveMapData("Geology map", { version: 1 }, "m1", { summary: null, page: { name: "Geology map", html: "<p>rock</p>" } });
+        assert.deepEqual(doc.updates[1].pages, [{ _id: "p1", name: "Geology map", type: "text", text: { content: "<p>rock</p>", format: 1 } }], "a page handed over is written");
+        await store.saveMapData("Underground 2", { version: 1 }, null, { summary: null });
+        assert.deepEqual(created[0].pages, [{ name: "Underground 2", type: "text", text: { content: "", format: 1 } }], "a new map: a page named for it");
+    } finally {
+        delete globalThis.foundry;
+        delete globalThis.game;
+        delete globalThis.JournalEntry;
+    }
+});
+
 test("a settlement map written again over its page drops its old record with ForcedDeletion, not the deprecated -= key", async () => {
     const store = await import("../../src/platform/foundry/store.js");
     const { FILRODENSWMB } = await import("../../src/config.js");

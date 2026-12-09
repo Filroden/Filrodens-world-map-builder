@@ -40,3 +40,18 @@ test("named marks carry their words; the marks themselves are frozen", () => {
     assert.equal(mark.kind, "older");
     assert.ok(Object.isFrozen(MapMarks.MARKS.older));
 });
+
+test("one table of marks (FA2, 7.1): every mark has its kind, icon and words in en.json; only the facts are quiet", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { MARKS } = await import("../../src/studios/world/app/Marks.js");
+    const strings = JSON.parse(readFileSync(new URL("../../languages/en.json", import.meta.url), "utf8"));
+    for (const [id, mark] of Object.entries(MARKS)) {
+        assert.ok(["stale", "older", "held", "unsaved"].includes(mark.kind), `${id}'s kind`);
+        assert.ok(mark.icon, `${id}'s icon`);
+        for (const key of [mark.label, mark.world, mark.tooltip].filter(Boolean)) assert.ok(strings[key], `${key} is in en.json`);
+    }
+    assert.deepEqual(Object.keys(MARKS).filter((id) => !MARKS[id].needsDoing), ["held", "elsewhere", "unsaved"]);
+    // A left-out map and an older Geology map, as the switcher and the overview read them
+    assert.deepEqual(kinds({ leftOut: true }), ["FILRODENSWMB.UI.MarkLeftOut"]);
+    assert.deepEqual(kinds({ geologyOlder: true }), ["FILRODENSWMB.UI.MarkOlderGenerator"]);
+});

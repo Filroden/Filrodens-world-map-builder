@@ -79,6 +79,13 @@ test("the Geology map's rail is its Map setup, Rock and deposits, Export and Ins
     assert.equal(WORLD_DEFINITION.toolForMapType("inspect", "geology"), "inspect");
     assert.equal(WORLD_DEFINITION.toolForMapType("geologyRock", "surface"), "scene");
     assert.equal(WORLD_DEFINITION.toolForMapType("geologySetup", "surface"), "scene");
+    // Its counterpart where the other map has one (FA2, 1.1): the Map setups, Terrain and Caverns, the two Biomes
+    assert.equal(WORLD_DEFINITION.toolForMapType("scene", "geology"), "geologySetup");
+    assert.equal(WORLD_DEFINITION.toolForMapType("geologySetup", "underground"), "undergroundSetup");
+    assert.equal(WORLD_DEFINITION.toolForMapType("biomes", "underground"), "undergroundBiomes");
+    assert.equal(WORLD_DEFINITION.toolForMapType("undergroundBiomes", "surface"), "biomes");
+    assert.equal(WORLD_DEFINITION.toolForMapType("undergroundCaverns", "surface"), "terrain");
+    assert.equal(WORLD_DEFINITION.toolForMapType("biomes", "geology"), "geologySetup", "no Biomes there: its stage's first");
 });
 
 test("an Underground map's rail is its Map setup (Sub B2a2a), Caverns (Sub B2b2), Biomes (Sub B2b4), Routes and pins (Sub B2b1), Links (Sub B2b3), Export (Sub B2a2b2b2) and Inspect (Sub B2a2b2b1); switching to one keeps Worlds and the world's tools", () => {
@@ -94,15 +101,15 @@ test("an Underground map's rail is its Map setup (Sub B2a2a), Caverns (Sub B2b2)
     assert.equal(WORLD_DEFINITION.toolForMapType("export", "underground"), "export", "switching keeps Export");
     assert.equal(WORLD_DEFINITION.toolForMapType("inspect", "underground"), "inspect");
     assert.equal(WORLD_DEFINITION.toolForMapType("infrastructure", "underground"), "infrastructure", "its tunnels are routes");
-    assert.equal(WORLD_DEFINITION.toolForMapType("terrain", "underground"), "undergroundSetup");
+    assert.equal(WORLD_DEFINITION.toolForMapType("terrain", "underground"), "undergroundCaverns", "Terrain's counterpart (FA2, 1.1)");
     assert.equal(WORLD_DEFINITION.toolForMapType("geologyRock", "underground"), "undergroundSetup");
     assert.equal(WORLD_DEFINITION.toolForMapType("manage", "underground"), "manage");
     assert.equal(WORLD_DEFINITION.toolForMapType("undergroundSetup", "surface"), "scene");
     assert.equal(WORLD_DEFINITION.toolForMapType("undergroundCaverns", "underground"), "undergroundCaverns");
     assert.equal(WORLD_DEFINITION.tool("undergroundCaverns").icon, "landscape", "the Surface map's Terrain tool's icon (Ken, 2026-12-05)");
     assert.deepEqual([WORLD_DEFINITION.tool("undergroundBiomes").icon, WORLD_DEFINITION.tool("undergroundBiomes").label], [WORLD_DEFINITION.tool("biomes").icon, WORLD_DEFINITION.tool("biomes").label], "the Surface map's Biomes tool's icon and name (Ken, 2026-12-07)");
-    // Its Show menu: its own parts (Caverns, Dark water, Tunnels; Sub B2a2b2a), the map aids and the surface beneath
-    assert.deepEqual(WORLD_DEFINITION.mapControlsFor("underground"), { menus: ["show"], show: ["underground", "links", "aids", "otherMaps", "otherMapsOpacity"] });
+    // Its Visibility menu (FA2, 6.2) and Show: its own parts (Caverns, Dark water, Tunnels; Sub B2a2b2a), the map aids and the surface beneath
+    assert.deepEqual(WORLD_DEFINITION.mapControlsFor("underground"), { menus: ["visibility", "show"], show: ["underground", "links", "aids", "otherMaps", "otherMapsOpacity"] });
 });
 
 test("every tool on the rail has an icon with a mask and a name in en.json, and a panel", () => {

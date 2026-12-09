@@ -5,22 +5,21 @@ import { Inspector } from "./Inspector.js";
 import { WorldThumbnails } from "./WorldThumbnails.js";
 import { ListQuery } from "./ListQuery.js";
 import { platform } from "../../../platform/index.js";
+import { MARKS as ALL_MARKS } from "./Marks.js";
 
 /**
- * The marks a world can carry here (WorldRecord.marks), as they show: one set everywhere. A world
- * with no run yet carries none for it: its card's line says so, as a fact (see summary).
+ * The marks a world can carry here (WorldRecord.marks), from the one table (Marks.js, FA2), on a
+ * world's card in the words that name the map where they must (`world`): "Geology map out of
+ * date". A world with no run yet carries none for it: its card's line says so, as a fact (see
+ * summary). WorldRecord names a held regional world out of date "stale".
  */
 const MARKS = Object.freeze({
-    held: Object.freeze({ kind: "held", icon: "lock", label: "FILRODENSWMB.UI.MarkRegionalWorld" }),
-    older: Object.freeze({ kind: "older", icon: "history", label: "FILRODENSWMB.UI.MarkOlderGenerator" }),
-    // Its Geology map: the Surface map has moved on since it was made
-    geologyStale: Object.freeze({ kind: "stale", icon: "warning-mark", label: "FILRODENSWMB.UI.MarkGeologyOutOfDate" }),
-    // One of its Underground maps, likewise (Sub B2a2)
-    undergroundStale: Object.freeze({ kind: "stale", icon: "warning-mark", label: "FILRODENSWMB.UI.MarkUndergroundOutOfDate" }),
-    // A held regional world whose parent changed what it shows (RegionalRecord.staleness, S0 step 5)
-    stale: Object.freeze({ kind: "stale", icon: "sync", label: "FILRODENSWMB.UI.MarkOutOfDate" }),
-    // Open for editing in another tab or window (WL): Worlds' own, from the host's locks
-    elsewhere: Object.freeze({ kind: "held", icon: "open-in-new", label: "FILRODENSWMB.UI.MarkOpenElsewhere", tooltip: "FILRODENSWMB.UI.MarkOpenElsewhereHint" }),
+    held: ALL_MARKS.held,
+    older: ALL_MARKS.older,
+    geologyStale: ALL_MARKS.geologyStale,
+    undergroundStale: ALL_MARKS.undergroundStale,
+    stale: ALL_MARKS.regionalStale,
+    elsewhere: ALL_MARKS.elsewhere,
 });
 
 /** Out of date's reasons (RegionalRecord.staleness), by rule. */
@@ -162,7 +161,7 @@ export class WorldsPanel {
             .filter(Boolean)
             .map((mark) => ({
                 ...mark,
-                label: platform.i18n.localize(mark.label),
+                label: platform.i18n.localize(mark.world ?? mark.label),
                 ...(mark.kind === "stale" ? { tooltip: WorldsPanel.staleLines(node).join(" ") } : {}),
                 ...(mark.tooltip ? { tooltip: platform.i18n.localize(mark.tooltip) } : {}),
             }));
@@ -345,7 +344,7 @@ export const WorldEditor = Object.freeze({
                 icon: MAP_ROWS[map.type].icon,
                 name: map.type === "underground" ? undergroundName(map) : i18n.localize(MAP_ROWS[map.type].label),
                 could: map.type === "surface" && world.noRun ? i18n.localize("FILRODENSWMB.UI.NoRunYetLower") : null,
-                mark: stale(map) ? { ...MARKS.geologyStale, label: i18n.localize("FILRODENSWMB.UI.MarkOutOfDate") } : null,
+                mark: stale(map) ? { ...ALL_MARKS.geologyStale, label: i18n.localize(ALL_MARKS.geologyStale.label) } : null,
             }));
     },
 

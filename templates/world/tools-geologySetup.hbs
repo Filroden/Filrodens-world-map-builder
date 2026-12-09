@@ -8,14 +8,8 @@
 {{#if geologySetup.making}}
 <p class="fwmb-hint fwmb-geology-making">{{geologySetup.line}}</p>
 {{else}}
-{{#if geologySetup.stale}}
-<div class="fwmb-notice fwmb-geology-stale" role="status">
-    <span class="fwmb-notice-title"><span class="fwmb-icon fwmb-icon--warning-mark" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.MarkOutOfDate"}}</span>
-    <span>{{localize "FILRODENSWMB.UI.GeologyStaleLine"}}</span>
-    <div class="fwmb-notice-actions">
-        <button type="button" class="fwmb-btn fwmb-btn--primary"{{#if geologySetup.refreshOff}} aria-disabled="true" data-tooltip="{{geologySetup.refreshOff}}"{{else}}{{#if geologySetup.busy}} aria-disabled="true"{{else}} data-action="refreshGeology"{{/if}}{{/if}}><span class="fwmb-icon fwmb-icon--sync" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.RefreshFromSurface"}}</button>
-    </div>
-</div>
+{{#if geologySetup.notice}}
+{{> "modules/filrodens-world-map-builder/templates/world/parts/stale-notice.hbs" notice=geologySetup.notice}}
 {{else}}
 <div class="fwmb-geology-ok" role="status"><span class="fwmb-icon fwmb-icon--check" aria-hidden="true"></span><span>{{localize "FILRODENSWMB.UI.GeologyUpToDate"}}</span></div>
 {{/if}}

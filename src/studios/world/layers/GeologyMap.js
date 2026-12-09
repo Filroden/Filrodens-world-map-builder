@@ -7,7 +7,7 @@ import { effectiveKmPerPx } from "../mesh/Schema.js";
 import { GenerationWorkers } from "../tools/GenerationWorkers.js";
 import { Digest, FLAG, SLOPE_STEP_DEG } from "./Digest.js";
 import { Frame } from "./Frame.js";
-import { Geology } from "./Geology.js";
+import { GEOLOGY_VERSION, Geology } from "./Geology.js";
 import { GeologyFile } from "./GeologyFile.js";
 import { GeologyTypes } from "./GeologyTypes.js";
 import { LayerJobs } from "./LayerJobs.js";
@@ -114,6 +114,15 @@ export class GeologyMap {
         /** The digest unpacked, for reading the deposits again after a stroke (made when first needed). */
         this.#digest = null;
         this.#carried = null;
+        /**
+         * Why the saved map is left out, or null (FA2): its file saved by a newer version of the
+         * module (`{reason: "newer", version}`) or one that can't be read (`{reason: "unreadable"}`).
+         * While it is, nothing makes a map over it or saves over it: its file stays in the store as
+         * it is until the user chooses Make the Geology map again… (see remake).
+         */
+        this.leftOut = null;
+        /** Whether its saved digest couldn't be read, so it was made again from the surface with its edits kept (told once). */
+        this.rebuilt = false;
     }
 
     /** A regional world's file as its cut wrote it, until the map is first made with it (see #load). */
@@ -129,6 +138,20 @@ export class GeologyMap {
     /** Whether it is out of date: the digest the Surface map gives now differs from the one it was made from. */
     get stale() {
         return this.exists && !!this.surface && this.surface.hash !== this.madeFrom;
+    }
+
+    /**
+     * Whether it was made by older Geology rules than this version's (its file's `rules` stamp;
+     * FA2): its rock is made by the rules now each time it opens, so it is marked Older generator,
+     * and Refresh from surface brings its stamp up to date.
+     */
+    get older() {
+        return this.exists && (this.file.rules ?? 1) < GEOLOGY_VERSION;
+    }
+
+    /** Whether Refresh from surface has something to do: out of date, or made by older rules. */
+    get refreshable() {
+        return this.stale || (this.older && !!this.surface);
     }
 
     /** The world's datum: the record's, or the one fixed for a world not saved since. */
@@ -155,21 +178,37 @@ export class GeologyMap {
     async #load(world, generation) {
         const mapId = Worlds.mapOf(world, MAP_TYPES.GEOLOGY);
         if (!mapId) return;
-        const file = GeologyFile.read(await platform.store.loadMapData(mapId));
+        const checked = GeologyFile.check(await platform.store.loadMapData(mapId));
+        if (generation !== this.#generation) return;
+        // A file this version can't read (FA2, 13.1 and 13.7): left out, kept in the store as it is,
+        // never made again or saved over until the user chooses to (see remake), as an Underground
+        // map's is (UndergroundMaps)
+        if (!checked.file) {
+            console.warn(`FWMB | The Geology map's file ${checked.refused === "newer" ? `was saved by a newer version (${checked.version})` : "can't be read"}, so it is left out and kept as it is.`);
+            this.mapId = mapId;
+            this.leftOut = checked.refused === "newer" ? { reason: "newer", version: checked.version } : { reason: "unreadable" };
+            platform.notify?.warn?.(platform.i18n.localize("FILRODENSWMB.UI.GeologyLeftOutNotify"));
+            return;
+        }
+        const file = checked.file;
         // A regional world's Geology map as the cut wrote it: its parent's edits inside the crop,
         // not made yet; it is made from this world's first digest, with them over it (see GeologyCut)
-        if (file && !file.madeFrom) {
-            if (generation !== this.#generation) return;
+        if (!file.madeFrom) {
             this.mapId = mapId;
             this.#carried = file;
             return;
         }
-        const bytes = file?.madeFrom ? await platform.store.loadMapBlob(mapId, file.madeFrom) : null;
+        const bytes = await platform.store.loadMapBlob(mapId, file.madeFrom);
         const record = bytes ? await Blobs.unpack(bytes, file.madeFrom) : null;
         if (generation !== this.#generation) return;
+        // Its digest gone or damaged (13.1): made again from the surface now, the user's painted rock
+        // and deposit edits kept over it, as a regional world's first opening keeps its parent's;
+        // nothing is lost, so it is done without asking, and told
         if (!record) {
-            console.warn("FWMB | The Geology map's saved digest can't be read, so it is made again from the Surface map.");
+            console.warn("FWMB | The Geology map's saved digest can't be read, so it is made again from the Surface map, its edits kept.");
             this.mapId = mapId;
+            this.#carried = file;
+            this.rebuilt = true;
             return;
         }
         const made = await this.#make(record, file.seed, file);
@@ -220,13 +259,13 @@ export class GeologyMap {
      */
     async refresh() {
         await this.ready();
-        if (!this.surface || !this.exists || this.surface.hash === this.madeFrom) return null;
+        if (!this.surface || !this.refreshable) return null;
         const before = this.snapshot();
         this.busy = true;
         try {
             const made = await this.#make(this.surface.record, this.#app.uiState.mapSeed, this.file);
             if (!made) return null;
-            this.file = { ...this.file, madeFrom: this.surface.hash, madeAt: new Date().toISOString(), seed: this.#app.uiState.mapSeed };
+            this.file = { ...this.file, rules: GEOLOGY_VERSION, madeFrom: this.surface.hash, madeAt: new Date().toISOString(), seed: this.#app.uiState.mapSeed };
             this.#digest = null;
             Object.assign(this, { record: this.surface.record, madeFrom: this.surface.hash, made, changed: true });
             return { before };
@@ -550,8 +589,9 @@ export class GeologyMap {
         if (!result || generation !== this.#generation) return;
         const wasStale = this.stale;
         this.surface = result;
-        // A world with no Geology map yet gets one, made from this digest, kept with the next save
-        if (!this.exists) await this.#makeFirst(generation);
+        // A world with no Geology map yet gets one, made from this digest, kept with the next save;
+        // never one whose saved map is left out (FA2: nothing is made over it)
+        if (!this.exists && !this.leftOut) await this.#makeFirst(generation);
         if (this.stale !== wasStale || !wasStale) app.geologyChanged?.();
     }
 
@@ -583,8 +623,10 @@ export class GeologyMap {
      * regional world just cut, with its parent's edits inside the crop over it.
      */
     async #makeFirst(generation) {
-        const seed = this.#app.uiState.mapSeed;
+        if (this.leftOut) return;
+        // A map made again with its edits keeps the seed it was made with, so its generated deposits keep their ids
         const carried = this.#carried;
+        const seed = (this.rebuilt && carried?.seed) || this.#app.uiState.mapSeed;
         this.busy = true;
         try {
             const made = await this.#make(this.surface.record, seed, carried);
@@ -593,9 +635,38 @@ export class GeologyMap {
             const file = carried ? { ...fresh, strokes: carried.strokes, deposits: carried.deposits } : fresh;
             this.#carried = null;
             Object.assign(this, { file, record: this.surface.record, madeFrom: this.surface.hash, made, changed: true });
+            // Made again with its edits kept, as its saved surface couldn't be read: told once
+            if (this.rebuilt) {
+                this.rebuilt = false;
+                platform.notify?.info?.(platform.i18n.localize("FILRODENSWMB.UI.GeologyRebuilt"));
+            }
         } finally {
             this.busy = false;
         }
+    }
+
+    /**
+     * Make the Geology map again… once the user has said yes (FA2): a map left out (its file saved
+     * by a newer version, or one that can't be read) is made anew from the surface as it is now,
+     * with none of its own edits, under its saved id, so the next save writes it over the old file.
+     * @returns {Promise<boolean>} Whether it was made.
+     */
+    async remake() {
+        if (!this.leftOut) return false;
+        await this.ready();
+        const generation = this.#generation;
+        const leftOut = this.leftOut;
+        if (!this.surface) return false;
+        this.leftOut = null;
+        this.#carried = null;
+        this.rebuilt = false;
+        await this.#makeFirst(generation);
+        if (generation !== this.#generation) return false;
+        if (!this.exists) {
+            this.leftOut = leftOut;
+            return false;
+        }
+        return true;
     }
 
     /**

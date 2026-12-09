@@ -1,5 +1,6 @@
 import { platform } from "../../../platform/index.js";
 import { DepositText } from "./DepositText.js";
+import { StaleNotice } from "../app/StaleNotice.js";
 
 /** Square kilometres of land per deposit are rounded to this step in the panel's hint. */
 const AREA_STEP_KM2 = 100;
@@ -24,14 +25,25 @@ export class GeologyPanel {
         return {
             stale: geology.stale,
             busy: geology.busy,
-            // View only (WL): Refresh off, its tooltip saying why
-            refreshOff: app.viewOnly ? i18n.localize("FILRODENSWMB.UI.GeologyRefreshViewOnly") : null,
+            // Out of date, or made by older rules (FA2), with Refresh from surface…: off in view only (WL), its tooltip saying why
+            notice: geology.stale || geology.older ? GeologyPanel.notice(app, { classes: "fwmb-geology-stale" }) : null,
             madeFrom: GeologyPanel.#madeFrom(app, geology),
             rocks: DepositText.rockKey(summary),
             deposits: DepositText.kindKey(summary),
             depositCount: summary.deposits.toLocaleString(lang),
             depositHint: GeologyPanel.#depositHint(app, summary),
         };
+    }
+
+    /**
+     * The Geology map's Out of date (or Older generator) notice with Refresh from surface… (StaleNotice), for its Map setup and its card in the inspector.
+     * @param {object} app
+     * @param {{line?: string, attr?: string, classes?: string}} [options] - Its line, how its button is wired, its classes.
+     */
+    static notice(app, { line = "FILRODENSWMB.UI.GeologyStaleLine", attr = "action", classes = "" } = {}) {
+        const geology = app.geology;
+        const older = !geology.stale && geology.older;
+        return StaleNotice.refresh({ line: older ? "FILRODENSWMB.UI.GeologyOlderLine" : line, action: "refreshGeology", attr, off: app.viewOnly ? platform.i18n.localize("FILRODENSWMB.UI.GeologyRefreshViewOnly") : null, busy: geology.busy, older, classes });
     }
 
     /** What the map was made from, row by row: when, the faults, the plates (an Advanced map's only) and the rock seed. */

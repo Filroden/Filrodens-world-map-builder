@@ -107,3 +107,26 @@ test("a regional world's first Geology map takes the file its cut wrote, its edi
     assert.ok(app.geology.paintedAt(70, 30));
     assert.ok(app.geology.changed);
 });
+
+test("an Underground map's cut (FA2, 13.2): a tunnel crossing the crop with both ends outside is taken; a deleted cavern or link counts only near the crop", async () => {
+    const { UndergroundCut } = await import("../../src/studios/world/layers/UndergroundCut.js");
+    const box = { x0: 100, y0: 100, x1: 200, y1: 200 };
+    assert.equal(UndergroundCut.crosses([[50, 150], [250, 150]], box), true, "straight through, both ends outside");
+    assert.equal(UndergroundCut.crosses([[50, 50], [250, 250]], box), true, "corner to corner");
+    assert.equal(UndergroundCut.crosses([[150, 150]], box), true, "a point inside");
+    assert.equal(UndergroundCut.crosses([[50, 50], [250, 60]], box), false, "passing by above");
+    assert.equal(UndergroundCut.crosses([[50, 50], [90, 300]], box), false, "passing by to the left");
+    // A map whose grid cells are 10 pixels, drawn one to one
+    const map = { exists: true, file: { number: 1, network: { spacingPx: 10 } }, toMap: (points) => points };
+    const crop = { x: 100, y: 100, width: 100, height: 100 };
+    assert.equal(UndergroundCut.near(map, "c15_15", crop), true, "inside");
+    assert.equal(UndergroundCut.near(map, "c10_15", crop), true, "a cell's margin from its edge");
+    assert.equal(UndergroundCut.near(map, "c2_2", crop), false, "far away");
+    assert.equal(UndergroundCut.near(map, "h-drawn", crop), true, "an id it can't place counts as near");
+    const lower = { exists: true, file: { number: 2, network: { spacingPx: 10 } }, toMap: (points) => points };
+    assert.equal(UndergroundCut.linkNear([map, lower], "mc15_15", crop), true, "a cave mouth by its cavern, on the top band");
+    assert.equal(UndergroundCut.linkNear([map, lower], "mc2_2", crop), false);
+    assert.equal(UndergroundCut.linkNear([map, lower], "s1-c15_15-c3_3", crop), true, "a shaft by its upper cavern");
+    assert.equal(UndergroundCut.linkNear([map, lower], "s1-c2_2-c15_15", crop), false);
+    assert.equal(UndergroundCut.linkNear([map, lower], "hand-made", crop), true);
+});

@@ -78,6 +78,27 @@ test("switching to a map type keeps the tool where it is offered, else opens its
     assert.deepEqual(studio.stageTools("terrain", "aerial").map((tool) => tool.id), ["terrain", "islands"]);
 });
 
+test("a tool registered the same as another (FA2, 1.1) is its counterpart on the other's map type, both ways", () => {
+    const studio = defineStudio({
+        id: "test",
+        label: "FILRODENSWMB.UI.StudioWorld",
+        mapTypes: ["surface", "aerial", "deep"],
+        stages: [{ id: "shape", label: "s" }],
+        tools: [
+            { id: "terrain", stage: "shape", mode: "create", icon: "i", label: "l", mapTypes: ["surface"] },
+            { id: "biomes", stage: "shape", mode: "create", icon: "i", label: "l", mapTypes: ["surface"] },
+            { id: "clouds", stage: "shape", mode: "create", icon: "i", label: "l", mapTypes: ["aerial"] },
+            { id: "skyBiomes", stage: "shape", mode: "create", icon: "i", label: "l", mapTypes: ["aerial"], sameAs: "biomes" },
+            { id: "deepBiomes", stage: "shape", mode: "create", icon: "i", label: "l", mapTypes: ["deep"], sameAs: "biomes" },
+        ],
+    });
+    assert.equal(studio.toolForMapType("biomes", "aerial"), "skyBiomes", "not its stage's first (clouds)");
+    assert.equal(studio.toolForMapType("skyBiomes", "surface"), "biomes");
+    assert.equal(studio.toolForMapType("skyBiomes", "deep"), "deepBiomes", "two counterparts of one tool");
+    assert.equal(studio.toolForMapType("terrain", "aerial"), "clouds", "none: its stage's first");
+    assert.equal(studio.tool("terrain").sameAs, null);
+});
+
 test("a registration that does not hold together is refused", () => {
     const base = { id: "bad", label: "l", mapTypes: ["surface"], stages: [{ id: "shape", label: "s" }] };
     const tool = { id: "a", stage: "shape", mode: "create", icon: "i", label: "l", mapTypes: ["surface"] };
@@ -86,6 +107,8 @@ test("a registration that does not hold together is refused", () => {
     assert.throws(() => defineStudio({ ...base, tools: [{ ...tool, mapTypes: ["underground"] }] }), /map type/);
     assert.throws(() => defineStudio({ ...base, tools: [tool, tool] }), /twice/);
     assert.throws(() => defineStudio({ ...base, tools: [{ ...tool, next: { tool: "b", reason: "r" } }] }), /Next/);
+    assert.throws(() => defineStudio({ ...base, tools: [{ ...tool, sameAs: "b" }] }), /same as/, "a counterpart not registered");
+    assert.throws(() => defineStudio({ ...base, tools: [{ ...tool, sameAs: "b" }, { ...tool, id: "b", sameAs: "c" }, { ...tool, id: "c" }] }), /same as/, "a counterpart that names its own");
     const registry = new StudioRegistry([LocalStudio]);
     assert.throws(() => registry.register(LocalStudio), /twice/);
 });

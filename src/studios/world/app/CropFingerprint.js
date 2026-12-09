@@ -5,7 +5,7 @@ import { INFLUENCE_KINDS } from "../mesh/Influences.js";
 import { routeMarkedLine } from "../mesh/Resample.js";
 import { Links } from "../layers/Links.js";
 import { WorldLinks } from "./WorldLinks.js";
-import { PaintStrokes } from "../tools/PaintStrokes.js";
+import { UndergroundCut } from "../layers/UndergroundCut.js";
 
 /**
  * The crop fingerprint: a hash of what a cut takes from its parent for one crop, so a held regional
@@ -54,7 +54,7 @@ export class CropFingerprint {
         if (geology) hash.value({ geology });
         // The reader's own on the Underground maps inside the crop (Sub B2b2), hashed only where a
         // map has some, so a world whose caverns are all the generator's keeps its fingerprint
-        const underground = CropFingerprint.#underground(app, plan.cropBox);
+        const underground = CropFingerprint.#underground(app, plan);
         if (underground) hash.value({ underground });
         // The reader's own links inside the crop (Sub B2b3: placed by hand, edited or locked, and the
         // generated ones deleted), hashed only where there are some, so earlier fingerprints stand
@@ -70,7 +70,7 @@ export class CropFingerprint {
      */
     static #links(app, crop) {
         const all = WorldLinks.all(app);
-        const removed = [...(app.removedLinks ?? [])].sort();
+        const removed = [...(app.removedLinks ?? [])].filter((id) => UndergroundCut.linkNear(app.underground?.ordered ?? [], id, crop)).sort();
         const frame = WorldLinks.frame(app);
         const own = all
             .filter((link) => Links.isKept(link))
@@ -84,47 +84,32 @@ export class CropFingerprint {
     }
 
     /**
-     * What a cut carries of the reader's own from each Underground map (see UndergroundMaps.filesForCut),
-     * inside the crop: the caverns drawn or edited by hand (their outline meeting the crop), the
-     * tunnels drawn, edited or locked (a waypoint inside it), the generated caverns deleted, and
-     * the painted biomes' strokes reaching it (Sub B2b4; a part only where there are some, so
-     * earlier fingerprints stand); with the map's band and settings. Null where no map has any. The generated caverns and
-     * tunnels are the surface's and the settings', which the rest of the fingerprint covers.
+     * What a cut carries of the reader's own from each Underground map, read by the cut's own code
+     * (UndergroundCut.of, FA2): the caverns drawn or edited by hand whose outline meets the crop,
+     * the tunnels drawn, edited or locked whose drawn line crosses it, the generated caverns deleted
+     * there, and the painted biomes' strokes reaching it (a part only where there are some, so
+     * earlier fingerprints stand); with the map's band and settings. Null where no map has any. The
+     * generated caverns and tunnels are the surface's and the settings', which the rest of the
+     * fingerprint covers.
      * @returns {object[]|null}
      */
-    static #underground(app, crop) {
+    static #underground(app, plan) {
         const own = (record) => !record.generated || record.generated.edited === true || record.generated.locked === true;
-        const inside = (x, y) => x >= crop.x && x <= crop.x + crop.width && y >= crop.y && y <= crop.y + crop.height;
         const parts = [];
         for (const map of app.underground?.ordered ?? []) {
-            if (!map.exists) continue;
-            const caverns = map.caverns.filter(own);
-            const routes = map.routes.filter(own);
-            const strokes = (map.file.strokes ?? []).filter((stroke) => {
-                const box = PaintStrokes.bounds(stroke);
-                return !!box && box.maxX >= crop.x && box.minX <= crop.x + crop.width && box.maxY >= crop.y && box.minY <= crop.y + crop.height;
-            });
-            if (!caverns.length && !routes.length && !map.removed.length && !strokes.length) continue;
-            const meets = (record) => {
-                const points = map.toMap(record.points);
-                let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
-                for (let k = 0; k < points.length; k += 2) {
-                    x0 = Math.min(x0, points[k]);
-                    x1 = Math.max(x1, points[k]);
-                    y0 = Math.min(y0, points[k + 1]);
-                    y1 = Math.max(y1, points[k + 1]);
-                }
-                return x1 >= crop.x && x0 <= crop.x + crop.width && y1 >= crop.y && y0 <= crop.y + crop.height;
-            };
-            const mesh = map.meshSession?.mesh ?? null;
-            const passes = (route) => !mesh || route.waypoints.some((cell) => inside(mesh.siteX(cell), mesh.siteY(cell)));
+            const taken = UndergroundCut.of(map, plan);
+            if (!taken) continue;
+            const caverns = taken.caverns.filter(own);
+            const routes = taken.routes.map(({ route }) => route).filter(own);
+            const { removed, strokes } = taken;
+            if (!caverns.length && !routes.length && !removed.length && !strokes.length) continue;
             parts.push({
                 number: map.file.number,
                 band: map.file.band,
                 settings: map.file.settings,
-                caverns: caverns.filter(meets),
-                removed: [...map.removed].sort(),
-                routes: routes.filter(passes).map((route) => ({ id: route.id, waypoints: route.waypoints, class: route.class ?? null, quickStyle: route.quickStyle ?? null, name: route.name ?? null })),
+                caverns,
+                removed,
+                routes: routes.map((route) => ({ id: route.id, waypoints: route.waypoints, class: route.class ?? null, quickStyle: route.quickStyle ?? null, name: route.name ?? null })),
                 ...(strokes.length ? { strokes } : {}),
             });
         }

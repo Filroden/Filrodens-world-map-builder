@@ -132,8 +132,10 @@ export class GenerateAll {
         if (app.viewOnly || app.world?.held || Generation.heldByParent(app) || app.surfaceMade === false) return null;
         const { i18n } = platform;
         const lines = [];
-        if (!app.modelRun) lines.push(i18n.localize("FILRODENSWMB.UI.CouldBeDoneNoRun"));
-        const pins = SettlementMaps.pinsWithoutMap(app);
+        // The Surface map's run and pins, whichever map is in view (FA2, 7.4: as mapsOf reads them)
+        const surface = (read) => (typeof app.onSurface === "function" ? app.onSurface(read) : read());
+        if (!surface(() => app.modelRun)) lines.push(i18n.localize("FILRODENSWMB.UI.CouldBeDoneNoRun"));
+        const pins = surface(() => SettlementMaps.pinsWithoutMap(app));
         if (pins) lines.push(i18n.format(pins === 1 ? "FILRODENSWMB.UI.CouldBeDonePinsOne" : "FILRODENSWMB.UI.CouldBeDonePins", { count: pins.toLocaleString(i18n.lang) }));
         return lines.length ? { text: lines.join(" ") } : null;
     }

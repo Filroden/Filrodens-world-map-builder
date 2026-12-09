@@ -37,6 +37,24 @@ export class UndergroundMaps {
         this.maps = [];
         /** The saved ids of those removed since the last save. */
         this.removed = [];
+        /**
+         * Those whose saved file can't be read (FA2): each `{mapId, number, name, band, reason,
+         * version}` from its card in the world record, its reason "newer" (saved by a newer version
+         * of the module) or "unreadable". Kept in the store as they are, never made or saved over
+         * until the user chooses Make the Underground map again… (see remake); their numbers and
+         * bands stay taken, and their links kept.
+         */
+        this.leftOut = [];
+    }
+
+    /** A left-out map by its saved id, or null. */
+    leftOutMap(mapId) {
+        return (mapId && this.leftOut.find((map) => map.mapId === mapId)) || null;
+    }
+
+    /** Every band the world holds, made or left out, each `{id, band, number}` (the open id of a made map, the saved id of one left out). */
+    get bands() {
+        return [...this.maps.map((map) => ({ id: map.id, band: map.band, number: map.number })), ...this.leftOut.map((map) => ({ id: map.mapId, band: map.band, number: map.number }))].sort((a, b) => a.band.top - b.band.top || a.number - b.number);
     }
 
     /** Its Underground maps by depth, the top band first, then by number. */
@@ -78,12 +96,21 @@ export class UndergroundMaps {
     async #load(world, generation) {
         const cards = WorldRecord.orderedMaps(world).filter((map) => map.type === MAP_TYPES.UNDERGROUND);
         for (const card of cards) {
-            const file = UndergroundFile.read(await platform.store.loadMapData(card.id));
+            const checked = UndergroundFile.check(await platform.store.loadMapData(card.id));
             if (generation !== this.#generation) return;
-            if (!file) {
-                console.warn("FWMB | An Underground map's file can't be read, so it is left out.");
+            if (!checked.file) {
+                console.warn("FWMB | An Underground map's file can't be read, so it is left out and kept as it is.");
+                // Its card names its number and band (a card without them can't be made again, so it is left as it is)
+                const band = WorldRecord.band(card.band);
+                if (band && Number.isInteger(card.number)) {
+                    const held = { mapId: card.id, number: card.number, name: card.name ?? "", band, reason: checked.refused, version: checked.version ?? null };
+                    this.leftOut.push(held);
+                    const name = UndergroundFile.names(held, (key, values) => platform.i18n.format(key, values)).full;
+                    platform.notify?.warn?.(platform.i18n.format("FILRODENSWMB.UI.UndergroundLeftOutNotify", { map: `“${name}”` }));
+                }
                 continue;
             }
+            const file = checked.file;
             const map = new UndergroundMap(this.#app, { file, mapId: card.id });
             this.maps.push(map);
         }
@@ -126,7 +153,7 @@ export class UndergroundMaps {
 
     /** The lowest number no Underground map of the world has (kept when others are added or removed; plan §4). */
     nextNumber() {
-        const taken = new Set(this.maps.map((map) => map.number));
+        const taken = new Set(this.bands.map((map) => map.number));
         for (let number = 1; number <= MAX_UNDERGROUND; number++) if (!taken.has(number)) return number;
         return null;
     }
@@ -138,7 +165,7 @@ export class UndergroundMaps {
      * @returns {{top: number, bottom: number}|null}
      */
     nextBand() {
-        const deepest = this.ordered.reduce((low, map) => (!low || map.band.bottom > low.bottom ? map.band : low), null);
+        const deepest = this.bands.reduce((low, map) => (!low || map.band.bottom > low.bottom ? map.band : low), null);
         if (!deepest) return { ...FIRST_BAND };
         const thick = deepest.bottom - deepest.top;
         const top = deepest.bottom;
@@ -158,7 +185,7 @@ export class UndergroundMaps {
      * @returns {{top: number, bottom: number, usable: boolean}[]}
      */
     freeSlots(exceptId = null) {
-        return WorldRecord.freeBands(this.maps.filter((map) => map.id !== exceptId).map((map) => map.band));
+        return WorldRecord.freeBands(this.bands.filter((map) => map.id !== exceptId).map((map) => map.band));
     }
 
     /**
@@ -171,8 +198,10 @@ export class UndergroundMaps {
     bandRefusal(band, exceptId = null) {
         const checked = WorldRecord.band(band);
         if (!checked) return { reason: "limits" };
-        const other = this.ordered.find((map) => map.id !== exceptId && WorldRecord.bandsOverlap(checked, map.band));
-        return other ? { reason: "overlap", map: other } : null;
+        // A left-out map's band is taken too (FA2), named by its card's name or number
+        const other = this.bands.find((map) => map.id !== exceptId && WorldRecord.bandsOverlap(checked, map.band));
+        if (!other) return null;
+        return { reason: "overlap", map: this.find(other.id) ?? { names: UndergroundFile.names(this.leftOutMap(other.id), (key, values) => platform.i18n.format(key, values)) } };
     }
 
     /**
@@ -191,6 +220,28 @@ export class UndergroundMaps {
         if (!file) return null;
         const map = new UndergroundMap(this.#app, { file });
         if (!map.makeable || !(await map.make(surface))) return null;
+        this.maps.push(map);
+        return map;
+    }
+
+    /**
+     * Make the Underground map again… once the user has said yes (FA2): a left-out map made anew
+     * from the surface as it is now, with its card's number, name and band and none of its own
+     * edits, under its saved id, so the next save writes it over the old file.
+     * @param {string} mapId - Its saved id.
+     * @returns {Promise<UndergroundMap|null>} The map, or null when it can't be made.
+     */
+    async remake(mapId) {
+        const held = this.leftOutMap(mapId);
+        if (!held) return null;
+        await this.#app.geology?.ready?.();
+        const surface = this.#app.geology?.surface;
+        if (!surface) return null;
+        const file = UndergroundFile.create({ number: held.number, name: held.name, seed: UndergroundFile.seedFor(this.#app.uiState.mapSeed, held.number), band: held.band });
+        if (!file) return null;
+        const map = new UndergroundMap(this.#app, { file, mapId });
+        if (!map.makeable || !(await map.make(surface))) return null;
+        this.leftOut = this.leftOut.filter((each) => each !== held);
         this.maps.push(map);
         return map;
     }

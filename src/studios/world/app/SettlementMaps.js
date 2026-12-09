@@ -7,6 +7,7 @@ import { SettlementSource } from "../settlement/SettlementSource.js";
 import { ExportArea } from "../../../kernel/export/ExportScale.js";
 import { MapStateManager } from "./MapStateManager.js";
 import { UserFigures } from "./UserFigures.js";
+import { MARKS } from "./Marks.js";
 
 /**
  * The World studio's side of settlement maps (L-surface step 2a; `claude/v5-l-surface-step2-plan.md`
@@ -145,15 +146,24 @@ export class SettlementMaps {
     }
 
     /**
-     * A card's marks (the StateMarks card's): Out of date, its pin gone; a held world's parent's
-     * map shows what was Out of date at the parent's last save.
+     * A card's marks, from the one table (Marks.js): Out of date, its pin gone; a held world's
+     * parent's map shows what was Out of date at the parent's last save; and Older generator
+     * where an older settlement engine kept it (its card's stamp; FA2).
      */
     static #marksOf(app, card) {
         const state = card.owner ? { changed: card.stale ?? [], pinGone: false } : this.existing(app)?.stateOf(card.id);
-        if (!state) return [];
-        if (state.pinGone) return [{ kind: "stale", icon: "warning-mark", label: "FILRODENSWMB.UI.MarkPinGone" }];
-        if (state.changed?.length) return [{ kind: "stale", icon: "warning-mark", label: "FILRODENSWMB.UI.MarkOutOfDate" }];
-        return [];
+        const marks = [];
+        if (state?.pinGone) marks.push(MARKS.pinGone);
+        else if (state?.changed?.length) marks.push(MARKS.settlementStale);
+        const engine = app.shell?.registry?.get?.("local")?.engineRevision;
+        if (Number.isInteger(card.engineRevision) && Number.isInteger(engine) && card.engineRevision < engine) marks.push(MARKS.older);
+        return marks;
+    }
+
+    /** The quiet Unsaved mark (FA2, 7.3), named. */
+    static get unsavedMark() {
+        const { i18n } = platform;
+        return { ...MARKS.unsaved, label: i18n.localize(MARKS.unsaved.label), tooltip: i18n.localize(MARKS.unsaved.tooltip) };
     }
 
     static #named(marks) {
@@ -545,7 +555,7 @@ export class SettlementMaps {
                 line: i18n.format("FILRODENSWMB.UI.SettlementCardLine", { kind: this.tierLabel(card.tier), people: (card.people ?? 0).toLocaleString(lang) }),
                 marks,
                 staleLine: state?.changed.length ? i18n.format("FILRODENSWMB.UI.SettlementCardStale", { changes: controller.describe(state) }) : null,
-                unsaved: !!controller && !app.world?.settlements?.some?.((saved) => saved.id === card.id),
+                unsaved: !!controller && !app.world?.settlements?.some?.((saved) => saved.id === card.id) ? this.unsavedMark : null,
             };
         }
         if (!this.#ownPin(app, pin)) {

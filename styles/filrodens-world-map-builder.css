@@ -3656,13 +3656,16 @@
     height: 0.75rem;
     color: inherit !important;
 }
-/* Every mark is of the needs-doing kind (an older generator included): the warning's colour. What
-   could be done but nothing requires is never a mark: quiet words (.fwmb-could) or an offer box
-   (.fwmb-offer), never counted. */
+/* The needs-doing marks (an older generator included): the warning's colour (the one table of marks,
+   Marks.js). What could be done but nothing requires is never a mark: quiet words (.fwmb-could) or
+   an offer box (.fwmb-offer), never counted. */
 .fwmb-state-mark--stale,
-.fwmb-state-mark--refresh,
 .fwmb-state-mark--older {
     color: var(--fwmb-color-warning);
+}
+/* A fact, quiet (FA2): a settlement map changed since the world was saved */
+.fwmb-state-mark--unsaved {
+    color: var(--fwmb-text-secondary);
 }
 .fwmb-state-mark--held {
     color: var(--fwmb-accent-main);

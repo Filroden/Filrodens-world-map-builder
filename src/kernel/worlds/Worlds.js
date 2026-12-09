@@ -145,7 +145,8 @@ export class Worlds {
      *     unsaved map's open id; its `id` when left out), and `card` what Worlds shows of it (WorldRecord.mapCard: its thumbnail, whether
      *     it has a run, whether an older generator made it, its digests); left out keeps the
      *     world's. `blobs` are written with the map (only those it doesn't keep already); `page`
-     *     is its readable page in Foundry's journal, when it is not the Surface map's summary.
+     *     is its readable page in Foundry's journal, when it is not the Surface map's summary;
+     *     a map handed neither a page nor a summary keeps the page it has (FA2, 12.2).
      * @param {number|null} [options.datum] - The world's datum, kept the first time one is given:
      *     once set, it never moves (see WorldRecord).
      * @param {boolean} [options.asNew=false] - Save as a new world (Save as): a held world's copy is

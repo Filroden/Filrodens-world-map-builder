@@ -2103,7 +2103,10 @@ export class StudioCanvas {
         if (map) this.#geology = null;
         this.#coverSurface();
         this.layers.underground.visible = !!map;
-        this.undergroundLayer.draw(map);
+        // Its tunnels by their visibility, as the routes (FA2, 6.2): the Visibility menu's filters
+        // while working, an export's pass while it draws
+        const filters = `${this.renderPassMode}:${this.viewFilters.all}:${this.viewFilters.gm}:${this.viewFilters.none}`;
+        this.undergroundLayer.draw(map ? { ...map, shows: (route) => this.#isVisibleInCurrentPass(route.visibility, "all", false), filters } : null);
         if (!map) return;
         if (!this.#geology) this.geologyLayer.draw(null);
         this.layers.geology.visible = false;

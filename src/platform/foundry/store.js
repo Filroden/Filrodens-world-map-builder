@@ -289,20 +289,24 @@ function isPlainObject(value) {
  *     removes it.
  * @param {object|null} [options.meta] - The map's world record fields (see Worlds); null keeps
  *     those stored.
- * @param {object|null} [options.summary] - The data the summary page is drawn from, when it is
- *     not the map data itself (a v5 map's data no longer holds its world's settings, which the
- *     page shows: the caller passes the two merged).
+ * @param {object|null} [options.summary] - The data the Surface map's summary page is drawn from,
+ *     when it is not the map data itself (a v5 map's data no longer holds its world's settings,
+ *     which the page shows: the caller passes the two merged). Null, with no page, says the map
+ *     has no summary page (FA2, 12.2: a layer map's): its page is kept as it is, and a new one
+ *     has its name alone; left out, the summary is drawn from the map data (an older caller's).
  * @param {{name?: string, html: string}|null} [options.page] - The map's readable page, made by
  *     the caller, for a map whose page is not the Surface map's summary (a Geology map's).
  */
-export async function saveMapData(mapName, mapDataPayload, existingId = null, { owners = null, modelRun = undefined, meta = null, summary = null, page = null } = {}) {
+export async function saveMapData(mapName, mapDataPayload, existingId = null, { owners = null, modelRun = undefined, meta = null, summary = undefined, page = null } = {}) {
     if (!mapDataPayload) return null;
 
     const packName = `world.${FILRODENSWMB.COMPENDIUM.NAME}`;
     const pack = game.packs.get(packName);
     if (!pack) return null;
 
-    const pages = [page ? { name: page.name || mapName, type: "text", text: { content: page.html ?? "", format: 1 } } : await summaryPage(summary ?? mapDataPayload)];
+    // The page handed over; else the Surface map's summary; else (a map with neither) its page kept
+    const keepPage = !page && summary === null;
+    const pages = [page ? { name: page.name || mapName, type: "text", text: { content: page.html ?? "", format: 1 } } : keepPage ? { name: mapName, type: "text", text: { content: "", format: 1 } } : await summaryPage(summary ?? mapDataPayload)];
 
     if (existingId) {
         const doc = await pack.getDocument(existingId);
@@ -318,8 +322,8 @@ export async function saveMapData(mapName, mapDataPayload, existingId = null, { 
             const update = {
                 name: mapName,
                 [MAP_DATA_PATH]: withStaleKeysDeleted(stored.mapData, mapDataPayload),
-                pages: pages,
             };
+            if (!keepPage || !existingPage) update.pages = pages;
             if (owners) update[OWNERS_PATH] = withStaleKeysDeleted(stored.owners, owners);
             if (meta) update[META_PATH] = withStaleKeysDeleted(stored.meta, meta);
             if (modelRun) update[MODEL_RUN_PATH] = withStaleKeysDeleted(stored.modelRun, modelRun);

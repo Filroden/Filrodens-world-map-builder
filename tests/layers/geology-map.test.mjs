@@ -9,7 +9,9 @@ import { test } from "node:test";
 import { installPlatform, platform } from "../../src/platform/index.js";
 import { createWebStore, MemoryRecords } from "../../src/platform/web/store.js";
 
-installPlatform({ ...platform, store: createWebStore(new MemoryRecords()), i18n: { localize: (key) => key, format: (key) => key, lang: "en" }, templates: { render: async () => "<p>page</p>" } });
+const records = new MemoryRecords();
+const notices = [];
+installPlatform({ ...platform, notify: { warn: (text) => notices.push(["warn", text]), info: (text) => notices.push(["info", text]) }, store: createWebStore(records), i18n: { localize: (key) => key, format: (key) => key, lang: "en" }, templates: { render: async () => "<p>page</p>" } });
 
 const { GeologyMap } = await import("../../src/studios/world/layers/GeologyMap.js");
 const { MAP_TYPES } = await import("../../src/kernel/worlds/WorldRecord.js");
@@ -130,4 +132,88 @@ test("a saved world opens with its Geology map as it was made, read from its dig
     await edit(reopened, () => {});
     assert.equal(reopened.geology.stale, true);
     assert.equal(reopened.geology.changed, false, "nothing to save until the user acts");
+});
+
+/** A map's saved data written as it is, as a newer version or damage would leave it. */
+async function setData(mapId, mapData) {
+    const record = await records.get(mapId);
+    await records.put({ ...record, mapData });
+}
+
+/** A world saved with its Geology map, its file then changed in the store (`tamper`), and opened again. */
+async function leftOutWorld(tamper) {
+    const app = studio();
+    await app.geology.open(null);
+    await edit(app, () => {});
+    await app.geology.applyStroke?.({ type: 1, points: [] });
+    const { Worlds } = await import("../../src/kernel/worlds/Worlds.js");
+    const entry = await app.geology.saveEntry({ asNew: false });
+    const surfaceEntry = { id: null, type: MAP_TYPES.SURFACE, data: { mapWidth: SIZE, mapHeight: SIZE }, owners: {}, modelRun: null, changed: true, card: app.geology.surfaceCard() };
+    const saved = await Worlds.save({ world: null, name: "Left out", settings: { setup: {} }, maps: [surfaceEntry, entry], datum: app.geology.worldDatum });
+    const mapId = Worlds.mapOf(saved.world, MAP_TYPES.GEOLOGY);
+    const file = await platform.store.loadMapData(mapId);
+    await tamper(mapId, file);
+    const kept = structuredClone(await platform.store.loadMapData(mapId));
+    const reopened = studio();
+    reopened.world = saved.world;
+    await reopened.geology.open(saved.world);
+    return { app, reopened, saved, mapId, kept, surfaceId: Worlds.mapOf(saved.world, MAP_TYPES.SURFACE), Worlds };
+}
+
+for (const [reason, tamper, expected] of [
+    ["saved by a newer version", (mapId, file) => setData(mapId, { ...file, version: 99 }), { reason: "newer", version: 99 }],
+    ["made by newer rules", (mapId, file) => setData(mapId, { ...file, rules: 99 }), { reason: "newer", version: 99 }],
+    ["that can't be read", (mapId) => setData(mapId, "damaged"), { reason: "unreadable" }],
+]) {
+    test(`a Geology map ${reason} is left out: nothing makes a new one over it or saves over it until Make the Geology map again…`, async () => {
+        const { reopened, saved, mapId, kept, surfaceId, Worlds } = await leftOutWorld(tamper);
+        const geology = reopened.geology;
+        assert.deepEqual(geology.leftOut, expected);
+        assert.deepEqual(notices.at(-1), ["warn", "FILRODENSWMB.UI.GeologyLeftOutNotify"], "told");
+        assert.equal(geology.exists, false);
+        // The world's first-opening step: the surface settles and its first digest is taken, but no map is made over it
+        await edit(reopened, (elevation) => elevation.fill(0.8, 0, SIZE * 8));
+        assert.equal(geology.exists, false, "not made from the first digest");
+        assert.deepEqual(geology.leftOut, expected, "still left out");
+        // Refresh from surface, Generate's refresh first and Generate all's: none act on it
+        assert.equal(geology.stale, false);
+        assert.equal(geology.refreshable, false);
+        assert.equal(await geology.refresh(), null);
+        const { GenerateAll } = await import("../../src/studios/world/app/GenerateAll.js");
+        const { GenerateGuard } = await import("../../src/studios/world/app/GenerateGuard.js");
+        const { Generation } = await import("../../src/studios/world/app/Generation.js");
+        reopened.uiState.cultures = [];
+        reopened.uiState.generatorSettings = {};
+        assert.equal(GenerateAll.mapsOf(reopened).filter((map) => map.type === "geology").length, 0, "Generate all leaves it alone");
+        assert.deepEqual(GenerateGuard.readsOf(reopened), [], "Generate doesn't refresh it first");
+        // The Surface map's run goes ahead without it: its mines read no deposits
+        assert.equal(await Generation.belowReads(reopened, { underground: { mines: true, settlements: true } }), null);
+        // A save hands Worlds nothing for it, and its file stays as it was
+        assert.equal(await geology.saveEntry({ asNew: false }), null);
+        const surfaceEntry = { id: surfaceId, type: MAP_TYPES.SURFACE, data: { mapWidth: SIZE, mapHeight: SIZE }, owners: {}, modelRun: null, changed: true, card: {} };
+        const resaved = await Worlds.save({ world: saved.world, name: "Left out", settings: { setup: {} }, maps: [surfaceEntry], datum: geology.worldDatum });
+        assert.equal(Worlds.mapOf(resaved.world, MAP_TYPES.GEOLOGY), mapId, "still the world's");
+        assert.deepEqual(await platform.store.loadMapData(mapId), kept, "its file untouched");
+        // Make the Geology map again…: made anew, and saved over the old file with the next save
+        assert.equal(await geology.remake(), true);
+        assert.equal(geology.leftOut, null);
+        assert.equal(geology.exists, true);
+        assert.equal(geology.changed, true);
+        const entry = await geology.saveEntry({ asNew: false });
+        assert.equal(entry.id, mapId, "written over the old one");
+    });
+}
+
+test("a Geology map whose saved surface is gone is made again from the surface without asking, its edits kept", async () => {
+    const { reopened, kept } = await leftOutWorld((mapId) => platform.store.keepMapBlobs(mapId, []));
+    const geology = reopened.geology;
+    assert.equal(geology.leftOut, null);
+    assert.equal(geology.rebuilt, true);
+    await edit(reopened, () => {});
+    assert.equal(geology.exists, true, "made from the first digest");
+    assert.equal(geology.rebuilt, false);
+    assert.deepEqual(notices.at(-1), ["info", "FILRODENSWMB.UI.GeologyRebuilt"], "told");
+    assert.equal(geology.file.seed, kept.seed);
+    assert.deepEqual(geology.file.strokes, kept.strokes, "its painted rock kept");
+    assert.deepEqual(geology.file.deposits, kept.deposits, "its deposit edits kept");
 });

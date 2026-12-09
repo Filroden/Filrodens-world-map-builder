@@ -45,7 +45,7 @@
             <span class="fwmb-icon fwmb-icon--{{this.icon}}" aria-hidden="true"></span>
             <span class="fwmb-name">{{this.name}}</span>
             {{#if this.zoom}}<span class="fwmb-tree-zoom">{{this.zoom}}</span>{{/if}}
-            {{#if this.stale}}<span class="fwmb-state-mark fwmb-state-mark--stale" data-tooltip="{{this.stale}}" aria-label="{{localize 'FILRODENSWMB.UI.MarkOutOfDate'}}"><span class="fwmb-icon fwmb-icon--sync" aria-hidden="true"></span></span>{{/if}}
+            {{#if this.stale}}<span class="fwmb-state-mark fwmb-state-mark--stale" data-tooltip="{{this.stale}}" aria-label="{{localize 'FILRODENSWMB.UI.MarkRegionalOutOfDate'}}"><span class="fwmb-icon fwmb-icon--sync" aria-hidden="true"></span></span>{{/if}}
             {{#if this.held}}<span class="fwmb-state-mark fwmb-state-mark--held" data-tooltip="{{localize 'FILRODENSWMB.UI.MarkRegionalWorld'}}" aria-label="{{localize 'FILRODENSWMB.UI.MarkRegionalWorld'}}"><span class="fwmb-icon fwmb-icon--lock" aria-hidden="true"></span></span>{{/if}}
         </button>
         {{/each}}
@@ -55,7 +55,7 @@
 
 {{#if stale.length}}
 <div class="fwmb-notice fwmb-inspector-notice" role="note">
-    <span class="fwmb-notice-title"><span class="fwmb-icon fwmb-icon--sync" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.MarkOutOfDate"}}</span>
+    <span class="fwmb-notice-title"><span class="fwmb-icon fwmb-icon--sync" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.MarkRegionalOutOfDate"}}</span>
     {{#each stale}}<span>{{this}}</span>{{/each}}
 </div>
 {{/if}}

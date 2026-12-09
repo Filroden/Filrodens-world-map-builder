@@ -332,9 +332,16 @@ test("loading or starting a map, and switching tool, bring the map controls up t
     // A loaded map's grid setting and every terrain layer, through #setTerrainLayers
     assert.match(bodies.get("#ingestMapPayload"), /MapSerializer\.readFrame\([\s\S]*#setTerrainLayers\(/);
     // ...after the file's frame is read, which holds the grid setting and the detail level (RF2)
-    const readFrame = readFileSync(join(ROOT, "src/studios/world/app/MapSerializer.js"), "utf8").match(/static readFrame\([\s\S]*?\n {4}\}\n/)[0];
+    const readFrame = readFileSync(join(ROOT, "src/studios/world/app/MapSerializer.js"), "utf8").replace(/\r\n/g, "\n").match(/static readFrame\([\s\S]*?\n {4}\}\n/)[0];
     assert.match(readFrame, /gridVisible[\s\S]*detailLevel/);
     assert.match(bodies.get("#setTerrainLayers"), /this\.#syncMapControls\(\)/);
     // A tool that shows its own layer when picked
     assert.match(bodies.get("#ensureToolLayerVisible"), /this\.#syncMapControls\(\)/);
+});
+
+test("a biome picked from the Surface map's Biomes bar draws the bar again, so Erase is let go there (FA2, 2.5)", () => {
+    const body = methodBodies(SOURCE).get("#handleToolbarInput");
+    assert.match(body, /name === "brushBiome"\) this\.view\?\.render\(\["editToolbar"\]\)/);
+    // As an Underground map's bar does for its own pick
+    assert.match(body, /name === "undergroundBrushBiome"[\s\S]*?this\.view\?\.render\(\["editToolbar"\]\)/);
 });

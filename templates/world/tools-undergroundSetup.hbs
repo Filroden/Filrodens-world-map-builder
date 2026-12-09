@@ -12,14 +12,8 @@
 {{else}}
 {{#if undergroundSetup.carried}}
 <p class="fwmb-hint fwmb-geology-making fwmb-underground-carried">{{undergroundSetup.carried}}</p>
-{{else if undergroundSetup.stale}}
-<div class="fwmb-notice fwmb-underground-stale" role="status">
-    <span class="fwmb-notice-title"><span class="fwmb-icon fwmb-icon--warning-mark" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.MarkOutOfDate"}}</span>
-    <span>{{localize "FILRODENSWMB.UI.UndergroundStaleLine"}}</span>
-    <div class="fwmb-notice-actions">
-        <button type="button" class="fwmb-btn fwmb-btn--primary"{{#if undergroundSetup.off}} aria-disabled="true" data-tooltip="{{undergroundSetup.off}}"{{else}}{{#if undergroundSetup.busy}} aria-disabled="true"{{else}} data-action="refreshUnderground" data-map-id="{{undergroundSetup.id}}"{{/if}}{{/if}}><span class="fwmb-icon fwmb-icon--sync" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.RefreshFromSurface"}}</button>
-    </div>
-</div>
+{{else if undergroundSetup.notice}}
+{{> "modules/filrodens-world-map-builder/templates/world/parts/stale-notice.hbs" notice=undergroundSetup.notice}}
 {{else}}
 <div class="fwmb-geology-ok fwmb-underground-ok" role="status"><span class="fwmb-icon fwmb-icon--check" aria-hidden="true"></span><span>{{localize "FILRODENSWMB.UI.UndergroundUpToDate"}}</span></div>
 {{/if}}

@@ -2,6 +2,7 @@ import { KERNEL_PARTS } from "../../../kernel/config.js";
 import { Sanitize } from "../../../kernel/data/Sanitize.js";
 import { FRAME } from "../engine/LocalInput.js";
 import { LIES } from "../engine/CellContext.js";
+import { ENGINE_REVISION } from "../engine/Town.js";
 import { FORMS, HOUSEHOLD_HEADS, LINEAGES, ORDERS, WIVES } from "../../../kernel/names/NameConventions.js";
 
 /**
@@ -214,6 +215,25 @@ const PRINT = /^[0-9a-f]{8}$/;
 
 export class SettlementRules {
     /**
+     * The version a settlement map's record was saved by, when it is newer than this module's
+     * (FA2): its record's version or its engine's revision. Such a map is never opened or built,
+     * and its record is kept as it is. Null when this version can read it.
+     * @param {*} raw - The record as stored.
+     * @returns {number|null}
+     */
+    static newer(raw) {
+        if (!isObject(raw) || raw.format !== SETTLEMENT_FORMAT) return null;
+        if (Number.isInteger(raw.version) && raw.version > SETTLEMENT_VERSION) return raw.version;
+        if (Number.isInteger(raw.engineRevision) && raw.engineRevision > ENGINE_REVISION) return raw.engineRevision;
+        return null;
+    }
+
+    /** The settlement engine's revision now (Town's), which a record's stamp is read against. */
+    static get ENGINE_REVISION() {
+        return ENGINE_REVISION;
+    }
+
+    /**
      * The engine's input checked alone (see the class comment).
      * @param {*} value
      * @returns {object|null}
@@ -242,6 +262,7 @@ export class SettlementRules {
         }
         if (!isObject(tree) || tree.format !== SETTLEMENT_FORMAT) return null;
         if (!Number.isInteger(tree.version) || tree.version < 1 || tree.version > SETTLEMENT_VERSION) return null;
+        if (tree.engineRevision !== undefined && !(Number.isInteger(tree.engineRevision) && tree.engineRevision >= 1)) return null;
         if (!ID.test(tree.id ?? "") || !ID.test(tree.pinId ?? "")) return null;
         const checked = SettlementRules.input(tree.input);
         if (!checked) return null;
@@ -251,7 +272,8 @@ export class SettlementRules {
         return {
             format: SETTLEMENT_FORMAT,
             version: SETTLEMENT_VERSION,
-            engineRevision: Number.isInteger(tree.engineRevision) && tree.engineRevision >= 1 ? tree.engineRevision : 1,
+            // As read (FA2): a newer one is refused when the map is opened (see newer), never changed here
+            engineRevision: tree.engineRevision ?? 1,
             id: tree.id,
             pinId: tree.pinId,
             sourceMapId: ID.test(tree.sourceMapId ?? "") ? tree.sourceMapId : null,

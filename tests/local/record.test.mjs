@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 import { SettlementRules, SETTLEMENT_FORMAT } from "../../src/studios/local/data/SettlementRules.js";
 import { SettlementRecord, PARTS } from "../../src/studios/local/data/SettlementRecord.js";
-import { buildTown } from "../../src/studios/local/engine/Town.js";
+import { buildTown, ENGINE_REVISION } from "../../src/studios/local/engine/Town.js";
 import { townPrint } from "./helpers.mjs";
 
 const INPUTS = new URL("./fixtures/inputs/", import.meta.url);
@@ -96,7 +96,7 @@ test("the input's parts: one changes with its fields; the place's name, the plac
 
 test("a record's card: what the world keeps of it", () => {
     const record = recordOf(inputs.Ambergarde);
-    assert.deepEqual(SettlementRecord.card(record), { id: "s1", pinId: inputs.Ambergarde.id, sourceMapId: "m1", name: "Ambergarde", tier: "port", people: 5975, parts: record.parts, stale: [], revision: 1, savedAt: null, supply: SettlementRecord.supplyOf(inputs.Ambergarde) });
+    assert.deepEqual(SettlementRecord.card(record), { id: "s1", pinId: inputs.Ambergarde.id, sourceMapId: "m1", name: "Ambergarde", tier: "port", people: 5975, parts: record.parts, stale: [], revision: 1, savedAt: null, engineRevision: ENGINE_REVISION, supply: SettlementRecord.supplyOf(inputs.Ambergarde) });
 });
 
 test("its supply is compared by its main figures, within the tolerance: a change elsewhere moving it a little marks nothing", () => {
@@ -124,4 +124,17 @@ test("a culture's names settings (N3) in the input: the chosen ones kept, an unk
     // Only the culture's part moves
     const changed = SettlementRecord.changed(SettlementRecord.parts(base), SettlementRecord.parts(chosen));
     assert.deepEqual(changed, ["cultures"]);
+});
+
+test("a record's engine revision (FA2): stamped, kept as read, and a newer one left as it is", () => {
+    const record = recordOf(inputs.Ambergarde);
+    assert.equal(SettlementRecord.card(record).engineRevision, ENGINE_REVISION);
+    assert.equal(SettlementRules.ENGINE_REVISION, ENGINE_REVISION);
+    const base = { format: SETTLEMENT_FORMAT, version: 1, id: "s1", pinId: "p1", input: inputs.Sprinbell };
+    assert.equal(SettlementRules.check(base).engineRevision ?? 1, 1, "one saved before the stamp: revision 1");
+    assert.equal(SettlementRules.check({ ...base, engineRevision: 1 }).engineRevision, 1, "kept as read");
+    assert.equal(SettlementRules.check({ ...base, engineRevision: "2" }), null, "a malformed stamp refuses it");
+    assert.equal(SettlementRules.newer(base), null);
+    assert.equal(SettlementRules.newer({ ...base, version: 9 }), 9, "saved by a newer version");
+    assert.equal(SettlementRules.newer({ ...base, engineRevision: ENGINE_REVISION + 1 }), ENGINE_REVISION + 1, "made by a newer engine");
 });

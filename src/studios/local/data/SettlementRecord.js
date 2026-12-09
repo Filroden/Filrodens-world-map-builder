@@ -155,6 +155,8 @@ export class SettlementRecord {
      */
     static card(record, stale = []) {
         const card = { id: record.id, pinId: record.pinId, sourceMapId: record.sourceMapId, name: record.name, tier: record.input.tier, people: record.input.population, parts: { ...record.parts }, stale: [...stale], revision: record.revision, savedAt: record.savedAt };
+        // The engine's revision that kept it (FA2), so the world's cards can mark Older generator
+        if (Number.isInteger(record.engineRevision)) card.engineRevision = record.engineRevision;
         const supply = SettlementRecord.supplyOf(record.input);
         if (supply) card.supply = supply;
         return card;

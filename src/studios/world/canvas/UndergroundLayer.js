@@ -227,13 +227,15 @@ export class UndergroundLayer {
      */
     #drawTunnels() {
         const map = this.#map;
-        const routes = map.routes ?? [];
+        const all = map.routes ?? [];
+        // Those the view shows (StudioCanvas's visibility filters, `shows`), drawn again when they change
+        const routes = map.shows ? all.filter(map.shows) : all;
         const lineOf = map.lineOf ?? ((route) => FALLBACK[route.class === "main" ? "main" : "side"]);
         const lines = routes.map((route) => lineOf(route));
         const key = JSON.stringify(lines);
         const drawn = this.#drawnTunnels;
-        if (drawn?.routes === routes && drawn.stamp === map.stamp && drawn.version === map.version && drawn.key === key && drawn.step === this.#scaleStep) return;
-        this.#drawnTunnels = { routes, stamp: map.stamp, version: map.version, key, step: this.#scaleStep };
+        if (drawn?.routes === all && drawn.filters === map.filters && drawn.stamp === map.stamp && drawn.version === map.version && drawn.key === key && drawn.step === this.#scaleStep) return;
+        this.#drawnTunnels = { routes: all, filters: map.filters, stamp: map.stamp, version: map.version, key, step: this.#scaleStep };
         const graphics = this.#tunnels;
         graphics.clear();
         if (!map.mesh) return;

@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { installPlatform, platform } from "../../src/platform/index.js";
 import { createWebStore, MemoryRecords } from "../../src/platform/web/store.js";
+import { GEOLOGY_VERSION } from "../../src/studios/world/layers/Geology.js";
 
 let next = 0;
 const newId = () => `id${String(++next).padStart(4, "0")}`;
@@ -46,10 +47,16 @@ const geology = (blob, extra = {}) => ({ id: null, type: MAP_TYPES.GEOLOGY, data
 test("the Geology map's file: made, read safely and written; a newer one or a damaged one is not trusted", () => {
     const hash = "a".repeat(32);
     const file = GeologyFile.create({ madeFrom: hash, seed: "P0JBVA", madeAt: "2026-11-28T10:00:00.000Z" });
-    assert.deepEqual(file, { version: 1, madeFrom: hash, madeAt: "2026-11-28T10:00:00.000Z", seed: "P0JBVA", strokes: [], deposits: { hand: [], removed: [], edits: {} } });
+    assert.deepEqual(file, { version: 1, rules: GEOLOGY_VERSION, madeFrom: hash, madeAt: "2026-11-28T10:00:00.000Z", seed: "P0JBVA", strokes: [], deposits: { hand: [], removed: [], edits: {} } });
     assert.deepEqual(GeologyFile.read(structuredClone(file)), file, "it reads back as written");
     assert.deepEqual(GeologyFile.write(file), file);
     assert.equal(GeologyFile.read({ ...file, version: 2 }), null, "a newer file");
+    // FA2: why it is refused, with the version that saved it; newer rules count as newer
+    assert.deepEqual(GeologyFile.check({ ...file, version: 2 }), { refused: "newer", version: 2 });
+    assert.deepEqual(GeologyFile.check({ ...file, rules: GEOLOGY_VERSION + 1 }), { refused: "newer", version: GEOLOGY_VERSION + 1 });
+    assert.deepEqual(GeologyFile.check("geology"), { refused: "unreadable" });
+    assert.equal(GeologyFile.read({ ...file, rules: undefined }).rules, 1, "one saved before the stamp: rules 1");
+    assert.throws(() => GeologyFile.write("geology"), /Geology map/, "never written as a blank map (13.6)");
     assert.equal(GeologyFile.read([]), null);
     assert.equal(GeologyFile.read("geology"), null);
     // Input safety: every field checked

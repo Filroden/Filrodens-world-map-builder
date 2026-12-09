@@ -48,7 +48,7 @@ const ALL = ["surface", "geology", "underground"];
  * its own (the world's, see WorldEditors), passes `lede: null`. A tool on more than one map may
  * give another map's its own (`ledes`, by map type; Routes and pins on an Underground map, Sub B2b1).
  */
-const tool = (id, stage, icon, label, { mode = "create", next = null, stateWord = null, lede = `FILRODENSWMB.UI.Lede${id.charAt(0).toUpperCase()}${id.slice(1)}`, ledes = null, mapTypes = SURFACE } = {}) => ({ id, stage, mode, icon, label, mapTypes, next, stateWord, lede, ledes });
+const tool = (id, stage, icon, label, { mode = "create", next = null, stateWord = null, lede = `FILRODENSWMB.UI.Lede${id.charAt(0).toUpperCase()}${id.slice(1)}`, ledes = null, mapTypes = SURFACE, sameAs = null } = {}) => ({ id, stage, mode, icon, label, mapTypes, next, stateWord, lede, ledes, sameAs });
 const next = (toolId, reason) => ({ tool: toolId, reason });
 
 export const WORLD_DEFINITION = defineStudio({
@@ -92,18 +92,18 @@ export const WORLD_DEFINITION = defineStudio({
         tool("cartography", "finish", "explore", "FILRODENSWMB.UI.ToolCartography", { next: next("export", "FILRODENSWMB.UI.NextReasonCartography"), stateWord: "placing" }),
         tool("export", "finish", "png", "FILRODENSWMB.UI.ToolExport", { mapTypes: ALL }),
         // The Geology map's Map setup: what it is made from, Refresh from surface, what it holds
-        tool("geologySetup", "shape", "grid-on", "FILRODENSWMB.UI.ToolCreateMap", { mapTypes: GEOLOGY, next: next("geologyRock", "FILRODENSWMB.UI.NextReasonGeologySetup") }),
+        tool("geologySetup", "shape", "grid-on", "FILRODENSWMB.UI.ToolCreateMap", { mapTypes: GEOLOGY, sameAs: "scene", next: next("geologyRock", "FILRODENSWMB.UI.NextReasonGeologySetup") }),
         // Rock and deposits: painting rock as strokes, and placing, changing and removing deposits (see GeologyRockTool)
         tool("geologyRock", "shape", "landslide", "FILRODENSWMB.UI.ToolGeologyRock", { mapTypes: GEOLOGY, next: next("export", "FILRODENSWMB.UI.NextReasonGeologyRock"), stateWord: { paint: "painting", erase: "painting", place: "placing" } }),
         // An Underground map's Map setup (Sub B2a2): its band, its cavern settings, Refresh from
         // surface and Remove; its Export comes in B2a2b2b2
-        tool("undergroundSetup", "shape", "grid-on", "FILRODENSWMB.UI.ToolCreateMap", { mapTypes: UNDERGROUND, lede: "FILRODENSWMB.UI.LedeUndergroundSetup", next: next("undergroundCaverns", "FILRODENSWMB.UI.NextReasonUndergroundSetup") }),
+        tool("undergroundSetup", "shape", "grid-on", "FILRODENSWMB.UI.ToolCreateMap", { mapTypes: UNDERGROUND, sameAs: "scene", lede: "FILRODENSWMB.UI.LedeUndergroundSetup", next: next("undergroundCaverns", "FILRODENSWMB.UI.NextReasonUndergroundSetup") }),
         // The Caverns tool (Sub B2b2): draw, reshape, move, resize and delete caverns, with the
         // Terrain card (Cavern fracture, Water level, Lakes); its icon the Surface map's Terrain tool's
-        tool("undergroundCaverns", "shape", "landscape", "FILRODENSWMB.UI.ToolCaverns", { mapTypes: UNDERGROUND, lede: "FILRODENSWMB.UI.LedeCaverns", next: next("undergroundBiomes", "FILRODENSWMB.UI.NextReasonUndergroundCaverns"), stateWord: "shaping" }),
+        tool("undergroundCaverns", "shape", "landscape", "FILRODENSWMB.UI.ToolCaverns", { mapTypes: UNDERGROUND, sameAs: "terrain", lede: "FILRODENSWMB.UI.LedeCaverns", next: next("undergroundBiomes", "FILRODENSWMB.UI.NextReasonUndergroundCaverns"), stateWord: "shaping" }),
         // The Biomes tool on an Underground map (Sub B2b4; see UndergroundBiomeTool): its floor's
         // biomes painted over the world's rules, laid out as the Surface map's Biomes tool, its icon too
-        tool("undergroundBiomes", "shape", "forest", "FILRODENSWMB.UI.ToolBiomes", { mapTypes: UNDERGROUND, lede: "FILRODENSWMB.UI.LedeUndergroundBiomes", next: next("infrastructure", "FILRODENSWMB.UI.NextReasonUndergroundBiomes"), stateWord: "painting" }),
+        tool("undergroundBiomes", "shape", "forest", "FILRODENSWMB.UI.ToolBiomes", { mapTypes: UNDERGROUND, sameAs: "biomes", lede: "FILRODENSWMB.UI.LedeUndergroundBiomes", next: next("infrastructure", "FILRODENSWMB.UI.NextReasonUndergroundBiomes"), stateWord: "painting" }),
         tool("inspect", "explore", "info", "FILRODENSWMB.UI.ToolInspect", { mode: "explore", mapTypes: ALL }),
         tool("history", "explore", "history", "FILRODENSWMB.UI.ToolHistory", { mode: "explore" }),
         tool("travel", "explore", "travel-explore", "FILRODENSWMB.UI.ToolTravel", { mode: "explore" }),
@@ -146,9 +146,10 @@ export const WORLD_DEFINITION = defineStudio({
         // Links (Sub B2b3) on the Surface map and every Underground map, which they join
         surface: { menus: ["visibility", "show", "thematic"], show: ["surface", "links", "aids", "detail", "otherMaps"] },
         geology: { menus: ["visibility", "show"], show: ["geology", "aids", "otherMaps", "otherMapsOpacity"] },
-        // An Underground map's Show: its caverns, dark water and tunnels (Sub B2a2b2a), the map
-        // aids and the surface beneath
-        underground: { menus: ["show"], show: ["underground", "links", "aids", "otherMaps", "otherMapsOpacity"] },
+        // An Underground map's Visibility (FA2, 6.2: its tunnels, pins and links by who sees them,
+        // as the Surface map's) and Show: its caverns, dark water and tunnels (Sub B2a2b2a), the
+        // map aids and the surface beneath
+        underground: { menus: ["visibility", "show"], show: ["underground", "links", "aids", "otherMaps", "otherMapsOpacity"] },
     },
     // What each map type's Report holds as its legend (see MapLegends)
     legend: { surface: SURFACE_LEGEND, geology: GEOLOGY_LEGEND, underground: UNDERGROUND_LEGEND },

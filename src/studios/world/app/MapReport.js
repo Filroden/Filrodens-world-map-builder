@@ -2,7 +2,7 @@ import { platform } from "../../../platform/index.js";
 import { formatDistance } from "../../../kernel/data/MapUnit.js";
 import { ExportArea } from "../../../kernel/export/ExportScale.js";
 import { LEGEND_FONTS, MapLegend, legendMeasurer } from "../../../kernel/export/MapLegend.js";
-import { ReportSheet } from "../../../kernel/export/ReportSheet.js";
+import { REPORT_STYLE, ReportSheet } from "../../../kernel/export/ReportSheet.js";
 import { MAP_TYPES } from "../../../kernel/worlds/WorldRecord.js";
 
 /**
@@ -17,8 +17,8 @@ import { MAP_TYPES } from "../../../kernel/worlds/WorldRecord.js";
  * while the area stays where it is.
  */
 
-/** The sheet's paper and ink. */
-export const REPORT_STYLE = Object.freeze({ paper: "#faf6ec", ink: "#2a2620" });
+/** The sheet's paper and ink, the kernel's for every map type's Report (FA2, 11.8). */
+export { REPORT_STYLE };
 
 export class MapReport {
     #words;

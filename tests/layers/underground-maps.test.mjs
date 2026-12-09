@@ -19,7 +19,9 @@ import { installPlatform, platform } from "../../src/platform/index.js";
 import { createWebStore, MemoryRecords } from "../../src/platform/web/store.js";
 import { SURFACE_SKIP, loadP0Digest, loadP0Surface, p0Studio } from "./helpers.mjs";
 
-installPlatform({ ...platform, worldLocks: undefined, store: createWebStore(new MemoryRecords()), i18n: { localize: (key) => key, format: (key, values) => `${key}:${JSON.stringify(values ?? {})}`, lang: "en" }, templates: { render: async () => "<p>page</p>" } });
+const records = new MemoryRecords();
+const notices = [];
+installPlatform({ ...platform, worldLocks: undefined, notify: { warn: (text) => notices.push(text), info: () => {} }, store: createWebStore(records), i18n: { localize: (key) => key, format: (key, values) => `${key}:${JSON.stringify(values ?? {})}`, lang: "en" }, templates: { render: async () => "<p>page</p>" } });
 
 const { Realm } = await import("../../src/studios/world/layers/Realm.js");
 const { GeologyHistory } = await import("../../src/studios/world/layers/GeologyHistory.js");
@@ -151,6 +153,45 @@ test("saved with the world, opened again the same; removing one names it for the
     reopened.underground.saved();
     assert.deepEqual(reopened.underground.removed, []);
 });
+
+for (const [reason, damage, expected] of [
+    ["saved by a newer version", (data) => ({ ...data, version: 99 }), { reason: "newer", version: 99 }],
+    ["that can't be read", () => "damaged", { reason: "unreadable", version: null }],
+]) {
+    test(`an Underground map ${reason} is left out (FA2): its band and number kept, never saved over, until it is made again`, { skip: SURFACE_SKIP }, async () => {
+        const app = await studio();
+        await app.underground.add({ band: { top: 0.5, bottom: 2 } });
+        await app.underground.add({ name: "the Deeps", band: { top: 2, bottom: 3.5 } });
+        const entries = await app.underground.saveEntries({ asNew: false, thumbnail: () => null });
+        const saved = await Worlds.save({ world: null, name: "Aethoria", settings: {}, maps: [{ id: null, type: "surface", data: { mapWidth: 10, mapHeight: 10 }, changed: true }, ...entries.map(({ entry }) => entry)] });
+        const mapId = saved.maps[1].id;
+        const record = await records.get(mapId);
+        await records.put({ ...record, mapData: damage(record.mapData) });
+        const kept = structuredClone((await records.get(mapId)).mapData);
+        const reopened = await studio();
+        const maps = reopened.underground;
+        await maps.open(saved.world);
+        assert.deepEqual(maps.leftOut.map((held) => [held.mapId, held.number, held.band, held.reason, held.version]), [[mapId, 1, { top: 0.5, bottom: 2 }, expected.reason, expected.version]]);
+        assert.match(notices.at(-1), /UndergroundLeftOutNotify/, "told");
+        assert.deepEqual(maps.ordered.map((map) => map.number), [2], "the other opened");
+        assert.deepEqual(maps.bands.map((band) => band.number), [1, 2], "its band still taken");
+        assert.equal(maps.nextNumber(), 3, "and its number");
+        assert.equal(maps.bandRefusal({ top: 1, bottom: 1.5 })?.reason, "overlap", "no map added over its band");
+        // A save hands Worlds nothing for it: the world keeps it, its file untouched
+        const again = await maps.saveEntries({ asNew: false, thumbnail: () => null });
+        assert.deepEqual(again.map(({ entry }) => entry.card.number), [2]);
+        const resaved = await Worlds.save({ world: saved.world, name: "Aethoria", settings: {}, maps: [{ id: saved.maps[0].id, type: "surface", data: { mapWidth: 10, mapHeight: 10 }, changed: true }, ...again.map(({ entry }) => entry)] });
+        assert.ok(resaved.world.maps.some((card) => card.id === mapId), "still the world's");
+        assert.deepEqual((await records.get(mapId)).mapData, kept, "its file untouched");
+        // Make the Underground map again…: made in its band, with its number, saved over the old file
+        const remade = await maps.remake(mapId);
+        assert.ok(remade?.exists);
+        assert.deepEqual([remade.number, remade.band], [1, { top: 0.5, bottom: 2 }]);
+        assert.deepEqual(maps.leftOut, []);
+        const last = await maps.saveEntries({ asNew: false, thumbnail: () => null });
+        assert.equal(last.find(({ entry }) => entry.card.number === 1)?.entry.id, mapId, "written over the old one");
+    });
+}
 
 test("a regional world's Underground maps are carried: never out of date, never refreshed or remade, and none added", { skip: SURFACE_SKIP }, async () => {
     const parent = await studio();

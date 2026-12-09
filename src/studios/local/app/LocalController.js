@@ -4,6 +4,8 @@ import { WorldRecord } from "../../../kernel/worlds/WorldRecord.js";
 import { LocalWorkers } from "../LocalWorkers.js";
 import { autoWalled, inputFrom } from "../engine/LocalInput.js";
 import { SettlementRecord } from "../data/SettlementRecord.js";
+import { SettlementRules } from "../data/SettlementRules.js";
+import { ENGINE_REVISION } from "../engine/Town.js";
 import { OutOfDate } from "./OutOfDate.js";
 import { SettlementCanvas } from "./SettlementCanvas.js";
 import { HouseholdsView } from "./HouseholdsView.js";
@@ -13,6 +15,7 @@ import { drawTown } from "../render/CanvasTown.js";
 import { styleOf } from "../LocalTasks.js";
 import { ExportDialog } from "../../../kernel/export/ExportDialog.js";
 import { MapLegend, legendMeasurer } from "../../../kernel/export/MapLegend.js";
+import { REPORT_STYLE } from "../../../kernel/export/ReportSheet.js";
 import { LocalExport } from "./LocalExport.js";
 import { Report, measurer } from "./Report.js";
 
@@ -312,8 +315,10 @@ export class LocalController {
     async open(id, { owner = null } = {}) {
         this.#leaveCurrent();
         const record = owner ? await this.#load(id, owner.worldId) : (this.#pending.get(id) ?? (await this.#load(id)));
-        if (!record) {
-            platform.notify.warn(platform.i18n.localize("FILRODENSWMB.UI.SettlementMapMissing"));
+        if (!record || record.newer) {
+            // Saved by a newer version of the module (FA2): never built or changed here, kept as it is
+            if (record?.newer) platform.notify.warn(platform.i18n.format("FILRODENSWMB.UI.SettlementMapNewer", { version: record.newer }));
+            else platform.notify.warn(platform.i18n.localize("FILRODENSWMB.UI.SettlementMapMissing"));
             return false;
         }
         this.#owner = owner;
@@ -426,7 +431,8 @@ export class LocalController {
             // A map whose export is drawing waits for it (step 5)
             if (this.exportWait(id)) continue;
             const record = this.#pending.get(id) ?? (await this.#load(id));
-            const next = record ? this.#inputNow(record) : null;
+            // One saved by a newer version is never made again here (FA2)
+            const next = record && !record.newer ? this.#inputNow(record) : null;
             if (!next) continue;
             if (this.#record?.id === id && !this.#owner) this.#record = record;
             this.#step(id, next, record);
@@ -564,7 +570,8 @@ export class LocalController {
     }
 
     #apply(id, { input, parts, name, settings = record.settings, look = record.look, keptAt = record.keptAt }, record) {
-        const next = { ...record, input, parts, name, settings, look, keptAt, seed: input.seed ?? record.seed };
+        // Kept now as this engine builds it (FA2: its stamp, which Older generator reads)
+        const next = { ...record, engineRevision: ENGINE_REVISION, input, parts, name, settings, look, keptAt, seed: input.seed ?? record.seed };
         this.#pending.set(id, next);
         if (this.#record?.id === id && !this.#owner) this.#record = next;
         this.#host.changed();
@@ -1001,8 +1008,11 @@ export class LocalController {
         const words = { foodIn: i18n.localize("FILRODENSWMB.UI.ReportFoodIn"), soldOn: i18n.localize("FILRODENSWMB.UI.ReportSoldOn"), note: held && this.#owner ? i18n.format("FILRODENSWMB.UI.ReportSupplyElsewhere", { world: this.#owner.name }) : null };
         const sheet = Object.assign(globalThis.document.createElement("canvas"), { width: layout.width, height: layout.height });
         if (layout.legend) await MapLegend.fontsReady([layout.legend.fonts.heading, layout.legend.fonts.text]);
-        const key = (ctx, box) => MapLegend.draw(ctx, layout.legend, { ...box, ink: look.ink });
-        Report.drawSheet(sheet.getContext("2d"), layout, { map, inset: (ctx, box) => Report.drawInset(ctx, box, inset, look, words), block: (ctx, box) => Report.drawBlock(ctx, rows, box, look), legend: key }, look);
+        // The sheet, its column and its legend always light (FA2, 11.8; Ken, 2026-12-09), in the
+        // map's face; the map part and its inset keep the look chosen
+        const paper = { ...look, ...REPORT_STYLE };
+        const key = (ctx, box) => MapLegend.draw(ctx, layout.legend, { ...box, ink: paper.ink });
+        Report.drawSheet(sheet.getContext("2d"), layout, { map, inset: (ctx, box) => Report.drawInset(ctx, box, inset, look, words), block: (ctx, box) => Report.drawBlock(ctx, rows, box, paper), legend: key }, paper);
         return sheet;
     }
 
@@ -1364,10 +1374,19 @@ export class LocalController {
         return this.#workers;
     }
 
+    /**
+     * A kept record read safely (SettlementRules.check), or null. One saved by a newer version of
+     * the module is `{newer: version}` (FA2), so opening it can say so and leave it untouched.
+     */
     async #load(id, worldId = this.#host.world()?.id) {
         if (!worldId) return null;
         const raw = await platform.store.loadSettlementMap(worldId, id);
-        return raw ? this.#shell?.registry?.get("local")?.rules?.check(raw) ?? raw : null;
+        if (!raw) return null;
+        const newer = SettlementRules.newer(raw);
+        if (newer) return { newer };
+        // Read by the studio's rules as the shell registers them (a test's controller has none)
+        const rules = this.#shell?.registry?.get("local")?.rules;
+        return rules ? rules.check(raw) : raw;
     }
 
     /** Ends the choice (its versions released) and the canvas, before something else is shown. */

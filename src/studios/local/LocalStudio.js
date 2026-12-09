@@ -60,6 +60,8 @@ export const LocalStudio = Object.freeze({
     views: VIEWS,
     create: (shell, host) => new LocalController(shell, host, LOCAL_DEFINITION),
     rules: SettlementRules,
+    // The settlement engine's revision now, which a card's stamp is read against (FA2: Older generator)
+    engineRevision: SettlementRules.ENGINE_REVISION,
     // What the world keeps of a record (WorldRecord.settlementCard reads it safely)
     card: (record) => SettlementRecord.card(record),
     page,

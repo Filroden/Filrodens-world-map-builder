@@ -122,10 +122,12 @@ export function defineStudio(spec) {
         if (!MODES.includes(tool.mode)) fail(id, `${tool.id} has no mode`);
         if (!tool.icon || !tool.label) fail(id, `${tool.id} has no icon or label`);
         if (!tool.mapTypes?.length || tool.mapTypes.some((type) => !mapTypes.includes(type))) fail(id, `${tool.id} names a map type the studio does not have`);
-        byId.set(tool.id, Object.freeze({ next: null, stateWord: null, lede: null, ...tool, mapTypes: Object.freeze([...tool.mapTypes]) }));
+        byId.set(tool.id, Object.freeze({ next: null, stateWord: null, lede: null, sameAs: null, ...tool, mapTypes: Object.freeze([...tool.mapTypes]) }));
     }
     for (const tool of byId.values()) {
         if (tool.next && !byId.has(tool.next.tool)) fail(id, `${tool.id}'s Next names ${tool.next.tool}, which it does not register`);
+        // Its counterpart on another map type (FA2, 1.1): a tool registered, itself naming none
+        if (tool.sameAs && (!byId.has(tool.sameAs) || byId.get(tool.sameAs).sameAs)) fail(id, `${tool.id} is the same as ${tool.sameAs}, which it does not register as a tool of its own`);
     }
     for (const entry of occasional) {
         if (entry.tool && byId.get(entry.tool)?.stage !== null) fail(id, `occasional ${entry.tool} is not an occasional tool`);
@@ -198,12 +200,16 @@ export function defineStudio(spec) {
 
         /**
          * The tool to show after switching to another map type (decision 21): the same tool where
-         * the new map type offers it, else the first tool of its stage there, else the first tool
-         * of the first stage.
+         * the new map type offers it, else its counterpart there (a tool registered `sameAs` it, or
+         * the one it is `sameAs`, or another `sameAs` that one: FA2, 1.1), else the first tool of its
+         * stage there, else the first tool of the first stage.
          */
         toolForMapType(toolId, mapType, mode = null) {
             if (this.offers(toolId, mapType, mode)) return toolId;
             const tool = byId.get(toolId);
+            const pair = tool ? (tool.sameAs ?? tool.id) : null;
+            const counterpart = pair ? this.tools.find((entry) => (entry.sameAs ?? entry.id) === pair && offered(entry, mapType, mode)) : null;
+            if (counterpart) return counterpart.id;
             const sameStage = tool?.stage ? this.tools.find((entry) => entry.stage === tool.stage && offered(entry, mapType, mode)) : null;
             if (sameStage) return sameStage.id;
             return this.railStages(mapType, mode)[0]?.tools[0]?.id ?? null;

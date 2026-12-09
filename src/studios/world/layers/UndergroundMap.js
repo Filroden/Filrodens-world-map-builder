@@ -22,6 +22,7 @@ import { WATER_CHOICES, Water } from "./Water.js";
 import { StrokeHistory } from "../tools/StrokeHistory.js";
 import { PaintStrokes } from "../tools/PaintStrokes.js";
 import { UndergroundPaint } from "./UndergroundPaint.js";
+import { UndergroundCut } from "./UndergroundCut.js";
 import { PaintedAreas } from "../app/PaintedAreas.js";
 
 /** How strongly the surface shows beneath the caverns, at first (Show the surface's opacity; board Sb4). */
@@ -1063,35 +1064,26 @@ export class UndergroundMap {
         const meshData = { mapWidth: crop.mapWidth, mapHeight: crop.mapHeight, seed: this.file.seed, params: crop.params ?? {}, world: crop.world ?? null };
         const block = createMeshBlock(meshData);
         const childMesh = MeshBuilder.fromMapData({ ...meshData, mesh: block });
-        // The crop in root pixels, and the caverns whose outline meets it
-        const [x0, y0] = [child.originX, child.originY];
-        const [x1, y1] = [child.originX + child.width / child.zoom, child.originY + child.height / child.zoom];
-        const caverns = this.caverns.filter((cavern) => {
-            const xs = cavern.points.filter((_, k) => k % 2 === 0);
-            const ys = cavern.points.filter((_, k) => k % 2 === 1);
-            return Math.max(...xs) >= x0 && Math.min(...xs) <= x1 && Math.max(...ys) >= y0 && Math.min(...ys) <= y1;
-        });
+        // The crop in this map's pixels, and how much finer the regional world's are
+        const zoomScale = child.zoom / parent.zoom;
+        const cropBox = { x: (child.originX - parent.originX) * parent.zoom, y: (child.originY - parent.originY) * parent.zoom, width: child.width / zoomScale, height: child.height / zoomScale };
+        // What the cut takes (FA2, 13.2): read by UndergroundCut, as the crop fingerprint reads it
+        const taken = UndergroundCut.of(this, { cropBox, zoomScale });
         const toChild = (x, y) => {
             const root = Frame.toRoot(parent, x, y);
             const at = Frame.fromRoot(child, root.x, root.y);
             return [at.x, at.y];
         };
-        const scale = child.zoom / parent.zoom;
-        const mesh = this.meshSession.mesh;
         const routes = [];
-        for (const route of this.routes) {
-            const drawn = Tunnels.drawnLine(route, mesh, { scale, seed: this.file.network.seed });
+        for (const { route, line: drawn } of taken.routes) {
             const line = drawn.map(([x, y], k) => ({ x, y, waypoint: k === 0 || k === drawn.length - 1 }));
             retraceLine(line, childMesh, toChild).forEach((piece, i) => {
                 // The first piece keeps the tunnel's id; later ones are "<id>-<n>", as a cut names a road's pieces
                 routes.push({ ...structuredClone(route), id: i ? `${route.id}-${i + 1}` : route.id, waypoints: piece.waypoints, legs: piece.legs });
             });
         }
-        // The crop in this map's pixels, and how much finer the regional world's are
-        const zoomScale = child.zoom / parent.zoom;
-        const cropBox = { x: (child.originX - parent.originX) * parent.zoom, y: (child.originY - parent.originY) * parent.zoom, width: child.width / zoomScale, height: child.height / zoomScale };
-        const strokes = StrokeHistory.translate(this.file.strokes ?? [], cropBox, zoomScale, child.width, child.height);
-        return UndergroundFile.write({ ...this.file, madeFrom: null, madeAt: null, mesh: block, caverns, removed: this.removed, routes, strokes });
+        const strokes = StrokeHistory.translate(taken.strokes, cropBox, zoomScale, child.width, child.height);
+        return UndergroundFile.write({ ...this.file, madeFrom: null, madeAt: null, mesh: block, caverns: taken.caverns, removed: taken.removed, routes, strokes });
     }
 
     /**

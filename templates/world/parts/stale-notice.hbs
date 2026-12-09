@@ -1,0 +1,15 @@
+{{!--
+    One notice that a map needs doing, with its one action (FA2, 5.3; see StaleNotice): Out of date
+    or Older generator with Refresh from surface…, or a map left out with Make the map again….
+    The same look everywhere, its button primary. Context: notice {classes, icon, title, lines,
+    button: {label, icon, action, attr ("action" or "inspector-action"), mapId, off, busy}}.
+--}}
+<div class="fwmb-notice{{#if notice.classes}} {{notice.classes}}{{/if}}" role="status">
+    <span class="fwmb-notice-title"><span class="fwmb-icon fwmb-icon--{{notice.icon}}" aria-hidden="true"></span>{{notice.title}}</span>
+    {{#each notice.lines}}<span>{{this}}</span>{{/each}}
+    {{#with notice.button}}
+    <div class="fwmb-notice-actions">
+        <button type="button" class="fwmb-btn fwmb-btn--primary"{{#if this.off}} aria-disabled="true" data-tooltip="{{this.off}}"{{else if this.busy}} aria-disabled="true"{{else}} data-{{this.attr}}="{{this.action}}"{{#if this.mapId}} data-map-id="{{this.mapId}}"{{/if}}{{/if}}><span class="fwmb-icon fwmb-icon--{{this.icon}}" aria-hidden="true"></span>{{this.label}}</button>
+    </div>
+    {{/with}}
+</div>

@@ -141,6 +141,8 @@ import { GeologyMap } from "../layers/GeologyMap.js";
 import { GeologyTypes } from "../layers/GeologyTypes.js";
 import { GeologyTypeEditor } from "./GeologyTypeEditor.js";
 import { GeologyCut } from "../layers/GeologyCut.js";
+import { UndergroundCut } from "../layers/UndergroundCut.js";
+import { UndergroundFile } from "../layers/UndergroundFile.js";
 import { GeologyPanel } from "../layers/GeologyPanel.js";
 import { WorldSettings } from "../data/WorldSettings.js";
 import { CropFingerprint } from "./CropFingerprint.js";
@@ -1627,6 +1629,8 @@ export class MapStudio {
         const id = this.#geologyId();
         const segment = { id, mapId: id, icon: "strata", full, short: i18n.localize("FILRODENSWMB.UI.LayerGeology"), current, action: current ? null : "showLayer", marks: [] };
         if (noWorld || creating || unmade) return { ...segment, action: null, disabled: true, tooltip: i18n.localize(unmade ? "FILRODENSWMB.UI.LayerGeologyUnmade" : noWorld ? "FILRODENSWMB.UI.NoWorldOpenHint" : "FILRODENSWMB.UI.CreatingWorldHint") };
+        // Left out (FA2): off, its tooltip saying the world overview has why and what can be done
+        if (this.geology.leftOut) return { ...segment, action: null, disabled: true, marks: MapMarks.named(MapMarks.geology(this)), tooltip: i18n.localize("FILRODENSWMB.UI.LayerGeologyLeftOut") };
         if (!this.geology.exists) return { ...segment, action: null, disabled: true, tooltip: i18n.localize("FILRODENSWMB.UI.GeologyMaking") };
         segment.marks = MapMarks.named(MapMarks.forMap(this, id));
         segment.markWords = segment.marks.map((mark) => mark.label).join(", ");
@@ -3142,6 +3146,8 @@ export class MapStudio {
         this.#syncCropLiveEdits(name);
         // The next-route style offers the styles for the transport chosen
         if (name === "routeTransport") this.view?.render(["editToolbar"]);
+        // A biome picked from the Surface map's Biomes bar lets go of Erase, which the bar shows (FA2, 2.5), as the layer maps' bars do
+        if (name === "brushBiome") this.view?.render(["editToolbar"]);
         // A biome chosen on an Underground map's Biomes bar is painted next, as on the Surface map's (Sub B2b4)
         if (name === "undergroundBrushBiome") {
             UndergroundBiomeTool.chosen(this);
@@ -6843,6 +6849,13 @@ export class MapStudio {
         return maps;
     }
 
+    /** Whether an id names one of the world's maps left out (FA2): its Geology map or an Underground map whose file can't be read. */
+    #leftOut(id) {
+        if (!id) return false;
+        if (this.geology.leftOut && WorldRecord.names(id, { id: this.#geologyId(), type: MAP_TYPES.GEOLOGY })) return true;
+        return !!this.underground.leftOutMap(id);
+    }
+
     /** One of the open world's maps by its id (see worldMaps; WorldRecord.names), or null. */
     worldMap(id) {
         return this.worldMaps().find((map) => WorldRecord.names(id, map)) ?? null;
@@ -7090,7 +7103,7 @@ export class MapStudio {
      * saying what is kept, then makes the Geology map again from the surface as it is now. One undo step.
      */
     async refreshGeology() {
-        if (this.viewOnly || !this.geology.stale || this.geology.busy) return;
+        if (this.viewOnly || !this.geology.refreshable || this.geology.busy) return;
         const ok = await platform.dialogs.confirm({
             title: platform.i18n.localize("FILRODENSWMB.UI.GeologyRefreshTitle"),
             content: await platform.templates.render(`${TEMPLATE_ROOT}world/dialogs/refresh-geology.hbs`, {}),
@@ -7102,12 +7115,41 @@ export class MapStudio {
     }
 
     /**
+     * Make the Geology map again… (FA2): a Geology map left out (its file saved by a newer version,
+     * or one that can't be read) made anew from the surface as it is now, asked first, saying its
+     * own edits are lost; the old file is written over only when the world is next saved.
+     */
+    async remakeGeology() {
+        const { i18n } = platform;
+        if (this.viewOnly || !this.geology.leftOut) return;
+        const ok = await platform.dialogs.confirm({
+            title: i18n.localize("FILRODENSWMB.UI.GeologyRemakeTitle"),
+            content: `<p>${platform.utils.escapeHtml(i18n.localize("FILRODENSWMB.UI.GeologyRemakeBody"))}</p>`,
+            confirmLabel: i18n.localize("FILRODENSWMB.UI.GeologyRemakeConfirm"),
+            confirmIcon: "fwmb-icon fwmb-icon--sync",
+            destructive: true,
+        });
+        if (!ok) return;
+        await this.#startProcessing(i18n.localize("FILRODENSWMB.UI.GeologyMaking"));
+        try {
+            if (!(await this.geology.remake())) {
+                platform.notify.warn(i18n.localize("FILRODENSWMB.UI.GeologyRemakeFailed"));
+                return;
+            }
+            this.markDirty();
+            this.geologyChanged();
+        } finally {
+            this.#endProcessing();
+        }
+    }
+
+    /**
      * Makes the Geology map again from the surface as it is now, without asking (Generate all,
      * whose dialogue named it, and Refresh from surface once confirmed). One undo step.
      * @returns {Promise<boolean>} Whether it was refreshed.
      */
     async refreshGeologyNow() {
-        if (this.viewOnly || !this.geology.stale || this.geology.busy) return false;
+        if (this.viewOnly || !this.geology.refreshable || this.geology.busy) return false;
         await this.#startProcessing(platform.i18n.localize("FILRODENSWMB.UI.GeologyRefreshing"));
         try {
             const done = await this.geology.refresh();
@@ -7191,8 +7233,11 @@ export class MapStudio {
      * click goes to the map, as a world's card in Worlds opens the world.
      */
     #selectMapCard(event) {
+        const chosen = event?.target?.closest?.("[data-map]")?.dataset.map;
+        // A map left out (FA2) shows in the inspector, with why and what can be done; it can't be gone to
+        if (this.#leftOut(chosen)) return Inspector.open(this, WorldMapCard, { id: chosen }, { keepFocus: true });
         // By the card's map id (Sub B2a1); the Surface map's when it names none of the world's
-        const map = this.worldMap(event?.target?.closest?.("[data-map]")?.dataset.map) ?? this.worldMap(this.#surface.id);
+        const map = this.worldMap(chosen) ?? this.worldMap(this.#surface.id);
         const id = map?.id ?? this.#surface.id;
         if (event?.detail === 2) return map?.type === MAP_TYPES.GEOLOGY || map?.type === MAP_TYPES.UNDERGROUND ? this.showLayer(id) : this.showMap();
         return Inspector.open(this, WorldMapCard, { id }, { keepFocus: true });
@@ -7937,6 +7982,8 @@ export class MapStudio {
         const pass = async (mode, first) => {
             engine.setRenderPass(mode);
             this._repaintVectors();
+            // An Underground map's tunnels too, by who sees them, as the routes (FA2, 6.2)
+            this.#drawUnderground();
             await new Promise((resolve) => activeWindow.setTimeout(resolve, 250));
             if (signal.aborted) return null;
             return engine.drawExport(area, scale, { signal, pass: mode, onTile: (done) => onTile(first + Math.min(done, perPass), total) });
@@ -7954,6 +8001,7 @@ export class MapStudio {
         } finally {
             engine.setRenderPass("normal");
             this._repaintVectors();
+            this.#drawUnderground();
         }
         if (!player || signal.aborted) return false;
 
@@ -8172,6 +8220,9 @@ export class MapStudio {
             const links = WorldLinks.all(this).filter((link) => link.x >= cutRoot[0].x && link.y >= cutRoot[0].y && link.x < cutRoot[1].x && link.y < cutRoot[1].y);
 
             const { settings, mapData } = WorldSettings.split(payload);
+            // Each layer map's journal page named for it until its first save writes it in full (FA2, 12.2:
+            // never the Surface map's summary drawn from a layer map's file)
+            const layerPage = (name) => ({ name, html: "" });
             const result = await Worlds.save({
                 world: { parentWorldId: parent.id, held: true, regional: null },
                 asNew: true,
@@ -8182,12 +8233,13 @@ export class MapStudio {
                 maps: [
                     { id: null, linkId: this.#surface.id, type: MAP_TYPES.SURFACE, data: mapData, owners, modelRun: null, summary: payload, changed: true, card: { run: !!payload.parentRun, older: GeneratorRevision.isOlder(payload) } },
                     // Its Geology map: the parent's edits inside the crop, made when the world first opens
-                    { id: null, type: MAP_TYPES.GEOLOGY, data: geology, changed: true, card: { madeFrom: null }, blobs: [], page: null },
+                    { id: null, type: MAP_TYPES.GEOLOGY, data: geology, changed: true, card: { madeFrom: null }, blobs: [], page: layerPage(platform.i18n.localize("FILRODENSWMB.UI.LayerGeologyFull")) },
                     // Carried, so never out of date by the regional world's own surface (plan §3, question 6)
-                    ...underground.map((file, index) => ({ id: null, linkId: parentBands[index], type: MAP_TYPES.UNDERGROUND, data: file, changed: true, card: { number: file.number, band: file.band, ...(file.name ? { name: file.name } : {}) }, blobs: [], page: null })),
+                    ...underground.map((file, index) => ({ id: null, linkId: parentBands[index], type: MAP_TYPES.UNDERGROUND, data: file, changed: true, card: { number: file.number, band: file.band, ...(file.name ? { name: file.name } : {}) }, blobs: [], page: layerPage(UndergroundFile.names(file, (key, values) => platform.i18n.format(key, values)).full) })),
                 ],
                 links,
-                removedLinks: this.removedLinks ?? [],
+                // The generated links deleted near the crop, as its fingerprint reads them (FA2, 13.2)
+                removedLinks: (this.removedLinks ?? []).filter((id) => UndergroundCut.linkNear(this.underground.ordered, id, plan.cropBox)),
             });
             const mapId = result?.maps.find((map) => map.type === MAP_TYPES.SURFACE)?.id ?? result?.maps[0]?.id;
             if (!mapId) throw new Error("the regional world could not be saved");
@@ -9862,6 +9914,8 @@ export class MapStudio {
         this.canvasEngine.setViewFilters(this.viewFilters);
         this._repaintVectors();
         this.#drawGeology();
+        // An Underground map's tunnels by their visibility, as the Surface map's routes (FA2, 6.2)
+        this.#drawUnderground();
     }
 
     /**

@@ -139,11 +139,24 @@ export class UndergroundFile {
      * @returns {object|null}
      */
     static read(raw) {
-        if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-        if (raw.version !== UNDERGROUND_FILE_VERSION) return null;
-        if (!Number.isInteger(raw.number) || raw.number < 1 || raw.number > MAX_UNDERGROUND) return null;
+        return UndergroundFile.check(raw).file ?? null;
+    }
+
+    /**
+     * A saved or imported file checked, saying why it can't be read when it can't (FA2): saved by
+     * a newer version of the module, or not an Underground map's file this version can read. A file
+     * of this version or an older one is read.
+     * @param {*} raw
+     * @returns {{file: object}|{refused: "newer", version: number}|{refused: "unreadable"}}
+     */
+    static check(raw) {
+        const unreadable = { refused: "unreadable" };
+        if (!raw || typeof raw !== "object" || Array.isArray(raw)) return unreadable;
+        if (!Number.isInteger(raw.version) || raw.version < 1) return unreadable;
+        if (raw.version > UNDERGROUND_FILE_VERSION) return { refused: "newer", version: raw.version };
+        if (!Number.isInteger(raw.number) || raw.number < 1 || raw.number > MAX_UNDERGROUND) return unreadable;
         const band = WorldRecord.band(raw.band);
-        if (!band) return null;
+        if (!band) return unreadable;
         const network = UndergroundFile.network(raw.network);
         const mesh = UndergroundFile.mesh(raw.mesh);
         // Made only with both, and its caverns (a file in B2a2's shape has neither mesh nor caverns)
@@ -168,7 +181,7 @@ export class UndergroundFile {
         // Its painted biomes (Sub B2b4), absent while none, so a map never painted reads and saves as before
         const strokes = UndergroundFile.strokes(raw.strokes);
         if (strokes.length) out.strokes = strokes;
-        return out;
+        return { file: out };
     }
 
     /**

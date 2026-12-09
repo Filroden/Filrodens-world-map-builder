@@ -19,9 +19,16 @@ import { FILRODENSWMB } from "../../config.js";
  *
  * **Right to left,** the column is on the map part's left.
  *
+ * **Its look** is always light (REPORT_STYLE, FA2 11.8): the paper, the column and its boxes, so a
+ * report reads on paper whatever the theme or the map's look; each studio's map part (and the
+ * settlement map's inset) keeps the look it is drawn in.
+ *
  * Pure: `layout` is arithmetic and `draw` paints on the 2D context it is given.
  */
 const SHEET = () => FILRODENSWMB.EXPORT_PNG.REPORT;
+
+/** The sheet's paper and ink, for every map type's Report. */
+export const REPORT_STYLE = Object.freeze({ paper: "#faf6ec", ink: "#2a2620" });
 
 export const ReportSheet = Object.freeze({
     /**

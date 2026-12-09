@@ -1,9 +1,10 @@
 {{!--
     One of the open world's maps in the inspector, chosen from its card in the world overview (see
     WorldMapCard): its thumbnail, what it is (populated, or made from the surface), what could be
-    done (quietly) and its marks, when it was saved with its revision; on an out-of-date Geology map
-    or Underground map the notice with Refresh from surface…; Go to the map (as a second click on
-    its card does); and on an Underground map, Remove map… (Sub B2a2).
+    done (quietly) and its marks, when it was saved with its revision; the notice its map gives
+    (stale-notice.hbs: Out of date with Refresh from surface…, or left out with Make the map
+    again…); Go to the map (as a second click on its card does), but for a map left out; and on an
+    Underground map, Remove map… (Sub B2a2).
 --}}
 <div class="fwmb-group">
     {{#if map.thumbnail}}<img class="fwmb-world-map-thumb" src="{{map.thumbnail}}" alt="">{{/if}}
@@ -13,16 +14,14 @@
     {{#if map.could}}<p class="fwmb-could">{{map.could}}</p>{{/if}}
     {{#if map.marks.length}}<div class="fwmb-world-map-marks">{{#each map.marks}}<span class="fwmb-state-mark fwmb-state-mark--{{this.kind}}"><span class="fwmb-icon fwmb-icon--{{this.icon}}" aria-hidden="true"></span>{{this.label}}</span>{{/each}}</div>{{/if}}
     <p class="fwmb-meta">{{map.saved}}</p>
-    {{#if map.refresh}}
-    <div class="fwmb-notice" role="status">
-        <span class="fwmb-notice-title"><span class="fwmb-icon fwmb-icon--warning-mark" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.MarkOutOfDate"}}</span>
-        <span>{{#if map.refresh.action}}{{localize "FILRODENSWMB.UI.UndergroundStaleShort"}}{{else}}{{localize "FILRODENSWMB.UI.GeologyStaleShort"}}{{/if}}</span>
-        <div class="fwmb-notice-actions"><button type="button" class="fwmb-btn"{{#if map.refresh.off}} aria-disabled="true" data-tooltip="{{map.refresh.off}}"{{else}} data-inspector-action="{{#if map.refresh.action}}{{map.refresh.action}}{{else}}refreshGeology{{/if}}"{{/if}}><span class="fwmb-icon fwmb-icon--sync" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.RefreshFromSurface"}}</button></div>
-    </div>
+    {{#if map.notice}}
+    {{> "modules/filrodens-world-map-builder/templates/world/parts/stale-notice.hbs" notice=map.notice}}
     {{/if}}
+    {{#if map.go}}
     <div class="fwmb-btn-row">
         <button type="button" class="fwmb-btn fwmb-btn--primary fwmb-btn--wide" data-inspector-action="{{map.go}}"><span class="fwmb-icon fwmb-icon--{{map.icon}}" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.WorldGoToMap"}}</button>
     </div>
+    {{/if}}
     {{#if map.remove}}
     <div class="fwmb-btn-row">
         <button type="button" class="fwmb-btn fwmb-btn--wide"{{#if map.remove.off}} aria-disabled="true" data-tooltip="{{map.remove.off}}"{{else}} data-inspector-action="removeUnderground"{{/if}}><span class="fwmb-icon fwmb-icon--delete" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.RemoveMap"}}</button>

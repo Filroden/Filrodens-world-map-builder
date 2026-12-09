@@ -1,26 +1,7 @@
 import { GeneratorRevision } from "../generator/GeneratorRevision.js";
 import { platform } from "../../../platform/index.js";
 import { RunInputs } from "./RunInputs.js";
-
-/**
- * The marks a map can carry (the design system's StateMarks card), as they show: one set everywhere.
- * Every mark is of the needs-doing kind: something made from something else has fallen behind it,
- * and acting puts it right, so each keeps the warning's colour and is counted by Generate all.
- * What could be done but nothing requires (a first run) is never a mark: it is said quietly, as a
- * fact, where it applies (see couldBeDone).
- */
-const MARKS = Object.freeze({
-    // What the run read has changed since (RunInputs.stale): the map's own edits included
-    runEdited: Object.freeze({ kind: "stale", icon: "warning-mark", label: "FILRODENSWMB.UI.MarkOutOfDate" }),
-    // Made by an older generator, whose rules it keeps until it is generated again (GeneratorRevision)
-    older: Object.freeze({ kind: "older", icon: "history", label: "FILRODENSWMB.UI.MarkOlderGenerator" }),
-    // The Geology map: the Surface map has moved on since it was made (see GeologyMap)
-    geologyStale: Object.freeze({ kind: "stale", icon: "warning-mark", label: "FILRODENSWMB.UI.MarkOutOfDate" }),
-    // An Underground map: the same, by the digest its caverns were made from (see UndergroundMap)
-    undergroundStale: Object.freeze({ kind: "stale", icon: "warning-mark", label: "FILRODENSWMB.UI.MarkOutOfDate" }),
-    // The world it belongs to: a held regional world whose parent changed what it shows (S0 step 5)
-    regionalStale: Object.freeze({ kind: "stale", icon: "sync", label: "FILRODENSWMB.UI.MarkRegionalOutOfDate" }),
-});
+import { MARKS } from "./Marks.js";
 
 /**
  * A map's marks (S0 step 6, "marks everywhere"): one function from a map's state to its marks,
@@ -31,13 +12,16 @@ export const MapMarks = Object.freeze({
     /**
      * The marks for a map's state, most pressing first. A map with no run has none for it (see
      * couldBeDone). Pure.
-     * @param {{hasRun?: boolean, runEdited?: boolean, older?: boolean, regionalStale?: boolean, geologyStale?: boolean, undergroundStale?: boolean}} state
+     * @param {{hasRun?: boolean, runEdited?: boolean, older?: boolean, regionalStale?: boolean, geologyStale?: boolean, geologyOlder?: boolean, undergroundStale?: boolean, leftOut?: boolean}} state
      * @returns {Array<{kind: string, icon: string, label: string}>} labels as localisation keys
      */
     of(state) {
         const marks = [];
+        if (state.leftOut) marks.push(MARKS.leftOut);
         if (state.regionalStale) marks.push(MARKS.regionalStale);
         if (state.geologyStale) marks.push(MARKS.geologyStale);
+        // A Geology map made by older rules (its stamp; FA2), whatever its run
+        if (state.geologyOlder) marks.push(MARKS.older);
         if (state.undergroundStale) marks.push(MARKS.undergroundStale);
         if (state.hasRun) {
             if (state.runEdited) marks.push(MARKS.runEdited);
@@ -82,7 +66,7 @@ export const MapMarks = Object.freeze({
     forMap(app, id, { regionalStale = false } = {}) {
         const map = app.worldMap?.(id) ?? null;
         if (!map) return [];
-        if (map.type === "geology") return this.of({ geologyStale: !!app.geology?.stale });
+        if (map.type === "geology") return this.geology(app);
         // An Underground map (Sub B2a2): Out of date by its own digest; it has no run until B3
         if (map.type === "underground") return this.of({ undergroundStale: !!map.map?.stale });
         // The run read is the Surface map's, whichever map is in view (an Underground map's document may be; Sub B2b1)
@@ -95,6 +79,15 @@ export const MapMarks = Object.freeze({
         return marks.map((mark) => ({ ...mark, label: platform.i18n.localize(mark.label) }));
     },
 
-    /** The kinds, for tests. */
+    /**
+     * The open Geology map's marks: Out of date, Older generator, or left out (FA2).
+     * @param {object} app
+     */
+    geology(app) {
+        const geology = app.geology;
+        return this.of({ leftOut: !!geology?.leftOut, geologyStale: !!geology?.stale, geologyOlder: !!geology?.older });
+    },
+
+    /** The one table of kinds (Marks.js). */
     MARKS,
 });

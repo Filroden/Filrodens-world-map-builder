@@ -35,6 +35,14 @@ const historyOf = (document) => {
  * reading of the surface above it is taken when it is placed and again with Refresh from surface
  * on the top band.
  */
+/**
+ * The world's bands, top first: its Underground maps, and those left out (FA2), whose links are
+ * kept as they are and between whose neighbours no shaft is placed past them.
+ */
+function bandsOf(app) {
+    return app.underground?.bands ?? [];
+}
+
 export const WorldLinks = Object.freeze({
     LEDGER,
 
@@ -59,16 +67,14 @@ export const WorldLinks = Object.freeze({
      */
     maps(app) {
         const surface = app.surfaceMade ? (app.surfaceDocument?.id ?? MAP_TYPES.SURFACE) : null;
-        const bands = (app.underground?.ordered ?? []).filter((map) => map.file?.band).map((map) => map.id);
-        return { surface, bands };
+        return { surface, bands: bandsOf(app).map((map) => map.id) };
     },
 
     /** The world record's maps as the link rules read them (for WorldRecord.validLinks on the open world). */
     asWorld(app) {
         const maps = WorldLinks.maps(app);
-        const bands = (app.underground?.ordered ?? []).filter((map) => map.file?.band);
         return {
-            maps: [...(maps.surface ? [{ id: maps.surface, type: MAP_TYPES.SURFACE }] : []), ...bands.map((map) => ({ id: map.id, type: MAP_TYPES.UNDERGROUND, band: map.file.band }))],
+            maps: [...(maps.surface ? [{ id: maps.surface, type: MAP_TYPES.SURFACE }] : []), ...bandsOf(app).map((map) => ({ id: map.id, type: MAP_TYPES.UNDERGROUND, band: map.band }))],
         };
     },
 
@@ -369,7 +375,9 @@ export const WorldLinks = Object.freeze({
             for (const shaft of Links.shafts({ upper: upper.caverns, lower: lower.caverns, upperNumber: upper.file.number })) made.push({ ...shaft, upper: upper.id, lower: lower.id, place: null, reading: null });
         }
         const scope = only ? new Set(only) : null;
-        const covers = (link) => !scope || scope.has(link.upper) || scope.has(link.lower);
+        // A link on a map left out (FA2) is kept as it is: never placed again nor dropped
+        const leftOut = new Set((app.underground?.leftOut ?? []).map((map) => map.mapId));
+        const covers = (link) => !leftOut.has(link.upper) && !leftOut.has(link.lower) && (!scope || scope.has(link.upper) || scope.has(link.lower));
         const placed = made.filter(covers).map((link) => ({ ...link, name: WorldLinks.nameFor(app, link, surface) }));
         let merged = Links.merge(WorldLinks.all(app), placed, (link) => !!link.generated && covers(link), app.removedLinks ?? []);
         // Refresh from surface on the top band: the reader's own cave mouths read the surface again too
