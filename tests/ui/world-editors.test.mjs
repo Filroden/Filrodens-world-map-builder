@@ -291,7 +291,7 @@ test("the Surface map in the inspector, from its card: its state, when saved, an
     assert.ok(shown);
 });
 
-test("Biomes' table: built-in then custom, the four numbers Generate reads, a custom biome taking another's saying so", async () => {
+test("Biomes' table: the world's own first, then built-in (FA3: a biome added shows at the top, as underground), the four numbers Generate reads, a custom biome taking another's saying so", async () => {
     const app = studio();
     app.uiState.customBiomes = [{ id: 14, name: "Moor", color: [10, 20, 30], behavesLike: "TAIGA", rules: [{}] }, { id: 15, name: "Witchwood", code: "WW", color: [1, 2, 3], properties: { farming: 0.6, cover: 0.7, travel: 2.2, raiders: 1.5 } }];
     const list = [
@@ -302,15 +302,16 @@ test("Biomes' table: built-in then custom, the four numbers Generate reads, a cu
     ];
     const table = BiomeEditor.table(app, list);
     const grass = FILRODENSWMB.GENERATOR.BIOMES.GRASSLAND;
-    assert.deepEqual(table.rows[0].numbers, [grass.farming, grass.cover, grass.travel, grass.raiders].map(String));
-    assert.deepEqual(table.rows[1].numbers, ["–", "–", "–", "–"], "a water biome has none");
-    assert.match(table.rows[2].behaves, /^BiomeBehavesLikeRow /);
-    assert.deepEqual([table.rows[2].hasRules, table.rows[3].numbers, table.rows[3].code], [true, ["0.6", "0.7", "2.2", "1.5"], "WW"]);
+    assert.deepEqual(table.rows.map((row) => row.id ?? row.key), [14, 15, "GRASSLAND", "OCEAN_DEEP"], "own first, in the order added");
+    assert.deepEqual(table.rows[2].numbers, [grass.farming, grass.cover, grass.travel, grass.raiders].map(String));
+    assert.deepEqual(table.rows[3].numbers, ["–", "–", "–", "–"], "a water biome has none");
+    assert.match(table.rows[0].behaves, /^BiomeBehavesLikeRow /);
+    assert.deepEqual([table.rows[0].hasRules, table.rows[1].numbers, table.rows[1].code], [true, ["0.6", "0.7", "2.2", "1.5"], "WW"]);
     assert.equal(table.count, "BiomeTableCount 2,2");
     const box = await render("world/tools-worldBiomes.hbs", { biomeTable: table, worldEditor: WorldEditors.head({}, { tool: "worldBiomes", changed: false, heldCount: 0, heldBy: null }) });
-    assert.deepEqual([...box.querySelectorAll("tbody tr")].map((row) => row.dataset.action), ["editBuiltInBiome", "editBuiltInBiome", "editCustomBiome", "editCustomBiome"]);
+    assert.deepEqual([...box.querySelectorAll("tbody tr")].map((row) => row.dataset.action), ["editCustomBiome", "editCustomBiome", "editBuiltInBiome", "editBuiltInBiome"]);
     assert.equal(box.querySelectorAll("thead th.fwmb-num").length, 4);
-    assert.equal(box.querySelector('tbody tr:nth-child(3) td[colspan="4"]').textContent.trim().startsWith("BiomeBehavesLikeRow"), true);
+    assert.equal(box.querySelector('tbody tr:nth-child(1) td[colspan="4"]').textContent.trim().startsWith("BiomeBehavesLikeRow"), true);
     assert.ok(box.querySelector('.fwmb-page-bar [data-action="openBiomeRuleEditor"]'), "the rule editor at the head");
 });
 

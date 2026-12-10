@@ -1,7 +1,7 @@
 import { platform } from "../../../platform/index.js";
 
 /**
- * The notices drawn by `templates/world/parts/stale-notice.hbs` (FA2, 5.3): one look wherever a map
+ * The notices drawn by `templates/shell/parts/notice.hbs` (FA2, 5.3): one look wherever a map
  * says it needs doing, with its one action, a primary button (Ken, FA2 §8: Refresh from surface…
  * primary everywhere). Each caller names its own words and action, so the template never tells one
  * map type from another:
@@ -24,17 +24,19 @@ export const StaleNotice = Object.freeze({
      * @param {string|null} [options.off] - Why the button is off (view only), or null.
      * @param {boolean} [options.busy] - Whether the map is being made now.
      * @param {boolean} [options.older] - Made by older rules rather than out of date (Older generator).
+     * @param {string[]} [options.also] - Lines for the other states it is in besides (FA3: Out of
+     *     date and made by older rules both), each a localisation key, after its own line.
      * @param {string} [options.classes] - The notice's own classes, for its place.
      * @returns {object}
      */
-    refresh({ line, action, attr = "action", mapId = null, off = null, busy = false, older = false, classes = "" }) {
+    refresh({ line, action, attr = "action", mapId = null, off = null, busy = false, older = false, also = [], classes = "" }) {
         const { i18n } = platform;
         return {
             classes,
             icon: older ? "history" : "warning-mark",
             title: i18n.localize(older ? "FILRODENSWMB.UI.MarkOlderGenerator" : "FILRODENSWMB.UI.MarkOutOfDate"),
-            lines: [i18n.localize(line)],
-            button: { label: i18n.localize("FILRODENSWMB.UI.RefreshFromSurface"), icon: "sync", action, attr, mapId, off, busy: !!busy },
+            lines: [line, ...also].map((key) => i18n.localize(key)),
+            actions: [{ label: i18n.localize("FILRODENSWMB.UI.RefreshFromSurface"), icon: "sync", action, attr, mapId, off, busy: !!busy }],
         };
     },
 
@@ -60,7 +62,7 @@ export const StaleNotice = Object.freeze({
             icon: "warning-mark",
             title: i18n.localize("FILRODENSWMB.UI.MarkLeftOut"),
             lines,
-            button: { label: i18n.localize(label), icon: "sync", action, attr, mapId, off, busy: false },
+            actions: [{ label: i18n.localize(label), icon: "sync", action, attr, mapId, off, busy: false }],
         };
     },
 });

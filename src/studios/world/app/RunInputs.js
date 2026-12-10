@@ -35,36 +35,51 @@ import { RunSources } from "./RunSources.js";
  * input: a run adds only items it does not read on the next run (generated routes, pins and regions
  * it would replace), so the two agree, and a later change shows against the map the user saw.
  * Undoing a change brings the fingerprint back, and the run is no longer out of date for it. A run
- * saved without a fingerprint (made before it was kept) is never out of date by it.
+ * saved without a fingerprint (made before it was kept) is given one as its map opens (MapStudio's
+ * ingest; FA3), so an edit from then on shows it out of date; an edit made before that is not known.
  *
  * Only what the run reads counts: a route's name, style or visibility does not, nor a pin's look.
+ *
+ * **By map type** (FA3, 8.3): the kinds and how each is read are a description each map type's run
+ * registers (`inputs` in MapRuns), so a later run (an Underground map's, B3) keeps a fingerprint of
+ * its own kinds by registering them, and the methods here read whichever description they are
+ * given. The Surface map's is SURFACE_INPUTS, the default.
  */
-export class RunInputs {
+export const SURFACE_INPUTS = Object.freeze({
     /** The kinds, in the order they are listed. */
-    static KINDS = Object.freeze(["routes", "seats", "regions", "cultures", "rivers", "features", "influences", "geology"]);
+    kinds: Object.freeze(["routes", "seats", "regions", "cultures", "rivers", "features", "influences", "geology"]),
+    /** Kinds kept only by a run that read them (the Geology map), each read only when asked for. */
+    optional: Object.freeze(["geology"]),
+    /** Each kind's fingerprint now. */
+    read: Object.freeze({
+        routes: (app) => hashText(JSON.stringify(RunSources.userRoutes(app))),
+        seats: (app) => hashText(JSON.stringify(RunSources.seats(app))),
+        regions: (app) => regionsHash(app),
+        cultures: (app) => hashText(JSON.stringify(RunSources.regionCultures(app))),
+        rivers: (app) => riversHash(app.currentRiverData),
+        features: (app) => hashText(featureText(app)),
+        influences: (app) => influencesHash(app.meshSession?.influences),
+        geology: (app) => geologyHash(app.geology),
+    }),
+    /** Where the map keeps the fingerprint its run was saved with. */
+    saved: (app) => app.modelRun?.inputs ?? null,
+});
+
+export class RunInputs {
+    /** The Surface map's kinds, in the order they are listed. */
+    static KINDS = SURFACE_INPUTS.kinds;
 
     /**
-     * The map's fingerprint now; the Geology map's only when asked for (a run that read it).
+     * The map's fingerprint now; an optional kind (the Geology map's) only when asked for (a run that read it).
      * @param {object} app
-     * @param {{geology?: boolean}} [options]
-     * @returns {{routes: string, seats: string, regions: string, cultures: string, rivers: string, features: string, influences: string, geology?: string}}
+     * @param {{geology?: boolean, inputs?: object}} [options] - `inputs`: the map type's description (SURFACE_INPUTS).
+     * @returns {Object<string, string>}
      */
-    static of(app, { geology = false } = {}) {
-        const kept = this.#of(app);
-        if (geology) kept.geology = geologyHash(app.geology);
+    static of(app, { geology = false, inputs = SURFACE_INPUTS } = {}) {
+        const wanted = new Set(geology ? ["geology"] : []);
+        const kept = {};
+        for (const kind of inputs.kinds) if (!inputs.optional?.includes(kind) || wanted.has(kind)) kept[kind] = inputs.read[kind](app);
         return kept;
-    }
-
-    static #of(app) {
-        return {
-            routes: hashText(JSON.stringify(RunSources.userRoutes(app))),
-            seats: hashText(JSON.stringify(RunSources.seats(app))),
-            regions: regionsHash(app),
-            cultures: hashText(JSON.stringify(RunSources.regionCultures(app))),
-            rivers: riversHash(app.currentRiverData),
-            features: hashText(featureText(app)),
-            influences: influencesHash(app.meshSession?.influences),
-        };
     }
 
     /**
@@ -82,11 +97,11 @@ export class RunInputs {
      * @param {object} app
      * @returns {string[]}
      */
-    static changed(app) {
-        const saved = app.modelRun?.inputs;
+    static changed(app, inputs = SURFACE_INPUTS) {
+        const saved = inputs.saved(app);
         if (!saved) return [];
-        const now = this.of(app, { geology: saved.geology !== undefined });
-        return this.KINDS.filter((kind) => saved[kind] !== undefined && saved[kind] !== now[kind]);
+        const now = this.of(app, { geology: saved.geology !== undefined, inputs });
+        return inputs.kinds.filter((kind) => saved[kind] !== undefined && saved[kind] !== now[kind]);
     }
 
     /**
@@ -95,9 +110,9 @@ export class RunInputs {
      * read differ from its fingerprint.
      * @param {object} app
      */
-    static stale(app) {
+    static stale(app, inputs = SURFACE_INPUTS) {
         if (!app.modelRun) return false;
-        return app.uiState?.generatorStale === true || this.changed(app).length > 0;
+        return app.uiState?.generatorStale === true || this.changed(app, inputs).length > 0;
     }
 
     /** A text's fingerprint (eight hex digits), as each kind's (for Fill in's own; see Infilling.inputs). */

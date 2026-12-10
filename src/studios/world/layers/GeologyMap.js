@@ -8,6 +8,7 @@ import { GenerationWorkers } from "../tools/GenerationWorkers.js";
 import { Digest, FLAG, SLOPE_STEP_DEG } from "./Digest.js";
 import { Frame } from "./Frame.js";
 import { GEOLOGY_VERSION, Geology } from "./Geology.js";
+import { RunRevisions } from "../app/RunRevisions.js";
 import { GeologyFile } from "./GeologyFile.js";
 import { GeologyTypes } from "./GeologyTypes.js";
 import { LayerJobs } from "./LayerJobs.js";
@@ -146,7 +147,7 @@ export class GeologyMap {
      * and Refresh from surface brings its stamp up to date.
      */
     get older() {
-        return this.exists && (this.file.rules ?? 1) < GEOLOGY_VERSION;
+        return this.exists && RunRevisions.isOlder("geology", null, this.file);
     }
 
     /** Whether Refresh from surface has something to do: out of date, or made by older rules. */

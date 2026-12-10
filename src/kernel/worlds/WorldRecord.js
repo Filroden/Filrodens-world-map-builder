@@ -127,7 +127,9 @@ export class WorldRecord {
      * whether the Geology map is out of date is known without loading either map. Read safely: a
      * field that is not one is left out.
      * @param {*} card
-     * @returns {{thumbnail?: string, run?: boolean, older?: boolean, digest?: string, madeFrom?: string}}
+     * A Surface map's card keeps, too, whether its run was Out of date when saved (`edited`) and
+     * whether its older terrain rules were on offer (`terrain`; FA3), so Worlds shows every state.
+     * @returns {{thumbnail?: string, run?: boolean, older?: boolean, edited?: boolean, terrain?: boolean, digest?: string, madeFrom?: string}}
      */
     static mapCard(card) {
         const out = {};
@@ -135,6 +137,8 @@ export class WorldRecord {
         if (typeof card.thumbnail === "string" && card.thumbnail.length <= MAX_THUMBNAIL && THUMBNAIL.test(card.thumbnail)) out.thumbnail = card.thumbnail;
         if (typeof card.run === "boolean") out.run = card.run;
         if (typeof card.older === "boolean") out.older = card.older;
+        if (typeof card.edited === "boolean") out.edited = card.edited;
+        if (typeof card.terrain === "boolean") out.terrain = card.terrain;
         // The map's revision and last changed save, as its record has them (shown in Worlds)
         if (Number.isInteger(card.revision) && card.revision >= 1) out.revision = card.revision;
         if (typeof card.savedAt === "string" && card.savedAt.length <= 40 && Number.isFinite(Date.parse(card.savedAt))) out.savedAt = card.savedAt;
@@ -474,12 +478,14 @@ export class WorldRecord {
     }
 
     /**
-     * A world's state marks, as Worlds shows them (one set everywhere): `held` (a regional world
-     * reading its parent's settings), `older` (its Surface map made with an older generator),
+     * A world's state marks, as Worlds shows them (one set everywhere), every one it carries, those
+     * that need doing first (FA3): `runEdited` (its Surface map's run Out of date when it was saved),
+     * `older` (its Surface map made with an older generator),
      * `geologyStale` (its Geology map out of date), `undergroundStale` (one of its Underground maps
      * out of date, Sub B2a2), and, given every world, `stale` (a held
-     * regional world Out of date, see RegionalRecord.staleness). A Surface map with no run yet is
-     * not a mark: nothing is behind, and the card says it as a fact (see noRun).
+     * regional world Out of date, see RegionalRecord.staleness), then `held` (a regional world
+     * reading its parent's settings), a fact. A Surface map with no run yet is not a mark: nothing
+     * is behind, and the card says it as a fact (see noRun).
      * @param {object} world
      * @param {function(string): (object|null)} [byId] - Any world record by id (no `stale` without it).
      * @returns {string[]}
@@ -487,13 +493,14 @@ export class WorldRecord {
     static marks(world, byId = null) {
         const surface = (world?.maps ?? []).find((map) => map.type === MAP_TYPES.SURFACE);
         const marks = [];
-        if (world?.held) marks.push("held");
-        // An older generator matters to a map it has run on
+        if (byId && RegionalRecord.staleness(world, byId).length) marks.push("stale");
+        // Its run Out of date and an older generator: each matters to a map it has run on
+        if (surface?.edited && surface.run !== false) marks.push("runEdited");
         if (surface?.older && surface.run !== false) marks.push("older");
         if (WorldRecord.geologyStale(world)) marks.push("geologyStale");
         // Any of its Underground maps behind the Surface map (Sub B2a2), counted once for the world
         if (WorldRecord.undergroundStale(world)) marks.push("undergroundStale");
-        if (byId && RegionalRecord.staleness(world, byId).length) marks.push("stale");
+        if (world?.held) marks.push("held");
         return marks;
     }
 

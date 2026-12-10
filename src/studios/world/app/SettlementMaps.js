@@ -8,6 +8,7 @@ import { ExportArea } from "../../../kernel/export/ExportScale.js";
 import { MapStateManager } from "./MapStateManager.js";
 import { UserFigures } from "./UserFigures.js";
 import { MARKS } from "./Marks.js";
+import { RunRevisions } from "./RunRevisions.js";
 
 /**
  * The World studio's side of settlement maps (L-surface step 2a; `claude/v5-l-surface-step2-plan.md`
@@ -155,8 +156,7 @@ export class SettlementMaps {
         const marks = [];
         if (state?.pinGone) marks.push(MARKS.pinGone);
         else if (state?.changed?.length) marks.push(MARKS.settlementStale);
-        const engine = app.shell?.registry?.get?.("local")?.engineRevision;
-        if (Number.isInteger(card.engineRevision) && Number.isInteger(engine) && card.engineRevision < engine) marks.push(MARKS.older);
+        if (RunRevisions.isOlder("settlement", app, card)) marks.push(MARKS.older);
         return marks;
     }
 
@@ -170,20 +170,38 @@ export class SettlementMaps {
         return marks.map((mark) => ({ ...mark, label: platform.i18n.localize(mark.label) }));
     }
 
-    /** The settlement maps' Out of date, as Generate all lists them: those it would make again. */
+    /**
+     * The settlement maps as Generate all lists them (FA3): Out of date (`stale`, made again), made
+     * by an older settlement engine (`older`, made again when ticked), and those whose pin is gone
+     * (`pinGone`, listed apart: nothing to make them from). Up to date ones are not listed.
+     */
     static forGenerateAll(app, { compute = false } = {}) {
         if (!this.available(app) || app.world?.held) return [];
         const states = compute ? this.statesNow(app) : this.existing(app)?.states({ compute: false });
         if (!states) return [];
+        // Its most pressing state, and Older generator besides when it is Out of date too (FA3)
+        const stateOf = (card) => {
+            const state = states.get(card.id);
+            const older = RunRevisions.isOlder("settlement", app, card);
+            if (state?.pinGone) return { state: "pinGone", also: [] };
+            if (state?.changed.length) return { state: "stale", also: older ? ["older"] : [] };
+            return { state: older ? "older" : null, also: [] };
+        };
         return this.#ownCards(app)
-            .filter((card) => states.get(card.id)?.changed.length && !states.get(card.id)?.pinGone)
-            .map((card) => ({ id: card.id, type: "settlement", name: this.#nameOf(app, card), state: "stale" }));
+            .map((card) => ({ id: card.id, type: "settlement", name: this.#nameOf(app, card), ...stateOf(card) }))
+            .filter((map) => map.state);
     }
 
-    /** Generate all's last step: every settlement map Out of date now made again (see LocalController.regenerate). */
-    static async regenerateStale(app) {
+    /**
+     * Generate all's last step: every settlement map Out of date now, and those it was asked to make
+     * again besides (`also`: older ones ticked), made again (see LocalController.regenerate). Never
+     * one whose pin is gone.
+     */
+    static async regenerateStale(app, { also = [] } = {}) {
         if (app.viewOnly) return 0;
-        const ids = this.forGenerateAll(app, { compute: true }).map((map) => map.id);
+        const listed = this.forGenerateAll(app, { compute: true });
+        const wanted = new Set(also);
+        const ids = listed.filter((map) => map.state === "stale" || (map.state === "older" && wanted.has(map.id))).map((map) => map.id);
         if (!ids.length) return 0;
         const made = await this.controller(app).regenerate(ids);
         app.view?.render(["worldbar", "context"]);
@@ -343,6 +361,8 @@ export class SettlementMaps {
             leave: () => this.leave(app),
             openOwner: (owner, id) => app.openWorldAt(owner.worldId, { settlementId: id }),
             worldName: () => app.world?.name || i18n.localize("FILRODENSWMB.UI.UnnamedWorld"),
+            // Generate again's guard (FA3, 8.2): the Surface map's run first, if out of date and wanted
+            beforeGenerate: (name) => app.beforeSettlementGenerate?.(name) ?? true,
             // A world open view only (WL): explored, never changed, with its notice
             viewOnly: () => app.viewOnly === true,
             viewOnlyNotice: () => app.viewOnlyNotice?.() ?? null,

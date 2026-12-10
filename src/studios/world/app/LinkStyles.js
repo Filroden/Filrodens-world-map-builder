@@ -1,5 +1,6 @@
 import { FILRODENSWMB } from "../../../config.js";
 import { platform } from "../../../platform/index.js";
+import { StyleSeeds } from "./StyleSeeds.js";
 
 const LOOK = FILRODENSWMB.LINKS.LOOK;
 const LABEL_SEED = FILRODENSWMB.LINKS.LABEL_STYLE;
@@ -66,11 +67,8 @@ export const LinkStyles = Object.freeze({
             changed = true;
         }
         if (!(app.underground?.maps?.length > 0)) return changed;
-        if (Array.isArray(app.uiState.customLabelStyles) && !app.uiState.customLabelStyles.some((style) => style.id === LABEL_SEED.id)) {
-            const { nameKey, ...fields } = LABEL_SEED;
-            app.uiState.customLabelStyles.push({ ...fields, name: platform.i18n.localize(nameKey) });
-            changed = true;
-        }
+        // From its seed (StyleSeeds; FA3, 8.4), where the world's label styles are made
+        if (Array.isArray(app.uiState.customLabelStyles) && StyleSeeds.ensure(app, { set: "customLabelStyles", seeds: [LABEL_SEED] }).added) changed = true;
         return changed;
     },
 });

@@ -14,13 +14,9 @@
     {{else}}<button type="button" class="fwmb-btn fwmb-btn--subtle fwmb-btn--square fwmb-panel-close" data-action="{{panel.closes}}" aria-label="{{localize 'FILRODENSWMB.UI.Close'}}" data-tooltip="{{localize 'FILRODENSWMB.UI.Close'}}"><span class="fwmb-icon fwmb-icon--cancel" aria-hidden="true"></span></button>{{/if}}{{/if}}
 </div>
 {{#if panel.lede}}<p class="fwmb-lede">{{panel.lede}}</p>{{/if}}
-{{!-- The action notice (S0 step 6): a state of this map that needs action, in every one of its tools --}}
-{{#if panel.notice}}
-<div class="{{#if panel.notice.offer}}fwmb-offer{{else}}fwmb-notice{{/if}} fwmb-panel-notice" role="{{#if panel.notice.offer}}note{{else}}status{{/if}}">
-    <span class="fwmb-notice-title"><span class="fwmb-icon fwmb-icon--{{panel.notice.icon}}" aria-hidden="true"></span>{{panel.notice.title}}</span>
-    {{#each panel.notice.lines}}<span>{{this}}</span>{{/each}}
-    <div class="fwmb-notice-actions">
-        {{#each panel.notice.actions}}<button type="button" class="fwmb-btn"{{#if this.off}} disabled data-tooltip="{{this.off}}"{{else}} data-action="{{this.action}}"{{/if}}{{#if this.data.worldId}} data-world-id="{{this.data.worldId}}"{{/if}}{{#if this.data.local}} data-local="{{this.data.local}}"{{/if}}><span class="fwmb-icon fwmb-icon--{{this.icon}}" aria-hidden="true"></span>{{this.label}}</button>{{/each}}
-    </div>
-</div>
-{{/if}}
+{{!-- The action notice (S0 step 6; FA3, 5.4): a state of this map that needs action, in every one
+     of its tools, drawn as the one notice (notice.hbs) --}}
+{{#if panel.notice}}{{> "modules/filrodens-world-map-builder/templates/shell/parts/notice.hbs" notice=panel.notice place="fwmb-panel-notice"}}{{/if}}
+{{!-- The map's other notices besides (FA3: a map that is several things at once says all of them,
+     needs doing first, then what could be done) --}}
+{{#each panel.moreNotices}}{{> "modules/filrodens-world-map-builder/templates/shell/parts/notice.hbs" notice=this place="fwmb-panel-notice"}}{{/each}}

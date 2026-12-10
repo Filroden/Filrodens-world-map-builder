@@ -120,6 +120,7 @@ import { MapMarks } from "./MapMarks.js";
 import { WorldEditors } from "./WorldEditors.js";
 import { WorldMapCard, WorldOverview } from "./WorldOverview.js";
 import { GenerateAll } from "./GenerateAll.js";
+import { GenerateGuard } from "./GenerateGuard.js";
 import { DetailLevel } from "./DetailLevel.js";
 import { ContentRows } from "./ContentRows.js";
 import { GeneratedEdits } from "./GeneratedEdits.js";
@@ -1760,7 +1761,9 @@ export class MapStudio {
             // A state of the map that needs action, at the head of every one of its tools
             // A world open view only (WL) says so first, in every panel
             // A browser that can't draw maps says so first, in every panel, Worlds included
-            notice: this.drawingUnavailable ? MapStudio.#noDrawingNotice() : this.viewOnly ? this.viewOnlyNotice() : this.#isMapTool(tool) && this.surfaceMade && this.mapType === MAP_TYPES.SURFACE ? this.#actionNotice() : null,
+            // The map type's own notice comes from its run (FA3, 5.4; see MapRuns): never chosen here by its name
+            // A run's notice may be several (FA3: every state the map is in, needs doing first, then offers)
+            ...MapStudio.#panelNotices(this.drawingUnavailable ? MapStudio.#noDrawingNotice() : this.viewOnly ? this.viewOnlyNotice() : this.#isMapTool(tool) && this.surfaceMade ? (this.definition.runFor?.(this.mapType)?.notice?.(this) ?? null) : null),
             // Explore's tools read the map and change nothing on it
             tag: entry?.mode === "explore" ? i18n.localize("FILRODENSWMB.UI.ExploreReadOnly") : null,
             // A world settings editor's: what it edits is the world's, not this map's (board W2);
@@ -1795,6 +1798,24 @@ export class MapStudio {
         if (marks.map((mark) => mark.label).join(", ") !== this.#surfaceMarksDrawn) this.view?.render(["worldbar"]);
     }
 
+    /** The panel header's notices from one or several: the first as `notice`, the rest as `moreNotices`. */
+    static #panelNotices(notices) {
+        const list = [notices].flat().filter(Boolean);
+        return { notice: list[0] ?? null, moreNotices: list.slice(1) };
+    }
+
+    /**
+     * Whether the Surface map's older terrain rules are on offer (an offer, never counted): its
+     * terrain would change under the latest engine. Said quietly wherever the map's states are
+     * listed (the overview's Could be done, Worlds' card, Generate all's row) whether or not its
+     * prompt was turned down for good (Ken, FA3 testing: the update stays in Map setup either way);
+     * "don't ask again" ends only the prompt and the notice at the head of its tools (surfaceNotice).
+     */
+    terrainOffer() {
+        // The Surface map's, whichever map is in view (an Underground map has its own, always none)
+        return !!this.onSurface(() => this.terrainUpgrade);
+    }
+
     /** The notice of a browser that can't draw maps (no WebGL; see #initCanvasAndEngines). */
     static #noDrawingNotice() {
         const { i18n } = platform;
@@ -1822,22 +1843,25 @@ export class MapStudio {
     }
 
     /**
-     * The action notice (S0 step 6; the GoAndNotices card): a state of the open map that needs
-     * action, at the head of every one of its tools' panels, or null. In S0 (Refresh from surface is
-     * Layers 1's): a held regional world Out of date, with Cut again… and Open parent world
-     * settings; and a map whose terrain would change under the latest engine, with the update (once
-     * its offer was turned down for good, the update is Map setup's button alone). A run edited
-     * since it was made is not one: it shows as a mark (MapMarks).
-     * @returns {{title: string, icon: string, lines: string[], actions: Array<{action: string, label: string, icon: string, off?: string, data?: object}>}|null}
+     * The Surface map's action notice (S0 step 6; the GoAndNotices card): a state of the Surface map
+     * that needs action, at the head of every one of its tools' panels, or null. Its run registers
+     * it (FA3, 5.4: MapRuns' SURFACE_RUN.notice), as the Geology and Underground maps register their
+     * Out of date; it is read here, as its states are the studio's: a held regional world Out of
+     * date, with Cut again… and Open parent world settings; and a map whose terrain would change
+     * under the latest engine, with the update (once its offer was turned down for good, the update
+     * is Map setup's button alone). A run edited since it was made is not one: it shows as a mark (MapMarks).
+     * Both at once are both shown (FA3, Ken's testing), needs doing first, then the offer.
+     * @returns {Array<{title: string, icon: string, lines: string[], actions: Array<{action: string, label: string, icon: string, off?: string, data?: object}>}>}
      */
-    #actionNotice() {
+    surfaceNotice() {
         const { i18n } = platform;
+        const notices = [];
         if (this.world?.held && this.#staleLines.length) {
             // Off, with why, when it cannot run (WorldEditor.cutAgain), as Worlds last drew the world;
             // not yet drawn this sitting, it is offered and Cut again… says why if it cannot
             const node = WorldsPanel.find(this, this.world.id);
             const again = node ? WorldEditor.cutAgain(this, node) : null;
-            return {
+            notices.push({
                 title: i18n.localize("FILRODENSWMB.UI.MarkOutOfDate"),
                 icon: "sync",
                 lines: [...this.#staleLines, i18n.localize("FILRODENSWMB.UI.NoticeStaleHint")],
@@ -1845,20 +1869,20 @@ export class MapStudio {
                     { action: "cutAgain", label: i18n.localize("FILRODENSWMB.UI.WorldCutAgain"), icon: "crop", off: again?.off ?? null, data: { worldId: this.world.id } },
                     { action: "openParentSettings", label: i18n.localize("FILRODENSWMB.UI.OpenParentSettings"), icon: "open-in-new" },
                 ],
-            };
+            });
         }
         // Older terrain rules: an offer, not a warning. The map is never changed without the
         // user's say, and nothing requires the update (but a cut, which says so where it is asked for)
         if (this.terrainUpgrade && !this.uiState.terrainUpgradeDismissed) {
-            return {
+            notices.push({
                 offer: true,
                 title: i18n.localize("FILRODENSWMB.UI.NoticeOlderTerrain"),
                 icon: "info",
                 lines: [i18n.localize("FILRODENSWMB.UI.UpdateMapHint")],
                 actions: [{ action: "updateMapTerrain", label: i18n.localize("FILRODENSWMB.UI.UpdateMap"), icon: "sync" }],
-            };
+            });
         }
-        return null;
+        return notices;
     }
 
     /**
@@ -4690,7 +4714,8 @@ export class MapStudio {
         }));
         // The Labels and Regions menus' rows (see ContentRows); each counts as shown unless all its rows are off
         const contentGroups = ContentRows.groups(this);
-        const thematic = ThematicView.controlState(this);
+        // The layers and lines the map type in view offers (FA3, 6.3; the definition's mapControls)
+        const thematic = { ...ThematicView.controlState(this), offered: this.definition.mapControlsFor(this.#controlsType()).thematic };
         this.#contentSignature = this.#menuSignature(contentGroups, thematic);
         const state = {
             viewFilters: this.viewFilters,
@@ -5510,6 +5535,11 @@ export class MapStudio {
         if (!generate) return;
         await this.generateTerrain();
         await MeshIntegration.finishLoad(this, this.#processingOverlay(), { report });
+        // A run saved before its fingerprint was kept (before v5's Stage 4) has none, so no edit
+        // could show it Out of date (Ken, FA3 testing): its fingerprint is taken now, from the map
+        // as it opens, so an edit from here on does. Kept with the run when the map is next saved;
+        // the map is not marked unsaved for it. (An edit made before this opening is not known.)
+        if (this.modelRun && !this.modelRun.inputs) this.modelRun.inputs = RunInputs.of(this);
         this.#updateGrid();
         this.#updateReferenceLayer({ changed: false });
         this.canvasEngine.resetCamera();
@@ -5835,7 +5865,9 @@ export class MapStudio {
      */
     /**
      * What Worlds shows of the map being saved (WorldRecord.mapCard): a thumbnail drawn afresh when
-     * the map changed or has none yet, whether it has a run, whether an older generator made it.
+     * the map changed or has none yet, whether it has a run, whether an older generator made it,
+     * whether its run is Out of date (`edited`) and whether its older terrain rules are on offer
+     * (`terrain`), so Worlds shows every state it is in (FA3).
      */
     #mapCard(payload, modelRun, changed) {
         // Its entry in the world record, by its saved id (Sub B2a1), else the world's one Surface map
@@ -5844,7 +5876,8 @@ export class MapStudio {
         // On the Geology map the canvas shows its rock: the Surface map's thumbnail is drawn on the Surface map only
         const drawable = !this.canvasEngine?.geologyShown && !this.canvasEngine?.undergroundShown;
         const thumbnail = (changed || !kept) && drawable ? (this.canvasEngine?.thumbnail?.() ?? kept) : kept;
-        return { ...(thumbnail ? { thumbnail } : {}), run: !!(modelRun || payload?.parentRun), older: GeneratorRevision.isOlder(payload) };
+        const edited = !!modelRun && this.onSurface(() => RunInputs.stale(this));
+        return { ...(thumbnail ? { thumbnail } : {}), run: !!(modelRun || payload?.parentRun), older: GeneratorRevision.isOlder(payload), edited, terrain: this.terrainOffer() };
     }
 
     async #saveWorld(createsNewMap, asNew) {
@@ -7162,6 +7195,20 @@ export class MapStudio {
         } finally {
             this.#endProcessing();
         }
+    }
+
+    /**
+     * Before a settlement map's Generate again (FA3, 8.2; Ken's §8): Generate's guard, as on the
+     * Surface map. When the Surface map's run it is made from is out of date, asks whether to run
+     * it first (or not, by the kept answer), and runs it. Resolves false when cancelled.
+     * @param {string} name - The settlement map's name, as the guard's dialogue names it.
+     * @returns {Promise<boolean>}
+     */
+    async beforeSettlementGenerate(name) {
+        const first = await GenerateGuard.before(this, platform.i18n.format("FILRODENSWMB.UI.GenerateAllSettlementName", { name }), "settlement");
+        if (first === null) return false;
+        if (first.length) await GenerateAll.runMaps(this, first, { follow: false });
+        return true;
     }
 
     /** Refreshes an Underground map without asking (Generate all; see UndergroundStudio.refreshNow). */

@@ -24,13 +24,22 @@
  * and Thematic views; the Geology map Visibility and Show, its Show menu holding its rock and
  * deposits, the map aids and the surface shown beneath. Thematic views read a generator run's
  * cells, which the Geology map has none of. Each registers, too, the legend its Report holds
- * (`legend`; see MapLegends).
+ * (`legend`; see MapLegends). Show's rows are each a part of their own (FA3, 6.3: Terrain, Biomes,
+ * Places and routes, Mines, Regions, Labels, Cartography), and Thematic views list the layers and
+ * lines the map type offers (`thematic`), so a map type offers the rows it has (B3: an Underground
+ * map's regions, labels and places, without Terrain or Biomes).
+ *
+ * Each kind of the world's maps registers its run (`runs`; FA3, see MapRuns): what Generate all,
+ * Generate's guard and the action notice at the head of every tool read of it, so none of them
+ * tells map types apart by name. Settlement maps are listed too, as the world holds them.
  *
  * The world has a rail of its own (S0 step 4), shown while World is chosen in the
  * layer switcher: the overview, the world's settings editors, and what acts on the whole world.
  * Parts a later step builds are drawn in their places, disabled, with a tooltip (`later`).
  */
 import { defineStudio } from "../../shell/StudioRegistry.js";
+import { FILRODENSWMB } from "../../config.js";
+import { MAP_RUNS } from "./app/MapRuns.js";
 import { GEOLOGY_LEGEND, SURFACE_LEGEND, UNDERGROUND_LEGEND } from "./app/MapLegends.js";
 import { GEOLOGY_INSPECT } from "./inspect/GeologyKinds.js";
 import { SURFACE_INSPECT } from "./inspect/SurfaceKinds.js";
@@ -144,7 +153,11 @@ export const WORLD_DEFINITION = defineStudio({
     // The map controls each map type offers (see StudioRegistry's MapControlsDefinition, map.hbs)
     mapControls: {
         // Links (Sub B2b3) on the Surface map and every Underground map, which they join
-        surface: { menus: ["visibility", "show", "thematic"], show: ["surface", "links", "aids", "detail", "otherMaps"] },
+        surface: {
+            menus: ["visibility", "show", "thematic"],
+            show: ["terrain", "biomes", "infrastructure", "mines", "links", "regions", "labels", "cartography", "aids", "detail", "otherMaps"],
+            thematic: { layers: FILRODENSWMB.THEMATIC.LAYERS.map((layer) => layer.id), lines: [...FILRODENSWMB.THEMATIC.LINES] },
+        },
         geology: { menus: ["visibility", "show"], show: ["geology", "aids", "otherMaps", "otherMapsOpacity"] },
         // An Underground map's Visibility (FA2, 6.2: its tunnels, pins and links by who sees them,
         // as the Surface map's) and Show: its caverns, dark water and tunnels (Sub B2a2b2a), the
@@ -153,4 +166,6 @@ export const WORLD_DEFINITION = defineStudio({
     },
     // What each map type's Report holds as its legend (see MapLegends)
     legend: { surface: SURFACE_LEGEND, geology: GEOLOGY_LEGEND, underground: UNDERGROUND_LEGEND },
+    // What bringing each kind of the world's maps up to date takes (FA3; see MapRuns), in Generate all's order
+    runs: MAP_RUNS,
 });

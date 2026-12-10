@@ -1,0 +1,17 @@
+{{!--
+    The one notice (FA2, 5.3; FA3, 5.4): a state of a map that needs action, the same look wherever
+    it shows: at the head of every tool's panel (panel-header.hbs; each map type's own, see the World
+    studio's runs and LocalController's notice), the World studio's Run section and the inspector's
+    map card. `place` adds the classes of where it shows (`fwmb-panel-notice`). Its first action is primary; an offer (older terrain) is quiet, its buttons plain.
+    Context: notice {classes, offer, icon, title, lines, actions: [{label, icon, action, attr ("action",
+    the default, or "inspector-action"), mapId, data: {worldId, local}, off (why it is off), busy}]}.
+--}}
+<div class="{{#if notice.offer}}fwmb-offer{{else}}fwmb-notice{{/if}}{{#if notice.classes}} {{notice.classes}}{{/if}}{{#if place}} {{place}}{{/if}}" role="{{#if notice.offer}}note{{else}}status{{/if}}">
+    <span class="fwmb-notice-title"><span class="fwmb-icon fwmb-icon--{{notice.icon}}" aria-hidden="true"></span>{{notice.title}}</span>
+    {{#each notice.lines}}<span>{{this}}</span>{{/each}}
+    {{#if notice.actions.length}}
+    <div class="fwmb-notice-actions">
+        {{#each notice.actions}}<button type="button" class="fwmb-btn{{#if @first}}{{#unless ../notice.offer}} fwmb-btn--primary{{/unless}}{{/if}}"{{#if this.off}} aria-disabled="true" data-tooltip="{{this.off}}"{{else if this.busy}} aria-disabled="true"{{else}} data-{{#if this.attr}}{{this.attr}}{{else}}action{{/if}}="{{this.action}}"{{#if this.mapId}} data-map-id="{{this.mapId}}"{{/if}}{{#if this.data.worldId}} data-world-id="{{this.data.worldId}}"{{/if}}{{#if this.data.local}} data-local="{{this.data.local}}"{{/if}}{{/if}}><span class="fwmb-icon fwmb-icon--{{this.icon}}" aria-hidden="true"></span>{{this.label}}</button>{{/each}}
+    </div>
+    {{/if}}
+</div>

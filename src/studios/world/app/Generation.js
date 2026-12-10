@@ -20,6 +20,7 @@ import { RunInputs } from "./RunInputs.js";
 import { RunSources } from "./RunSources.js";
 import { VectorHistory } from "./VectorHistory.js";
 import { SettlementPins } from "../settlement/SettlementPins.js";
+import { StyleSeeds } from "./StyleSeeds.js";
 
 /**
  * Running the generator on the open map and writing what it makes onto it: the input is gathered
@@ -63,7 +64,7 @@ export class Generation {
             platform.notify.warn(platform.i18n.localize("FILRODENSWMB.UI.GenerateHeldByParentWarn"));
             return false;
         }
-        if (!app.meshSession?.aggregates || !app.currentElevationData) {
+        if (!this.ready(app)) {
             platform.notify.warn(platform.i18n.localize("FILRODENSWMB.UI.GenerateNotReady"));
             return false;
         }
@@ -81,6 +82,14 @@ export class Generation {
             return false;
         }
         return !!result;
+    }
+
+    /**
+     * Whether the Surface map can be run now: its mesh and terrain made (the Surface map's run's
+     * `ready`; see MapRuns). A later map type's run reads its own map's buffers.
+     */
+    static ready(app) {
+        return !!app.meshSession?.aggregates && !!app.currentElevationData;
     }
 
     /** The run under the overlay: the generator in the background, then the result written onto the map. */
@@ -447,14 +456,9 @@ export class Generation {
      * from the defaults when the map lacks them, so pin styles that name them take their look.
      */
     static #ensureLabelStyles(app) {
-        app.uiState.customLabelStyles ??= [];
-        const styles = app.uiState.customLabelStyles;
         const wanted = new Set([...Object.values(FILRODENSWMB.GENERATOR.REGION_LABEL_STYLES), ...FILRODENSWMB.PINS.DEFAULT_STYLES.map((tier) => tier.labelStyle).filter(Boolean)]);
-        for (const seed of FILRODENSWMB.LABELS.DEFAULT_STYLES) {
-            if (!wanted.has(seed.id) || styles.some((style) => style.id === seed.id)) continue;
-            const { nameKey, ...fields } = seed;
-            styles.push({ ...fields, name: platform.i18n.localize(nameKey) });
-        }
+        // From their seeds (StyleSeeds; FA3, 8.4)
+        StyleSeeds.ensure(app, { set: "customLabelStyles", seeds: FILRODENSWMB.LABELS.DEFAULT_STYLES.filter((seed) => wanted.has(seed.id)) });
     }
 
     /** The label look of each political level's regions: its label style's fields, by kind. */
@@ -473,14 +477,11 @@ export class Generation {
         return (transport, routeClass) => {
             const id = FILRODENSWMB.GENERATOR.ROUTE_STYLES[transport]?.[routeClass];
             if (!id) return null;
-            let style = styles.find((candidate) => candidate.id === id);
+            const style = styles.find((candidate) => candidate.id === id);
             if (style) return style;
+            // From its seed (StyleSeeds; FA3, 8.4), as it is first needed
             const seed = FILRODENSWMB.ROUTES.DEFAULT_STYLES.find((candidate) => candidate.id === id);
-            if (!seed) return null;
-            const { nameKey, ...fields } = seed;
-            style = { ...fields, name: platform.i18n.localize(nameKey) };
-            styles.push(style);
-            return style;
+            return seed ? StyleSeeds.ensure(app, { set: "customRouteStyles", seeds: [seed] }).styles.get(id) : null;
         };
     }
 

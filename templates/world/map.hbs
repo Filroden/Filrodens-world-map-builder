@@ -107,7 +107,8 @@
                      tiers and styles, ContentRows; Cartography), the Geology map's (its rock and
                      deposits), an Underground map's (its caverns, dark water and tunnels), Map aids (contours, grid, reference image), Detail (how much is
                      shown), and the other maps shown beneath (Show the surface, with its opacity).
-                     Each part is marked with its id (data-map-part), and each map type shows only
+                     Each part is marked with its id (data-map-part; FA3, 6.3: each of the Surface
+                     map's rows its own, as terrain, biomes, regions), and each map type shows only
                      the parts it registers (the World studio's definition, mapControls; see
                      MapControls.syncMapControls). A row with parts opens its submenu
                      (fwmb-layer-submenu) beside the menu. --}}
@@ -143,17 +144,17 @@
                             <div class="fwmb-layer-menu-sep" role="separator"></div>
                         </div>
                         {{#each layerGroups}}
-                        <button type="button" class="fwmb-show-row" role="menuitem" aria-haspopup="menu" aria-expanded="false" data-action="openShowPart" data-show-part="{{this.id}}" data-state="on" data-map-part="surface">
+                        <button type="button" class="fwmb-show-row" role="menuitem" aria-haspopup="menu" aria-expanded="false" data-action="openShowPart" data-show-part="{{this.id}}" data-state="on" data-map-part="{{this.id}}">
                             <span class="fwmb-layer-check" aria-hidden="true"></span><span class="fwmb-show-name">{{localize this.tooltip}}</span><span class="fwmb-show-chevron" aria-hidden="true"></span>
                         </button>
                         {{/each}}
                         {{#each viewLayers}}
                         {{#if this.rows}}
-                        <button type="button" class="fwmb-show-row" role="menuitem" aria-haspopup="menu" aria-expanded="false" data-action="openShowPart" data-show-part="{{this.id}}" data-state="on" data-map-part="surface">
+                        <button type="button" class="fwmb-show-row" role="menuitem" aria-haspopup="menu" aria-expanded="false" data-action="openShowPart" data-show-part="{{this.id}}" data-state="on" data-map-part="{{this.id}}">
                             <span class="fwmb-layer-check" aria-hidden="true"></span><span class="fwmb-show-name">{{localize this.label}}</span><span class="fwmb-show-chevron" aria-hidden="true"></span>
                         </button>
                         {{else}}
-                        <button type="button" role="menuitemcheckbox" aria-checked="false" data-action="toggleLayer" data-layer="{{this.id}}" data-map-part="surface">
+                        <button type="button" role="menuitemcheckbox" aria-checked="false" data-action="toggleLayer" data-layer="{{this.id}}" data-map-part="{{this.id}}">
                             <span class="fwmb-layer-check" aria-hidden="true"></span>{{localize this.label}}
                         </button>
                         {{/if}}

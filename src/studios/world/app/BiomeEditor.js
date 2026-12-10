@@ -33,7 +33,67 @@ const shown = (value) => (Number.isFinite(value) ? String(Math.round(value * 100
  *
  * Until Own numbers is ticked its sliders are hidden and hold Behaves like's numbers, so ticking
  * it starts from the numbers the biome has been using; clearing it drops the biome's own numbers.
+ *
+ * One editor for every biome table (FA3, 9.1): what a table's biomes are is its description
+ * (SURFACE_BIOMES here, UNDERGROUND_BIOMES beside the Underground group's page): where the world
+ * keeps them, its next id and limit, a new biome's fields, its Delete's question, what a change
+ * or a deletion redraws or marks Out of date, and its numbers (the Surface table's Behaves like and
+ * Own numbers; the Underground table's none until B3 gives them, in its description). Adding,
+ * changing and deleting a biome of the world's own are done once, here, on any description: each
+ * refused in view only and on a held regional world, each replacing the world's list rather than
+ * changing it in place (nothing holds a biome of it: each reader finds it by its id).
  */
+/**
+ * A biome table's description (see BiomeEditor's class comment).
+ * @typedef {object} BiomeTable
+ * @property {string} stored - The world's list of its own biomes, in uiState.
+ * @property {string} inspectorKind - Its biomes' inspector kind's id (Inspector.shows).
+ * @property {function(object): number|null} nextId - The next free id, or null at the most a world holds.
+ * @property {function(object, number): object} blank - A new biome of the world's own, by its number in the list.
+ * @property {string} deleteConfirm - Its Delete's question (a localisation key).
+ * @property {function(object, object, object): void} changed - After a biome's change (app, before, after): what it marks Out of date.
+ * @property {function(object, object): void} deleted - After a biome's deletion (app, biome).
+ * @property {function(object): void} redraw - After any change: what shows it drawn again.
+ * @property {function(object, number): Promise<unknown>} open - Opens a biome of the world's own in the inspector.
+ * @property {object[]|null} numbers - What Generate reads of a biome (GENERATOR.BIOME_PROPERTIES), or none yet.
+ */
+
+/** The Surface map's biomes (customBiomes): see BiomeEditor. */
+export const SURFACE_BIOMES = Object.freeze({
+    stored: "customBiomes",
+    inspectorKind: "biome",
+    // The id stays spent once used (see delete)
+    nextId: (app) => MapStateManager.getNextCustomBiomeId(app.uiState),
+    blank: (_app, number) => ({ name: platform.i18n.format("FILRODENSWMB.UI.NewCustomBiomeName", { number }), code: null, color: [128, 128, 128], placement: FILRODENSWMB.BIOME_PLACEMENT.LAND, rules: [] }),
+    deleteConfirm: "FILRODENSWMB.UI.DeleteBiomeConfirm",
+    changed: (app, before, after) => {
+        if (generatorReading(app, after) !== generatorReading(app, before)) app.markGeneratorStale?.();
+    },
+    deleted: (app, biome) => {
+        // Its land now behaves as the biome beneath, so a run made while it behaved as another, or
+        // with numbers of its own, is out of date; and so is one with a culture whose climate is
+        // chosen biomes, since its land now shows the biome beneath
+        if (biome.behavesLike || biome.properties || anyUsesBiomes(app.uiState.cultures)) app.markGeneratorStale?.();
+        if (Number(app.uiState.brushBiome) === biome.id) app.uiState.brushBiome = FILRODENSWMB.BIOME_IDS.GRASSLAND;
+    },
+    // The map (the biome's colour and placement), the panel's list and the bar's biome choices
+    redraw: (app) => {
+        app._repaintCanvas();
+        app.view?.render(["toolbar", "context", "editToolbar"]);
+    },
+    open: (app, id) => BiomeEditor.open(app, id),
+    numbers: FILRODENSWMB.GENERATOR.BIOME_PROPERTIES,
+});
+
+/**
+ * What Generate reads of a custom biome, to compare: its Behaves like and own numbers, and, when
+ * a culture's climate is chosen biomes, its placement (where it may show).
+ */
+const generatorReading = (app, biome) => {
+    const placement = anyUsesBiomes(app.uiState.cultures) ? BiomePlacement.placementOfCustom(biome) : null;
+    return JSON.stringify([biome?.behavesLike ?? null, biome?.properties ?? null, placement]);
+};
+
 export class BiomeEditor {
     /**
      * @param {object} app
@@ -45,8 +105,27 @@ export class BiomeEditor {
         return Inspector.open(app, this.KIND, { id: Number(id) }, options);
     }
 
-    static find(app, id) {
-        return (app.uiState.customBiomes ?? []).find((biome) => biome.id === Number(id)) ?? null;
+    /** A biome of the world's own by its id, in a table (the Surface map's by default), or null. */
+    static find(app, id, table = SURFACE_BIOMES) {
+        return (app.uiState[table.stored] ?? []).find((biome) => biome.id === Number(id)) ?? null;
+    }
+
+    /**
+     * Stores a biome's change (any table): the world's list replaced, the biome in it with its new
+     * fields; refused in view only. Resolves whether anything changed.
+     * @param {object} app
+     * @param {BiomeTable} table
+     * @param {object} biome - As found.
+     * @param {object} next - Its fields after the change.
+     * @returns {boolean}
+     */
+    static store(app, table, biome, next) {
+        if (WorldEditors.readOnly(app) || JSON.stringify(next) === JSON.stringify(biome)) return false;
+        app.uiState[table.stored] = (app.uiState[table.stored] ?? []).map((each) => (each.id === biome.id ? next : each));
+        table.changed(app, biome, next);
+        table.redraw(app);
+        app.markDirty();
+        return true;
     }
 
     static KIND = Object.freeze({
@@ -109,7 +188,9 @@ export class BiomeEditor {
     }
 
     /**
-     * The Biomes page's table (S0 step 4c-1, board C1): a row a biome, built-in then custom, with its
+     * The Biomes page's table (S0 step 4c-1, board C1): a row a biome, the world's own first, in the
+     * order they were added, then the built-in ones (FA3, Ken's testing: as the Underground table,
+     * so a biome added shows at the top, over the built-ins; the order shown only), with its
      * kind, where it can lie and the four numbers Generate reads; a custom biome with no numbers of
      * its own says which biome it behaves like.
      * @param {object} app
@@ -137,7 +218,7 @@ export class BiomeEditor {
         });
         const custom = rows.length - builtIns;
         return {
-            rows,
+            rows: [...rows.filter((row) => row.isCustom), ...rows.filter((row) => !row.isCustom)],
             properties: FILRODENSWMB.GENERATOR.BIOME_PROPERTIES.map((property) => ({ label: property.label, hint: property.hint })),
             count: i18n.format("FILRODENSWMB.UI.BiomeTableCount", { builtIn: builtIns, custom }),
         };
@@ -167,15 +248,6 @@ export class BiomeEditor {
         return [{ value: "", label: "FILRODENSWMB.UI.BiomeBehavesLikeUnderlying", selected: current === "" }, ...keys.map((key) => ({ value: key, label: `FILRODENSWMB.BIOMES.${key}`, selected: key === current }))];
     }
 
-    /**
-     * What Generate reads of a custom biome, to compare: its Behaves like and own numbers, and, when
-     * a culture's climate is chosen biomes, its placement (where it may show).
-     */
-    static #generatorReading(app, biome) {
-        const placement = anyUsesBiomes(app.uiState.cultures) ? BiomePlacement.placementOfCustom(biome) : null;
-        return JSON.stringify([biome?.behavesLike ?? null, biome?.properties ?? null, placement]);
-    }
-
     /** The biome's fields as the form holds them, checked as an import is (see MapRules.typed). */
     static #read(biome, elements) {
         let properties = null;
@@ -202,18 +274,16 @@ export class BiomeEditor {
     }
 
     static #apply(app, biome, elements) {
+        // Refused in view only (FA3, 9.1: as the Underground table's always was)
+        if (WorldEditors.readOnly(app)) return false;
         const values = BiomeEditor.#read(biome, elements);
         const current = { name: biome.name, code: biome.code ?? null, color: biome.color, placement: BiomePlacement.placementOfCustom(biome), behavesLike: biome.behavesLike ?? null, properties: biome.properties ?? null };
         if (JSON.stringify(current) === JSON.stringify({ ...current, ...values })) return false;
-        const readBefore = BiomeEditor.#generatorReading(app, biome);
-        Object.assign(biome, values);
         // Superseded by `placement`, which takes priority over it anyway (see
         // BiomePlacement.placementOfCustom); dropped so an older map's flag is not carried forward
         // once the biome has been edited
-        delete biome.solidOverWater;
-        if (BiomeEditor.#generatorReading(app, biome) !== readBefore) app.markGeneratorStale?.();
-        BiomeEditor.#redraw(app);
-        return true;
+        const { solidOverWater: _superseded, ...kept } = biome;
+        return BiomeEditor.store(app, SURFACE_BIOMES, biome, { ...kept, ...values });
     }
 
     /** After a change: the map (the biome's colour and placement), the panel's list and the bar's choices. */
@@ -224,48 +294,53 @@ export class BiomeEditor {
     }
 
     /**
-     * Adds a custom biome with the next free id and opens it in the inspector,.
-     * It has no rules, so it only lies where it is painted until the rule editor gives it some.
-     * @returns {Promise<number>} Its id.
+     * Adds a biome of the world's own to a table (the Surface map's by default) with the next free
+     * id, and opens it in the inspector. It has no rules, so it only lies where it is painted (or,
+     * underground, where a cavern takes it as its floor) until the rule editor gives it some.
+     * Refused in view only, and at the most a world holds.
+     * @param {object} app
+     * @param {BiomeTable} [table]
+     * @returns {Promise<number|null>} Its id, or null.
      */
-    static async add(app) {
-        const id = MapStateManager.getNextCustomBiomeId(app.uiState);
-        const name = platform.i18n.format("FILRODENSWMB.UI.NewCustomBiomeName", { number: (app.uiState.customBiomes ?? []).length + 1 });
-        app.uiState.customBiomes ??= [];
-        app.uiState.customBiomes.push({ id, name, code: null, color: [128, 128, 128], placement: FILRODENSWMB.BIOME_PLACEMENT.LAND, rules: [] });
-        BiomeEditor.#redraw(app);
-        await BiomeEditor.open(app, id);
+    static async add(app, table = SURFACE_BIOMES) {
+        if (WorldEditors.readOnly(app)) return null;
+        const id = table.nextId(app);
+        if (id === null) return null;
+        const list = app.uiState[table.stored] ?? [];
+        app.uiState[table.stored] = [...list, { id, ...table.blank(app, list.length + 1) }];
+        table.redraw(app);
+        app.markDirty();
+        await table.open(app, id);
         return id;
     }
 
     /**
-     * Deletes a custom biome, after asking,.
+     * Deletes a biome of the world's own from a table (the Surface map's by default), after asking.
      *
-     * Only `uiState.customBiomes` changes: painted pixels and brush strokes naming the biome's id
-     * are left as they are, since the undo history cannot restore raster data. A pixel whose id
-     * names no biome is drawn as the map's own biome there (see ProceduralEngine.resolveBiomeLookup)
-     * and paints itself back if the biome returns by undo; so the id stays spent (see
-     * MapStateManager.getNextCustomBiomeId).
+     * Only the world's list changes: on the Surface map, painted pixels and brush strokes naming
+     * the biome's id are left as they are, since the undo history cannot restore raster data. A
+     * pixel whose id names no biome is drawn as the map's own biome there (see
+     * ProceduralEngine.resolveBiomeLookup) and paints itself back if the biome returns by undo; so
+     * the id stays spent (see MapStateManager.getNextCustomBiomeId). Underground, a cavern whose
+     * floor named it takes its biomes from the table again (see UndergroundFloor).
+     * @param {object} app
+     * @param {number} id
+     * @param {BiomeTable} [table]
      * @returns {Promise<boolean>} Whether it was deleted.
      */
-    static async delete(app, id) {
-        const biome = BiomeEditor.find(app, id);
-        if (!biome) return false;
+    static async delete(app, id, table = SURFACE_BIOMES) {
+        const biome = BiomeEditor.find(app, id, table);
+        if (!biome || WorldEditors.readOnly(app)) return false;
         const confirmed = await platform.dialogs.confirm({
             title: platform.i18n.localize("FILRODENSWMB.UI.Warning"),
-            content: `<p>${Sanitize.escapeHtml(platform.i18n.localize("FILRODENSWMB.UI.DeleteBiomeConfirm"))}</p>`,
+            content: `<p>${Sanitize.escapeHtml(platform.i18n.localize(table.deleteConfirm))}</p>`,
             confirmLabel: platform.i18n.localize("FILRODENSWMB.UI.Delete"),
         });
         if (!confirmed) return false;
-        // Its land now behaves as the biome beneath, so a run made while it behaved as another, or
-        // with numbers of its own, is out of date; and so is one with a culture whose climate is
-        // chosen biomes, since its land now shows the biome beneath
-        if (biome.behavesLike || biome.properties || anyUsesBiomes(app.uiState.cultures)) app.markGeneratorStale?.();
-        app.uiState.customBiomes = app.uiState.customBiomes.filter((each) => each.id !== biome.id);
-        if (Number(app.uiState.brushBiome) === biome.id) app.uiState.brushBiome = FILRODENSWMB.BIOME_IDS.GRASSLAND;
-        if (Inspector.shows(app, "biome", biome.id)) Inspector.close(app);
-        app._repaintCanvas();
-        app.view?.render(["toolbar", "context", "editToolbar"]);
+        table.deleted(app, biome);
+        app.uiState[table.stored] = (app.uiState[table.stored] ?? []).filter((each) => each.id !== biome.id);
+        if (Inspector.shows(app, table.inspectorKind, biome.id)) Inspector.close(app);
+        table.redraw(app);
         app.markDirty();
         return true;
     }

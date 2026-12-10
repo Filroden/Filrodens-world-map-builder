@@ -43,7 +43,9 @@ export class GeologyPanel {
     static notice(app, { line = "FILRODENSWMB.UI.GeologyStaleLine", attr = "action", classes = "" } = {}) {
         const geology = app.geology;
         const older = !geology.stale && geology.older;
-        return StaleNotice.refresh({ line: older ? "FILRODENSWMB.UI.GeologyOlderLine" : line, action: "refreshGeology", attr, off: app.viewOnly ? platform.i18n.localize("FILRODENSWMB.UI.GeologyRefreshViewOnly") : null, busy: geology.busy, older, classes });
+        // Out of date and made by older rules both: both said, Out of date first (FA3)
+        const also = geology.stale && geology.older ? ["FILRODENSWMB.UI.GeologyOlderLine"] : [];
+        return StaleNotice.refresh({ line: older ? "FILRODENSWMB.UI.GeologyOlderLine" : line, action: "refreshGeology", attr, off: app.viewOnly ? platform.i18n.localize("FILRODENSWMB.UI.GeologyRefreshViewOnly") : null, busy: geology.busy, older, also, classes });
     }
 
     /** What the map was made from, row by row: when, the faults, the plates (an Advanced map's only) and the rock seed. */

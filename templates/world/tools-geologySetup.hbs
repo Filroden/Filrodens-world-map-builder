@@ -1,6 +1,6 @@
 {{!--
     The Geology map's Map setup (tool id "geologySetup"; see GeologyPanel): whether
-    it is up to date with the Surface map, with Refresh from surface… when it is not (off in view
+    it is up to date with the Surface map (when it is not, the notice at the panel's head says so, with Refresh from surface…, off in view
     only, its tooltip saying why); what it was made from (when, the faults, the plates on an
     Advanced map only, the rock seed); and what it holds, its rock by share of the land and its
     deposits by kind, each with the swatch or symbol the map draws it with.
@@ -8,9 +8,8 @@
 {{#if geologySetup.making}}
 <p class="fwmb-hint fwmb-geology-making">{{geologySetup.line}}</p>
 {{else}}
-{{#if geologySetup.notice}}
-{{> "modules/filrodens-world-map-builder/templates/world/parts/stale-notice.hbs" notice=geologySetup.notice}}
-{{else}}
+{{!-- Out of date or Older generator: the notice at the panel's head says so, in every tool (FA3, 5.4) --}}
+{{#if geologySetup.notice}}{{else}}
 <div class="fwmb-geology-ok" role="status"><span class="fwmb-icon fwmb-icon--check" aria-hidden="true"></span><span>{{localize "FILRODENSWMB.UI.GeologyUpToDate"}}</span></div>
 {{/if}}
 

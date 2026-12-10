@@ -1,5 +1,6 @@
 import { platform } from "../../../platform/index.js";
 import { FILRODENSWMB } from "../../../config.js";
+import { StyleSeeds } from "./StyleSeeds.js";
 
 /** The Tunnel styles' ids by tunnel class, and the seed each starts from (see ROUTES.DEFAULT_STYLES). */
 const IDS = FILRODENSWMB.ROUTES.TUNNEL_STYLES;
@@ -100,17 +101,9 @@ export const TunnelStyles = Object.freeze({
      * @returns {boolean} Whether a style was added.
      */
     ensure(app) {
-        if (!app?.uiState || app.world?.held || !(app.underground?.maps?.length > 0)) return false;
-        app.uiState.customRouteStyles ??= [];
-        const styles = app.uiState.customRouteStyles;
-        let added = false;
-        for (const [id, seed] of SEEDS) {
-            if (styles.some((style) => style.id === id)) continue;
-            const { nameKey, ...fields } = seed;
-            styles.push({ ...fields, name: platform.i18n.localize(nameKey) });
-            added = true;
-        }
-        return added;
+        if (!app?.uiState || !(app.underground?.maps?.length > 0)) return false;
+        // From their seeds (StyleSeeds; FA3, 8.4), never on a held regional world
+        return StyleSeeds.ensure(app, { set: "customRouteStyles", seeds: SEEDS.values(), held: false }).added;
     },
 
     /** How many tunnels a style draws, over the world's Underground maps (its usage count; Sub B2b1: by each tunnel's style). */

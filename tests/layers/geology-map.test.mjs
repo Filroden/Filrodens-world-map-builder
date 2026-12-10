@@ -184,7 +184,10 @@ for (const [reason, tamper, expected] of [
         const { Generation } = await import("../../src/studios/world/app/Generation.js");
         reopened.uiState.cultures = [];
         reopened.uiState.generatorSettings = {};
-        assert.equal(GenerateAll.mapsOf(reopened).filter((map) => map.type === "geology").length, 0, "Generate all leaves it alone");
+        // Generate all lists it apart (FA3): never counted, never run
+        const plan = GenerateAll.plan({ maps: GenerateAll.mapsOf(reopened) });
+        assert.deepEqual(plan.apart.map((map) => [map.type, map.state]), [["geology", "leftOut"]], "Generate all lists it apart");
+        assert.equal([...plan.run, ...plan.older].filter((map) => map.type === "geology").length, 0, "Generate all leaves it alone");
         assert.deepEqual(GenerateGuard.readsOf(reopened), [], "Generate doesn't refresh it first");
         // The Surface map's run goes ahead without it: its mines read no deposits
         assert.equal(await Generation.belowReads(reopened, { underground: { mines: true, settlements: true } }), null);

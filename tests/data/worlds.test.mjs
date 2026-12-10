@@ -256,6 +256,9 @@ test("a world's marks are what needs doing (Regional world when held, Older gene
     assert.deepEqual(WorldRecord.marks(world({ run: true, older: false })), []);
     assert.deepEqual(WorldRecord.marks(world({ run: true, older: true })), ["older"]);
     assert.deepEqual(WorldRecord.marks(world({ run: false, older: true })), [], "a world with no run has no mark for it");
+    // Several at once (FA3): every one, needs doing first, and the terrain offer kept for its card's quiet line
+    assert.deepEqual(WorldRecord.marks({ ...world({ run: true, older: true, edited: true }), held: true }), ["runEdited", "older", "held"]);
+    assert.deepEqual(WorldRecord.mapCard({ run: true, older: true, edited: true, terrain: true }), { run: true, older: true, edited: true, terrain: true });
     assert.equal(WorldRecord.noRun(world({ run: false })), true, "it says so as a fact");
     assert.equal(WorldRecord.noRun(world({ run: false }, true)), false, "a held world reads its parent's run");
     assert.deepEqual(WorldRecord.marks(world({ run: false }, true)), ["held"]);
@@ -304,7 +307,7 @@ test("Out of date (S0 step 5): the mark given every world, and the tree's reason
     // The parent saved changed inside the crop: its fingerprint for the child moves
     await platform.store.saveWorld({ ...(await Worlds.get(parent.world.id)), childFingerprints: { [child.world.id]: { [childMap]: "bbbbbbbb" } } });
     westmarch = await node();
-    assert.deepEqual(westmarch.marks, ["held", "stale"]);
+    assert.deepEqual(westmarch.marks, ["stale", "held"], "needs doing first, then the fact (FA3)");
     assert.deepEqual(westmarch.stale.map((reason) => [reason.rule, reason.parentName]), [["crop", "Aethoria"]]);
     assert.deepEqual(WorldRecord.marks(await Worlds.get(child.world.id)), ["held"], "no stale mark without every world to read");
 });

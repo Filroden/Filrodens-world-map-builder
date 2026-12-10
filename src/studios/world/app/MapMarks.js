@@ -1,7 +1,7 @@
-import { GeneratorRevision } from "../generator/GeneratorRevision.js";
 import { platform } from "../../../platform/index.js";
 import { RunInputs } from "./RunInputs.js";
 import { MARKS } from "./Marks.js";
+import { RunRevisions } from "./RunRevisions.js";
 
 /**
  * A map's marks (S0 step 6, "marks everywhere"): one function from a map's state to its marks,
@@ -48,7 +48,7 @@ export const MapMarks = Object.freeze({
         return {
             hasRun,
             runEdited: hasRun && RunInputs.stale(app),
-            older: hasRun && GeneratorRevision.isOlder(app.uiState),
+            older: hasRun && RunRevisions.isOlder("surface", app, app.uiState),
             regionalStale,
         };
     },

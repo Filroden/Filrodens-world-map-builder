@@ -1,3 +1,4 @@
+import { GenerateAll } from "./GenerateAll.js";
 import { GenerateGuard } from "./GenerateGuard.js";
 import { WorldEditors } from "./WorldEditors.js";
 import { FILRODENSWMB } from "../../../config.js";
@@ -11,9 +12,7 @@ import { Generation } from "./Generation.js";
 import { Inspector } from "./Inspector.js";
 import { Regeneration, isKept } from "./Regeneration.js";
 import { RunInputs } from "./RunInputs.js";
-import { RunSources } from "./RunSources.js";
 import { MapMarks } from "./MapMarks.js";
-import { GeologyPanel } from "../layers/GeologyPanel.js";
 
 /** Why a run could not build on a settlement pin as its style asked (see Pipeline.markSeatPlaces), in the order the notices list them. */
 const SEAT_REASONS = Object.freeze(["water", "islet", "dry", "notCapital", "noPlace", "noRock"]);
@@ -110,13 +109,14 @@ export class GeneratePanel {
             staleWhat: stale ? this.#changedSince(app) : null,
             older,
             // The Generation section's heading: fill in only on a map holding its parent's run; else
-            // the run's mark (MapMarks, as the layer switcher and the overview show it): Out of date
-            // once what the last run read has changed, else Older generator
+            // the run's marks (MapMarks, as the layer switcher and the overview show them), every
+            // one it carries (FA3: Out of date and Older generator both, needs doing first)
             runBadge: held ? "FILRODENSWMB.UI.GenerateHeldBadge" : null,
-            runMark: held ? null : (MapMarks.named(MapMarks.of({ hasRun, runEdited: stale, older }))[0] ?? null),
+            runMarks: held ? [] : MapMarks.named(MapMarks.of({ hasRun, runEdited: stale, older })),
             notices: this.#notices(app),
-            // The Geology map out of date while the run reads it (U-surface, board M2): read as it stands, with Refresh from surface…
-            geologyStale: held ? null : this.#geologyStale(app, settings),
+            // A map the run reads out of date (U-surface, board M2: the Geology map while Mines or
+            // Underground settlements read it), each with its own notice (the run's reads; FA3, 8.2)
+            readsStale: held ? [] : this.#readsStale(app),
             hasRun,
             world: WORLD_FIELDS.map(({ key, label, hint }) => {
                 const range = FILRODENSWMB.GENERATOR.WORLD[key];
@@ -316,17 +316,15 @@ export class GeneratePanel {
     }
 
     /**
-     * Run's needs-doing line for the Geology map (U-surface; U0's §3, answer 4): shown while the run
-     * would read it (Mines on, or Underground settlements on with a culture living below) and it is
-     * out of date, with Refresh from surface…, off in view only and while the map is being made.
-     * Generate refreshes it first in any case (see GenerateGuard). Null otherwise.
+     * Run's needs-doing lines (U-surface; U0's §3, answer 4; FA3, 8.2): each map the run reads
+     * (MapRuns' `reads`: the Geology map while Mines or Underground settlements read it) that is out
+     * of date, with its own notice (Refresh from surface…, off in view only and while it is being
+     * made). Generate refreshes it first in any case (see GenerateGuard).
      */
-    static #geologyStale(app, settings) {
-        const geology = app.geology;
-        if (!geology?.stale) return null;
-        const reads = RunSources.geologyReads(app, settings);
-        if (!reads.rock && !reads.deposits) return null;
-        return GeologyPanel.notice(app, { line: "FILRODENSWMB.UI.GenerateGeologyStale", classes: "fwmb-generate-geology" });
+    static #readsStale(app) {
+        return GenerateGuard.readsOf(app)
+            .filter((read) => read.state === "stale" && typeof read.notice === "function")
+            .map((read) => read.notice(app));
     }
 
     /**
@@ -622,11 +620,11 @@ export class GeneratePanel {
 
     /** Generate (or Generate again): the run, then the panel redrawn with its results. */
     static async generate(app) {
-        // The guard: a run that reads another map out of date asks first (the Geology map; see GenerateGuard)
-        const first = await GenerateGuard.before(app, platform.i18n.localize("FILRODENSWMB.UI.LayerSurfaceFull"));
+        // The guard: a run that reads another map out of date asks first (the Surface map's run's reads; see GenerateGuard)
+        const first = await GenerateGuard.before(app, platform.i18n.localize("FILRODENSWMB.UI.LayerSurfaceFull"), "surface");
         if (first === null) return false;
-        // What it reads brought up to date first, as Generate all does it: the Geology map refreshed from the surface (never asked)
-        for (const map of first) if (map.type === "geology") await app.refreshGeologyNow?.();
+        // What it reads brought up to date first, as Generate all does it (the Geology map refreshed from the surface, never asked)
+        if (first.length) await GenerateAll.runMaps(app, first, { follow: false });
         const done = await Generation.run(app);
         if (done) app.view?.render(["context"]);
         return done;

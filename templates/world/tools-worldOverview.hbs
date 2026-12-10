@@ -49,8 +49,8 @@
                     <span class="fwmb-card-body">
                         <span class="fwmb-card-title"><span class="fwmb-icon fwmb-icon--{{this.icon}}" aria-hidden="true"></span>{{this.name}}</span>
                         <span class="fwmb-card-meta fwmb-card-line">{{this.meta}}</span>
-                        {{#if this.could}}<span class="fwmb-card-meta fwmb-could">{{this.could}}</span>{{/if}}
                         {{#if this.marks.length}}<span class="fwmb-card-meta">{{#each this.marks}}<span class="fwmb-state-mark fwmb-state-mark--{{this.kind}}"{{#if this.tooltip}} data-tooltip="{{this.tooltip}}"{{/if}}><span class="fwmb-icon fwmb-icon--{{this.icon}}" aria-hidden="true"></span>{{this.label}}</span>{{/each}}</span>{{/if}}
+                        {{#if this.could}}<span class="fwmb-card-meta fwmb-could">{{this.could}}</span>{{/if}}
                     </span>
                 </button>
                 {{else}}

@@ -3634,6 +3634,11 @@
 .fwmb .fwmb-context-panel > .fwmb-panel-scroll > :is(.fwmb-goto, .fwmb-btn-row) {
     margin: 0.5rem;
 }
+/* A hint set straight in a tool's panel, between its sections (Influences' intro, Links' none yet):
+   set in from the panel's edges, its text in line with the lede's (FA3, Ken's testing) */
+.fwmb .fwmb-context-panel > .fwmb-panel-scroll > .fwmb-hint {
+    margin-inline: 0.75rem;
+}
 
 /* v5: state marks, one set everywhere (layer switcher, Worlds, the overview, Run, menus). Icon and
    text in menus and lists (a heading counting them, an action naming what it runs); icon only in
@@ -11504,6 +11509,21 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
     flex-direction: column;
     gap: 0.25rem;
     margin-block: 0.5rem;
+}
+/* Generate all's group headings sit on the dialogue, not on a canvas overlay: the panel's muted text,
+   which keeps 4.5:1 there in every theme (FA3, Ken's testing: the overlays' muted text was 1.9:1 on
+   the light themes' base) */
+.fwmb :is(.fwmb-generate-could, .fwmb-generate-apart) > .fwmb-layer-menu-label {
+    color: var(--fwmb-text-muted);
+}
+/* Generate all's Older generator rows (FA3): the box beside the first line, the line wrapping within the dialogue */
+.fwmb .fwmb-generate-older .fwmb-checkbox-label {
+    align-items: flex-start;
+    max-inline-size: 100%;
+}
+.fwmb .fwmb-generate-row {
+    min-inline-size: 0;
+    white-space: normal;
 }
 
 /* World › Rocks and deposits: a deposit type's symbol in its table row, the size of a swatch chip */

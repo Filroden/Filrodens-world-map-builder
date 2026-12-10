@@ -1,30 +1,34 @@
 import { platform } from "../../../platform/index.js";
-import { WorldRecord } from "../../../kernel/worlds/WorldRecord.js";
 import { Generation } from "./Generation.js";
-import { RunInputs } from "./RunInputs.js";
+import { MAP_ORDER, MapRuns } from "./MapRuns.js";
 import { SettlementMaps } from "./SettlementMaps.js";
 import { WorldsPanel } from "./WorldsPanel.js";
 
-/**
- * The order the world's maps are brought up to date (board S2): the Geology map first (its rock is
- * made from the Surface map's terrain, not its run, and a run reads the deposits in it), then the
- * surface, which everything else reads, then what lies under it and over it, then the settlement
- * maps, which read the maps they sit on.
- */
-export const MAP_ORDER = Object.freeze(["geology", "surface", "underground", "aerial", "settlement"]);
+// The order the world's maps are brought up to date (board S2), with the runs (FA3)
+export { MAP_ORDER };
 
 const DIALOG_TEMPLATE = "modules/filrodens-world-map-builder/templates/world/dialogs/generate-all.hbs";
+
+/** What could be done on a map besides (MapRuns' `offers`), as its row says it: quietly, never run here. */
+const OFFER_LINES = Object.freeze({ terrain: "FILRODENSWMB.UI.GenerateAllTerrainOffer" });
 
 /**
  * Generate all (v5, S0 step 4b; board S2): every map of the world that needs doing, in order
  * (MAP_ORDER), each as Generate again would run it, keeping its edited and locked items.
  *
- * Maps come in two kinds (the design system's StateMarks card):
- * - **needs doing** (`stale`): made from something that has changed since, so acting puts it
- *   right. These are counted, listed in the overview's notice and run by Generate all.
+ * What each kind of map takes is its map type's run (MapRuns, FA3): Generate all never tells map
+ * types apart by name. Maps come in these kinds (the design system's StateMarks card):
+ * - **needs doing**, `stale`: made from something that has changed since, so acting puts it
+ *   right. Counted, listed in the overview's notice and run by Generate all.
+ * - **needs doing**, `older` (Older generator; FA3, Ken's §8): made by older rules. Counted and
+ *   listed in the overview's notice, but its row in the dialogue starts **unticked**, with a line
+ *   saying what generating again changes, since today's rules can change results the user accepted.
  * - **could be done** (`noRun`): a map with no run yet. A choice, not a fault: never counted, and
  *   listed apart in the dialogue, each with a tick box that starts unticked, so nothing that
  *   doesn't need an update is changed without the user's say.
+ * - **not run here** (`leftOut`, FA2's left-out maps; `pinGone`, a settlement map with nothing to
+ *   be made from): marked, but neither counted nor run, as each waits for the user's own choice;
+ *   the dialogue lists them apart with what to do.
  *
  * Held regional worlds are left out, being their parent's: the dialogue names them. **Save world
  * when it finishes** saves the world once every run is done. The same order serves the single
@@ -47,39 +51,25 @@ export class GenerateAll {
     }
 
     /**
-     * What Generate all would do: the maps that need doing, in order; those that could be generated
-     * (no run yet); those up to date; and the held regional worlds left out.
-     * @param {{maps: {id: string, type: string, name: string, state: "noRun"|"stale"|"current"}[], held?: string[]}} world
-     * @returns {{run: object[], could: object[], current: object[], held: string[]}}
+     * What Generate all would do: the maps that need doing, in order (`run`, always run; `older`,
+     * run when ticked); those that could be generated (no run yet); those up to date; those it
+     * can't act on (`apart`: left out, or their pin gone); and the held regional worlds left out.
+     * @param {{maps: {id: string, type: string, name: string, state: "noRun"|"stale"|"older"|"current"|"leftOut"|"pinGone"}[], held?: string[]}} world
+     * @returns {{run: object[], older: object[], could: object[], current: object[], apart: object[], held: string[]}}
      */
     static plan({ maps, held = [] }) {
         const ordered = this.order(maps);
-        return {
-            run: ordered.filter((map) => map.state === "stale"),
-            could: ordered.filter((map) => map.state === "noRun"),
-            current: ordered.filter((map) => map.state === "current"),
-            held: [...held],
-        };
+        const of = (...states) => ordered.filter((map) => states.includes(map.state));
+        return { run: of("stale"), older: of("older"), could: of("noRun"), current: of("current"), apart: of("leftOut", "pinGone"), held: [...held] };
     }
 
     /**
-     * The open world's maps as Generate all sees them: its Geology map (out of date, or up to
-     * date), its Surface map, then its settlement maps that are Out of date (L-surface step 2b;
-     * their pin gone, a map has nothing to be made from). `compute` works Out of date out now (the
-     * dialogue); otherwise only what is known is counted.
+     * The open world's maps as Generate all sees them, from each map type's run (MapRuns), in
+     * MAP_ORDER. `compute` works settlement maps' Out of date out now (the dialogue); otherwise only
+     * what is known is counted.
      */
     static mapsOf(app, { compute = false } = {}) {
-        const { i18n } = platform;
-        // The Surface map's run and pins, read from its document while an Underground map's is in view (Sub B2b1)
-        const surface = (read) => (typeof app.onSurface === "function" ? app.onSurface(read) : read());
-        const state = surface(() => (!app.modelRun ? "noRun" : RunInputs.stale(app) ? "stale" : "current"));
-        const settlements = surface(() => SettlementMaps.forGenerateAll(app, { compute })).map((map) => ({ ...map, name: i18n.format("FILRODENSWMB.UI.GenerateAllSettlementName", { name: map.name }) }));
-        // Each by its id in the world (Sub B2a1; WorldRecord.openId), its type saying how it is run
-        const geology = app.geology?.exists ? [{ id: WorldRecord.openId("geology", app.geology.mapId ?? null), type: "geology", name: i18n.localize("FILRODENSWMB.UI.LayerGeologyFull"), state: app.geology.stale ? "stale" : "current" }] : [];
-        // Its Underground maps (Sub B2a2), refreshed when out of date; one carried from a regional
-        // world's parent never is. Their runs come in B3, so none could be generated
-        const underground = (app.underground?.made ?? []).map((map) => ({ id: map.id, type: "underground", name: map.names.full, state: map.stale ? "stale" : "current" }));
-        return [...geology, { id: WorldRecord.openId("surface", app.currentSaveId ?? null), type: "surface", name: i18n.localize("FILRODENSWMB.UI.LayerSurfaceFull"), state }, ...underground, ...settlements];
+        return MapRuns.all().flatMap(({ run }) => run.maps(app, { compute }));
     }
 
     /** The names of the regional worlds this world holds, which Generate all leaves out. */
@@ -88,22 +78,25 @@ export class GenerateAll {
         return (node?.children ?? []).filter((child) => child.held).map((child) => WorldsPanel.named(child));
     }
 
-    /** How many maps need doing now (what Generate all counts): never a map with no run yet. */
+    /**
+     * How many maps need doing now (what Generate all counts): Out of date and Older generator
+     * (FA3, 7.2); never a map with no run yet, nor one Generate all can't act on.
+     */
     static count(app) {
-        return this.plan({ maps: this.mapsOf(app) }).run.length;
+        const plan = this.plan({ maps: this.mapsOf(app) });
+        return plan.run.length + plan.older.length;
     }
 
-    /** What each kind of row says: what is behind, or what could be done. */
-    static #LINES = Object.freeze({
-        geology: "FILRODENSWMB.UI.GenerateAllGeologyStale",
-        stale: "FILRODENSWMB.UI.GenerateAllStale",
-        noRun: "FILRODENSWMB.UI.GenerateAllNoRun",
-        current: "FILRODENSWMB.UI.GenerateAllCurrent",
-    });
-
-    static #line(map) {
-        const key = (map.type === "geology" || map.type === "underground") && map.state === "stale" ? "geology" : map.state;
-        return platform.i18n.localize(this.#LINES[key] ?? this.#LINES.stale);
+    /**
+     * What a row says, from its map type's run (MapRuns): its state's line, then each other state
+     * it is in besides (`also`, needs doing), then what could be done besides (`offers`), so a map
+     * that is several things at once says all of them (Ken, FA3 testing).
+     */
+    static #line(map, { offers: withOffers = true } = {}) {
+        const run = MapRuns.of(map.type);
+        const lineOf = (state) => platform.i18n.localize(run?.line({ ...map, state }) ?? "FILRODENSWMB.UI.GenerateAllStale");
+        const offers = (withOffers ? (map.offers ?? []) : []).map((offer) => platform.i18n.localize(OFFER_LINES[offer])).filter(Boolean);
+        return [lineOf(map.state), ...(map.also ?? []).map(lineOf), ...offers].join(" · ");
     }
 
     /**
@@ -114,11 +107,14 @@ export class GenerateAll {
     static overview(app) {
         if (app.viewOnly || app.world?.held || Generation.heldByParent(app) || app.surfaceMade === false) return null;
         const { i18n } = platform;
-        const { run } = this.plan({ maps: this.mapsOf(app) });
+        const plan = this.plan({ maps: this.mapsOf(app) });
+        // Out of date and Older generator, in order (FA3, 7.2: both need doing)
+        const run = this.order([...plan.run, ...plan.older]);
         if (!run.length) return null;
         return {
             title: run.length === 1 ? i18n.localize("FILRODENSWMB.UI.OverviewUpdateTitleOne") : i18n.format("FILRODENSWMB.UI.OverviewUpdateTitle", { count: run.length }),
-            maps: run.map((map) => ({ name: map.name, line: this.#line(map) })),
+            // What could be done besides is the quiet box's, below (couldBeDone), not this list's
+            maps: run.map((map) => ({ name: map.name, line: this.#line(map, { offers: false }) })),
             label: i18n.format("FILRODENSWMB.UI.GenerateAllCount", { count: run.length }),
         };
     }
@@ -135,6 +131,8 @@ export class GenerateAll {
         // The Surface map's run and pins, whichever map is in view (FA2, 7.4: as mapsOf reads them)
         const surface = (read) => (typeof app.onSurface === "function" ? app.onSurface(read) : read());
         if (!surface(() => app.modelRun)) lines.push(i18n.localize("FILRODENSWMB.UI.CouldBeDoneNoRun"));
+        // Its older terrain rules, whose update Map setup offers (FA3), whatever else it needs
+        if (app.terrainOffer?.()) lines.push(i18n.localize("FILRODENSWMB.UI.CouldBeDoneTerrain"));
         const pins = surface(() => SettlementMaps.pinsWithoutMap(app));
         if (pins) lines.push(i18n.format(pins === 1 ? "FILRODENSWMB.UI.CouldBeDonePinsOne" : "FILRODENSWMB.UI.CouldBeDonePins", { count: pins.toLocaleString(i18n.lang) }));
         return lines.length ? { text: lines.join(" ") } : null;
@@ -152,20 +150,23 @@ export class GenerateAll {
         const row = (map, index) => ({ ...map, step: index + 1, line: this.#line(map) });
         return {
             run: plan.run.map(row),
+            // Older generator: unticked at first (Ken, FA3 §8), each line saying what generating again changes
+            older: plan.older.map((map) => row(map, -1)),
             could: plan.could.map((map) => row(map, -1)),
             current: plan.current.map((map) => row(map, -1)),
+            apart: plan.apart.map((map) => row(map, -1)),
             held: plan.held,
             heldLine: plan.held.length ? i18n.format("FILRODENSWMB.UI.GenerateAllHeld", { names: plan.held.join(", ") }) : null,
-            nothing: plan.run.length === 0 && plan.could.length === 0,
+            nothing: plan.run.length === 0 && plan.older.length === 0 && plan.could.length === 0,
             nothingNeeded: plan.run.length === 0,
         };
     }
 
-    /** The maps the dialogue will run: those that need doing, and those that could be generated whose box is ticked. */
+    /** The maps the dialogue will run: those Out of date, and those Older generator or that could be generated whose box is ticked. */
     static #chosen(plan, form) {
         const root = form?.closest?.("dialog") ?? form;
         const ticked = new Set([...(root?.querySelectorAll?.('input[name="generateAlso"]:checked') ?? [])].map((input) => input.value));
-        return this.order([...plan.run, ...plan.could.filter((map) => ticked.has(map.id))]);
+        return this.order([...plan.run, ...[...plan.older, ...plan.could].filter((map) => ticked.has(map.id))]);
     }
 
     /**
@@ -221,50 +222,42 @@ export class GenerateAll {
     }
 
     /**
-     * Runs the chosen maps in order: the Geology map refreshed, the Surface map's run, then the
-     * settlement maps. Each of the world's maps is found by its id (Sub B2a1), and run as its type
-     * says; one the open world no longer holds is passed over.
+     * Runs the chosen maps in MAP_ORDER, each map type's by its run (MapRuns): the Geology map
+     * refreshed, the Surface map's run, the Underground maps refreshed, then the settlement maps
+     * (with those the earlier runs left Out of date). A map the open world no longer holds is passed
+     * over; a run that stops (the Surface map's, cancelled) ends Generate all there.
      */
     static async #runChosen(app, answer) {
-        let ran = false;
-        const open = (map) => (app.worldMap ? app.worldMap(map.id) : map);
-        for (const chosen of answer.maps) {
-            if (chosen.type === "settlement") continue;
-            const map = open(chosen);
-            if (!map) continue;
-            if (map.type === "geology") {
-                // Refreshed without asking again: Generate all's dialogue named it
-                if (await app.refreshGeologyNow?.()) ran = true;
-                continue;
-            }
-            // An Underground map refreshed, without asking again (Sub B2a2)
-            if (map.type === "underground") {
-                if (await app.refreshUndergroundNow?.(map.id)) {
-                    ran = true;
-                    // Its refresh line (Sub B2b2): what of the reader's it kept, where there was any
-                    const report = app.underground?.find(map.id)?.report;
-                    if (report && (report.caverns.kept || report.tunnels.kept)) {
-                        const number = (value) => value.toLocaleString(platform.i18n.lang);
-                        platform.notify.info(platform.i18n.format("FILRODENSWMB.UI.GenerateAllUndergroundKept", { name: chosen.name, caverns: number(report.caverns.kept), tunnels: number(report.tunnels.kept) }));
-                    }
-                }
-                continue;
-            }
-            // The Surface map, the one open; later map types are opened in turn
-            if (map.type !== "surface") continue;
-            // Run on the Surface map's document: an Underground map's may be in view (Sub B2b1)
-            if (app.surfaceDocument && app.document !== app.surfaceDocument) await app.showMap?.();
-            const done = await Generation.run(app, { confirmed: true });
-            if (!done) return ran;
-            ran = true;
-        }
-        // Then the settlement maps Out of date now (the Surface map's run may have changed more
-        // of them): each made again from its pin, without being opened (L-surface step 2b)
-        if (answer.maps.some((map) => map.type === "settlement") || ran) {
-            if ((await SettlementMaps.regenerateStale(app)) > 0) ran = true;
-        }
+        const { ran, stopped } = await this.runMaps(app, answer.maps);
+        // A run cancelled part way ends Generate all as it is, unsaved
+        if (stopped) return ran;
         app.view?.render(["context", "toolbar"]);
         if (ran && answer.save) await app.saveCurrentMap?.();
         return ran;
+    }
+
+    /**
+     * Brings the maps given up to date in order, without asking again (Generate all, and the
+     * guard's chain before a single Generate). Resolves with whether anything ran, and whether a
+     * run stopped part way (the rest not run).
+     * @param {object} app
+     * @param {{id: string, type: string}[]} maps
+     * @param {{follow?: boolean}} [options] - `follow`: runs that follow any that ran (settlement
+     *     maps Out of date after the Surface map's run) run too; not for a guard's chain, which
+     *     brings up to date only what the one map reads.
+     * @returns {Promise<{ran: boolean, stopped: boolean}>}
+     */
+    static async runMaps(app, maps, { follow = true } = {}) {
+        let ran = false;
+        // Each of the world's maps by its id (Sub B2a1); settlement maps are the world's records, not its layers
+        const held = (map) => map.type === "settlement" || !app.worldMap || !!app.worldMap(map.id);
+        for (const { type, run } of MapRuns.all()) {
+            const chosen = maps.filter((map) => map.type === type && held(map));
+            if (!chosen.length && !(follow && run.followsRuns && ran)) continue;
+            const result = await run.run(app, chosen, { ran });
+            if (result?.ran) ran = true;
+            if (result?.stop) return { ran, stopped: true };
+        }
+        return { ran, stopped: false };
     }
 }

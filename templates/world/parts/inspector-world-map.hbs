@@ -15,7 +15,7 @@
     {{#if map.marks.length}}<div class="fwmb-world-map-marks">{{#each map.marks}}<span class="fwmb-state-mark fwmb-state-mark--{{this.kind}}"><span class="fwmb-icon fwmb-icon--{{this.icon}}" aria-hidden="true"></span>{{this.label}}</span>{{/each}}</div>{{/if}}
     <p class="fwmb-meta">{{map.saved}}</p>
     {{#if map.notice}}
-    {{> "modules/filrodens-world-map-builder/templates/world/parts/stale-notice.hbs" notice=map.notice}}
+    {{> "modules/filrodens-world-map-builder/templates/shell/parts/notice.hbs" notice=map.notice}}
     {{/if}}
     {{#if map.go}}
     <div class="fwmb-btn-row">

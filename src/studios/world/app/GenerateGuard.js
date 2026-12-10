@@ -1,8 +1,6 @@
 import { platform } from "../../../platform/index.js";
-import { WorldRecord } from "../../../kernel/worlds/WorldRecord.js";
-import { panelSettings } from "../generator/GeneratorSettings.js";
 import { GenerateAll } from "./GenerateAll.js";
-import { RunSources } from "./RunSources.js";
+import { MapRuns } from "./MapRuns.js";
 
 /** The client setting keeping the reader's answer once Ask each time is unticked. */
 export const GUARD_SETTING = "generateGuard";
@@ -20,11 +18,12 @@ const DIALOG_TEMPLATE = "modules/filrodens-world-map-builder/templates/world/dia
  * they were last run). **Ask each time**, at the dialogue's footer, is ticked at first; unticked,
  * the choice is kept and no longer asked (a client setting).
  *
- * The Surface map's run reads the Geology map (U-surface) when Mines is on, or Underground
- * settlements is on with a culture living below. An out-of-date Geology map is never asked about
- * (Ken, 2026-11-30): it is refreshed from the surface first, then the run goes ahead, so no one
- * can lock themselves into running on a Geology map made from terrain that has changed. Later maps
- * (an Underground map, a settlement map) say what they read in readsOf, and are asked about.
+ * What a map reads is its map type's run's `reads` (MapRuns; FA3, 8.2). The Surface map's run reads
+ * the Geology map (U-surface) when Mines is on, or Underground settlements is on with a culture
+ * living below. An out-of-date Geology map is never asked about (Ken, 2026-11-30): it is refreshed
+ * from the surface first (its read says `refreshFirst`), then the run goes ahead, so no one can
+ * lock themselves into running on a Geology map made from terrain that has changed. A settlement
+ * map reads the Surface map's run, and its Generate again is asked about (FA3, Ken's §8).
  */
 export class GenerateGuard {
     /** Registers the kept answer (client scope, not listed in Foundry's settings sheet). */
@@ -55,25 +54,23 @@ export class GenerateGuard {
     static decide({ reads = [], preference = "ask" }) {
         const upstream = GenerateAll.plan({ maps: reads }).run;
         if (!upstream.length) return { action: "run", chain: [] };
-        // Only the Geology map behind: refreshed first, never asked about
-        if (upstream.every((map) => map.type === "geology")) return { action: "chain", chain: upstream };
+        // Only maps refreshed first behind (the Geology map; decision 58): never asked about
+        if (upstream.every((map) => map.refreshFirst)) return { action: "chain", chain: upstream };
         if (preference === "chain") return { action: "chain", chain: upstream };
         if (preference === "only") return { action: "only", chain: [] };
         return { action: "ask", chain: upstream };
     }
 
     /**
-     * The maps the Surface map's run reads: its world's Geology map, while the run would read it
-     * (see RunSources.geologyReads), out of date or not.
+     * The maps a map type's run reads (MapRuns' reads): for the Surface map, its world's Geology map
+     * while the run would read it (see RunSources.geologyReads), out of date or not; for a
+     * settlement map, the Surface map's run.
      * @param {object} app
-     * @returns {{id: string, type: string, name: string, state: "stale"|"current"}[]}
+     * @param {string} [type] - The map type whose run is about to go.
+     * @returns {{id: string, type: string, name: string, state: string, refreshFirst?: boolean}[]}
      */
-    static readsOf(app) {
-        const geology = app.geology;
-        if (!geology?.exists) return [];
-        const reads = RunSources.geologyReads(app, panelSettings(app.uiState?.generatorSettings));
-        if (!reads.rock && !reads.deposits) return [];
-        return [{ id: WorldRecord.openId("geology", geology.mapId ?? null), type: "geology", name: platform.i18n.localize("FILRODENSWMB.UI.LayerGeologyFull"), state: geology.stale ? "stale" : "current" }];
+    static readsOf(app, type = "surface") {
+        return MapRuns.of(type)?.reads(app) ?? [];
     }
 
     /** What the dialogue reads (dialogs/generate-guard.hbs). */
@@ -135,8 +132,8 @@ export class GenerateGuard {
      * empty list to run the map alone, or null when the reader cancelled.
      * @returns {Promise<object[]|null>}
      */
-    static async before(app, target) {
-        const decision = this.decide({ reads: this.readsOf(app), preference: this.preference() });
+    static async before(app, target, type = "surface") {
+        const decision = this.decide({ reads: this.readsOf(app, type), preference: this.preference() });
         if (decision.action === "run" || decision.action === "only") return [];
         if (decision.action === "chain") return decision.chain;
         const answer = await this.ask({ target, chain: decision.chain });

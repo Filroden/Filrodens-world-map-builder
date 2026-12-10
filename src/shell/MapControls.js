@@ -62,7 +62,9 @@ export function showStates(state) {
  */
 export function menuDots(state) {
     const shows = (part) => !state.mapControls || state.mapControls.show.includes(part);
-    const rows = shows("surface") ? showStates(state) : {};
+    // The rows the map type registers (FA3, 6.3: each its own part), read only where it has any
+    const rowIds = [...(state.terrainGroups ?? []).map((group) => group.id), ...SHELL_CONFIG.STUDIO.VIEW_LAYERS.map((layer) => layer.id)];
+    const rows = rowIds.some(shows) ? Object.fromEntries(Object.entries(showStates(state)).filter(([id]) => shows(id))) : {};
     const geologyOff = shows("geology") && !!state.geology && (!state.geology.rock || !state.geology.deposits);
     const undergroundOff = shows("underground") && !!state.underground && UNDERGROUND_PARTS.some((part) => !state.underground[part]);
     // Links (Sub B2b3), where the map type shows them
@@ -209,6 +211,14 @@ function syncUnderground(root, underground) {
  * @param {{fill: string|null, rows: {id: string, disabled: boolean, title: string}[], lines?: {id: string, on: boolean, disabled: boolean, title: string}[], opacity: number, note: string}} thematic
  */
 function syncThematic(root, thematic) {
+    // The layers and lines the map type in view offers (FA3, 6.3: its mapControls' thematic); all when it names none
+    if (thematic.offered) {
+        root.querySelectorAll('[data-action="setThematicFill"][data-thematic-layer]').forEach((element) => {
+            const id = element.dataset.thematicLayer;
+            element.classList.toggle("fwmb-hidden", id !== "none" && !thematic.offered.layers.includes(id));
+        });
+        root.querySelectorAll('[data-action="toggleThematicLine"][data-thematic-line]').forEach((element) => element.classList.toggle("fwmb-hidden", !thematic.offered.lines.includes(element.dataset.thematicLine)));
+    }
     const rows = new Map(thematic.rows.map((row) => [row.id, row]));
     root.querySelectorAll('[data-action="setThematicFill"]').forEach((element) => {
         const id = element.dataset.thematicLayer;

@@ -98,7 +98,9 @@ test("the run's fingerprint keeps the Geology map only when the run read it, and
 
 test("Generate's guard reads the Geology map while the run reads it, and refreshes it first without asking (Ken, 2026-11-30)", () => {
     const stale = studioWith(geologyOf(deposits(), { stale: true }));
-    assert.deepEqual(GenerateGuard.readsOf(stale), [{ id: "geology", type: "geology", name: "FILRODENSWMB.UI.LayerGeologyFull", state: "stale" }]);
+    // Refreshed first (its read says so; FA3), with its notice for the Run section
+    const [read] = GenerateGuard.readsOf(stale);
+    assert.deepEqual({ ...read, notice: typeof read.notice }, { id: "geology", type: "geology", name: "FILRODENSWMB.UI.LayerGeologyFull", state: "stale", refreshFirst: true, notice: "function" });
     assert.equal(GenerateGuard.readsOf(studioWith(geologyOf(deposits())))[0].state, "current");
     assert.deepEqual(GenerateGuard.readsOf(studioWith(geologyOf(deposits(), { stale: true }), { underground: { settlements: false, mines: false } })), [], "nothing read with both Off");
     assert.equal(GenerateGuard.readsOf(studioWith(geologyOf(deposits(), { stale: true }), { cultures: [], underground: { mines: false } })).length, 0, "Mines Off and no one below");

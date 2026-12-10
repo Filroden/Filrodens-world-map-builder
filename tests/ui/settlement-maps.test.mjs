@@ -580,3 +580,27 @@ test("Export (5b): Map only and Report in the What row, the view's legend in the
     controller.destroy();
     container.remove();
 });
+
+test("Generate again asks Generate's guard first, naming the map; cancelled, nothing is drawn (FA3, 8.2)", async () => {
+    const { controller, workers, pins, host } = await kept();
+    pins.get("pin1").population = 3400;
+    controller.sourceChanged();
+    const asked = [];
+    let answer = false;
+    host.beforeGenerate = async (name) => {
+        asked.push(name);
+        return answer;
+    };
+    const builds = workers.builds.length;
+    assert.equal(await controller.generateAgain(), false, "cancelled at the guard");
+    assert.equal(workers.builds.length, builds, "nothing drawn");
+    assert.equal(asked.length, 1);
+    answer = true;
+    const again = controller.generateAgain();
+    await new Promise((done) => setTimeout(done, 5));
+    assert.equal(workers.builds.length, builds + 1, "drawn once the guard is through");
+    await finishLast(workers);
+    assert.equal(await again, true);
+    assert.equal(asked.length, 2);
+    controller.destroy();
+});

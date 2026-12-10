@@ -109,7 +109,7 @@ test("an Underground map's rail is its Map setup (Sub B2a2a), Caverns (Sub B2b2)
     assert.equal(WORLD_DEFINITION.tool("undergroundCaverns").icon, "landscape", "the Surface map's Terrain tool's icon (Ken, 2026-12-05)");
     assert.deepEqual([WORLD_DEFINITION.tool("undergroundBiomes").icon, WORLD_DEFINITION.tool("undergroundBiomes").label], [WORLD_DEFINITION.tool("biomes").icon, WORLD_DEFINITION.tool("biomes").label], "the Surface map's Biomes tool's icon and name (Ken, 2026-12-07)");
     // Its Visibility menu (FA2, 6.2) and Show: its own parts (Caverns, Dark water, Tunnels; Sub B2a2b2a), the map aids and the surface beneath
-    assert.deepEqual(WORLD_DEFINITION.mapControlsFor("underground"), { menus: ["visibility", "show"], show: ["underground", "links", "aids", "otherMaps", "otherMapsOpacity"] });
+    assert.deepEqual(WORLD_DEFINITION.mapControlsFor("underground"), { menus: ["visibility", "show"], show: ["underground", "links", "aids", "otherMaps", "otherMapsOpacity"], thematic: null });
 });
 
 test("every tool on the rail has an icon with a mask and a name in en.json, and a panel", () => {

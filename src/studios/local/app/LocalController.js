@@ -55,6 +55,8 @@ const pointOf = (bearing) => POINTS[Math.round((((bearing % 360) + 360) % 360) /
  *   cultureColours() → each of the world's cultures' colours, by name (the households' views)
  *   inset(box, width, height) → the Surface map's picture of a box for a report's inset:
  *     { picture, box (kept on the map), scale }, or null
+ *   beforeGenerate(name) → Generate's guard before Generate again (FA3): resolves false when the
+ *     user cancelled; the map it is made from run first when it was out of date and so chosen
  *
  * Households and supply (step 3): the version shown keeps its households (sent back once at
  * Keep); Explore's tool shows its figures (Households.js), the card over its canvas
@@ -411,6 +413,9 @@ export class LocalController {
      */
     async generateAgain() {
         if (!this.canChange || this.exportWait()) return false;
+        // The guard (FA3, 8.2): the map it is made from out of date asks first, as Generate does
+        if (this.#host.beforeGenerate && !(await this.#host.beforeGenerate(this.#settlementName()))) return false;
+        if (!this.#record || !this.canChange) return false;
         const next = this.#inputNow(this.#record);
         if (!next) return false;
         this.#step(this.#record.id, next);

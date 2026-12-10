@@ -112,7 +112,9 @@ export class WorldOverview {
         const read = () => MapMarks.state(app);
         const state = typeof app.onSurface === "function" ? app.onSurface(read) : read();
         const saved = Date.parse(map?.savedAt ?? "");
-        const could = MapMarks.couldBeDone(state, { held: !!app.world?.held });
+        // What could be done, quietly: a first run, and its older terrain rules' update (FA3: said
+        // with its marks, never instead of them)
+        const could = [MapMarks.couldBeDone(state, { held: !!app.world?.held }), app.terrainOffer?.() ? "FILRODENSWMB.UI.CouldTerrainOffer" : null].filter(Boolean);
         return {
             id,
             icon: "landscape",
@@ -121,7 +123,7 @@ export class WorldOverview {
             thumbnail: (!app.isDirty && map?.thumbnail) || WorldOverview.#drawnThumbnail(app) || map?.thumbnail || null,
             meta: i18n.localize(!state.hasRun ? "FILRODENSWMB.UI.OverviewShaped" : state.runEdited ? "FILRODENSWMB.UI.OverviewRunEdited" : "FILRODENSWMB.UI.OverviewRun"),
             // What could be done, said quietly below (never a mark)
-            could: could ? i18n.localize(could) : null,
+            could: could.length ? could.map((key) => i18n.localize(key)).join(" · ") : null,
             saved: [
                 Number.isFinite(saved) ? WorldsPanel.savedLabel(saved) : i18n.localize("FILRODENSWMB.UI.OverviewNotSaved"),
                 map?.revision ? i18n.format("FILRODENSWMB.UI.WorldMapRevision", { revision: map.revision }) : null,

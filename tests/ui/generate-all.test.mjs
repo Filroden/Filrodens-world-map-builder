@@ -170,3 +170,36 @@ test("reserved styles: what a generator looks up, said on each lock; Delete refu
     assert.equal(await Lists.delete(app, "Route", GENERATOR.ROUTE_STYLES.road.trunk), false, "Delete refused");
     assert.equal(app.uiState.customRouteStyles.length, 1);
 });
+
+test("Older generator maps are counted but start unticked, each saying what generating again changes; Out of date maps always run; left-out maps are listed apart, never run (FA3, Ken's §8)", async () => {
+    const plan = GenerateAll.plan({ maps: [map("land", "surface", "older"), map("rock", "geology", "stale"), map("town", "settlement", "older"), map("deeps", "underground", "leftOut"), map("hamlet", "settlement", "pinGone")] });
+    assert.deepEqual(plan.run.map((each) => each.id), ["rock"]);
+    assert.deepEqual(plan.older.map((each) => each.id), ["land", "town"], "in order");
+    assert.deepEqual(plan.apart.map((each) => each.id), ["deeps", "hamlet"]);
+    const box = await render("world/dialogs/generate-all.hbs", GenerateAll.context(plan));
+    // Out of date: a numbered step, with no box to untick
+    assert.deepEqual([...box.querySelectorAll(".fwmb-steps li")].map((item) => item.textContent.trim()), ["rock · GenerateAllGeologyStale"]);
+    assert.equal(box.querySelector('.fwmb-steps input[type="checkbox"]'), null);
+    const older = [...box.querySelectorAll('.fwmb-generate-older input[name="generateAlso"]')];
+    assert.deepEqual(older.map((input) => [input.value, input.checked]), [["land", false], ["town", false]], "unticked by default");
+    assert.deepEqual([...box.querySelectorAll(".fwmb-generate-older label")].map((label) => label.textContent.trim()), ["land · GenerateAllOlder", "town · GenerateAllOlderSettlement"], "a line saying what generating again changes");
+    assert.deepEqual([...box.querySelectorAll(".fwmb-generate-apart li")].map((item) => item.textContent.trim()), ["deeps · GenerateAllLeftOut", "hamlet · GenerateAllPinGone"]);
+    assert.equal(box.querySelector('.fwmb-generate-apart input'), null, "never run from here");
+    // Older generator alone: something is counted, nothing is run unless ticked
+    const onlyOlder = GenerateAll.context(GenerateAll.plan({ maps: [map("land", "surface", "older")] }));
+    assert.equal(onlyOlder.nothing, false);
+});
+
+test("a map that is several things at once says all of them, needs doing first, then what could be done (FA3, Ken's testing)", async () => {
+    const land = { ...map("land", "surface", "stale"), also: ["older"], offers: ["terrain"] };
+    const rock = { ...map("rock", "geology", "stale"), also: ["older"] };
+    const plan = GenerateAll.plan({ maps: [land, rock] });
+    assert.deepEqual(plan.run.map((each) => each.id), ["rock", "land"], "Out of date: run, whatever else it is");
+    assert.deepEqual(plan.older, [], "listed once, where its most pressing state puts it");
+    const box = await render("world/dialogs/generate-all.hbs", GenerateAll.context(plan));
+    assert.deepEqual([...box.querySelectorAll(".fwmb-steps li")].map((item) => item.textContent.trim()), [
+        "rock · GenerateAllGeologyStale · GenerateAllOlderGeology",
+        "land · GenerateAllStale · GenerateAllOlder · GenerateAllTerrainOffer",
+    ]);
+    assert.equal(GenerateAll.count({ modelRun: null }), 0);
+});

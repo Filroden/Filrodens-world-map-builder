@@ -14,6 +14,8 @@ import { MARKS as ALL_MARKS } from "./Marks.js";
  * summary). WorldRecord names a held regional world out of date "stale".
  */
 const MARKS = Object.freeze({
+    // Its Surface map's run Out of date when saved (FA3), in words naming the map
+    runEdited: Object.freeze({ ...ALL_MARKS.runEdited, world: "FILRODENSWMB.UI.MarkSurfaceOutOfDate" }),
     held: ALL_MARKS.held,
     older: ALL_MARKS.older,
     geologyStale: ALL_MARKS.geologyStale,
@@ -91,6 +93,8 @@ export class WorldsPanel {
                 thumbnail: node.thumbnail,
                 marks: WorldsPanel.marks(node),
                 meta: WorldsPanel.summary(node),
+                // What could be done besides, quietly (FA3): its Surface map's older terrain rules
+                could: WorldsPanel.could(node),
                 regional: count ? i18n.format(count === 1 ? "FILRODENSWMB.UI.WorldRegionalOne" : "FILRODENSWMB.UI.WorldRegionalCount", { count }) : null,
                 // The regional worlds the search found in this family, each chosen from its chip
                 matches: inside.map((member) => ({ id: member.id, name: WorldsPanel.named(member), selected: member.id === selected })),
@@ -152,6 +156,12 @@ export class WorldsPanel {
     /** Whether a world's name holds the search (always, with no search). */
     static matches(node, needle) {
         return !needle || WorldsPanel.named(node).toLocaleLowerCase().includes(needle);
+    }
+
+    /** What could be done on a world, said quietly (never a mark): its Surface map's terrain update, or null. */
+    static could(node) {
+        const surface = (node?.maps ?? []).find((map) => map.type === "surface");
+        return surface?.terrain ? platform.i18n.localize("FILRODENSWMB.UI.CouldTerrainOffer") : null;
     }
 
     /** A world's marks, as they show (MARKS). */

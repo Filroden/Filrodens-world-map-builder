@@ -3,9 +3,9 @@ import { Inspector } from "./Inspector.js";
 import { RuleEditorDialog } from "./RuleEditorDialog.js";
 import { WorldEditors } from "./WorldEditors.js";
 import { ColorMath } from "../../../kernel/util/ColorMath.js";
-import { Sanitize } from "../../../kernel/data/Sanitize.js";
 import { platform } from "../../../platform/index.js";
 import { typed } from "../data/MapRules.js";
+import { BiomeEditor } from "./BiomeEditor.js";
 import { UNDERGROUND_AXES, UNDERGROUND_AXIS_LABELS, UNDERGROUND_WHERE, UndergroundBiomes } from "../layers/UndergroundBiomes.js";
 
 /** Each place's name in the inspector's choice. */
@@ -18,6 +18,30 @@ const rangeText = (segment) => {
     const [min, max] = segment;
     return min <= 0 && max >= 1 ? null : `${Math.round(min * 100) / 100}–${Math.round(max * 100) / 100}`;
 };
+
+/** The Underground maps' biome table (undergroundBiomes): see BiomeEditor. */
+export const UNDERGROUND_BIOMES = Object.freeze({
+    stored: "undergroundBiomes",
+    inspectorKind: "undergroundBiome",
+    // The next free id, never one in use (an id is a floor's key, `u<id>`, so a deleted biome's may be reused once nothing names it)
+    nextId: (app) => {
+        const taken = new Set((app.uiState.undergroundBiomes ?? []).map((biome) => biome.id));
+        for (let id = 1; id <= FILRODENSWMB.UNDERGROUND.MAX_CUSTOM_BIOMES; id++) if (!taken.has(id)) return id;
+        return null;
+    },
+    blank: (_app, number) => ({ name: platform.i18n.format("FILRODENSWMB.UI.NewUndergroundBiomeName", { number }), color: [128, 128, 128], where: "floor", rules: [] }),
+    deleteConfirm: "FILRODENSWMB.UI.DeleteUndergroundBiomeConfirm",
+    // Nothing the run reads of them yet (B3)
+    changed: () => {},
+    deleted: () => {},
+    // The Underground map in view reads its floor again, and the page is drawn again
+    redraw: (app) => {
+        app.undergroundChanged?.();
+        app.view?.render(["context"]);
+    },
+    open: (app, id) => UndergroundBiomeEditor.open(app, id),
+    numbers: null,
+});
 
 /**
  * World › Biomes' Underground group (Sub B2b2; board Sb7b): the world's underground biome table,
@@ -35,6 +59,9 @@ const rangeText = (segment) => {
  * The biomes are the world's, so a change is not an undo step of the map: Revert changes puts them
  * back (see WorldEditors). Each change replaces the world's list or colours, so an Underground map
  * in view reads its floor again (UndergroundMap.biomeTable keys on them).
+ *
+ * Adding, changing and deleting a biome of the world's own are BiomeEditor's, on this table's
+ * description (UNDERGROUND_BIOMES; FA3, 9.1): B3 gives it its numbers there, not a copy of the code.
  */
 export class UndergroundBiomeEditor {
     /** The map tools that read the underground biomes, for the table's Read by: the Biomes tool, which paints them (Sub B2b4), and Inspect. */
@@ -42,7 +69,7 @@ export class UndergroundBiomeEditor {
 
     /** A world's own underground biome by its id, or null. */
     static find(app, id) {
-        return (app.uiState.undergroundBiomes ?? []).find((biome) => biome.id === Number(id)) ?? null;
+        return BiomeEditor.find(app, id, UNDERGROUND_BIOMES);
     }
 
     /** A built-in underground biome by its key, as the inspector shows it, or null. */
@@ -163,25 +190,13 @@ export class UndergroundBiomeEditor {
             },
             biome,
         );
-        const next = { ...biome, ...values };
-        if (JSON.stringify(next) === JSON.stringify(biome)) return false;
-        app.uiState.undergroundBiomes = (app.uiState.undergroundBiomes ?? []).map((each) => (each.id === biome.id ? next : each));
-        UndergroundBiomeEditor.#redraw(app);
-        return true;
+        return BiomeEditor.store(app, UNDERGROUND_BIOMES, biome, { ...biome, ...values });
     }
 
-    /** After a change: the Underground map in view reads its floor again, and the page is drawn again. */
+    /** After a built-in biome's colour: as any change (see UNDERGROUND_BIOMES.redraw). */
     static #redraw(app) {
-        app.undergroundChanged?.();
-        app.view?.render(["context"]);
+        UNDERGROUND_BIOMES.redraw(app);
         app.markDirty();
-    }
-
-    /** The next free id, never one in use (an id is a floor's key, `u<id>`, so a deleted biome's may be reused once nothing names it). */
-    static #nextId(app) {
-        const taken = new Set((app.uiState.undergroundBiomes ?? []).map((biome) => biome.id));
-        for (let id = 1; id <= FILRODENSWMB.UNDERGROUND.MAX_CUSTOM_BIOMES; id++) if (!taken.has(id)) return id;
-        return null;
     }
 
     /**
@@ -189,15 +204,8 @@ export class UndergroundBiomeEditor {
      * so it lies nowhere until the rule editor gives it some, or a cavern takes it as its floor.
      * @returns {Promise<number|null>} Its id, or null at the most a world holds.
      */
-    static async add(app) {
-        if (WorldEditors.readOnly(app)) return null;
-        const id = UndergroundBiomeEditor.#nextId(app);
-        if (id === null) return null;
-        const name = platform.i18n.format("FILRODENSWMB.UI.NewUndergroundBiomeName", { number: (app.uiState.undergroundBiomes ?? []).length + 1 });
-        app.uiState.undergroundBiomes = [...(app.uiState.undergroundBiomes ?? []), { id, name, color: [128, 128, 128], where: "floor", rules: [] }];
-        UndergroundBiomeEditor.#redraw(app);
-        await UndergroundBiomeEditor.open(app, id);
-        return id;
+    static add(app) {
+        return BiomeEditor.add(app, UNDERGROUND_BIOMES);
     }
 
     /**
@@ -205,18 +213,7 @@ export class UndergroundBiomeEditor {
      * takes its biomes from the table again (its `floor` names no biome; see UndergroundFloor).
      * @returns {Promise<boolean>}
      */
-    static async delete(app, id) {
-        const biome = UndergroundBiomeEditor.find(app, id);
-        if (!biome || WorldEditors.readOnly(app)) return false;
-        const confirmed = await platform.dialogs.confirm({
-            title: platform.i18n.localize("FILRODENSWMB.UI.Warning"),
-            content: `<p>${Sanitize.escapeHtml(platform.i18n.localize("FILRODENSWMB.UI.DeleteUndergroundBiomeConfirm"))}</p>`,
-            confirmLabel: platform.i18n.localize("FILRODENSWMB.UI.Delete"),
-        });
-        if (!confirmed) return false;
-        app.uiState.undergroundBiomes = (app.uiState.undergroundBiomes ?? []).filter((each) => each.id !== biome.id);
-        if (Inspector.shows(app, "undergroundBiome", biome.id)) Inspector.close(app);
-        UndergroundBiomeEditor.#redraw(app);
-        return true;
+    static delete(app, id) {
+        return BiomeEditor.delete(app, id, UNDERGROUND_BIOMES);
     }
 }

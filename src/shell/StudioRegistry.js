@@ -60,7 +60,23 @@ export const MODES = Object.freeze(["create", "explore"]);
  *
  * @typedef {object} MapControlsDefinition
  * @property {string[]} menus - The menus shown, in the template's order ("visibility", "show", "thematic").
- * @property {string[]} show - The Show menu's parts shown ("surface", "geology", "underground", "aids", "detail", "otherMaps", …).
+ * @property {string[]} show - The Show menu's parts shown ("terrain", "biomes", "regions", "geology", "underground", "aids", "detail", "otherMaps", …).
+ * @property {{layers: string[], lines: string[]}} [thematic] - With the Thematic views menu (FA3, 6.3):
+ *     the colour layers and lines it offers on this map type (their ids, as the studio's thematic
+ *     views name them).
+ */
+
+/**
+ * A map type's run (FA3; the World studio's MapRuns): what bringing a map of the type up to date
+ * takes, read by Generate all, Generate's guard and the action notice at the head of each panel.
+ * The shell checks only its shape; its meaning is the studio's.
+ *
+ * @typedef {object} RunDefinition
+ * @property {function(object, object=): object[]} maps - The world's maps of the type, each with its state.
+ * @property {function(object, object[], object=): Promise<object>} run - Brings the maps given up to date.
+ * @property {function(object): string} line - A map's line, by its state (a localisation key).
+ * @property {function(object): object[]} reads - The maps its run reads.
+ * @property {function(object): object|null} [notice] - Its action notice at the head of its tools.
  */
 
 /**
@@ -106,10 +122,12 @@ const fail = (studio, message) => {
  *     type offers; a map type left out offers none of them.
  * @param {Object<string, LegendDefinition>} [spec.legend] - The legend each map type's report
  *     holds; a map type left out has none.
+ * @param {Object<string, RunDefinition>} [spec.runs] - Each kind of the world's maps' run, keyed by
+ *     its type: the studio's map types, and the maps it holds of another studio's (settlement maps).
  * @returns {Readonly<object>}
  */
 export function defineStudio(spec) {
-    const { id, label, mapTypes, stages, worldStages = [], tools, occasional = [], engineInHeader = [], inspect = {}, mapControls = {}, legend = {} } = spec;
+    const { id, label, mapTypes, stages, worldStages = [], tools, occasional = [], engineInHeader = [], inspect = {}, mapControls = {}, legend = {}, runs = {} } = spec;
     if (!id) fail("?", "has no id");
     if (!label) fail(id, "has no label");
     if (!mapTypes?.length) fail(id, "has no map types");
@@ -136,6 +154,7 @@ export function defineStudio(spec) {
     const inspectByType = checkInspect(id, mapTypes, inspect);
     const controlsByType = checkMapControls(id, mapTypes, mapControls);
     const legendByType = checkLegend(id, mapTypes, legend);
+    const runByType = checkRuns(id, runs);
 
     // The world's tools are either mode's: the world is edited and read from the same rail
     const offered = (tool, mapType, mode) => tool.mapTypes.includes(mapType) && (mode == null || tool.mode === mode || worldStageIds.has(tool.stage));
@@ -229,11 +248,16 @@ export function defineStudio(spec) {
         legendFor(mapType) {
             return legendByType.get(mapType) ?? null;
         },
+
+        /** A map type's run (see RunDefinition), or null when it registers none. */
+        runFor(mapType) {
+            return runByType.get(mapType) ?? null;
+        },
     });
 }
 
 /** A map type with no map controls: no menus, nothing to show. */
-const NO_MAP_CONTROLS = Object.freeze({ menus: Object.freeze([]), show: Object.freeze([]) });
+const NO_MAP_CONTROLS = Object.freeze({ menus: Object.freeze([]), show: Object.freeze([]), thematic: null });
 
 /** Checks and freezes a studio's `mapControls` registration (see MapControlsDefinition), by map type. */
 function checkMapControls(studio, mapTypes, mapControls) {
@@ -246,7 +270,28 @@ function checkMapControls(studio, mapTypes, mapControls) {
             if (new Set(ids).size !== ids.length) fail(studio, `mapControls for ${mapType} names a ${list} part twice`);
         }
         if (entry.show.length && !entry.menus.includes("show")) fail(studio, `mapControls for ${mapType} has Show parts but no Show menu`);
-        byType.set(mapType, Object.freeze({ menus: Object.freeze([...entry.menus]), show: Object.freeze([...entry.show]) }));
+        // Thematic views' layers and lines (FA3, 6.3), with its menu
+        let thematic = null;
+        if (entry.thematic !== undefined) {
+            if (!entry.menus.includes("thematic")) fail(studio, `mapControls for ${mapType} lists thematic views but has no Thematic views menu`);
+            for (const list of ["layers", "lines"]) {
+                const ids = entry.thematic?.[list];
+                if (!Array.isArray(ids) || ids.some((part) => typeof part !== "string" || !part)) fail(studio, `mapControls for ${mapType} has no thematic ${list} list`);
+            }
+            thematic = Object.freeze({ layers: Object.freeze([...entry.thematic.layers]), lines: Object.freeze([...entry.thematic.lines]) });
+        }
+        byType.set(mapType, Object.freeze({ menus: Object.freeze([...entry.menus]), show: Object.freeze([...entry.show]), thematic }));
+    }
+    return byType;
+}
+
+/** Checks and freezes a studio's `runs` registration (see RunDefinition), by map type. */
+function checkRuns(studio, runs) {
+    const byType = new Map();
+    for (const [mapType, entry] of Object.entries(runs)) {
+        for (const member of ["maps", "run", "line", "reads"]) if (typeof entry?.[member] !== "function") fail(studio, `the run for ${mapType} has no ${member}()`);
+        if (entry.notice !== undefined && typeof entry.notice !== "function") fail(studio, `the run for ${mapType} has a notice that is not a function`);
+        byType.set(mapType, entry);
     }
     return byType;
 }

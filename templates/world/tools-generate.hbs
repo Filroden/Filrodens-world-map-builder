@@ -21,7 +21,7 @@
 </div>
 {{/unless}}
 
-{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="generateRun" title="FILRODENSWMB.UI.SectionGenerateRun" badge=generate.runBadge mark=generate.runMark}}
+{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="generateRun" title="FILRODENSWMB.UI.SectionGenerateRun" badge=generate.runBadge marks=generate.runMarks}}
     {{#if generate.held}}
     <p class="fwmb-hint fwmb-generate-notice">{{localize "FILRODENSWMB.UI.GenerateHeldNotice"}}</p>
     {{else}}
@@ -49,10 +49,10 @@
     {{/if}}
 
     {{#if generate.held}}{{else if generate.stale}}<p class="fwmb-hint fwmb-generate-notice">{{localize "FILRODENSWMB.UI.GenerateOutOfDateHint"}}{{#if generate.staleWhat}} {{generate.staleWhat}}{{/if}}</p>{{/if}}
-    {{!-- The Geology map out of date while the run reads it (U-surface, board M2): read as it stands, never refused --}}
-    {{#if generate.geologyStale}}
-    {{> "modules/filrodens-world-map-builder/templates/world/parts/stale-notice.hbs" notice=generate.geologyStale}}
-    {{/if}}
+    {{!-- A map the run reads out of date (U-surface, board M2; FA3: the run's reads): read as it stands, never refused --}}
+    {{#each generate.readsStale}}
+    {{> "modules/filrodens-world-map-builder/templates/shell/parts/notice.hbs" notice=this}}
+    {{/each}}
     {{#if generate.held}}{{else if generate.older}}<p class="fwmb-hint fwmb-generate-notice">{{localize "FILRODENSWMB.UI.GenerateOlderRevisionHint"}}</p>{{/if}}
     {{#each generate.notices}}
     {{#if this.items}}
