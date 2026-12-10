@@ -7912,6 +7912,16 @@ button.fwmb-format {
     width: 100%;
 }
 
+/* Words under a slider's two ends (Sea level's Lower and Higher) */
+.fwmb .fwmb-range-ends {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--fwmb-size-8);
+    color: var(--fwmb-text-muted);
+    font-size: var(--fwmb-size-11);
+    line-height: 1rem;
+}
+
 /* A titled group of related sliders within a fieldset (for example the land and sea sides of
    the coastline in guided terrain) */
 .fwmb .fwmb-range-group {

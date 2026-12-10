@@ -853,6 +853,10 @@ const MAP = obj({
     ),
     // The name every distance shown is labelled with (see MapUnit)
     mapUnit: text("name", "FILRODENSWMB.UI.LimitKindMap", "FILRODENSWMB.UI.LimitFieldMapUnit"),
+    // How many km one unit is, and settlement maps' smaller unit with how many make one unit (see MapUnit)
+    mapUnitKm: num({ min: FILRODENSWMB.MAP_UNIT.KM_RANGE.MIN, max: FILRODENSWMB.MAP_UNIT.KM_RANGE.MAX }, { nullable: true }),
+    mapSmallUnit: text("name", "FILRODENSWMB.UI.LimitKindMap", "FILRODENSWMB.UI.LimitFieldMapUnit", { nullable: true }),
+    mapSmallUnitPer: num({ min: FILRODENSWMB.MAP_UNIT.SMALL_PER_RANGE.MIN, max: FILRODENSWMB.MAP_UNIT.SMALL_PER_RANGE.MAX }, { nullable: true }),
     generatorStale: bool,
     // The generator rules the map follows (see GeneratorRevision); absent on maps made before it was kept
     generatorRevision: int(0, 1000),

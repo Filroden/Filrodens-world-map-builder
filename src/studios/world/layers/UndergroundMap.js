@@ -1,6 +1,8 @@
 import { FILRODENSWMB } from "../../../config.js";
 import { MAP_TYPES } from "../../../kernel/worlds/WorldRecord.js";
 import { platform } from "../../../platform/index.js";
+import { bandDepth } from "../app/MapStack.js";
+import { mapUnitOf } from "../data/MapScale.js";
 import { MapDocument } from "../app/MapDocument.js";
 import { MeshLoader } from "../mesh/MeshLoader.js";
 import { Mesh, MeshBuilder } from "../mesh/MeshBuilder.js";
@@ -1114,6 +1116,11 @@ export class UndergroundMap {
         this.changed = false;
     }
 
+    /** The world's unit the map's figures are written in (see Measure). */
+    #unit() {
+        return mapUnitOf(this.#app.uiState);
+    }
+
     /** The map's readable page (Foundry's journal): its band, its caverns by kind, its tunnels and its links. */
     async #page() {
         const { i18n } = platform;
@@ -1122,7 +1129,7 @@ export class UndergroundMap {
         const lang = i18n.lang;
         const number = (value) => value.toLocaleString(lang);
         const html = await platform.templates.render(PAGE_TEMPLATE, {
-            band: i18n.format("FILRODENSWMB.UI.UndergroundBandValue", { top: number(this.file.band.top), bottom: number(this.file.band.bottom) }),
+            band: i18n.format("FILRODENSWMB.UI.UndergroundBandValue", { top: bandDepth(this.#unit(), this.file.band.top), bottom: bandDepth(this.#unit(), this.file.band.bottom), unit: this.#unit().name }),
             caverns: number(summary.kinds.cavern),
             lakes: number(summary.kinds.lake),
             seas: number(summary.kinds.sea),

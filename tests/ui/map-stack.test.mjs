@@ -55,7 +55,7 @@ test("the stack: Aerial, Surface, the datum, Geology, then the Underground maps 
     assert.equal(stack.rows[0].kind, "hatch");
     assert.deepEqual([stack.rows[0].at, stack.rows[0].size], ["0%", "2%"]);
     const [deeps, second] = stack.rows.slice(1);
-    assert.deepEqual([deeps.at, deeps.size, deeps.where], ["5%", "15%", "0.5–2 km"]);
+    assert.deepEqual([deeps.at, deeps.size, deeps.where], ["5%", "15%", "0.5 to 2 km"]);
     assert.deepEqual([second.at, second.size], ["35%", "15%"]);
     assert.ok(deeps.current && !second.current, "the map in view is the current one");
     assert.equal(deeps.marks[0].kind, "stale", "its marks kept");
@@ -78,7 +78,7 @@ test("the gauge in Add a map…: the world's bands taken, its free depths slots,
     const slots = gauge.rows.filter((row) => row.kind === "slot");
     assert.deepEqual(slots.map((row) => [row.slot, row.on]), [["0.2,0.5", false], ["2,3.5", true], ["5,10", false]]);
     assert.deepEqual(gauge.slot, { top: 2, bottom: 3.5 });
-    assert.deepEqual([gauge.band.at, gauge.band.size, gauge.band.reading, gauge.band.topText], ["20%", "15%", "2–3.5 km", "2 km down"]);
+    assert.deepEqual([gauge.band.at, gauge.band.size, gauge.band.reading, gauge.band.topText], ["20%", "15%", "2 to 3.5 km", "2 km down"]);
     assert.match(gauge.hint, /0\.2 to 10 km below the datum, at least 0\.2 km thick/);
     assert.deepEqual(gauge.input, { name: "band" });
 });
@@ -130,4 +130,14 @@ test("Remake caverns names the maps a band moves past", () => {
     assert.deepEqual(passedMaps(app, deeps, { top: 7, bottom: 9 }).map((map) => map.id), ["underground-2", "underground-3"]);
     assert.deepEqual(passedMaps(app, third, { top: 0.2, bottom: 0.5 }).map((map) => map.id), ["underground-1", "underground-2"]);
     assert.deepEqual(passedMaps(app, second, { top: 2.5, bottom: 3.5 }), [], "within its own slot");
+});
+
+test("a band's depths read at the precision of the gauge's arrow-key step, in the world's unit (Ken, 2026-12-10)", async () => {
+    const { bandDepth } = await import("../../src/studios/world/app/MapStack.js");
+    const { unitOf } = await import("../../src/kernel/data/MapUnit.js");
+    // km: a key moves 0.01 km, so two places
+    assert.equal(bandDepth(unitOf({}), 1.23), "1.23");
+    assert.equal(bandDepth(unitOf({}), 12.5), "12.5", "the general rule's whole numbers from 10 would read 13");
+    // miles of 1.609 km: a key moves 0.005 miles, so three places
+    assert.equal(bandDepth(unitOf({ mapUnit: "miles", mapUnitKm: 1.609 }), 0.5), "0.311");
 });

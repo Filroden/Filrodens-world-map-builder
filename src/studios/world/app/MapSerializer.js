@@ -62,7 +62,7 @@ export class MapSerializer {
         "waterHue", "waterSaturation", "biomeAlphaActive", "biomeAlphaInactive", "maxLakeSize", "springAltOffset",
         "springMoistMin", "meanderJitter", "riverMeander", "riverWidthScale", "altCooling", "freezingThreshold",
         "customPinStyles", "customRouteStyles", "regionOpacity", "customRegionStyles", "customLabelStyles",
-        "thematic", "mapUnit", "cartographyScaleEnable", "cartographyScaleMatchWorld", "cartographyScaleValue",
+        "thematic", "mapUnit", "mapUnitKm", "mapSmallUnit", "mapSmallUnitPer", "cartographyScaleEnable", "cartographyScaleMatchWorld", "cartographyScaleValue",
         "cartographyScaleInterval", "cartographyScaleMajorTicks", "cartographyScaleMinorTicks",
         "cartographyBorderEnable", "cartographyBorderStyle", "cartographyBorderColor", "cartographyScaleX",
         "cartographyScaleY", "noise.moistureOffset", "noise.tempOffset", "windDistance", "referenceImage",
@@ -261,6 +261,11 @@ export class MapSerializer {
         // A map saved before it had a unit takes it from its scale bar's text, and keeps its
         // hand-set bar (see MapUnit.unitFromSaved)
         host.uiState.mapUnit = unitFromSaved(payload).unit;
+        // The unit's size and settlement maps' smaller unit (the Units track): absent until set,
+        // so a map that never sets them reads its figures in km as it always has (see MapUnit.unitOf)
+        host.uiState.mapUnitKm = Number.isFinite(payload.mapUnitKm) ? payload.mapUnitKm : null;
+        host.uiState.mapSmallUnit = typeof payload.mapSmallUnit === "string" && payload.mapSmallUnit.trim() ? payload.mapSmallUnit.trim() : null;
+        host.uiState.mapSmallUnitPer = Number.isFinite(payload.mapSmallUnitPer) ? payload.mapSmallUnitPer : null;
         host.uiState.cartographyScaleMatchWorld = c.scaleMatchWorld === true;
         host.uiState.cartographyScaleInterval = c.scaleInterval ?? host.defaultUiState.cartographyScaleInterval;
         host.uiState.cartographyScaleValue = c.scaleValue ?? host.defaultUiState.cartographyScaleValue;
@@ -389,6 +394,10 @@ export class MapSerializer {
             waterRoutes: true,
             world: host.uiState.world,
             mapUnit: cleanUnit(host.uiState.mapUnit),
+            // Written only once set, so a world that never sets them saves as it did
+            ...(Number.isFinite(host.uiState.mapUnitKm) ? { mapUnitKm: host.uiState.mapUnitKm } : {}),
+            ...(host.uiState.mapSmallUnit ? { mapSmallUnit: host.uiState.mapSmallUnit } : {}),
+            ...(Number.isFinite(host.uiState.mapSmallUnitPer) ? { mapSmallUnitPer: host.uiState.mapSmallUnitPer } : {}),
             generatorStale: host.uiState.generatorStale === true,
             generatorRevision: GeneratorRevision.of(host.uiState),
             generatorSettings: panelSettings(host.uiState.generatorSettings),

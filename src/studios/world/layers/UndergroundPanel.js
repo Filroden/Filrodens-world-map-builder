@@ -1,4 +1,6 @@
-import { cleanUnit } from "../../../kernel/data/MapUnit.js";
+import { RangeCurve } from "../../../kernel/util/RangeCurve.js";
+import { RangeMeasure } from "../../../kernel/util/RangeMeasure.js";
+import { mapUnitOf } from "../data/MapScale.js";
 import { platform } from "../../../platform/index.js";
 import { BandGauge } from "../app/BandGauge.js";
 import { StaleNotice } from "../app/StaleNotice.js";
@@ -44,7 +46,7 @@ export class UndergroundPanel {
         const { i18n } = platform;
         const map = app.undergroundShown;
         if (!map?.exists) return { making: true, line: i18n.localize("FILRODENSWMB.UI.UndergroundMaking") };
-        const unit = cleanUnit(app.uiState?.mapUnit);
+        const unit = mapUnitOf(app.uiState);
         const readOnly = app.viewOnly || map.carried || !map.makeable;
         const summary = map.summary;
         const lang = i18n.lang;
@@ -54,7 +56,12 @@ export class UndergroundPanel {
         // Shown as drafted: Map setup's changes wait for Remake caverns… (Ken, 2026-12-02)
         const drafted = map.drafted;
         const refusal = map.draft.band ? app.underground.bandRefusal(map.draft.band, map.id) : null;
-        const field = (key, label, hint, unitShown = null) => ({ key, name: `${FIELD_PREFIX}${key}`, value: drafted.settings[key], min: SETTING_LIMITS[key].min, max: SETTING_LIMITS[key].max, step: SETTING_LIMITS[key].step, unit: unitShown, label, hint, resetTo: String(SETTING_DEFAULTS[key]) });
+        // A distance steps in the world's unit, its km kept (see RangeMeasure)
+        const field = (key, label, hint, measured = false) => {
+            const limits = SETTING_LIMITS[key];
+            const control = measured ? RangeMeasure.control({ ...limits, value: drafted.settings[key], scale: 1 / unit.km }) : { value: drafted.settings[key], ...limits };
+            return { key, name: `${FIELD_PREFIX}${key}`, value: control.value, min: control.min, max: control.max, step: control.step, measure: control.measure ?? null, display: control.display ?? null, unit: measured ? unit.name : null, label, hint, resetTo: String(SETTING_DEFAULTS[key]) };
+        };
         return {
             id: map.id,
             stale: map.stale,
@@ -71,8 +78,8 @@ export class UndergroundPanel {
             gauge: BandGauge.context(app, { band: drafted.band, name: map.names.short, exceptId: map.id, input: { field: "band" }, disabled: readOnly }),
             settings: [
                 // Each with what it changes, in plain words (Ken, 2026-12-02)
-                field("spacingKm", "FILRODENSWMB.UI.UndergroundSpacing", "FILRODENSWMB.UI.UndergroundSpacingHint", unit),
-                field("sizeKm", "FILRODENSWMB.UI.UndergroundSize", "FILRODENSWMB.UI.UndergroundSizeHint", unit),
+                field("spacingKm", "FILRODENSWMB.UI.UndergroundSpacing", "FILRODENSWMB.UI.UndergroundSpacingHint", true),
+                field("sizeKm", "FILRODENSWMB.UI.UndergroundSize", "FILRODENSWMB.UI.UndergroundSizeHint", true),
                 field("loops", "FILRODENSWMB.UI.UndergroundLoops", "FILRODENSWMB.UI.UndergroundLoopsHint"),
             ],
             seed: drafted.seed,
@@ -132,7 +139,8 @@ export class UndergroundPanel {
         if (event.type !== "change") return true;
         const map = app.undergroundShown;
         if (!map) return true;
-        const value = target.value;
+        // A measured slider's km, not its place in the world's unit (see RangeMeasure)
+        const value = target.type === "range" ? RangeCurve.read(target) : target.value;
         // The Terrain card's settings are applied at once, one undo step each (Sub B2b1, B2b1b)
         if (TERRAIN_SETTINGS.includes(key)) {
             const number = Number(value);

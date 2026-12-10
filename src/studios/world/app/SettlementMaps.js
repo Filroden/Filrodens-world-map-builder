@@ -1,6 +1,7 @@
 import { FILRODENSWMB } from "../../../config.js";
 import { WORLD_PARTS } from "../config.js";
 import { platform } from "../../../platform/index.js";
+import { mapUnitOf } from "../data/MapScale.js";
 import { Worlds } from "../../../kernel/worlds/Worlds.js";
 import { WorldRecord } from "../../../kernel/worlds/WorldRecord.js";
 import { SettlementSource } from "../settlement/SettlementSource.js";
@@ -361,6 +362,8 @@ export class SettlementMaps {
             leave: () => this.leave(app),
             openOwner: (owner, id) => app.openWorldAt(owner.worldId, { settlementId: id }),
             worldName: () => app.world?.name || i18n.localize("FILRODENSWMB.UI.UnnamedWorld"),
+            // The world's unit (MapUnit.unitOf): settlement maps measure in its smaller unit (the Units track)
+            unit: () => mapUnitOf(app.uiState),
             // Generate again's guard (FA3, 8.2): the Surface map's run first, if out of date and wanted
             beforeGenerate: (name) => app.beforeSettlementGenerate?.(name) ?? true,
             // A world open view only (WL): explored, never changed, with its notice

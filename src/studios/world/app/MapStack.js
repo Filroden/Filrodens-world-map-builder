@@ -1,22 +1,38 @@
-import { cleanUnit } from "../../../kernel/data/MapUnit.js";
+import { niceDistance, stepPlaces } from "../../../kernel/data/MapUnit.js";
+import { Measure } from "../../../kernel/data/Measure.js";
+import { mapUnitOf } from "../data/MapScale.js";
 import { BAND_LIMITS, WorldRecord } from "../../../kernel/worlds/WorldRecord.js";
 import { platform } from "../../../platform/index.js";
 
 /** The depth the stack's underground part runs to: the deepest a band can reach. */
 const DEPTH_KM = BAND_LIMITS.BOTTOM_KM;
-/** Every how many kilometres (of the world's unit) the depth is marked. */
+/** About every how many kilometres the depth is marked (a round number of the world's unit). */
 const TICK_KM = 2;
 /** Percent, for a depth's place down the underground part. */
 const PERCENT = 100;
-/** A band thinner than this (in the world's unit) is too thin for its name: its tooltip has it. */
+/** A band thinner than this (km) is too thin for its name: its tooltip has it. */
 const NAMED_KM = 0.6;
 
 /** A depth as its place down the underground part, as a CSS percentage. */
 const at = (km) => `${Number(((km / DEPTH_KM) * PERCENT).toFixed(3))}%`;
 
-/** A depth in words, in the world's unit (a label only: 1 km is 1 of whatever the unit is). */
-function number(value) {
-    return value.toLocaleString(platform.i18n.lang, { maximumFractionDigits: 2 });
+/** An arrow key moves a band's edge about this far (km; BandGauge), so its depths are read to this step. */
+export const BAND_KEY_KM = 0.01;
+
+/**
+ * A band's depth (km) as a number in the world's unit, at the precision of the gauge's arrow-key
+ * step, since that is how finely it can be set (Ken, 2026-12-10: a control's value reads at its
+ * step's precision wherever it is shown).
+ * @param {object} unit - MapUnit.unitOf.
+ * @param {number} km
+ */
+export function bandDepth(unit, km) {
+    return Measure.number(km / unit.km, stepPlaces(niceDistance(BAND_KEY_KM / unit.km)));
+}
+
+/** A depth (km) as a number in the world's unit (see Measure). */
+function number(unit, km) {
+    return bandDepth(unit, km);
 }
 
 /**
@@ -53,24 +69,26 @@ export const MapStack = Object.freeze({
     },
 
     /**
-     * The depth marks down the underground part, every TICK_KM, in the world's unit.
-     * @param {string} unit
+     * The depth marks down the underground part, every round number of the world's unit nearest
+     * TICK_KM, labelled in the unit.
+     * @param {object} unit - MapUnit.unitOf.
      * @returns {{at: string, label: string}[]}
      */
     ticks(unit) {
         const marks = [];
-        for (let km = TICK_KM; km <= DEPTH_KM + 1e-9; km += TICK_KM) marks.push({ at: at(km), label: `${number(km)} ${unit}` });
+        const step = niceDistance(TICK_KM / unit.km);
+        for (let value = step; value * unit.km <= DEPTH_KM + 1e-9; value += step) marks.push({ at: at(value * unit.km), label: Measure.inUnit(unit, Number(value.toPrecision(12))) });
         return marks;
     },
 
     /** The depths no band can take (the first BAND_LIMITS.TOP_KM under the datum), hatched. */
     nearSurface(unit) {
-        return { kind: "hatch", ...MapStack.place(0, BAND_LIMITS.TOP_KM), tooltip: platform.i18n.format("FILRODENSWMB.UI.StackNearSurface", { depth: number(BAND_LIMITS.TOP_KM), unit }) };
+        return { kind: "hatch", ...MapStack.place(0, BAND_LIMITS.TOP_KM), tooltip: platform.i18n.format("FILRODENSWMB.UI.StackNearSurface", { depth: number(unit, BAND_LIMITS.TOP_KM), unit: unit.name }) };
     },
 
-    /** "0.5–2 km", a band's depths short, in the world's unit. */
+    /** "0.5 to 2 km", a band's depths short, in the world's unit. */
     short(band, unit) {
-        return platform.i18n.format("FILRODENSWMB.UI.StackBandShort", { top: number(band.top), bottom: number(band.bottom), unit });
+        return platform.i18n.format("FILRODENSWMB.UI.StackBandShort", { top: number(unit, band.top), bottom: number(unit, band.bottom), unit: unit.name });
     },
 
     /**
@@ -85,7 +103,7 @@ export const MapStack = Object.freeze({
      */
     context(app, maps, { menu = false, select = false } = {}) {
         const { i18n } = platform;
-        const unit = cleanUnit(app.uiState?.mapUnit);
+        const unit = mapUnitOf(app.uiState);
         const row = (map, where, short = false) => ({
             id: map.id,
             icon: map.icon,
@@ -106,7 +124,7 @@ export const MapStack = Object.freeze({
         const underground = maps.filter((map) => map.type === "underground" && WorldRecord.band(map.band));
         const rows = underground.map((map) => {
             const band = WorldRecord.band(map.band);
-            const where = i18n.format("FILRODENSWMB.UI.UndergroundBandDown", { top: number(band.top), bottom: number(band.bottom), unit });
+            const where = i18n.format("FILRODENSWMB.UI.UndergroundBandDown", { top: number(unit, band.top), bottom: number(unit, band.bottom), unit: unit.name });
             return { ...row(map, MapStack.short(band, unit), true), kind: "map", ...MapStack.place(band.top, band.bottom), thin: band.bottom - band.top < NAMED_KM, tooltip: map.tooltip ?? `${map.full ?? map.name} · ${where}` };
         });
         return {

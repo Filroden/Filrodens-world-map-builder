@@ -1,6 +1,6 @@
 import { FILRODENSWMB } from "../../config.js";
 import { platform } from "../../platform/index.js";
-import { formatDistance } from "../data/MapUnit.js";
+import { Measure } from "../data/Measure.js";
 import { AreaControl } from "./AreaControl.js";
 import { ExportArea, ExportScale, SceneArea } from "./ExportScale.js";
 import { ImageFormat } from "./ImageFormat.js";
@@ -47,7 +47,7 @@ const SHORT_BELOW = 760;
  * @property {{x: number, y: number, width: number, height: number}|null} view - What is on screen, in map pixels.
  * @property {number|null} smallestLabelPx - The smallest name shown, in map pixels.
  * @property {number} kmPerPx - The ground a map pixel covers, in km.
- * @property {string} unit - The map's unit of distance.
+ * @property {object} unit - The world's unit (MapUnit.unitOf): every ground length is written in it.
  * @property {number|null} rasterPx - The terrain's own pixels across (null: no raster terrain).
  * @property {number} ceiling - The largest scale offered.
  * @property {number} tileLimit - The largest tile drawn at once.
@@ -660,13 +660,13 @@ export class ExportDialog {
     };
 
     #km(px) {
-        return formatDistance(px * this.#source.kmPerPx);
+        return Measure.distanceValue(this.#source.unit, px * this.#source.kmPerPx);
     }
 
     /** An area's size on the ground: "1.6 × 1.2 km" (in the map type's own units where it gives them). */
     #ground(width, height) {
         const own = this.#source.measure?.lengths(width, height);
-        const values = own ?? { width: this.#km(width), height: this.#km(height), unit: this.#source.unit };
+        const values = own ?? { width: this.#km(width), height: this.#km(height), unit: this.#source.unit.name };
         return platform.i18n.format("FILRODENSWMB.UI.ExportAreaGround", values);
     }
 
@@ -724,7 +724,7 @@ export class ExportDialog {
         const position = this.#position(scale);
         parts.track.style.setProperty("--pos", `${position * 100}%`);
         parts.track.setAttribute("aria-valuenow", String(scale));
-        const groundPx = i18n.format("FILRODENSWMB.UI.ExportGroundPixel", source.measure?.pixel(scale) ?? { distance: formatDistance(source.kmPerPx / scale), unit: source.unit });
+        const groundPx = i18n.format("FILRODENSWMB.UI.ExportGroundPixel", source.measure?.pixel(scale) ?? { distance: Measure.distanceValue(source.unit, source.kmPerPx / scale), unit: source.unit.name });
         const groundLine = cell ? i18n.format("FILRODENSWMB.UI.ExportGroundCells", { ground: groundPx, cell }) : groundPx;
         parts.track.setAttribute("aria-valuetext", `${scaleText}, ${groundLine}`);
         if (parts.element.ownerDocument.activeElement !== parts.scaleField) parts.scaleField.value = scaleText;

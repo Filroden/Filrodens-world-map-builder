@@ -66,7 +66,7 @@
         {{#each travel.speeds}}
         <label class="fwmb-travel-speed">
             <span>{{localize this.label}}</span>
-            <input type="number" class="fwmb-input" name="{{this.name}}" value="{{this.value}}" min="{{this.min}}" max="{{this.max}}" step="1" />
+            <input type="number" class="fwmb-input" name="{{this.name}}" value="{{this.value}}" min="{{this.min}}" max="{{this.max}}" step="{{this.step}}" />
             <span class="fwmb-meta">{{this.unit}}</span>
         </label>
         {{/each}}

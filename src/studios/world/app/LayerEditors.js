@@ -2,11 +2,12 @@ import { FILRODENSWMB } from "../../../config.js";
 import { Inspector } from "./Inspector.js";
 import { RegionPanel } from "./RegionPanel.js";
 import { defaultLevelStyle, NESTING_MODES } from "../mesh/Schema.js";
-import { kmPerPxOf } from "../data/MapScale.js";
+import { kmPerPxOf, mapUnitOf } from "../data/MapScale.js";
 import { parentCandidates, setOfLevel } from "../mesh/LayerTree.js";
 import { platform } from "../../../platform/index.js";
 import { typed } from "../data/MapRules.js";
-import { cleanUnit, formatDistance } from "../../../kernel/data/MapUnit.js";
+import { RangeMeasure } from "../../../kernel/util/RangeMeasure.js";
+import { RangeCurve } from "../../../kernel/util/RangeCurve.js";
 
 const TEMPLATES = "modules/filrodens-world-map-builder/templates/world/parts/";
 
@@ -118,12 +119,13 @@ export class LevelEditor {
     }
 
     /**
-     * What the territorial waters slider needs to show its pixels in the map unit: the km a pixel
-     * measures, the current distance formatted as the slider will format it, and the unit's name.
+     * The territorial waters slider, stepping in the world's unit (see RangeMeasure): its
+     * distance is stored in map pixels, shown as the ground they cover, with the unit's name.
      */
     static #watersInUnit(app, watersPx) {
-        const kmPerPx = kmPerPxOf(app.uiState, app.mapHeight);
-        return { kmPerPx, display: formatDistance(watersPx * kmPerPx), unit: cleanUnit(app.uiState?.mapUnit) };
+        const unit = mapUnitOf(app.uiState);
+        const { MAX_PX, STEP_PX } = FILRODENSWMB.MESH.WATERS;
+        return { ...RangeMeasure.control({ min: 0, max: MAX_PX, step: STEP_PX, value: watersPx, scale: kmPerPxOf(app.uiState, app.mapHeight) / unit.km }), unit: unit.name };
     }
 
     static #context(app, level, set) {
@@ -139,7 +141,7 @@ export class LevelEditor {
             copySources: this.#copySources(app, set, level),
             thicknessStep: FILRODENSWMB.MESH.ARCS.THICKNESS_STEP,
             // Stored in map pixels and shown in the map unit (see MapUnit)
-            waters: { ...FILRODENSWMB.MESH.WATERS, ...LevelEditor.#watersInUnit(app, level.watersPx ?? 0) },
+            waters: LevelEditor.#watersInUnit(app, level.watersPx ?? 0),
             canMoveToPolitical: RegionPanel.canMoveToPolitical(app, level.id) && level.regions.length > 0,
         };
     }
@@ -170,7 +172,7 @@ export class LevelEditor {
             nestingMode: elements.levelNesting.value,
             visibility: elements.levelVisibility.value,
             opacity: Number(elements.levelOpacity.value),
-            watersPx: Math.max(0, Number(elements.levelWatersPx.value) || 0),
+            watersPx: Math.max(0, Number(RangeCurve.read(elements.levelWatersPx)) || 0),
             style,
         };
     }

@@ -49,6 +49,13 @@ export const WORLD_GROUPS = Object.freeze(["setup", "cultures", "ages", "nameSty
 export const LINKED_GROUPS = Object.freeze(WORLD_GROUPS.filter((group) => group !== "setup"));
 
 /**
+ * The fields of World setup a held regional world reads from the world above it, all the same:
+ * the unit's name, its size and settlement maps' smaller unit (the Units track; Ken, 2026-12-10),
+ * so the whole family measures alike. Its own copy is kept as it is, for when it is released.
+ */
+export const LINKED_SETUP_FIELDS = Object.freeze(["unit", "unitKm", "smallUnit", "smallPer"]);
+
+/**
  * The map types a world can hold: its Surface map; its Geology map, made from the Surface map's
  * digest (every world has one once its Surface map is made); and its Underground maps (Sub B2a2),
  * each a band below the datum with its caverns and tunnels made from the same digest, as many as
@@ -587,13 +594,35 @@ export class WorldRecord {
     }
 
     /**
-     * A held regional world's settings: its own World setup, every other group from `source`.
+     * A held regional world's own World setup as a save keeps it: the setup it was given, but for
+     * the unit's fields (read from the world above it while held), which keep the world's own.
+     * @param {object} given - The setup the studio saves (its unit the linked one).
+     * @param {object|null} stored - The world's own setup as last saved.
+     * @returns {object}
+     */
+    static ownSetup(given, stored) {
+        const setup = copy(given ?? {});
+        for (const field of LINKED_SETUP_FIELDS) {
+            if (stored && Object.hasOwn(stored, field)) setup[field] = copy(stored[field]);
+            else delete setup[field];
+        }
+        return setup;
+    }
+
+    /**
+     * A held regional world's settings: its own World setup (but for the unit, the world above
+     * it's; see LINKED_SETUP_FIELDS), every other group from `source`.
      * @param {object} own
      * @param {object} source
      * @returns {object}
      */
     static linked(own, source) {
         const settings = { setup: copy(own?.setup ?? {}) };
+        // The unit as the world above it has it, absent where it has none
+        for (const field of LINKED_SETUP_FIELDS) {
+            if (source?.setup && Object.hasOwn(source.setup, field)) settings.setup[field] = copy(source.setup[field]);
+            else delete settings.setup[field];
+        }
         for (const group of LINKED_GROUPS) settings[group] = copy(source?.[group] ?? (group === "icons" ? WorldRecord.emptyIcons() : {}));
         return settings;
     }

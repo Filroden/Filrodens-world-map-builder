@@ -1,5 +1,5 @@
 import { platform } from "../../../platform/index.js";
-import { formatDistance } from "../../../kernel/data/MapUnit.js";
+import { Measure } from "../../../kernel/data/Measure.js";
 import { ExportArea } from "../../../kernel/export/ExportScale.js";
 import { LEGEND_FONTS, MapLegend, legendMeasurer } from "../../../kernel/export/MapLegend.js";
 import { REPORT_STYLE, ReportSheet } from "../../../kernel/export/ReportSheet.js";
@@ -29,7 +29,7 @@ export class MapReport {
 
     /**
      * @param {object} options
-     * @param {{heading: string, map: string, kmPerPx: number, unit: string, beneath?: string|null}} options.words - The
+     * @param {{heading: string, map: string, kmPerPx: number, unit: object, beneath?: string|null}} options.words - The
      *     heading box's world name and map name, and the map's ground a pixel at 1×; `beneath`, a
      *     line saying what shows faded beneath the map (the Surface map), when anything does.
      * @param {{describe: (area: object) => object}|null} options.legend - The map type's legend
@@ -103,8 +103,8 @@ export class MapReport {
         const { heading, map, kmPerPx, unit, beneath = null } = this.#words;
         const scale = area.width > 0 ? part.width / area.width : 1;
         const shown = Math.round(scale * 100) / 100;
-        const ground = i18n.format("FILRODENSWMB.UI.ExportAreaGround", { width: formatDistance(area.width * kmPerPx), height: formatDistance(area.height * kmPerPx), unit });
-        const pixel = i18n.format("FILRODENSWMB.UI.ExportGroundPixel", { distance: formatDistance(kmPerPx / scale), unit });
+        const ground = i18n.format("FILRODENSWMB.UI.ExportAreaGround", { width: Measure.distanceValue(unit, area.width * kmPerPx), height: Measure.distanceValue(unit, area.height * kmPerPx), unit: unit.name });
+        const pixel = i18n.format("FILRODENSWMB.UI.ExportGroundPixel", { distance: Measure.distanceValue(unit, kmPerPx / scale), unit: unit.name });
         const line = i18n.format("FILRODENSWMB.UI.ReportAreaLine", { ground, scale: `${shown.toLocaleString(i18n.lang)}×`, pixel });
         const lines = [
             { text: heading, kind: "heading" },

@@ -23,8 +23,8 @@ import { InspectOverlay } from "./InspectOverlay.js";
 import { DrawnDecoration } from "../../../kernel/decorations/DrawnDecoration.js";
 import { TouchGestures } from "./TouchGestures.js";
 import { platform } from "../../../platform/index.js";
-import { cleanUnit, formatDistance } from "../../../kernel/data/MapUnit.js";
-import { scaleBarTick } from "../data/MapScale.js";
+import { Measure } from "../../../kernel/data/Measure.js";
+import { mapUnitOf, scaleBarTick } from "../data/MapScale.js";
 import { GeologyLayer } from "./GeologyLayer.js";
 import { UndergroundLayer } from "./UndergroundLayer.js";
 
@@ -2790,7 +2790,7 @@ export class StudioCanvas {
         // 0 minor subdivisions is a choice (no minor ticks), so only a missing value takes the default
         const majorTicks = uiState.cartographyScaleMajorTicks || 4;
         const minorTicks = uiState.cartographyScaleMinorTicks ?? 4;
-        const units = cleanUnit(uiState.mapUnit);
+        const unit = mapUnitOf(uiState);
 
         const height = 10;
         const totalWidth = interval * majorTicks;
@@ -2831,7 +2831,7 @@ export class StudioCanvas {
         scaleContainer.addChild(text0);
 
         // Apply the multiplier mathematically
-        const textMax = new PIXI.Text(`${formatDistance(majorTicks * scaleValue)} ${units}`, textStyle);
+        const textMax = new PIXI.Text(Measure.inUnit(unit, majorTicks * scaleValue), textStyle);
         textMax.anchor.set(0.5, 1);
         textMax.x = totalWidth;
         textMax.y = -5;

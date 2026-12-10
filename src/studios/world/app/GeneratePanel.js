@@ -8,6 +8,8 @@ import { nameBaseNames } from "../generator/Names.js";
 import { AgeEditor } from "./AgeEditor.js";
 import { GeneratedDetails } from "./GeneratedDetails.js";
 import { platform } from "../../../platform/index.js";
+import { Measure } from "../../../kernel/data/Measure.js";
+import { mapUnitOf } from "../data/MapScale.js";
 import { Generation } from "./Generation.js";
 import { Inspector } from "./Inspector.js";
 import { Regeneration, isKept } from "./Regeneration.js";
@@ -59,6 +61,9 @@ const CHANGED_KINDS = Object.freeze({
 
 /** The prefix of the panel's field names. */
 export const FIELD_PREFIX = "generator.";
+
+/** France before the Black Death, people per km² (the density hint's comparison). */
+const FRANCE_PER_KM2 = 40;
 
 /** The world sliders, in order: each setting (GENERATOR.WORLD) with its name and hint. */
 const WORLD_FIELDS = Object.freeze([
@@ -466,7 +471,10 @@ export class GeneratePanel {
             below,
             rows: rows.map(([label, value]) => ({ label, value: value.toLocaleString(platform.i18n.lang) })),
             population: population.toLocaleString(platform.i18n.lang),
-            density: this.#density(population, Number(app.modelRun?.stats?.landKm2) || 0),
+            density: this.#density(app, population, Number(app.modelRun?.stats?.landKm2) || 0),
+            densityLabel: platform.i18n.format("FILRODENSWMB.UI.GenerateResultDensity", { unit: mapUnitOf(app.uiState).name }),
+            // The hint's real-world comparison, worked out in the world's unit
+            densityFrance: Measure.density(mapUnitOf(app.uiState), FRANCE_PER_KM2),
             cultures: this.#cultureShares(app, regions),
             // What the run did with the settlement pins (moved here from Run: UC, board U3)
             notices: [...this.#seatNotices(app), ...this.#regionNotices(app), ...(below?.notices ?? [])],
@@ -495,7 +503,7 @@ export class GeneratePanel {
         ].map(([label, value]) => ({ label, value: count(value) }));
         if (report.places > 0) {
             places.push({ label: "FILRODENSWMB.UI.GenerateResultUndergroundPeople", value: count(report.people ?? 0) });
-            if (Number.isFinite(report.gatesClear)) places.push({ label: "FILRODENSWMB.UI.GenerateResultGatesClear", value: platform.i18n.format("FILRODENSWMB.UI.GeneratePercent", { value: Math.round(report.gatesClear) }), hint: platform.i18n.format("FILRODENSWMB.UI.GenerateResultGatesClearHint", { km: FILRODENSWMB.GENERATOR.UNDERGROUND.GATE_CLEAR_KM }) });
+            if (Number.isFinite(report.gatesClear)) places.push({ label: "FILRODENSWMB.UI.GenerateResultGatesClear", value: platform.i18n.format("FILRODENSWMB.UI.GeneratePercent", { value: Math.round(report.gatesClear) }), hint: platform.i18n.format("FILRODENSWMB.UI.GenerateResultGatesClearHint", { distance: Measure.distance(mapUnitOf(app.uiState), FILRODENSWMB.GENERATOR.UNDERGROUND.GATE_CLEAR_KM) }) });
         }
         const mines = report.mines
             ? [
@@ -536,15 +544,13 @@ export class GeneratePanel {
     }
 
     /**
-     * The run's people per km² of land, as an author reads a density (a run saved before the run
-     * counted its land has none): a whole number, or one decimal under 10.
+     * The run's people per the world's unit squared of land (a run saved before the run counted
+     * its land has none), with the one precision rule (see Measure).
      * @returns {string|null}
      */
-    static #density(population, landKm2) {
+    static #density(app, population, landKm2) {
         if (!(population > 0 && landKm2 > 0)) return null;
-        const perKm2 = population / landKm2;
-        const digits = perKm2 < 10 ? 1 : 0;
-        return platform.i18n.format("FILRODENSWMB.UI.GenerateResultDensityValue", { value: perKm2.toLocaleString(platform.i18n.lang, { maximumFractionDigits: digits, minimumFractionDigits: digits }) });
+        return platform.i18n.format("FILRODENSWMB.UI.GenerateResultDensityValue", { value: Measure.densityValue(mapUnitOf(app.uiState), population / landKm2) });
     }
 
     /**

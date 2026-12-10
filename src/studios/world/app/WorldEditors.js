@@ -46,7 +46,7 @@ const ASIDES = Object.freeze(new Set(["manage"]));
  * as Terrain's, go back to their defaults when double-clicked (Ken, 2026-11-20).
  */
 const STATE = Object.freeze({
-    setup: Object.freeze(["latTop", "latBottom", "mapUnit", "world.areaFactor"]),
+    setup: Object.freeze(["latTop", "latBottom", "mapUnit", "mapUnitKm", "mapSmallUnit", "mapSmallUnitPer", "world.areaFactor"]),
     cultures: Object.freeze(["cultures"]),
     ages: Object.freeze(["generatorSettings.ages"]),
     nameStyle: Object.freeze(["generatorSettings.nameBase"]),

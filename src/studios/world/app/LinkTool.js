@@ -1,6 +1,8 @@
 import { FILRODENSWMB } from "../../../config.js";
 import { LINK_KINDS, MAP_TYPES } from "../../../kernel/worlds/WorldRecord.js";
 import { platform } from "../../../platform/index.js";
+import { Measure } from "../../../kernel/data/Measure.js";
+import { mapUnitOf } from "../data/MapScale.js";
 import { CavernRemake } from "../layers/CavernRemake.js";
 import { Inspector } from "./Inspector.js";
 import { ListQuery } from "./ListQuery.js";
@@ -579,12 +581,13 @@ export class LinkEditor {
         const here = WorldLinks.here(app);
         const other = WorldLinks.otherEnd(link, here);
         const reading = link.reading ?? null;
+        const unit = mapUnitOf(app.uiState);
         const landWord = reading ? localize({ sea: "FILRODENSWMB.UI.LinkLandSea", lake: "FILRODENSWMB.UI.LinkLandLake" }[reading.land] ?? "FILRODENSWMB.UI.LinkLandLand") : null;
         const surface = reading
             ? [
-                  { label: localize("FILRODENSWMB.UI.LinkSurfaceAbove"), value: i18n.format("FILRODENSWMB.UI.LinkSurfaceAboveValue", { land: landWord, height: reading.height.toLocaleString(lang), slope: reading.slope.toLocaleString(lang) }) },
+                  { label: localize("FILRODENSWMB.UI.LinkSurfaceAbove"), value: i18n.format("FILRODENSWMB.UI.LinkSurfaceAboveValue", { land: landWord, height: Measure.height(unit, reading.height), slope: reading.slope.toLocaleString(lang) }) },
                   { label: localize("FILRODENSWMB.UI.LinkFaces"), value: reading.faces === null ? localize("FILRODENSWMB.UI.LinkFacesFlat") : reading.road ? i18n.format("FILRODENSWMB.UI.LinkFacesRoad", { road: reading.road, bearing: reading.faces }) : i18n.format("FILRODENSWMB.UI.LinkFacesDownhill", { bearing: reading.faces }) },
-                  { label: localize("FILRODENSWMB.UI.LinkNearest"), value: reading.nearest.length ? reading.nearest.map((place) => i18n.format("FILRODENSWMB.UI.LinkNearestPlace", { name: place.name, km: place.km.toLocaleString(lang) })).join(", ") : localize("FILRODENSWMB.UI.LinkNearestNone") },
+                  { label: localize("FILRODENSWMB.UI.LinkNearest"), value: reading.nearest.length ? reading.nearest.map((place) => i18n.format("FILRODENSWMB.UI.LinkNearestPlace", { name: place.name, distance: Measure.distance(unit, place.km) })).join(", ") : i18n.format("FILRODENSWMB.UI.LinkNearestNone", { distance: Measure.distance(unit, FILRODENSWMB.LINKS.NEAREST_KM) }) },
                   { label: localize("FILRODENSWMB.UI.LinkCulture"), value: reading.culture ? reading.culture : localize("FILRODENSWMB.UI.LinkCultureNone") },
                   { label: localize("FILRODENSWMB.UI.LinkRead"), value: reading.at ? i18n.format("FILRODENSWMB.UI.LinkReadValue", { date: new Date(reading.at).toLocaleDateString(lang, { day: "numeric", month: "short" }) }) : localize("FILRODENSWMB.UI.LinkReadUndated") },
               ]

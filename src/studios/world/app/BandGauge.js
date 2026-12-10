@@ -1,21 +1,23 @@
-import { cleanUnit } from "../../../kernel/data/MapUnit.js";
+import { niceDistance } from "../../../kernel/data/MapUnit.js";
+import { mapUnitOf } from "../data/MapScale.js";
 import { BAND_LIMITS } from "../../../kernel/worlds/WorldRecord.js";
 import { platform } from "../../../platform/index.js";
 import { RangeTrack } from "../../../shell/RangeTrack.js";
-import { MapStack } from "./MapStack.js";
+import { BAND_KEY_KM, MapStack, bandDepth } from "./MapStack.js";
 
-/** A grip dragged snaps to this (in the world's unit). */
+/** A grip dragged snaps to about this many km (a round number of the world's unit; see stepKm). */
 const DRAG_STEP = 0.1;
-/** An arrow key moves a grip this far; Page Up and Page Down, PAGE_STEP. */
-const KEY_STEP = 0.01;
+/** An arrow key moves a grip about this far (km); Page Up and Page Down, PAGE_STEP. */
+const KEY_STEP = BAND_KEY_KM;
 const PAGE_STEP = 0.1;
 /** Depths are kept to the metre, as the band's record keeps them (WorldRecord.band). */
 const metre = (value) => Math.round(value * 1000) / 1000;
 /** Events the gauge has handled already (a dialogue drawn inside the studio is bound twice). */
 const HANDLED = new WeakSet();
 
-function number(value) {
-    return value.toLocaleString(platform.i18n.lang, { maximumFractionDigits: 2 });
+/** A depth (km) as a number in the world's unit, at the arrow key's step (see MapStack.bandDepth). */
+function number(unit, km) {
+    return bandDepth(unit, km);
 }
 
 /** The free depth a band lies in, or the first a band fits in when it lies in none. */
@@ -61,19 +63,19 @@ export const BandGauge = Object.freeze({
      */
     context(app, { band, name, exceptId = null, input = { name: "band" }, disabled = false }) {
         const { i18n } = platform;
-        const unit = cleanUnit(app.uiState?.mapUnit);
+        const unit = mapUnitOf(app.uiState);
         const maps = app.underground?.ordered ?? [];
         const slots = app.underground?.freeSlots?.(exceptId) ?? [];
         const slot = slotOf(slots, band);
         const rows = [MapStack.nearSurface(unit)];
         for (const map of maps) {
             if (map.id === exceptId) continue;
-            rows.push({ kind: "taken", icon: "underground", name: map.names.short, where: MapStack.short(map.band, unit), thin: map.band.bottom - map.band.top < MapStack.NAMED_KM, ...MapStack.place(map.band.top, map.band.bottom), tooltip: `${map.names.full} · ${i18n.format("FILRODENSWMB.UI.UndergroundBandDown", { top: number(map.band.top), bottom: number(map.band.bottom), unit })}` });
+            rows.push({ kind: "taken", icon: "underground", name: map.names.short, where: MapStack.short(map.band, unit), thin: map.band.bottom - map.band.top < MapStack.NAMED_KM, ...MapStack.place(map.band.top, map.band.bottom), tooltip: `${map.names.full} · ${i18n.format("FILRODENSWMB.UI.UndergroundBandDown", { top: number(unit, map.band.top), bottom: number(unit, map.band.bottom), unit: unit.name })}` });
         }
         for (const gap of slots) {
-            const words = i18n.format("FILRODENSWMB.UI.StackBandShort", { top: number(gap.top), bottom: number(gap.bottom), unit });
+            const words = i18n.format("FILRODENSWMB.UI.StackBandShort", { top: number(unit, gap.top), bottom: number(unit, gap.bottom), unit: unit.name });
             if (!gap.usable) {
-                rows.push({ kind: "hatch", ...MapStack.place(gap.top, gap.bottom), tooltip: i18n.format("FILRODENSWMB.UI.GaugeTooThin", { depths: words, thick: number(BAND_LIMITS.MIN_KM), unit }) });
+                rows.push({ kind: "hatch", ...MapStack.place(gap.top, gap.bottom), tooltip: i18n.format("FILRODENSWMB.UI.GaugeTooThin", { depths: words, thick: number(unit, BAND_LIMITS.MIN_KM), unit: unit.name }) });
                 continue;
             }
             const on = !!slot && slot.top === gap.top && slot.bottom === gap.bottom;
@@ -101,13 +103,13 @@ export const BandGauge = Object.freeze({
             },
             input,
             minThick: BAND_LIMITS.MIN_KM,
-            hint: i18n.format("FILRODENSWMB.UI.GaugeHint", { top: number(BAND_LIMITS.TOP_KM), bottom: number(BAND_LIMITS.BOTTOM_KM), thick: number(BAND_LIMITS.MIN_KM), unit }),
+            hint: i18n.format("FILRODENSWMB.UI.GaugeHint", { top: number(unit, BAND_LIMITS.TOP_KM), bottom: number(unit, BAND_LIMITS.BOTTOM_KM), thick: number(unit, BAND_LIMITS.MIN_KM), unit: unit.name }),
         };
     },
 
     /** A grip's depth for assistive technology: "2 km down". */
     edgeText(value, unit) {
-        return platform.i18n.format("FILRODENSWMB.UI.GaugeEdgeValue", { depth: number(value), unit });
+        return platform.i18n.format("FILRODENSWMB.UI.GaugeEdgeValue", { depth: number(unit, value), unit: unit.name });
     },
 
     /**
@@ -136,9 +138,20 @@ export const BandGauge = Object.freeze({
         return [slot.top, metre(Math.min(slot.bottom, slot.top + thick))];
     },
 
-    /** A value dragged, snapped to the drag's step. */
-    snap(value) {
-        return metre(Math.round(value / DRAG_STEP) * DRAG_STEP);
+    /**
+     * A step of about `km` as a round number of the world's unit (1, 2 or 5 × 10ⁿ), in km: grips
+     * move in the unit, as every control does (the Units track).
+     * @param {number} km
+     * @param {number} [unitKm=1]
+     */
+    stepKm(km, unitKm = 1) {
+        return niceDistance(km / unitKm) * unitKm;
+    },
+
+    /** A value dragged or keyed, snapped to a step of the world's unit (DRAG_STEP's by default), kept to the metre. */
+    snap(value, unitKm = 1, step = DRAG_STEP) {
+        const each = BandGauge.stepKm(step, unitKm);
+        return metre(Math.round(value / each) * each);
     },
 
     /**
@@ -158,7 +171,7 @@ export const BandGauge = Object.freeze({
                 min: 0,
                 max: MapStack.DEPTH_KM,
                 axis: "y",
-                set: (value) => write(gauge, BandGauge.moveEdge(valueOf(gauge), edge, BandGauge.snap(value), slotOfGauge(gauge))),
+                set: (value) => write(gauge, BandGauge.moveEdge(valueOf(gauge), edge, BandGauge.snap(value, unitOfGauge(gauge).km), slotOfGauge(gauge))),
                 onEnd: () => {
                     if (valueOf(gauge).join(",") !== before) commit(gauge);
                 },
@@ -171,8 +184,11 @@ export const BandGauge = Object.freeze({
             const edge = Number(grip.dataset.bandEdge);
             const slot = slotOfGauge(gauge);
             const band = valueOf(gauge);
-            const value = RangeTrack.stepKey(event, band[edge], { min: slot.top, max: slot.bottom, step: KEY_STEP, pageStep: PAGE_STEP, axis: "y" });
-            if (value === null) return;
+            const unitKm = unitOfGauge(gauge).km;
+            const keyed = RangeTrack.stepKey(event, band[edge], { min: slot.top, max: slot.bottom, step: BandGauge.stepKm(KEY_STEP, unitKm), pageStep: BandGauge.stepKm(PAGE_STEP, unitKm), axis: "y" });
+            if (keyed === null) return;
+            // On the unit's own steps, but for the slot's edges (Home and End)
+            const value = keyed === slot.top || keyed === slot.bottom ? keyed : BandGauge.snap(keyed, unitKm, KEY_STEP);
             HANDLED.add(event);
             event.preventDefault();
             event.stopPropagation();
@@ -206,13 +222,19 @@ function valueOf(gauge) {
     return [top, bottom];
 }
 
+/** The world's unit the gauge reads in (map-stack.hbs writes it). */
+function unitOfGauge(gauge) {
+    const km = Number(gauge.dataset.unitKm);
+    return { name: gauge.dataset.unit ?? "", km: km > 0 ? km : 1 };
+}
+
 function slotOfGauge(gauge) {
     return { top: Number(gauge.dataset.slotTop), bottom: Number(gauge.dataset.slotBottom) };
 }
 
 /** Draws the band at a new value: its row, its grips and what they read, and the hidden input. */
 function write(gauge, [top, bottom]) {
-    const unit = gauge.dataset.unit ?? "";
+    const unit = unitOfGauge(gauge);
     const input = gauge.querySelector("[data-gauge-value]");
     if (input) input.value = `${top},${bottom}`;
     const place = MapStack.place(top, bottom);

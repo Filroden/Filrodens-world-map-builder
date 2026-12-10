@@ -44,7 +44,7 @@
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="householdsSupply" title="FILRODENSWMB.UI.SectionHouseholdsSupply"}}
     {{#if local.households.supply.standIn}}
     <div class="fwmb-goto fwmb-settlement-standin" role="note">
-        <p><b>{{localize "FILRODENSWMB.UI.SettlementStandInTitle"}}</b> {{localize "FILRODENSWMB.UI.SettlementStandIn" map=local.mapName}}</p>
+        <p><b>{{localize "FILRODENSWMB.UI.SettlementStandInTitle"}}</b> {{localize "FILRODENSWMB.UI.SettlementStandIn" map=local.mapName density=local.standInDensity}}</p>
     </div>
     {{/if}}
     <p class="fwmb-hint">{{localize "FILRODENSWMB.UI.SupplyHint"}}</p>

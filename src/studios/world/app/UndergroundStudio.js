@@ -1,4 +1,5 @@
-import { cleanUnit } from "../../../kernel/data/MapUnit.js";
+import { bandDepth } from "./MapStack.js";
+import { mapUnitOf } from "../data/MapScale.js";
 import { BAND_LIMITS, MAX_UNDERGROUND } from "../../../kernel/worlds/WorldRecord.js";
 import { FILRODENSWMB } from "../../../config.js";
 import { platform } from "../../../platform/index.js";
@@ -536,8 +537,8 @@ export function passedMaps(app, map, band) {
 /** "0.5 to 2 km down", in the map's unit. */
 export function bandWords(app, band) {
     const { i18n } = platform;
-    const number = (value) => value.toLocaleString(i18n.lang, { maximumFractionDigits: 2 });
-    return i18n.format("FILRODENSWMB.UI.UndergroundBandDown", { top: number(band.top), bottom: number(band.bottom), unit: cleanUnit(app.uiState?.mapUnit) });
+    const unit = mapUnitOf(app.uiState);
+    return i18n.format("FILRODENSWMB.UI.UndergroundBandDown", { top: bandDepth(unit, band.top), bottom: bandDepth(unit, band.bottom), unit: unit.name });
 }
 
 /** Why a band was refused, in words (see UndergroundMaps.bandRefusal). */
@@ -545,7 +546,8 @@ export function bandRefusalLine(app, refusal) {
     const { i18n } = platform;
     if (!refusal) return null;
     if (refusal.reason === "overlap") return i18n.format("FILRODENSWMB.UI.BandOverlaps", { map: refusal.map.names.full, band: bandWords(app, refusal.map.band) });
-    return i18n.format("FILRODENSWMB.UI.BandLimits", { top: BAND_LIMITS.TOP_KM, bottom: BAND_LIMITS.BOTTOM_KM, thick: BAND_LIMITS.MIN_KM, unit: cleanUnit(app.uiState?.mapUnit) });
+    const unit = mapUnitOf(app.uiState);
+    return i18n.format("FILRODENSWMB.UI.BandLimits", { top: bandDepth(unit, BAND_LIMITS.TOP_KM), bottom: bandDepth(unit, BAND_LIMITS.BOTTOM_KM), thick: bandDepth(unit, BAND_LIMITS.MIN_KM), unit: unit.name });
 }
 
 /**

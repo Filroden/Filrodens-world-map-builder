@@ -190,7 +190,8 @@ export class Worlds {
         record.datum = WorldRecord.datumOf(record) ?? (Number.isFinite(datum) ? datum : null);
 
         const stored = fresh ? null : world.settings;
-        const next = record.held ? { setup: structuredClone(settings?.setup ?? {}) } : structuredClone(settings ?? {});
+        // A held world's unit is read from the world above it, so its own is kept as it was (see WorldRecord.ownSetup)
+        const next = record.held ? { setup: fresh ? structuredClone(settings?.setup ?? {}) : WorldRecord.ownSetup(settings?.setup, stored?.setup ?? null) } : structuredClone(settings ?? {});
         const changed = settingsChanged ?? WorldRecord.changedGroups(stored, next).length > 0;
         if (fresh || changed) {
             if (!fresh) record.settingsRevision = (record.settingsRevision ?? 1) + 1;

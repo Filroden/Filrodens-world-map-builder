@@ -84,13 +84,15 @@ test("on P0JBVA: a dry cavern reads its floor's biome, how wide it is, the rock 
     assert.equal(label(rows, "FILRODENSWMB.UI.UndergroundFloor"), biome.label);
     // Its lowest point above the band's bottom in the world's unit (Sub B2b2; Ken, 2026-12-05), and no water (Sub B2b1b)
     assert.match(label(rows, "FILRODENSWMB.UI.UndergroundFloorDepth"), /^FILRODENSWMB.UI.UndergroundAboveBottom/);
-    const heightKm = Number(label(rows, "FILRODENSWMB.UI.UndergroundFloorDepth").match(/"height":"([\d.]+) km"/)?.[1]);
+    const heightKm = Number(label(rows, "FILRODENSWMB.UI.UndergroundFloorDepth").match(/MeasureDistance \{\\"value\\":\\"([\d.]+)\\",\\"unit\\":\\"km\\"\}/)?.[1]);
     const aboveKm = (built.map.file.band.bottom * 1000 - node.record.floorM) / 1000;
     assert.ok(Math.abs(heightKm - aboveKm) < 0.06, `${heightKm} km for ${aboveKm} km`);
     // How it was made (Sub B2b2)
     assert.equal(label(rows, "FILRODENSWMB.UI.UndergroundMade"), "FILRODENSWMB.UI.UndergroundMadeGenerated");
     assert.equal(label(rows, "FILRODENSWMB.UI.UndergroundWater"), "FILRODENSWMB.UI.UndergroundWaterNone");
-    assert.match(label(rows, "FILRODENSWMB.UI.UndergroundRockOver"), new RegExp(`"metres":"${node.rockM.toLocaleString("en")}"`));
+    // The rock over it in the world's unit too, never metres on a world map (Ken, 2026-12-10)
+    const rockKm = Number(label(rows, "FILRODENSWMB.UI.UndergroundRockOver").match(/"value":"([\d.,]+)","unit":"km"/)?.[1].replaceAll(",", ""));
+    assert.ok(Math.abs(rockKm - node.rockM / 1000) <= 0.05 + node.rockM / 1000 / 100, `${rockKm} km for ${node.rockM} m`);
     const main = built.network.tunnels.filter((tunnel) => tunnel.class === "main" && (tunnel.a === index || tunnel.b === index)).length;
     const side = built.network.tunnels.filter((tunnel) => tunnel.class === "side" && (tunnel.a === index || tunnel.b === index)).length;
     assert.match(label(rows, "FILRODENSWMB.UI.UndergroundTunnels"), main || side ? new RegExp(`"main":"${main}","side":"${side}"`) : /UndergroundTunnelsNone/);
@@ -135,7 +137,8 @@ test("on P0JBVA: a tunnel reads its class, its length and the caverns it joins; 
     const item = TUNNELS.at(built.app, middle.x, middle.y).find((each) => each.tunnel === course.tunnel);
     assert.ok(item, "the tunnel found on its course");
     assert.equal(TUNNELS.row(built.app, item).name, "FILRODENSWMB.UI.UndergroundMainTunnel");
-    assert.equal(TUNNELS.row(built.app, item).kind, `${course.tunnel.lengthKm.toLocaleString("en", { maximumFractionDigits: course.tunnel.lengthKm >= 10 ? 0 : 1 })} km`);
+    const { Measure } = await import("../../src/kernel/data/Measure.js");
+    assert.equal(TUNNELS.row(built.app, item).kind, `FILRODENSWMB.UI.MeasureDistance {"value":"${Measure.number(course.tunnel.lengthKm)}","unit":"km"}`);
     const { rows } = TUNNELS.fold(built.app, item);
     assert.equal(label(rows, "FILRODENSWMB.UI.UndergroundTunnelClass"), "FILRODENSWMB.UI.UndergroundClassMain");
     const kinds = [course.tunnel.a, course.tunnel.b].map((end) => built.network.nodes[end].kind);
@@ -155,7 +158,7 @@ test("on P0JBVA: the ground reads the floor or the rock, the rock over a cavern,
     const inCavern = GROUND.at(built.app, x, y);
     assert.equal(inCavern.cavern, built.network.nodes[index]);
     assert.equal(inCavern.kind.group, "floor");
-    assert.match(inCavern.rockOver, /GeologyMetres/);
+    assert.match(inCavern.rockOver, /MeasureDistance .*"unit":"km"/);
     assert.equal(GROUND.row(built.app, inCavern).ground, true);
     assert.match(GROUND.row(built.app, inCavern).kind, /GeologyUnder/);
     const rockPixel = built.mask.indexOf(-1);
@@ -172,14 +175,18 @@ test("on P0JBVA: the ground reads the floor or the rock, the rock over a cavern,
     assert.match(label(rows, "FILRODENSWMB.UI.UndergroundBand"), /UndergroundBandDown .*"top":"0.5","bottom":"2","unit":"km"/);
     assert.equal(GROUND.at(built.app, -1, 4), null, "off the map");
     // The surface's height is from the datum, so it reads beside the depths below it
-    assert.equal(label(rows, "FILRODENSWMB.UI.GeologySurfaceAboveLabel"), 'FILRODENSWMB.UI.GeologyAboveDatum {"metres":"1,240"}');
+    assert.equal(label(rows, "FILRODENSWMB.UI.GeologySurfaceAboveLabel"), 'FILRODENSWMB.UI.MeasureAbove {"height":"FILRODENSWMB.UI.MeasureDistance {\\"value\\":\\"1.2\\",\\"unit\\":\\"km\\"}"}');
 });
 
 test("a height from the datum reads above it, below it or at it", async () => {
     const { GeologyReadout } = await import("../../src/studios/world/layers/GeologyReadout.js");
-    assert.equal(GeologyReadout.heightText(6284.4), 'FILRODENSWMB.UI.GeologyAboveDatum {"metres":"6,284"}');
-    assert.equal(GeologyReadout.heightText(-300), 'FILRODENSWMB.UI.GeologyBelowDatum {"metres":"300"}');
-    assert.equal(GeologyReadout.heightText(0.3), "FILRODENSWMB.UI.GeologyAtDatum");
+    // In the world's unit, never metres (Ken, 2026-12-10): km here, miles once renamed
+    const km = { uiState: { mapUnit: "km" } };
+    assert.equal(GeologyReadout.heightText(km, 6284.4), 'FILRODENSWMB.UI.MeasureAbove {"height":"FILRODENSWMB.UI.MeasureDistance {\\"value\\":\\"6.3\\",\\"unit\\":\\"km\\"}"}');
+    assert.equal(GeologyReadout.heightText(km, -300), 'FILRODENSWMB.UI.MeasureBelow {"height":"FILRODENSWMB.UI.MeasureDistance {\\"value\\":\\"0.3\\",\\"unit\\":\\"km\\"}"}');
+    assert.equal(GeologyReadout.heightText(km, 0.3), "FILRODENSWMB.UI.MeasureAtDatum");
+    const miles = { uiState: { mapUnit: "miles", mapUnitKm: 1.609 } };
+    assert.match(GeologyReadout.heightText(miles, 6284.4), /MeasureAbove .*\\"value\\":\\"3.9\\",\\"unit\\":\\"miles\\"/);
 });
 
 test("on P0JBVA: Show's parts hidden, Inspect reads only what the map draws", { skip: SURFACE_SKIP }, async () => {

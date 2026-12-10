@@ -137,7 +137,7 @@ test("Inspect's rows (boards M5, M5b): an underground place's gate and mine, a s
     const under = { id: "u", x: 1, y: 1, generated: { run: "r", kind: "underground", tier: "undergroundTown", population: 900, underground: true, nearSurface: true, gateClearKm: 31.4, mine: { kind: "ore", deposit: "d1", richness: 0.7, stopes: 3, households: 120 } } };
     const rows = GeneratedDetails.forPin(app, under);
     assert.equal(value(rows, "FILRODENSWMB.UI.GeneratedPlace"), "FILRODENSWMB.UI.PinStyleUndergroundTown");
-    assert.match(value(rows, "FILRODENSWMB.UI.GeneratedGate"), /GeneratedGateClear.*InspectLength.*\\"distance\\":\\"31\\",\\"unit\\":\\"km\\"/, "in the map's unit");
+    assert.match(value(rows, "FILRODENSWMB.UI.GeneratedGate"), /GeneratedGateClear.*MeasureDistance.*\\"value\\":\\"31\\",\\"unit\\":\\"km\\"/, "in the map's unit");
     assert.match(value(rows, "FILRODENSWMB.UI.GeneratedMine"), /"deposit":"Grey Crag".*GeneratedStopes .*count\\":\\"3/);
 
     const town = { id: "t", x: 2, y: 2, generated: { run: "r", kind: "town", tier: "town", population: 2000, mine: { kind: "gems", deposit: "d2", richness: 0.9, stopes: 1, households: 40 } } };

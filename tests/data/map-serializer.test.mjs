@@ -83,6 +83,17 @@ for (const path of FIXTURES) {
     });
 }
 
+test("the unit's size and smaller unit are written only when set, and read back (the Units track)", async () => {
+    const plain = MapSerializer.write(await load(host(), fixture(FIXTURES[2]))).payload;
+    for (const key of ["mapUnitKm", "mapSmallUnit", "mapSmallUnitPer"]) assert.ok(!(key in plain), `${key} not written while unset`);
+    const loaded = await load(host(), fixture(FIXTURES[2]));
+    Object.assign(loaded.uiState, { mapUnit: "leagues", mapUnitKm: 4.8, mapSmallUnit: "paces", mapSmallUnitPer: 3200 });
+    const written = MapSerializer.write(loaded).payload;
+    assert.deepEqual([written.mapUnit, written.mapUnitKm, written.mapSmallUnit, written.mapSmallUnitPer], ["leagues", 4.8, "paces", 3200]);
+    const back = await load(host(), structuredClone(written));
+    assert.deepEqual([back.uiState.mapUnit, back.uiState.mapUnitKm, back.uiState.mapSmallUnit, back.uiState.mapSmallUnitPer], ["leagues", 4.8, "paces", 3200]);
+});
+
 test("a setting of the session never reaches the saved file", async () => {
     const loaded = await load(host(), fixture(FIXTURES[2]));
     const saved = JSON.stringify(MapSerializer.write(loaded).payload);

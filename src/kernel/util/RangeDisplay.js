@@ -1,4 +1,4 @@
-import { formatDistance } from "../data/MapUnit.js";
+import { RangeMeasure } from "./RangeMeasure.js";
 import { RangeCurve } from "./RangeCurve.js";
 
 /**
@@ -36,6 +36,7 @@ export class RangeDisplay {
     static sync(input) {
         // A slider on a power curve works out its value from its new position first (see RangeCurve)
         if (RangeCurve.isCurved(input)) RangeCurve.settle(input);
+        else if (RangeMeasure.isMeasured(input)) RangeMeasure.settle(input);
         const output = input.closest(RangeDisplay.#WRAPPER_SELECTOR)?.querySelector("output");
         if (output) output.value = RangeDisplay.#shown(input);
 
@@ -55,15 +56,13 @@ export class RangeDisplay {
     }
 
     /**
-     * The value a slider shows: its own, or, for a setting stored in one measure and shown in
-     * another (data-display-scale, see the shared-range partial), its value times that factor,
-     * formatted as a distance.
+     * The value a slider shows: its own, a curved slider's value, or a measured slider's position in
+     * the world's unit, with its step's decimal places (see RangeMeasure).
      */
     static #shown(input) {
         if (RangeCurve.isCurved(input)) return input.dataset.value;
-        const scale = Number.parseFloat(input.dataset?.displayScale);
-        if (!Number.isFinite(scale)) return input.value;
-        return formatDistance(Number.parseFloat(input.value) * scale);
+        if (RangeMeasure.isMeasured(input)) return RangeMeasure.shown(input);
+        return input.value;
     }
 
     /**

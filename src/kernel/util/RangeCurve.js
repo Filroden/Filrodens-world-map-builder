@@ -1,3 +1,5 @@
+import { RangeMeasure } from "./RangeMeasure.js";
+
 /**
  * Sliders on a power curve: the slider's position runs evenly from 0 to 1, and the value it sets
  * is the position raised to a power (the curve), so the low end, where a setting's effect changes
@@ -69,8 +71,25 @@ export class RangeCurve {
         input.value = String(RangeCurve.positionOf(value, Number.parseFloat(input.dataset.curve)));
     }
 
-    /** What a slider holds as its setting's value: `data-value` on a curved slider, else its own. */
+    /**
+     * What a slider holds as its setting's value: `data-value` on a curved slider or a measured one
+     * (stepping in the world's unit, see RangeMeasure; settled first, so a reader never sees a
+     * position the slider has left), else its own.
+     */
     static read(input) {
+        if (RangeMeasure.isMeasured(input)) return String(RangeMeasure.settle(input));
         return RangeCurve.isCurved(input) ? input.dataset.value : input.value;
+    }
+
+    /**
+     * Moves a slider to a stored value (a reset, Revert changes): a curved or measured slider through
+     * its own split of position and value, any other by its value.
+     * @param {HTMLInputElement} input
+     * @param {number|string} value
+     */
+    static put(input, value) {
+        if (RangeMeasure.isMeasured(input)) RangeMeasure.setValue(input, Number(value));
+        else if (RangeCurve.isCurved(input)) RangeCurve.setValue(input, value);
+        else input.value = value;
     }
 }

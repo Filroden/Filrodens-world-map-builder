@@ -1,4 +1,6 @@
 import { platform } from "../../../platform/index.js";
+import { Measure } from "../../../kernel/data/Measure.js";
+import { mapUnitOf } from "../data/MapScale.js";
 import { GroundReading } from "../app/GroundReading.js";
 import { DepositText } from "./DepositText.js";
 import { GeologyRockTool } from "./GeologyRockTool.js";
@@ -32,19 +34,17 @@ export class GeologyReadout {
         const above = app.geology.surfaceAt(x, y);
         if (!above) return "–";
         const biome = app.currentElevationData ? GroundReading.at(app, x, y)?.biome ?? null : null;
-        const height = GeologyReadout.heightText(above.metres);
+        const height = GeologyReadout.heightText(app, above.metres);
         return biome ? platform.i18n.format("FILRODENSWMB.UI.GeologySurfaceAbove", { biome, height }) : height;
     }
 
     /**
-     * A height from the world's datum in words ("1,240 m above the datum", "300 m below the datum"),
+     * A height from the world's datum in words, in the world's unit ("1.24 km above the datum"),
      * so it reads beside depths below the datum, such as an Underground map's band and the rock
-     * over a cavern.
+     * over a cavern (see Measure.height).
      */
-    static heightText(metres) {
-        const rounded = Math.round(metres);
-        if (rounded === 0) return platform.i18n.localize("FILRODENSWMB.UI.GeologyAtDatum");
-        return platform.i18n.format(rounded > 0 ? "FILRODENSWMB.UI.GeologyAboveDatum" : "FILRODENSWMB.UI.GeologyBelowDatum", { metres: i18nNumber(Math.abs(rounded)) });
+    static heightText(app, metres) {
+        return Measure.height(mapUnitOf(app.uiState), metres);
     }
 
     /** Writes the readings into the information bar (dashes off the map). */
@@ -58,9 +58,4 @@ export class GeologyReadout {
         set("deposit", values?.deposit ?? "–");
         set("surface", values?.surface ?? "–");
     }
-}
-
-/** A whole number in the reader's language. */
-function i18nNumber(value) {
-    return Math.round(value).toLocaleString(platform.i18n.lang);
 }

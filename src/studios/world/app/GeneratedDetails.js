@@ -1,7 +1,7 @@
 import { FILRODENSWMB } from "../../../config.js";
 import { platform } from "../../../platform/index.js";
-import { cleanUnit, formatDistance } from "../../../kernel/data/MapUnit.js";
-import { kmPerPxOf } from "../data/MapScale.js";
+import { Measure } from "../../../kernel/data/Measure.js";
+import { kmPerPxOf, mapUnitOf } from "../data/MapScale.js";
 import { DepositText } from "../layers/DepositText.js";
 import { ContentRows } from "./ContentRows.js";
 import { DetailLevel } from "./DetailLevel.js";
@@ -120,7 +120,7 @@ export class GeneratedDetails {
     /** How far an underground place's gate stands from the nearest surface town, in the map's unit. */
     static #gate(app, km) {
         if (!Number.isFinite(km)) return null;
-        return platform.i18n.format("FILRODENSWMB.UI.GeneratedGateClear", { distance: platform.i18n.format("FILRODENSWMB.UI.InspectLength", { distance: formatDistance(km), unit: cleanUnit(app.uiState?.mapUnit) }) });
+        return platform.i18n.format("FILRODENSWMB.UI.GeneratedGateClear", { distance: Measure.distance(mapUnitOf(app.uiState), km) });
     }
 
     /** A place's mine: the deposit it works and its workings ("Grey Crag, 3 stopes"). */
@@ -276,7 +276,7 @@ export class GeneratedDetails {
     /**
      * How long a route or a custom river is, in the map's unit ("23 km"), worked out on reading
      * and never saved: a route along its line on the display mesh, a river along its points. Written
-     * as the scale bar and the thematic view write distances (MapUnit.formatDistance). Null for a
+     * as every distance is written (Measure.distance), in the world's unit. Null for a
      * line of fewer than two points.
      * @param {object} app
      * @param {object} item - A route (with legs) or a custom river (with points).
@@ -286,7 +286,7 @@ export class GeneratedDetails {
         const px = this.lengthPx(app, item);
         if (!(px > 0)) return null;
         const km = px * kmPerPxOf(app.uiState, app.mapHeight);
-        return platform.i18n.format("FILRODENSWMB.UI.InspectLength", { distance: formatDistance(km), unit: cleanUnit(app.uiState?.mapUnit) });
+        return Measure.distance(mapUnitOf(app.uiState), km);
     }
 
     /** A route's or river's length in map pixels (see lengthOf). */

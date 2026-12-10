@@ -49,7 +49,7 @@
           held in the map's draft until Remake caverns… (see UndergroundPanel) --}}
     <div class="fwmb-underground-settings">
         {{#each undergroundSetup.settings}}
-        {{> "modules/filrodens-world-map-builder/templates/shell/parts/shared-range.hbs" name=this.name label=this.label hint=this.hint value=this.value min=this.min max=this.max step=this.step unitText=this.unit resetTo=this.resetTo disabled=../undergroundSetup.readOnly}}
+        {{> "modules/filrodens-world-map-builder/templates/shell/parts/shared-range.hbs" name=this.name label=this.label hint=this.hint value=this.value min=this.min max=this.max step=this.step measure=this.measure display=this.display unitText=this.unit resetTo=this.resetTo disabled=../undergroundSetup.readOnly}}
         {{/each}}
     </div>
 

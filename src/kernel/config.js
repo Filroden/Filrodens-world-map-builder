@@ -119,14 +119,20 @@ export const KERNEL_CONFIG = {
             DIMENSION: 8192,
         },
     },
-    // The map's unit (see MapUnit): the name every distance the studio shows is labelled with. The
-    // model measures in kilometres, and a figure is shown as that number of kilometres under the
-    // map's own name for the unit, so the default is the name that makes the figure literally true.
-    // The scale bar's Match world scale rounds the distance per major tick to one of NICE_STEPS
-    // times a power of ten.
+    // The world's unit (see MapUnit): the name every distance the studio shows is written in, and
+    // how many kilometres one of it is (World setup's Kilometres in one unit, KM_RANGE, default 1).
+    // The model measures in kilometres and a figure is shown divided by the unit's size, so the
+    // default name and size make the figure literally true. Settlement maps measure in the smaller
+    // unit, SMALL_DEFAULT (metres) unless the user names their own with how many make one unit
+    // (SMALL_PER_RANGE). The scale bar's Match world scale and a control's step round to one of
+    // NICE_STEPS times a power of ten; a step has at most MAX_STEP_PLACES decimal places.
     MAP_UNIT: Object.freeze({
         DEFAULT: "km",
+        SMALL_DEFAULT: "m",
+        KM_RANGE: Object.freeze({ MIN: 0.001, MAX: 10000 }),
+        SMALL_PER_RANGE: Object.freeze({ MIN: 1, MAX: 10000000 }),
         NICE_STEPS: Object.freeze([1, 2, 5]),
+        MAX_STEP_PLACES: 6,
     }),
     INFRASTRUCTURE_ICONS: {
         anchor: "FILRODENSWMB.ICONS.Anchor",

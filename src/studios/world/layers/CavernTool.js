@@ -1,4 +1,6 @@
-import { cleanUnit } from "../../../kernel/data/MapUnit.js";
+import { Measure } from "../../../kernel/data/Measure.js";
+import { RangeMeasure } from "../../../kernel/util/RangeMeasure.js";
+import { mapUnitOf } from "../data/MapScale.js";
 import { platform } from "../../../platform/index.js";
 import { Inspector } from "../app/Inspector.js";
 import { UndergroundStudio } from "../app/UndergroundStudio.js";
@@ -531,8 +533,6 @@ export class CavernEditor {
     static context(app, record) {
         const { i18n } = platform;
         const map = app.undergroundShown;
-        const lang = i18n.lang;
-        const number = (value, digits) => value.toLocaleString(lang, { maximumFractionDigits: digits, minimumFractionDigits: digits });
         const index = map.caverns.indexOf(record);
         const water = map.waters()[index];
         const floor = map.floor();
@@ -542,12 +542,12 @@ export class CavernEditor {
         if (floor) for (let pixel = 0; pixel < floor.classes.length; pixel++) if (map.mask[pixel] === index && kinds[floor.classes[pixel]]?.group === "floor") counts.set(floor.classes[pixel], (counts.get(floor.classes[pixel]) ?? 0) + 1);
         const total = [...counts.values()].reduce((sum, n) => sum + n, 0);
         const holds = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, HOLDS_SHOWN).map(([value, n]) => ({ name: kindName(kinds[value]), share: i18n.format("FILRODENSWMB.UI.CavernShare", { share: Math.max(1, Math.round((100 * n) / total)) }) }));
-        const unit = cleanUnit(app.uiState?.mapUnit);
-        const height = (km) => number(km, 2);
+        const unit = mapUnitOf(app.uiState);
+        const height = (km) => Measure.distanceValue(unit, km);
         const bandWater = (map.file.band.bottom - map.file.band.top) * map.file.settings.waterLevel;
         const waterLine = {
             cavern: i18n.localize("FILRODENSWMB.UI.CavernWaterDry"),
-            lake: i18n.format("FILRODENSWMB.UI.CavernWaterLake", { height: height(map.lowestKm(record) + (water.share * (record.floorM - record.ceilingM)) / 1000), unit }),
+            lake: i18n.format("FILRODENSWMB.UI.CavernWaterLake", { height: height(map.lowestKm(record) + (water.share * (record.floorM - record.ceilingM)) / 1000), unit: unit.name }),
             sea: i18n.localize("FILRODENSWMB.UI.CavernWaterSea"),
             drowned: i18n.localize("FILRODENSWMB.UI.CavernWaterDrowned"),
         }[water.kind];
@@ -555,15 +555,15 @@ export class CavernEditor {
             cavern: {
                 name: record.name ?? "",
                 placeholder: CavernTool.nameOf({ ...record, name: null }),
-                area: Math.round(map.areaKm2(record)),
-                across: number(2 * Math.sqrt(map.areaKm2(record) / Math.PI), 1),
-                lowest: +map.lowestKm(record).toFixed(2),
-                lowestMax: +(map.file.band.bottom - map.file.band.top).toFixed(2),
+                // Typed in the world's unit, stepping in it (see RangeMeasure)
+                area: CavernEditor.areaField(unit, map.areaKm2(record)),
+                across: Measure.distanceValue(unit, 2 * Math.sqrt(map.areaKm2(record) / Math.PI)),
+                lowest: CavernEditor.lowestField(unit, map.lowestKm(record), map.file.band.bottom - map.file.band.top),
             },
             water: [{ value: "", label: "FILRODENSWMB.UI.CavernWaterFromSettings" }, { value: "dry", label: "FILRODENSWMB.UI.CavernWaterChoiceDry" }, { value: "lake", label: "FILRODENSWMB.UI.CavernWaterChoiceLake" }, { value: "drowned", label: "FILRODENSWMB.UI.CavernWaterChoiceDrowned" }].map((choice) => ({ ...choice, selected: (record.water ?? "") === choice.value })),
             waterLine,
-            bandWater: i18n.format("FILRODENSWMB.UI.CavernBandWater", { height: height(bandWater), unit }),
-            units: { area: i18n.format("FILRODENSWMB.UI.CavernAreaUnit", { unit }), lowest: unit, across: unit },
+            bandWater: i18n.format("FILRODENSWMB.UI.CavernBandWater", { height: height(bandWater), unit: unit.name }),
+            units: { area: Measure.areaUnit(unit), lowest: unit.name, across: unit.name },
             holds,
             generated: record.generated ? { edited: record.generated.edited, locked: record.generated.locked } : null,
             made: localize(!record.generated ? "FILRODENSWMB.UI.UndergroundMadeByHand" : record.generated.edited ? "FILRODENSWMB.UI.UndergroundMadeEdited" : "FILRODENSWMB.UI.UndergroundMadeGenerated"),
@@ -571,17 +571,32 @@ export class CavernEditor {
         };
     }
 
-    /** Reads the form and applies what changed, one undo step. */
+    /** The Area field: the cavern's area in the world's unit squared, stepping 1 km² converted and rounded. */
+    static areaField(unit, km2) {
+        const control = RangeMeasure.control({ min: 1, max: AREA_MAX_KM2, step: 1, value: km2, scale: 1 / (unit.km * unit.km) });
+        return { ...control, value: Number(control.value.toFixed(control.places)) };
+    }
+
+    /** The Lowest point field: above the band's bottom, in the world's unit, stepping 0.01 km converted and rounded. */
+    static lowestField(unit, km, thickKm) {
+        const control = RangeMeasure.control({ min: 0, max: thickKm, step: LOWEST_STEP_KM, value: km, scale: 1 / unit.km });
+        return { ...control, value: Number(control.value.toFixed(control.places)) };
+    }
+
+    /** Reads the form and applies what changed, one undo step: a figure typed in the unit, kept unless it differs from the shown one. */
     static #apply(app, record, form) {
         const elements = form.elements;
         const map = app.undergroundShown;
+        const unit = mapUnitOf(app.uiState);
         const fields = {};
         if (elements.cavernName) fields.name = elements.cavernName.value;
         if (elements.cavernWater) fields.water = elements.cavernWater.value || null;
-        const area = Number(elements.cavernArea?.value);
-        if (Number.isFinite(area) && area > 0 && Math.round(area) !== Math.round(map.areaKm2(record))) fields.areaKm2 = area;
-        const lowest = Number(elements.cavernLowest?.value);
-        if (Number.isFinite(lowest) && Math.abs(lowest - map.lowestKm(record)) > LOWEST_EPSILON_KM) fields.lowestKm = lowest;
+        const typedArea = Number(elements.cavernArea?.value);
+        const area = CavernEditor.areaField(unit, map.areaKm2(record));
+        if (Number.isFinite(typedArea) && typedArea > 0 && Math.abs(typedArea - area.value) >= area.step / 2) fields.areaKm2 = RangeMeasure.stored(typedArea, area.measure.scale);
+        const typedLowest = Number(elements.cavernLowest?.value);
+        const lowest = CavernEditor.lowestField(unit, map.lowestKm(record), map.file.band.bottom - map.file.band.top);
+        if (Number.isFinite(typedLowest) && Math.abs(typedLowest - lowest.value) >= lowest.step / 2) fields.lowestKm = RangeMeasure.stored(typedLowest, lowest.measure.scale);
         return CavernEditor.#change(app, record, fields);
     }
 
@@ -602,7 +617,10 @@ export class CavernEditor {
 /** The inspector lists at most this many of a cavern's biomes. */
 const HOLDS_SHOWN = 5;
 /** A lowest point typed this close to the cavern's own (km) is no change. */
-const LOWEST_EPSILON_KM = 0.005;
+/** The Lowest point field's step, before it is converted to the world's unit (km). */
+const LOWEST_STEP_KM = 0.01;
+/** The Area field's top (km²): any cavern the inspector can hold. */
+const AREA_MAX_KM2 = 1e9;
 
 /** A biome's name: a world's own by its name, a built-in by its label. */
 function kindName(kind) {

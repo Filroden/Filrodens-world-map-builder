@@ -7,6 +7,8 @@ import { platform } from "../../../platform/index.js";
 import { RangeTrack } from "../../../shell/RangeTrack.js";
 import { UNDERGROUND_AXES, UNDERGROUND_AXIS_LABELS, UNDERGROUND_WHERE, UndergroundBiomes } from "../layers/UndergroundBiomes.js";
 import { WorldEditors } from "./WorldEditors.js";
+import { elevationReading, mapUnitOf } from "../data/MapScale.js";
+import { Measure } from "../../../kernel/data/Measure.js";
 
 /**
  * The "Biome Rule Stacker" - a dedicated, large dialogue window (not one of the module's
@@ -29,6 +31,23 @@ import { WorldEditors } from "./WorldEditors.js";
 export class RuleEditorDialog {
     /** How close a dragged handle has to get to 0 or 1 before it's treated as touching that true edge (see RuleSegment's openMin/openMax). */
     static #EPS = 0.008;
+
+    /**
+     * How the open dialogue's elevation readings are written: heights from the map's sea level in
+     * the world's unit (see MapScale.elevationReading). Set as a dialogue opens (one is open at a
+     * time); the other axes read as the model's 0 to 1.
+     */
+    static #elevation = null;
+
+    /** An axis's end as its chip reads it: a height on the elevation axis, else two decimals. */
+    /** The word between a range's two ends (" to "; Ken, 2026-12-10: it reads better than a dash beside negative heights). */
+    static #to() {
+        return ` ${platform.i18n.localize("FILRODENSWMB.UI.RangeTo")} `;
+    }
+
+    static #endText(axisDef, value) {
+        return axisDef?.key === "elevation" && RuleEditorDialog.#elevation ? RuleEditorDialog.#elevation.text(value) : value.toFixed(2);
+    }
 
     /**
      * Snaps a raw fraction to the same two-decimal precision every chip already displays it
@@ -73,6 +92,7 @@ export class RuleEditorDialog {
     static async open(app) {
         const customBiomes = platform.utils.deepClone(app.uiState.customBiomes || []);
         const seaLevel = app.uiState.seaLevel ?? FILRODENSWMB.DEFAULTS.SEA_LEVEL;
+        RuleEditorDialog.#elevation = elevationReading(app.uiState);
         const defaultBiomes = BiomeRuleEngine.getDefaultBiomeReferenceRows(seaLevel);
 
         const content = await platform.templates.render("modules/filrodens-world-map-builder/templates/world/dialogs/biome-rule-editor.hbs", {});
@@ -134,6 +154,8 @@ export class RuleEditorDialog {
         const axes = RuleEditorDialog.#UNDERGROUND_AXES;
         const table = UndergroundBiomes.table({ custom: [], colors: app.uiState.undergroundBiomeColors ?? {} });
         const content = await platform.templates.render("modules/filrodens-world-map-builder/templates/world/dialogs/underground-rule-editor.hbs", {
+            // How far down Depth's track runs, in the world's unit
+            depth: Measure.distance(mapUnitOf(app.uiState), FILRODENSWMB.UNDERGROUND.DEPTH_KM),
             places: [
                 { where: "floor", title: "FILRODENSWMB.UI.UndergroundRulesFloorHeading", hint: "FILRODENSWMB.UI.UndergroundRulesFloorHint" },
                 { where: "shore", title: "FILRODENSWMB.UI.UndergroundRulesShoreHeading", hint: "FILRODENSWMB.UI.UndergroundRulesShoreHint" },
@@ -187,6 +209,7 @@ export class RuleEditorDialog {
     static async editZones(app, { name, color, zones }) {
         const working = { name, code: null, color: ColorMath.hexToRgb(color ?? "#808080"), rules: platform.utils.deepClone(zones ?? []) };
         const seaLevel = app.uiState.seaLevel ?? FILRODENSWMB.DEFAULTS.SEA_LEVEL;
+        RuleEditorDialog.#elevation = elevationReading(app.uiState);
         // A culture lives on land, so only the land biomes are worth comparing its zones with
         const defaultBiomes = BiomeRuleEngine.getDefaultBiomeReferenceRows(seaLevel).filter((biome) => BiomePlacement.placementOfBuiltIn(biome.key) === FILRODENSWMB.BIOME_PLACEMENT.LAND);
         const content = await platform.templates.render("modules/filrodens-world-map-builder/templates/world/dialogs/culture-zones-editor.hbs", {});
@@ -483,6 +506,7 @@ export class RuleEditorDialog {
 
             segments.forEach((segment, segmentIndex) => {
                 RuleEditorDialog.#buildInteractiveSegment(segment, {
+                    axisDef,
                     chipRow,
                     track,
                     removableChip: segments.length > 1,
@@ -517,12 +541,13 @@ export class RuleEditorDialog {
     }
 
     /** One segment's chip + fill + drag handles, wired together so a drag updates all three without rebuilding any of them. */
-    static #buildInteractiveSegment(segment, { chipRow, track, removableChip, onRemoveSegment }) {
+    static #buildInteractiveSegment(segment, { axisDef = null, chipRow, track, removableChip, onRemoveSegment }) {
         const chip = document.createElement("span");
         chip.className = "fwmb-rule-chip";
         const minEl = document.createElement("span");
         const maxEl = document.createElement("span");
-        chip.append(minEl, document.createTextNode("–"), maxEl);
+        chip.append(minEl, document.createTextNode(RuleEditorDialog.#to()), maxEl);
+        RuleEditorDialog.#appendUnit(chip, axisDef);
         if (removableChip) {
             const remove = document.createElement("span");
             remove.className = "fwmb-rule-chip-remove";
@@ -549,9 +574,9 @@ export class RuleEditorDialog {
             fill.style.width = Math.max(0, max - min) * 100 + "%";
             handleMin.style.left = min * 100 + "%";
             handleMax.style.left = max * 100 + "%";
-            minEl.textContent = min.toFixed(2);
+            minEl.textContent = RuleEditorDialog.#endText(axisDef, min);
             minEl.className = openMin ? "fwmb-rule-chip-edge" : "";
-            maxEl.textContent = max.toFixed(2);
+            maxEl.textContent = RuleEditorDialog.#endText(axisDef, max);
             maxEl.className = openMax ? "fwmb-rule-chip-edge" : "";
         };
         syncVisual();
@@ -623,7 +648,7 @@ export class RuleEditorDialog {
             btn.type = "button";
             btn.className = "fwmb-rule-zone-chip";
             btn.textContent = zone.label;
-            btn.title = platform.i18n.format("FILRODENSWMB.UI.RuleEditorZoneTooltip", { zone: zone.label, from: zone.from.toFixed(2), to: zone.to.toFixed(2) });
+            btn.title = platform.i18n.format("FILRODENSWMB.UI.RuleEditorZoneTooltip", { zone: zone.label, range: RuleEditorDialog.#elevation ? RuleEditorDialog.#elevation.range(zone.from, zone.to) : `${zone.from.toFixed(2)}–${zone.to.toFixed(2)}` });
             btn.addEventListener("click", () => {
                 const openMin = zone.from <= RuleEditorDialog.#EPS;
                 const openMax = zone.to >= 1 - RuleEditorDialog.#EPS;
@@ -776,7 +801,7 @@ export class RuleEditorDialog {
         const chipRow = document.createElement("div");
         chipRow.className = "fwmb-rule-chip-row";
         for (const seg of segments) {
-            chipRow.appendChild(RuleEditorDialog.#buildStaticChip(seg));
+            chipRow.appendChild(RuleEditorDialog.#buildStaticChip(seg, axisDef));
         }
         top.appendChild(chipRow);
         wrap.appendChild(top);
@@ -796,21 +821,22 @@ export class RuleEditorDialog {
         return wrap;
     }
 
-    static #buildStaticChip([min, max, openMin, openMax]) {
+    static #buildStaticChip([min, max, openMin, openMax], axisDef = null) {
         const chip = document.createElement("span");
         chip.className = "fwmb-rule-chip";
 
         const minEl = document.createElement("span");
-        minEl.textContent = min.toFixed(2);
+        minEl.textContent = RuleEditorDialog.#endText(axisDef, min);
         if (openMin) minEl.className = "fwmb-rule-chip-edge";
         chip.appendChild(minEl);
 
-        chip.appendChild(document.createTextNode("–"));
+        chip.appendChild(document.createTextNode(RuleEditorDialog.#to()));
 
         const maxEl = document.createElement("span");
-        maxEl.textContent = max.toFixed(2);
+        maxEl.textContent = RuleEditorDialog.#endText(axisDef, max);
         if (openMax) maxEl.className = "fwmb-rule-chip-edge";
         chip.appendChild(maxEl);
+        RuleEditorDialog.#appendUnit(chip, axisDef);
 
         return chip;
     }
@@ -832,6 +858,12 @@ export class RuleEditorDialog {
         }
 
         return fragment;
+    }
+
+    /** The world's unit after an elevation chip's two heights ("0.4–1.2 km"). */
+    static #appendUnit(chip, axisDef) {
+        if (axisDef?.key !== "elevation" || !RuleEditorDialog.#elevation) return;
+        chip.appendChild(document.createTextNode(` ${RuleEditorDialog.#elevation.unit}`));
     }
 
     /** The dashed sea-level reference marker shared by both the interactive and static elevation tracks - visual only, never restricts a range. */

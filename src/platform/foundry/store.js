@@ -9,6 +9,8 @@
 import { FILRODENSWMB } from "../../config.js";
 import { ColorMath } from "../../kernel/util/ColorMath.js";
 import { Blobs } from "../../kernel/data/Blobs.js";
+import { WorldRecord } from "../../kernel/worlds/WorldRecord.js";
+import { placesFor, unitOf } from "../../kernel/data/MapUnit.js";
 
 /** Decimal places kept when showing a regional map's zoom (a crop's zoom need not be a whole number). */
 const ZOOM_DECIMALS = 2;
@@ -141,6 +143,31 @@ function buildJournalContext(payload) {
             y: roundTo(payload.params?.noise?.offsetY, OFFSET_DECIMALS),
         },
         journalFeatures: countFeatures(payload),
+        journalHeights: getHeights(payload),
+    };
+}
+
+/**
+ * The settings that are heights, written as their sliders show them, in the world's unit (the
+ * Units track): Sea level as the change it makes from the land as made, the contour interval and
+ * the springs' least height above the sea. The model keeps each as elevation (km = elevation × 10).
+ * @param {object} payload - The map data, with its world's settings.
+ * @returns {{seaLevel: string, contourInterval: string, springAltOffset: string}}
+ */
+function getHeights(payload) {
+    const { i18n } = game;
+    const unit = unitOf(payload);
+    const kmPer = FILRODENSWMB.MESH.METRES_PER_UNIT / 1000;
+    // As Measure writes a number (its precision rule); Measure itself reads the platform, which imports this file
+    const number = (value) => value.toLocaleString(i18n.lang, { maximumFractionDigits: placesFor(value) });
+    const height = (elevation) => (Number.isFinite(elevation) ? i18n.format("FILRODENSWMB.UI.MeasureDistance", { value: number((elevation * kmPer) / unit.km), unit: unit.name }) : "");
+    const sea = Number.isFinite(payload.params?.seaLevel) ? payload.params.seaLevel : FILRODENSWMB.DEFAULTS.SEA_LEVEL;
+    const change = ((sea - FILRODENSWMB.DEFAULTS.SEA_LEVEL) * kmPer) / unit.km;
+    const words = Math.abs(change) < 0.005 ? "FILRODENSWMB.UI.MeasureAsMade" : change > 0 ? "FILRODENSWMB.UI.MeasureRaisedBy" : "FILRODENSWMB.UI.MeasureLoweredBy";
+    return {
+        seaLevel: i18n.format(words, { value: number(Math.abs(change)), unit: unit.name }),
+        contourInterval: height(payload.params?.display?.contourInterval),
+        springAltOffset: height(payload.params?.hydrology?.springAltOffset),
     };
 }
 
@@ -597,7 +624,8 @@ async function worldSummary(record, pack) {
         if (!parent) break;
         source = { id: parent.id, name: parent.name, ...(parent.flags?.[FILRODENSWMB.ID]?.world ?? {}) };
     }
-    const settings = record.settings ?? {};
+    // A held world measures in the unit of the world its settings come from (see WorldRecord.linked)
+    const settings = record.held && source !== record ? { ...(record.settings ?? {}), setup: WorldRecord.linked(record.settings, source.settings).setup } : record.settings ?? {};
     const count = (list) => (Array.isArray(list) ? list.length : 0);
     const savedAt = record.settingsSavedAt ? new Date(record.settingsSavedAt) : null;
     const context = {
@@ -610,6 +638,9 @@ async function worldSummary(record, pack) {
         setup: settings.setup ?? {},
         engineLabel: describer?.engineNameKey(settings.setup?.engine) ?? null,
         areaFactor: settings.setup?.areaFactor ?? 1,
+        // The unit with its size, and settlement maps' smaller unit where one is named (the Units track)
+        unitKm: Number.isFinite(settings.setup?.unitKm) ? settings.setup.unitKm.toLocaleString(game.i18n.lang) : null,
+        smallUnit: settings.setup?.smallUnit && Number.isFinite(settings.setup?.smallPer) ? { name: settings.setup.smallUnit, per: settings.setup.smallPer.toLocaleString(game.i18n.lang) } : null,
         cultures: (settings.cultures?.list ?? []).map((culture) => culture?.name).filter(Boolean),
         ages: count(settings.ages?.list),
         nameStyle: settings.nameStyle?.nameBase ?? "",

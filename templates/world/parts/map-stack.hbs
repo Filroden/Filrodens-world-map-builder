@@ -20,7 +20,7 @@
     <span class="fwmb-map-stack-where">{{row.where}}</span>
 </button>
 {{/inline}}
-<div class="fwmb-map-stack{{#if stack.gauge}} fwmb-map-stack--gauge{{else}} fwmb-map-stack--picker{{/if}}{{#if stack.menu}} fwmb-map-stack--menu{{/if}}" role="group" aria-label="{{stack.label}}"{{#if stack.gauge}} data-band-gauge data-slot-top="{{stack.slot.top}}" data-slot-bottom="{{stack.slot.bottom}}" data-unit="{{stack.unit}}"{{#if stack.disabled}} data-disabled{{/if}}{{/if}}>
+<div class="fwmb-map-stack{{#if stack.gauge}} fwmb-map-stack--gauge{{else}} fwmb-map-stack--picker{{/if}}{{#if stack.menu}} fwmb-map-stack--menu{{/if}}" role="group" aria-label="{{stack.label}}"{{#if stack.gauge}} data-band-gauge data-slot-top="{{stack.slot.top}}" data-slot-bottom="{{stack.slot.bottom}}" data-unit="{{stack.unit.name}}" data-unit-km="{{stack.unit.km}}"{{#if stack.disabled}} data-disabled{{/if}}{{/if}}>
     {{#if stack.gauge}}
     <span class="fwmb-map-stack-note">{{stack.aboveNote}}</span>
     {{else}}

@@ -1,14 +1,13 @@
-// The map's unit (MapUnit): the name every distance is shown with, how a saved map gets one (kept
-// as saved, never converted), the round distances a scale bar matching the world draws, and a
-// slider shown in the unit.
+// The world's unit (MapUnit): the name every distance is shown with, its size and settlement maps'
+// smaller unit, how a saved map gets one (kept as saved, never converted), the round distances a
+// scale bar matching the world draws, and Foundry's grid distance in the unit.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
 const { FILRODENSWMB } = await import("../../src/config.js");
-const { cleanUnit, formatDistance, niceDistance, unitFromSaved, worldScaleTick } = await import("../../src/kernel/data/MapUnit.js");
-const { kmPerPxOf, scaleBarOnMap, scaleBarTick } = await import("../../src/studios/world/data/MapScale.js");
+const { cleanSmallPer, cleanUnit, cleanUnitKm, metresIn, niceDistance, placesFor, stepPlaces, unitFromSaved, unitOf, worldScaleTick } = await import("../../src/kernel/data/MapUnit.js");
+const { gridDistanceOf, heightOf, kmPerPxOf, scaleBarOnMap, scaleBarTick } = await import("../../src/studios/world/data/MapScale.js");
 const { effectiveKmPerPx } = await import("../../src/studios/world/mesh/Schema.js");
-const { RangeDisplay } = await import("../../src/kernel/util/RangeDisplay.js");
 
 test("a unit name is trimmed text, and an empty one is the default", () => {
     assert.equal(cleanUnit("  leagues "), "leagues");
@@ -84,24 +83,66 @@ test("a scale bar matching the world draws a round distance, its tick as long as
     assert.ok(smaller.value <= matched.value);
 });
 
-test("distances are shown whole from 10, to one place from 1 and two below", () => {
-    const plain = (text) => text.replaceAll(/[^\d.]/g, "");
-    assert.equal(plain(formatDistance(123.4)), "123");
-    assert.equal(plain(formatDistance(3.24)), "3.2");
-    assert.equal(plain(formatDistance(0.236)), "0.24");
-    assert.equal(formatDistance(Number.NaN), "");
+test("one precision rule: whole numbers from 10, one place from 1, two below; a step's own places", () => {
+    assert.equal(placesFor(123.4), 0);
+    assert.equal(placesFor(10), 0);
+    assert.equal(placesFor(3.24), 1);
+    assert.equal(placesFor(-3.24), 1);
+    assert.equal(placesFor(0.236), 2);
+    assert.equal(stepPlaces(5), 0);
+    assert.equal(stepPlaces(0.5), 1);
+    assert.equal(stepPlaces(0.05), 2);
+    assert.equal(stepPlaces(0.002), 3);
+    assert.equal(stepPlaces(0), 0);
 });
 
-test("a slider stored in pixels shows its value in the map unit as it moves", () => {
-    const output = { value: "" };
-    const wrapper = { querySelector: () => output };
-    const style = { setProperty() {} };
-    const input = { value: "40", min: "0", max: "400", dataset: { displayScale: "3.2" }, style, closest: () => wrapper };
-    RangeDisplay.sync(input);
-    assert.equal(output.value.replaceAll(/[^\d.]/g, ""), "128");
-    // Without a factor the slider shows its own value
-    RangeDisplay.sync({ ...input, dataset: {} });
-    assert.equal(output.value, "40");
+test("the world's unit: its name and size, and settlement maps' smaller unit (metres unless renamed and set)", () => {
+    const km = unitOf({});
+    assert.deepEqual({ ...km, small: { ...km.small } }, { name: "km", km: 1, renamed: false, small: { name: "m", km: 0.001 } });
+    const leagues = unitOf({ mapUnit: "leagues", mapUnitKm: 4.8 });
+    assert.equal(leagues.km, 4.8);
+    assert.equal(leagues.renamed, true);
+    assert.deepEqual({ ...leagues.small }, { name: "m", km: 0.001 }, "no smaller unit named: metres");
+    const miles = unitOf({ mapUnit: "miles", mapUnitKm: 1.609344, mapSmallUnit: " yards ", mapSmallUnitPer: 1760 });
+    assert.equal(miles.small.name, "yards");
+    assert.ok(Math.abs(miles.small.km - 0.0009144) < 1e-12, "a yard");
+    // A smaller unit applies only while the unit is renamed, and only with its count
+    assert.equal(unitOf({ mapUnitKm: 2, mapSmallUnit: "paces", mapSmallUnitPer: 1000 }).small.name, "m");
+    assert.equal(unitOf({ mapUnit: "leagues", mapSmallUnit: "paces" }).small.name, "m");
+    // Out of range or empty sizes are none
+    assert.equal(cleanUnitKm(""), 1);
+    assert.equal(cleanUnitKm(0), 1);
+    assert.equal(cleanUnitKm(FILRODENSWMB.MAP_UNIT.KM_RANGE.MAX * 2), 1);
+    assert.equal(cleanUnitKm("4.8"), 4.8);
+    assert.equal(cleanSmallPer(""), null);
+    assert.equal(cleanSmallPer(0.5), null);
+    assert.equal(cleanSmallPer(1760), 1760);
+    assert.equal(metresIn(4.8), 4800);
+    assert.equal(metresIn(undefined), 1000);
+});
+
+test("a scale bar matching the world in a unit of its own draws a round number of that unit", () => {
+    // 100 px at 3.2 km per px is 320 km, 66.67 leagues of 4.8 km, nearest 50
+    const { value, intervalPx } = worldScaleTick(3.2, 100, 4.8);
+    assert.equal(value, 50);
+    assert.ok(Math.abs((intervalPx * 3.2) / 4.8 - value) < 1e-9);
+    const state = { latTop: 60, latBottom: 20, world: null, cartographyScaleInterval: 100, cartographyScaleMatchWorld: true, mapUnit: "leagues", mapUnitKm: 4.8 };
+    const kmPerPx = kmPerPxOf(state, 1600);
+    const matched = scaleBarTick(state, 1600);
+    assert.equal(matched.value, niceDistance((100 * kmPerPx) / 4.8));
+});
+
+test("Foundry's grid distance is the cell's width in the world's unit", () => {
+    const state = { latTop: 60, latBottom: 20, world: null };
+    const kmPerPx = kmPerPxOf(state, 1600);
+    assert.deepEqual(gridDistanceOf(state, 1600, 100), { distance: Number((100 * kmPerPx).toPrecision(3)), units: "km" });
+    assert.deepEqual(gridDistanceOf({ ...state, mapUnit: "leagues", mapUnitKm: 4.8 }, 1600, 100), { distance: Number(((100 * kmPerPx) / 4.8).toPrecision(3)), units: "leagues" });
+});
+
+test("a height is measured from the map's own sea level", () => {
+    assert.equal(heightOf({ seaLevel: 0.35 }, 0.47), (0.47 - 0.35) * 10000);
+    assert.equal(heightOf({ seaLevel: 0.5 }, 0.5), 0);
+    assert.equal(heightOf({}, 0.35), 0, "the default sea level where the map has none");
 });
 
 test("a scale bar is moved in just far enough that all of it is on the map", () => {

@@ -477,7 +477,7 @@ const GROUND = Object.freeze({
     row(app, { reading }) {
         return {
             name: reading.biome || localize("FILRODENSWMB.UI.InspectGroundKind"),
-            kind: i18n().format("FILRODENSWMB.UI.InspectElevation", { value: GroundReading.percentText(reading.elevation) }),
+            kind: GroundReading.heightText(app, reading.elevation),
             figure: reading.culture?.name ?? null,
             ground: true,
         };
@@ -489,7 +489,7 @@ const GROUND = Object.freeze({
         return {
             rows: [
                 row("FILRODENSWMB.UI.ReadoutBiome", reading.biome),
-                row("FILRODENSWMB.UI.InspectElevationLabel", GroundReading.percentText(reading.elevation)),
+                row("FILRODENSWMB.UI.InspectElevationLabel", GroundReading.heightText(app, reading.elevation)),
                 run ? row("FILRODENSWMB.UI.InspectTemperature", GroundReading.percentText(reading.temperature)) : null,
                 run ? row("FILRODENSWMB.UI.InspectMoisture", GroundReading.percentText(reading.moisture)) : null,
                 run ? row("FILRODENSWMB.UI.InspectPeople", GroundReading.cultureText(reading.culture)) : null,

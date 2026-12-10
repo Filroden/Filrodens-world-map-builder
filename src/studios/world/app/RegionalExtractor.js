@@ -87,6 +87,9 @@ export class RegionalExtractor {
             world: state.world,
             // The regional map shows the same world, so keeps its parent's unit
             mapUnit: state.mapUnit,
+            ...(Number.isFinite(state.mapUnitKm) ? { mapUnitKm: state.mapUnitKm } : {}),
+            ...(state.mapSmallUnit ? { mapSmallUnit: state.mapSmallUnit } : {}),
+            ...(Number.isFinite(state.mapSmallUnitPer) ? { mapSmallUnitPer: state.mapSmallUnitPer } : {}),
             springsBaked: true,
             mapWidth: targetWidth,
             mapHeight: targetHeight,

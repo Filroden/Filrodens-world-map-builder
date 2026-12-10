@@ -1,6 +1,9 @@
 import { FILRODENSWMB } from "../../../config.js";
 import { platform } from "../../../platform/index.js";
 import { WorldRecord } from "../../../kernel/worlds/WorldRecord.js";
+import { niceDistance, unitOf } from "../../../kernel/data/MapUnit.js";
+import { Measure } from "../../../kernel/data/Measure.js";
+import { COUNTRY_DENSITY_WITHOUT_RUN } from "../engine/Supply.js";
 import { LocalWorkers } from "../LocalWorkers.js";
 import { autoWalled, inputFrom } from "../engine/LocalInput.js";
 import { SettlementRecord } from "../data/SettlementRecord.js";
@@ -763,7 +766,9 @@ export class LocalController {
         if (!view) return { lead: i18n.localize("FILRODENSWMB.UI.SettlementDrawing"), hint: "" };
         const width = view.rect[2] - view.rect[0];
         const height = view.rect[3] - view.rect[1];
-        const size = (m) => (m >= 1000 ? i18n.format("FILRODENSWMB.UI.SettlementKm", { km: (m / 1000).toLocaleString(i18n.lang, { maximumFractionDigits: 1 }) }) : i18n.format("FILRODENSWMB.UI.SettlementM", { m: Math.round(m).toLocaleString(i18n.lang) }));
+        // In the world's smaller unit throughout, never switching to the unit (Ken, 2026-12-10)
+        const unit = this.#unit();
+        const size = (m) => Measure.small(unit, m / 1000);
         const shown = i18n.format("FILRODENSWMB.UI.SettlementSize", { width: size(width), height: size(height) });
         const ratio = globalThis.devicePixelRatio || 1;
         const detail = Math.max(FILRODENSWMB.LOCAL.CANVAS.FINEST_M, view.mPerPx / ratio);
@@ -772,7 +777,7 @@ export class LocalController {
         const viewName = this.#view ? i18n.format("FILRODENSWMB.UI.HouseholdsViewShown", { view: i18n.localize(`FILRODENSWMB.UI.SettlementView.${this.#view}`) }) : null;
         return {
             lead: pointing ? i18n.localize("FILRODENSWMB.UI.HouseholdsPoint") : this.#framing === "town" ? i18n.format("FILRODENSWMB.UI.SettlementViewingTown", { size: shown }) : i18n.format("FILRODENSWMB.UI.SettlementViewing", { size: shown }),
-            hint: viewName ?? i18n.format("FILRODENSWMB.UI.SettlementDetail", { m: detail.toLocaleString(i18n.lang, { maximumFractionDigits: 1 }) }),
+            hint: viewName ?? i18n.format("FILRODENSWMB.UI.SettlementDetail", { distance: Measure.small(unit, detail / 1000) }),
             back: this.#alone ? i18n.localize("FILRODENSWMB.UI.BackToVersions") : null,
         };
     }
@@ -884,16 +889,16 @@ export class LocalController {
                 view: null,
                 smallestLabelPx: null,
                 kmPerPx: EXPORT.M_PER_PX / 1000,
-                unit: "km",
+                unit: this.#unit(),
                 rasterPx: null,
                 ceiling: LocalExport.ceiling(),
                 tileLimit: EXPORT.TILE_PX,
                 presets: LocalExport.presets(frame, { town: shown.result.townView.rect, screen: this.#canvas?.view.rect ?? null }),
                 stops: LocalExport.stops(),
                 scaleName: (scale) => LocalExport.scaleName(scale),
-                measure: LocalExport.measure(),
+                measure: LocalExport.measure(this.#unit()),
                 recommended: { scale: EXPORT.RECOMMENDED, reason: i18n.localize("FILRODENSWMB.UI.SettlementExportReason") },
-                scaleNote: i18n.format("FILRODENSWMB.UI.SettlementExportNote", { m: FILRODENSWMB.LOCAL.CANVAS.FINEST_M.toLocaleString(i18n.lang) }),
+                scaleNote: i18n.format("FILRODENSWMB.UI.SettlementExportNote", { distance: Measure.small(this.#unit(), FILRODENSWMB.LOCAL.CANVAS.FINEST_M / 1000) }),
                 kinds: [
                     { id: "map", label: i18n.localize("FILRODENSWMB.UI.ExportMapOnly"), action: i18n.localize("FILRODENSWMB.UI.ExportPNG"), settings: { preset: EXPORT.SETTINGS.PRESET, aspect: EXPORT.SETTINGS.ASPECT } },
                     {
@@ -947,11 +952,21 @@ export class LocalController {
         const { i18n } = platform;
         const input = this.#record?.input ?? town.input;
         const number = (value) => value.toLocaleString(i18n.lang);
+        const unit = this.#unit();
         return {
             sub: i18n.format("FILRODENSWMB.UI.ReportSub", { kind: tierName(input.tier, { start: true }), people: number(input.population ?? town.input.population ?? 0) }),
-            length: (metres) => (metres >= 1000 ? i18n.format("FILRODENSWMB.UI.LengthKm", { value: number(metres / 1000) }) : i18n.format("FILRODENSWMB.UI.LengthM", { value: number(metres) })),
+            // The scale bar: a round number of the world's smaller unit near the metres asked, and its words
+            scaleBar: (metres) => {
+                const count = niceDistance(metres / 1000 / unit.small.km);
+                return { metres: count * unit.small.km * 1000, text: Measure.small(unit, count * unit.small.km) };
+            },
             north: i18n.localize("FILRODENSWMB.UI.North"),
         };
+    }
+
+    /** The world's unit (MapUnit.unitOf), as the World studio gives it: settlement maps measure in its smaller unit. */
+    #unit() {
+        return this.#host.unit?.() ?? unitOf({});
     }
 
     #words() {
@@ -1827,6 +1842,8 @@ export class LocalController {
                   }
                 : null,
             mapName: this.#host.mapName(),
+            // The stand-in country's density, per the world's unit squared
+            standInDensity: Measure.density(this.#unit(), COUNTRY_DENSITY_WITHOUT_RUN),
             settings: this.#settingsContext(),
         };
     }
@@ -1857,7 +1874,6 @@ export class LocalController {
     /** From the pin (board L2): the settlement, its cultures, water, roads, land and frame. */
     #fromThePin(input) {
         const { i18n } = platform;
-        const lang = i18n.lang;
         const percent = (share) => `${Math.round(share * 100)}%`;
         const water = [];
         if (input.river) water.push(i18n.format("FILRODENSWMB.UI.FromPinRiver", { from: pointOf(input.river.from), to: pointOf(input.river.to) }));
@@ -1865,14 +1881,15 @@ export class LocalController {
         const roads = input.roads.map((road) => pointOf(road.bearing));
         const biome = i18n.localize(`FILRODENSWMB.BIOMES.${input.biome}`);
         const lie = i18n.localize(`FILRODENSWMB.UI.FromPinLie.${input.relief.lie}`);
-        const km = (m) => (m / 1000).toLocaleString(lang, { maximumFractionDigits: 1 });
+        const unit = this.#unit();
+        const small = (m) => Measure.smallValue(unit, m / 1000);
         return {
             settlement: i18n.format("FILRODENSWMB.UI.FromPinSettlement", { name: this.#settlementName(), what: this.#kindLine(input) }),
             cultures: input.cultures.map((culture) => `${culture.name} ${percent(culture.share)}`).join(", "),
             water: water.length ? water.join("; ") : i18n.localize("FILRODENSWMB.UI.FromPinNoWater"),
             roads: roads.length ? i18n.format("FILRODENSWMB.UI.FromPinRoads", { count: roads.length, ways: [...new Set(roads)].join(", ") }) : i18n.localize("FILRODENSWMB.UI.FromPinNoRoads"),
             land: `${biome}, ${lie}`,
-            frame: i18n.format("FILRODENSWMB.UI.FromPinFrame", { width: km(input.frame.width), height: km(input.frame.height) }),
+            frame: i18n.format("FILRODENSWMB.UI.FromPinFrame", { width: small(input.frame.width), height: small(input.frame.height), unit: unit.small.name }),
         };
     }
 }

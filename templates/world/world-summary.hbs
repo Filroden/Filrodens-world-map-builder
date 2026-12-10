@@ -48,8 +48,14 @@
             </tr>
             <tr>
                 <td><strong>{{localize "FILRODENSWMB.JOURNAL.WorldUnit"}}</strong></td>
-                <td>{{setup.unit}}</td>
+                <td>{{#if unitKm}}{{localize "FILRODENSWMB.JOURNAL.WorldUnitValue" unit=setup.unit km=unitKm}}{{else}}{{setup.unit}}{{/if}}</td>
             </tr>
+            {{#if smallUnit}}
+            <tr>
+                <td><strong>{{localize "FILRODENSWMB.JOURNAL.WorldSmallUnit"}}</strong></td>
+                <td>{{localize "FILRODENSWMB.JOURNAL.WorldSmallUnitValue" small=smallUnit.name per=smallUnit.per unit=setup.unit}}</td>
+            </tr>
+            {{/if}}
         </tbody>
     </table>
 

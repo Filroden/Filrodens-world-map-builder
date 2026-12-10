@@ -17,7 +17,7 @@
     <div class="fwmb-form-group">
         <label class="fwmb-label" for="fwmb-inspector-cavern-area">{{localize "FILRODENSWMB.UI.CavernArea"}}</label>
         <div class="fwmb-form-fields">
-            <input type="number" id="fwmb-inspector-cavern-area" name="cavernArea" min="1" step="1" value="{{cavern.area}}" />
+            <input type="number" id="fwmb-inspector-cavern-area" name="cavernArea" min="{{cavern.area.min}}" step="{{cavern.area.step}}" value="{{cavern.area.value}}" />
             <span class="fwmb-unit">{{units.area}}</span>
         </div>
     </div>
@@ -38,7 +38,7 @@
     <div class="fwmb-form-group">
         <label class="fwmb-label" for="fwmb-inspector-cavern-lowest">{{localize "FILRODENSWMB.UI.CavernLowestPoint"}}</label>
         <div class="fwmb-form-fields">
-            <input type="number" id="fwmb-inspector-cavern-lowest" name="cavernLowest" min="0" max="{{cavern.lowestMax}}" step="0.01" value="{{cavern.lowest}}" />
+            <input type="number" id="fwmb-inspector-cavern-lowest" name="cavernLowest" min="{{cavern.lowest.min}}" max="{{cavern.lowest.max}}" step="{{cavern.lowest.step}}" value="{{cavern.lowest.value}}" />
             <span class="fwmb-unit">{{units.lowest}}</span>
         </div>
     </div>

@@ -1,3 +1,5 @@
+import { RangeMeasure } from "../kernel/util/RangeMeasure.js";
+
 /**
  * A range on one track: a band between two handles, as the biome rule editor draws its ranges
  * (`.fwmb-rule-track`, `.fwmb-rule-fill`, `.fwmb-rule-handle`) and the culture inspector its
@@ -182,7 +184,23 @@ export class RangeTrack {
             handle.setAttribute("aria-valuetext", this.#format(band, value));
         });
         const reading = band.querySelector("[data-band-reading]");
-        if (reading) reading.textContent = lo === min && hi === max ? band.dataset.anyLabel ?? "" : `${this.#format(band, lo)} – ${this.#format(band, hi)}`;
+        if (reading) reading.textContent = lo === min && hi === max ? band.dataset.anyLabel ?? "" : this.#reading(band, lo, hi);
+    }
+
+    /**
+     * "0.2 to 0.5 km": the band's two ends joined by the language's word (data-range-to; Ken,
+     * 2026-12-10: "to" reads better than a dash beside negative numbers), a measure's unit once at
+     * the end, unless that end reads as the track's end word.
+     */
+    static #reading(band, lo, hi) {
+        const to = band.dataset.rangeTo || "–";
+        const unit = band.dataset.format === "measure" ? band.dataset.measureUnit ?? "" : "";
+        const from = this.#format(band, lo, { unit: false });
+        const toText = this.#format(band, hi, { unit: false });
+        const labelled = (text) => text === band.dataset.startLabel || text === band.dataset.endLabel;
+        if (!unit) return `${from} ${to} ${toText}`;
+        if (labelled(toText)) return `${from}${labelled(from) ? "" : ` ${unit}`} ${to} ${toText}`;
+        return `${from} ${to} ${toText} ${unit}`;
     }
 
     static #rangeOf(band) {
@@ -211,12 +229,21 @@ export class RangeTrack {
         band.querySelector("input[type=hidden]")?.dispatchEvent(eventOf(band, "change"));
     }
 
-    /** A value as the field reads it: a percentage of the track (data-format="percent"), or the number. */
-    static #format(band, value) {
+    /**
+     * A value as the field reads it: a percentage of the track (data-format="percent"), a measure in
+     * the world's unit (data-format="measure": the value times data-measure-scale, with
+     * data-measure-places and the unit's name, data-measure-unit; see RangeMeasure), or the number.
+     */
+    static #format(band, value, { unit = true } = {}) {
         const { min, max } = this.#rangeOf(band);
         if (value <= min && band.dataset.startLabel) return band.dataset.startLabel;
         if (value >= max && band.dataset.endLabel) return band.dataset.endLabel;
         if (band.dataset.format === "percent") return `${Math.round(value * 100)}%`;
+        if (band.dataset.format === "measure") {
+            const places = Number.parseInt(band.dataset.measurePlaces, 10) || 0;
+            const number = RangeMeasure.format(value * (Number.parseFloat(band.dataset.measureScale) || 1), places);
+            return unit ? `${number} ${band.dataset.measureUnit ?? ""}`.trim() : number;
+        }
         return String(Number(value.toFixed(2)));
     }
 }

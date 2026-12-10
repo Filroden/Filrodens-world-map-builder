@@ -1,9 +1,9 @@
 import { platform } from "../../../platform/index.js";
+import { Measure } from "../../../kernel/data/Measure.js";
+import { mapUnitOf } from "../data/MapScale.js";
 import { DepositText } from "./DepositText.js";
 import { StaleNotice } from "../app/StaleNotice.js";
 
-/** Square kilometres of land per deposit are rounded to this step in the panel's hint. */
-const AREA_STEP_KM2 = 100;
 
 /**
  * The Geology map's Map setup (templates/world/tools-geologySetup.hbs): whether it is up to date
@@ -71,7 +71,9 @@ export class GeologyPanel {
         let land = 0;
         for (const rock of raster) if (rock) land++;
         const kmPerPx = app.geology.record?.kmPerPx ?? 0;
-        const area = Math.round((land * kmPerPx ** 2) / summary.deposits / AREA_STEP_KM2) * AREA_STEP_KM2;
-        return platform.i18n.format("FILRODENSWMB.UI.GeologyDepositHint", { area: area.toLocaleString(platform.i18n.lang) });
+        // Rounded to one significant figure in the world's unit squared
+        const unit = mapUnitOf(app.uiState);
+        const [tick] = Measure.ticks([(land * kmPerPx ** 2) / summary.deposits], 1 / (unit.km * unit.km));
+        return platform.i18n.format("FILRODENSWMB.UI.GeologyDepositHint", { area: Measure.area(unit, tick.at) });
     }
 }

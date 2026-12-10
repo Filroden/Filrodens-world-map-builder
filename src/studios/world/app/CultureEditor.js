@@ -1,6 +1,8 @@
 import { WorldEditors } from "./WorldEditors.js";
 import { FILRODENSWMB } from "../../../config.js";
 import { typed } from "../data/MapRules.js";
+import { elevationReading, mapUnitOf } from "../data/MapScale.js";
+import { niceDistance, stepPlaces } from "../../../kernel/data/MapUnit.js";
 import { ProceduralEngine } from "../generation/ProceduralEngine.js";
 import { dwellingOf, miningAffinityOf, miningWordOf } from "../generator/GeneratorSettings.js";
 import { biomeZones, CLIMATES, climateOf, landBiomeIds, zoneCoverage } from "../generator/CultureClimate.js";
@@ -154,7 +156,8 @@ export class CultureEditor {
             miningWord: platform.i18n.localize(`FILRODENSWMB.UI.CultureMining${miningWordOf(miningAffinityOf(culture))}`),
             dwellings: this.dwellingChoices(dwellingOf(culture)),
             bands: {
-                relief: { ...band(habitat.relief, 0, reliefMax), min: 0, max: reliefMax, step: STEP / 2, zones: reliefZones },
+                // Relief is a height difference: read in the world's unit, the handles keeping their step
+                relief: { ...band(habitat.relief, 0, reliefMax), min: 0, max: reliefMax, step: STEP / 2, zones: reliefZones, measure: this.#reliefMeasure(app) },
             },
             climate: this.#climateContext(app, climate),
             names: this.#namesContext(app, culture),
@@ -221,7 +224,7 @@ export class CultureEditor {
             const rgb = custom ? custom.color : (app.customBiomeColors?.[key] ?? FILRODENSWMB.BIOMES[key] ?? [0, 0, 0]);
             return { id, name: custom ? custom.name : platform.i18n.localize(`FILRODENSWMB.BIOMES.${key}`), hex: ColorMath.rgbToHex(rgb), checked: chosen.has(id) };
         });
-        const zones = climate.zones.map((zone, index) => ({ label: platform.i18n.format("FILRODENSWMB.UI.CultureZoneNumber", { number: index + 1 }), axes: this.#zoneAxes(zone) }));
+        const zones = climate.zones.map((zone, index) => ({ label: platform.i18n.format("FILRODENSWMB.UI.CultureZoneNumber", { number: index + 1 }), axes: this.#zoneAxes(app, zone) }));
         const coverage = this.#coverage(app, climate);
         return {
             biomesMode: climate.mode === CLIMATES.BIOMES,
@@ -235,18 +238,31 @@ export class CultureEditor {
         };
     }
 
-    /** A zone's ranges, an axis a line each: its name and its ranges ("0.45–1.00", or Any for no limit). */
-    static #zoneAxes(zone) {
+    /** How the relief band reads: elevation units as a height difference in the world's unit, at its step's precision. */
+    static #reliefMeasure(app) {
+        const unit = mapUnitOf(app.uiState);
+        const scale = FILRODENSWMB.MESH.METRES_PER_UNIT / 1000 / unit.km;
+        return { scale, places: stepPlaces(niceDistance((STEP / 2) * scale)), unit: unit.name };
+    }
+
+    /**
+     * A zone's ranges, an axis a line each: its name and its ranges, elevation as heights from the
+     * map's sea level in the world's unit ("0.1–6.5 km"), the others as the model's 0 to 1 ("0.45–1.00"),
+     * or Any for no limit.
+     */
+    static #zoneAxes(app, zone) {
+        const to = platform.i18n.localize("FILRODENSWMB.UI.RangeTo");
+        const elevation = elevationReading(app.uiState);
         const axes = [
             ["elevation", "FILRODENSWMB.UI.RuleEditorElevation"],
             ["moisture", "FILRODENSWMB.UI.RuleEditorMoisture"],
             ["temperature", "FILRODENSWMB.UI.RuleEditorTemperature"],
         ];
-        const ranges = (segments) => {
+        const ranges = (segments, axis) => {
             if (!segments.length || segments.some(([min, max]) => min <= 0 && max >= 1)) return platform.i18n.localize("FILRODENSWMB.UI.CultureAny");
-            return segments.map(([min, max]) => `${min.toFixed(2)}–${max.toFixed(2)}`).join(", ");
+            return segments.map(([min, max]) => (axis === "elevation" ? elevation.range(min, max) : `${min.toFixed(2)} ${to} ${max.toFixed(2)}`)).join(", ");
         };
-        return axes.map(([axis, label]) => ({ label: platform.i18n.localize(label), value: ranges(zone[axis]) }));
+        return axes.map(([axis, label]) => ({ label: platform.i18n.localize(label), value: ranges(zone[axis], axis) }));
     }
 
     /**

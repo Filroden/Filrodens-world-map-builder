@@ -5,6 +5,7 @@ import { LabelFonts } from "../../../kernel/util/LabelFonts.js";
 import { LabelWidth } from "../../../kernel/util/LabelWidth.js";
 import { RangeDisplay } from "../../../kernel/util/RangeDisplay.js";
 import { RangeCurve } from "../../../kernel/util/RangeCurve.js";
+import { RangeMeasure } from "../../../kernel/util/RangeMeasure.js";
 import { ListNav } from "../../../shell/ListNav.js";
 import { ListReorder } from "../../../shell/ListReorder.js";
 import { ProceduralEngine } from "../generation/ProceduralEngine.js";
@@ -45,8 +46,9 @@ import { InfillInput } from "./InfillInput.js";
 import { TerrainVersion } from "../tools/TerrainVersion.js";
 import { FaultThickness } from "../tools/FaultThickness.js";
 import { clampAreaFactor } from "../mesh/Schema.js";
-import { gridDistanceOf, kmPerPxOf, scaleBarTick } from "../data/MapScale.js";
-import { cleanUnit, formatDistance } from "../../../kernel/data/MapUnit.js";
+import { gridDistanceOf, kmPerPxOf, mapUnitOf, scaleBarTick } from "../data/MapScale.js";
+import { cleanSmallPer, cleanUnit, cleanUnitKm, metresIn } from "../../../kernel/data/MapUnit.js";
+import { Measure } from "../../../kernel/data/Measure.js";
 import { ThematicView } from "./ThematicView.js";
 import { HistoryView } from "./HistoryView.js";
 import { TravelView } from "./TravelView.js";
@@ -2265,6 +2267,8 @@ export class MapStudio {
         context.worldAreaFactor = clampAreaFactor(this.uiState.world?.areaFactor);
         context.areaFactorRange = { min: FILRODENSWMB.MESH.AREA_FACTOR_RANGE[0], max: FILRODENSWMB.MESH.AREA_FACTOR_RANGE[1] };
         context.mapUnit = cleanUnit(this.uiState.mapUnit);
+        context.unitSetup = this.#unitSetupContext();
+        context.heights = this.#heightControls();
         // The map controls' Thematic views menu (the map region is drawn once; see ThematicView)
         context.thematic = ThematicView.menuContext();
         // A settlement map's own Thematic views, from the studio that draws them (L-surface step 3)
@@ -2721,8 +2725,7 @@ export class MapStudio {
         const defaultVal = this.defaultUiState[target.name];
         if (defaultVal === undefined || RangeCurve.read(target) === String(defaultVal)) return;
 
-        if (RangeCurve.isCurved(target)) RangeCurve.setValue(target, defaultVal);
-        else target.value = defaultVal;
+        RangeCurve.put(target, defaultVal);
         target.dispatchEvent(new Event("input", { bubbles: true }));
     }
 
@@ -3155,7 +3158,9 @@ export class MapStudio {
 
         // 1. Assign Value
         if (target.type === "checkbox") this.uiState[name] = target.checked;
-        else if (target.type === "number" || target.type === "range") this.uiState[name] = Number(target.value);
+        // A curved or measured slider holds its setting's value apart from its position (see RangeCurve.read)
+        else if (target.type === "range") this.uiState[name] = Number(RangeCurve.read(target));
+        else if (target.type === "number") this.uiState[name] = Number(target.value);
         // brushBiome's options are always numeric biome ids, never free text - and BrushEngine's
         // paint guards (and the Eraser's own active-state matching) compare it with strict
         // equality, so it has to come out of here as a real Number, not the string every other
@@ -3381,6 +3386,7 @@ export class MapStudio {
 
         // 1. Route specific single-action updates
         if (name === "mapUnitName") return this.#updateMapUnit(target);
+        if (name === "mapUnitKmField" || name === "mapSmallUnitName" || name === "mapSmallUnitPerField") return this.#updateUnitSize(target, name);
         if (name.startsWith("cartography")) return this.#updateCartography(target, name);
         if (name === "referenceAlpha") return this.#updateReferenceAlpha(target);
         if (name === "gridType" || name === "gridSize") return this.#updateGridSettings();
@@ -3423,8 +3429,77 @@ export class MapStudio {
         const unit = cleanUnit(target.value);
         target.value = unit;
         this.uiState.mapUnit = unit;
+        // The smaller unit's fields are offered once the unit is renamed (Ken, 2026-12-10), shown
+        // in place so the field being typed in keeps its focus
+        this.root?.querySelector("[data-small-unit]")?.classList.toggle("fwmb-hidden", !mapUnitOf(this.uiState).renamed);
         this.#syncPixelScale();
         this._repaintVectors();
+    }
+
+    /**
+     * The unit's size or settlement maps' smaller unit (the Units track): a number field emptied, or
+     * past its range, is none (the unit is then 1 km, the smaller unit metres; see MapUnit.unitOf).
+     * Every figure is worked out in km and shown in the unit, so nothing is made again: the scale
+     * bar and the line below the fields follow, and the panels take it when next drawn.
+     */
+    #updateUnitSize(target, name) {
+        if (name === "mapSmallUnitName") {
+            const text = String(target.value ?? "").trim();
+            this.uiState.mapSmallUnit = text || null;
+        } else if (name === "mapUnitKmField") {
+            const typed = String(target.value ?? "").trim();
+            this.uiState.mapUnitKm = typed && cleanUnitKm(typed) === Number(typed) ? Number(typed) : null;
+        } else {
+            this.uiState.mapSmallUnitPer = cleanSmallPer(target.value);
+        }
+        const per = this.root?.querySelector('input[name="mapSmallUnitPerField"]');
+        if (per) per.placeholder = String(metresIn(this.uiState.mapUnitKm));
+        this.#syncPixelScale();
+        this._repaintVectors();
+    }
+
+    /**
+     * The model's settings that are heights, as sliders stepping in the world's unit (§9, 7 of the
+     * Units plan; see RangeMeasure): the contour interval and the springs' least height above the
+     * sea, each an elevation difference (km = elevation × 10); and Sea level as the change it makes
+     * from the land as made (DEFAULTS.SEA_LEVEL), raised or lowered, with Lower and Higher at its ends.
+     */
+    #heightControls() {
+        const { i18n } = platform;
+        const unit = mapUnitOf(this.uiState);
+        const scale = FILRODENSWMB.MESH.METRES_PER_UNIT / 1000 / unit.km;
+        const made = FILRODENSWMB.DEFAULTS.SEA_LEVEL;
+        const seaLevel = RangeMeasure.control({ min: 0, max: 1, step: 0.01, value: this.uiState.seaLevel ?? made, scale, offset: -made * scale });
+        const seaWords = { up: i18n.format("FILRODENSWMB.UI.MeasureRaisedBy", { value: "{value}", unit: unit.name }), down: i18n.format("FILRODENSWMB.UI.MeasureLoweredBy", { value: "{value}", unit: unit.name }), zero: i18n.localize("FILRODENSWMB.UI.MeasureAsMade") };
+        return {
+            unit: unit.name,
+            seaLevel: {
+                ...seaLevel,
+                display: RangeMeasure.format(seaLevel.value, seaLevel.places, seaWords),
+                measure: { ...seaLevel.measure, words: JSON.stringify(seaWords) },
+                ends: { low: i18n.localize("FILRODENSWMB.UI.MeasureLower"), high: i18n.localize("FILRODENSWMB.UI.MeasureHigher") },
+            },
+            contourInterval: RangeMeasure.control({ min: 0.02, max: 0.3, step: 0.02, value: this.uiState.contourInterval, scale }),
+            springAltOffset: RangeMeasure.control({ min: 0, max: 0.8, step: 0.05, value: this.uiState.springAltOffset, scale }),
+        };
+    }
+
+    /** World setup's unit fields (see tools-worldSetup.hbs): their values as stored, or empty, and their ranges. */
+    #unitSetupContext() {
+        const unit = mapUnitOf(this.uiState);
+        const { KM_RANGE, SMALL_PER_RANGE, SMALL_DEFAULT } = FILRODENSWMB.MAP_UNIT;
+        return {
+            km: Number.isFinite(this.uiState.mapUnitKm) ? this.uiState.mapUnitKm : "",
+            kmMin: KM_RANGE.MIN,
+            kmMax: KM_RANGE.MAX,
+            renamed: unit.renamed,
+            small: this.uiState.mapSmallUnit ?? "",
+            smallPlaceholder: SMALL_DEFAULT,
+            smallPer: Number.isFinite(this.uiState.mapSmallUnitPer) ? this.uiState.mapSmallUnitPer : "",
+            smallPerPlaceholder: metresIn(unit.km),
+            smallPerMin: SMALL_PER_RANGE.MIN,
+            smallPerMax: SMALL_PER_RANGE.MAX,
+        };
     }
 
     /**
@@ -3454,7 +3529,7 @@ export class MapStudio {
 
     /** "1 pixel is about 3.2 km": what one map pixel measures, in the map's unit. */
     #pixelScaleText() {
-        return platform.i18n.format("FILRODENSWMB.UI.PixelScale", { distance: formatDistance(kmPerPxOf(this.uiState, this.mapHeight)), unit: cleanUnit(this.uiState.mapUnit) });
+        return platform.i18n.format("FILRODENSWMB.UI.PixelScale", { distance: Measure.distance(mapUnitOf(this.uiState), kmPerPxOf(this.uiState, this.mapHeight)) });
     }
 
     /** Writes the scale beside the area factor in place (the panel is not drawn again while typing). */
@@ -3646,7 +3721,7 @@ export class MapStudio {
             // The same reading Inspect's ground row gives (see GroundReading)
             const ground = GroundReading.at(this, x, y);
             if (!ground) return;
-            this.root.querySelector("#fwmb-readout-elev").textContent = GroundReading.percentText(ground.elevation);
+            this.root.querySelector("#fwmb-readout-elev").textContent = GroundReading.heightText(this, ground.elevation);
             this.root.querySelector("#fwmb-readout-mois").textContent = GroundReading.percentText(ground.moisture);
             this.root.querySelector("#fwmb-readout-temp").textContent = GroundReading.percentText(ground.temperature);
             this.root.querySelector("#fwmb-readout-biome").textContent = ground.biome;
@@ -7599,8 +7674,7 @@ export class MapStudio {
         for (const key of Object.keys(this.#editorBaseline.values[group] ?? {})) {
             const input = Object.hasOwn(this.uiState, key) ? this.root?.querySelector(`[name="${key}"]`) : null;
             if (!input) continue;
-            if (RangeCurve.isCurved(input)) RangeCurve.setValue(input, this.uiState[key]);
-            else input.value = this.uiState[key];
+            RangeCurve.put(input, this.uiState[key]);
         }
     }
 
@@ -7925,7 +7999,7 @@ export class MapStudio {
         const root = this.root;
         const rtl = !!root && root.ownerDocument.defaultView?.getComputedStyle(root).direction === "rtl";
         const beneath = surfaceBeneath ? platform.i18n.localize("FILRODENSWMB.UI.ReportSurfaceBeneath") : null;
-        return new MapReport({ words: { heading, map, kmPerPx: kmPerPxOf(this.uiState, this.mapHeight), unit: cleanUnit(this.uiState.mapUnit), beneath }, legend, rtl });
+        return new MapReport({ words: { heading, map, kmPerPx: kmPerPxOf(this.uiState, this.mapHeight), unit: mapUnitOf(this.uiState), beneath }, legend, rtl });
     }
 
     /** What every export's dialogue reads of the map (see ExportDialog's ExportSource). */
@@ -7936,7 +8010,7 @@ export class MapStudio {
             view: engine.viewRect(),
             smallestLabelPx: engine.smallestLabelPx(),
             kmPerPx: kmPerPxOf(this.uiState, this.mapHeight),
-            unit: cleanUnit(this.uiState.mapUnit),
+            unit: mapUnitOf(this.uiState),
             // Every World studio map has raster terrain, drawn at the map's own pixels
             rasterPx: this.mapWidth,
             ceiling: FILRODENSWMB.EXPORT_PNG.SCALE.CEILING,
@@ -8156,13 +8230,13 @@ export class MapStudio {
 
     /** Why a crop finer than the limit is refused, the limit in the map's unit. */
     #cropLimitText() {
-        return platform.i18n.format("FILRODENSWMB.UI.CropTooFine", { distance: formatDistance(FILRODENSWMB.UI.REGIONAL_CROP.MIN_KM_PER_PX), unit: cleanUnit(this.uiState.mapUnit) });
+        return platform.i18n.format("FILRODENSWMB.UI.CropTooFine", { distance: Measure.distance(mapUnitOf(this.uiState), FILRODENSWMB.UI.REGIONAL_CROP.MIN_KM_PER_PX) });
     }
 
     /** The crop's ground a pixel on the regional world, as its readout shows it ("1 pixel is about 0.4 km"). */
     #cropScaleText(plan) {
         const km = kmPerPxOf(this.uiState, this.mapHeight) / plan.zoomScale;
-        return platform.i18n.format("FILRODENSWMB.UI.PixelScale", { distance: formatDistance(km), unit: cleanUnit(this.uiState.mapUnit) });
+        return platform.i18n.format("FILRODENSWMB.UI.PixelScale", { distance: Measure.distance(mapUnitOf(this.uiState), km) });
     }
 
     /** What Cut regional world…'s panel, foot and bar read (board W7). */
@@ -9199,9 +9273,9 @@ export class MapStudio {
         const size = frame.querySelector("[data-unmade-size]");
         if (size) {
             const { i18n } = platform;
-            const km = Math.round(width * kmPerPxOf(this.uiState, height));
-            const number = (value) => Number(value).toLocaleString(i18n.lang);
-            size.textContent = i18n.format("FILRODENSWMB.UI.UnmadeFrameSize", { width: number(width), height: number(height), distance: Number.isFinite(km) ? number(km) : "?", unit: cleanUnit(this.uiState.mapUnit) });
+            const km = width * kmPerPxOf(this.uiState, height);
+            const number = (value) => Measure.count(value);
+            size.textContent = i18n.format("FILRODENSWMB.UI.UnmadeFrameSize", { width: number(width), height: number(height), distance: Number.isFinite(km) ? Measure.distance(mapUnitOf(this.uiState), km) : "?" });
         }
     }
 

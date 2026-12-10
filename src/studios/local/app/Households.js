@@ -84,8 +84,12 @@ function number(value, lang, digits = 0) {
     return Number(value).toLocaleString(lang, { maximumFractionDigits: digits, minimumFractionDigits: digits });
 }
 
-/** A share as a whole percentage. */
-function percent(share, lang) {
+/** A share below this reads "under 1%". */
+const UNDER_ONE = 0.005;
+
+/** A share as a whole percentage, "under 1%" where it is not nothing but would read 0% (as Measure.share). */
+function percent(share, lang, t = null) {
+    if (t && share > 0 && share < UNDER_ONE) return t.localize("FILRODENSWMB.UI.MeasureShareUnder");
     return Number(share).toLocaleString(lang, { style: "percent", maximumFractionDigits: 0 });
 }
 
@@ -307,7 +311,7 @@ export function panelOf(t, figures, { colours = {} } = {}) {
             name: culture.name,
             colour: cultureColour(colours, culture.name, index),
             width: Math.round(culture.share * 1000) / 10,
-            label: t.format("FILRODENSWMB.UI.HouseholdsCultureShare", { name: culture.name, people: number(culture.people, lang), share: percent(culture.share, lang) }),
+            label: t.format("FILRODENSWMB.UI.HouseholdsCultureShare", { name: culture.name, people: number(culture.people, lang), share: percent(culture.share, lang, t) }),
         })),
         oneCulture: figures.cultures.length <= 1,
         groups: groups.slice(0, TRADES_SHOWN),
@@ -316,7 +320,7 @@ export function panelOf(t, figures, { colours = {} } = {}) {
         supply: supply
             ? {
                   rows: [
-                      ...supply.rows.map((row) => ({ label: t.localize(row.key), value: percent(row.share, lang) })),
+                      ...supply.rows.map((row) => ({ label: t.localize(row.key), value: percent(row.share, lang, t) })),
                       ...supply.out.map((row) => ({ label: t.format(row.key, row.data ?? {}), value: t.format("FILRODENSWMB.UI.SupplyPeoplesFood", { people: number(row.amount, lang) }) })),
                   ],
                   standIn: supply.standIn,

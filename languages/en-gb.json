@@ -20,7 +20,7 @@
     "FILRODENSWMB.UI.FaultSpacingHint": "The typical distance between volcanoes, in island sizes. Low values merge neighbouring volcanoes into larger islands.",
     "FILRODENSWMB.UI.JustifyCenter": "Centre",
     "FILRODENSWMB.UI.GenerateUrbanization": "Urbanisation",
-    "FILRODENSWMB.UI.MapUnitHint": "The name of the unit every distance on this map is shown in: the scale bar, territorial waters, the thematic views and the line below. The module measures distances in kilometres and shows the number with this name, so the figures are true kilometres whatever the unit is called. Change it to give the unit your world's own name.",
+    "FILRODENSWMB.UI.MapUnitHint": "The name of the unit every distance and height on this map is shown in: the scale bar, readouts, inspectors, sliders and the line below. The module works in kilometres; Kilometres in one unit gives the unit its size, so every figure is worked out in your world's own unit.",
     "FILRODENSWMB.UI.ThematicCultureHint": "The culture most of the people belong to in the last generator run, in its colour. The colour is paler where several peoples live together.",
     "FILRODENSWMB.UI.ThematicTradeHint": "The trade the last generator run carried, along its roads, rivers and sea lanes: the wider the line, the busier the route. It can be shown on its own or beside a colour view.",
     "FILRODENSWMB.UI.TravelStartHint": "Click the map to choose where the journey starts; a click on a place starts there. The land is then coloured by the days it takes to reach, with a line at the edge of each band, and the information bar gives the time to the pointer and back.",
@@ -52,5 +52,8 @@
     "FILRODENSWMB.UI.GeologyRockAbout.volcanic": "Generated from the surface along rift, subduction and hotspot faults, and the arcs of high coastal ranges. Its name and what it does are the module's; its colour is the world's to change.",
     "FILRODENSWMB.UI.GeologyRockAbout.alluvium": "Generated from the surface on low, flat ground along rivers. Its name and what it does are the module's; its colour is the world's to change.",
     "FILRODENSWMB.UI.LinksGeneratedNone": "None placed by the model yet. Cave mouths come with the top band, shafts with two neighbouring bands.",
-    "FILRODENSWMB.UI.LinksNoneToJoin": "No map to join: links need the Surface map and an Underground map, or two neighbouring bands."
+    "FILRODENSWMB.UI.LinksNoneToJoin": "No map to join: links need the Surface map and an Underground map, or two neighbouring bands.",
+    "FILRODENSWMB.UI.MapUnitKm": "Kilometres in one unit",
+    "FILRODENSWMB.UI.MapUnitKmHint": "How many kilometres one unit is: 1 for kilometres, 1.609 for miles, 4.8 for a league of three miles. Left empty, the unit is a kilometre. Nothing is made again: every distance and height is shown worked out in the unit.",
+    "FILRODENSWMB.UI.MapSmallUnitHint": "The unit settlement maps measure in, and how many of it make one of the world's unit (yards, with 1,760 in a mile, say). Left empty, settlement maps measure in metres."
 }

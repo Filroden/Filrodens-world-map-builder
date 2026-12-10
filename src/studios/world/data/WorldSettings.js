@@ -57,6 +57,10 @@ const FIELDS = Object.freeze({
         latBottom: ["params", "latBottom"],
         areaFactor: ["world", "areaFactor"],
         unit: ["mapUnit"],
+        // The unit's size and settlement maps' smaller unit (the Units track): absent until set
+        unitKm: ["mapUnitKm"],
+        smallUnit: ["mapSmallUnit"],
+        smallPer: ["mapSmallUnitPer"],
     },
     cultures: { list: ["cultures"] },
     ages: { list: ["generatorSettings", "ages"] },

@@ -46,13 +46,18 @@ test("the map is the frame at 1.25 m a pixel; the presets are the town view, the
     assert.deepEqual(LocalExport.areaOf([9000, 9000, 9100, 9100], frame), { x: 0, y: 0, width: 4800, height: 3600 });
 });
 
-test("the ground in km from a kilometre across, in m below; a pixel in m", () => {
-    const measure = LocalExport.measure();
-    assert.deepEqual(measure.lengths(1280, 960), { width: "1.6", height: "1.2", unit: "km" });
-    assert.deepEqual(measure.lengths(512, 384), { width: "640", height: "480", unit: "m" });
-    assert.deepEqual(measure.pixel(1), { distance: "1.25", unit: "m" });
-    assert.deepEqual(measure.pixel(2), { distance: "0.63", unit: "m" });
-    assert.deepEqual(measure.pixel(3.125), { distance: "0.4", unit: "m" });
+test("the ground and a pixel in the world's smaller unit: metres unless the world names its own (the Units track)", async () => {
+    const { unitOf } = await import("../../src/kernel/data/MapUnit.js");
+    const metres = LocalExport.measure(unitOf({}));
+    assert.deepEqual(metres.lengths(1280, 960), { width: "1,600", height: "1,200", unit: "m" }, "never switching to km");
+    assert.deepEqual(metres.lengths(512, 384), { width: "640", height: "480", unit: "m" });
+    assert.deepEqual(metres.pixel(1), { distance: "1.3", unit: "m" }, "two places below 1, one below 10 (the general rule)");
+    assert.deepEqual(metres.pixel(2), { distance: "0.63", unit: "m" });
+    assert.deepEqual(metres.pixel(3.125), { distance: "0.4", unit: "m" });
+    // Leagues of 4.8 km, 3,200 paces each: 1.5 m a pace
+    const paces = LocalExport.measure(unitOf({ mapUnit: "leagues", mapUnitKm: 4.8, mapSmallUnit: "paces", mapSmallUnitPer: 3200 }));
+    assert.deepEqual(paces.lengths(1280, 960), { width: "1,067", height: "800", unit: "paces" });
+    assert.deepEqual(paces.pixel(1), { distance: "0.83", unit: "paces" });
 });
 
 test("the file name: the settlement, the preset or area, and the scale (Finest by name)", () => {

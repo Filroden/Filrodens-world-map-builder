@@ -63,7 +63,7 @@
 {{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
 
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="hydrology" title="FILRODENSWMB.UI.SettingsHydrology" badge="FILRODENSWMB.UI.BadgeRebuildsRivers" closed=true}}
-    {{> "modules/filrodens-world-map-builder/templates/shell/parts/shared-range.hbs" name="springAltOffset" label="FILRODENSWMB.UI.SpringAltMin" value=(lookup uiState 'springAltOffset') min=0 max=0.8 step=0.05}}
+    {{> "modules/filrodens-world-map-builder/templates/shell/parts/shared-range.hbs" name="springAltOffset" label="FILRODENSWMB.UI.SpringAltMin" value=heights.springAltOffset.value min=heights.springAltOffset.min max=heights.springAltOffset.max step=heights.springAltOffset.step display=heights.springAltOffset.display measure=heights.springAltOffset.measure unitText=heights.unit}}
     {{> "modules/filrodens-world-map-builder/templates/shell/parts/shared-range.hbs" name="springMoistMin" label="FILRODENSWMB.UI.SpringMoistMin" value=(lookup uiState 'springMoistMin') min=0 max=1 step=0.05}}
     {{> "modules/filrodens-world-map-builder/templates/shell/parts/shared-range.hbs" name="riverWidthScale" label="FILRODENSWMB.UI.RiverWidthScale" hint="FILRODENSWMB.UI.RiverWidthHint" value=(lookup uiState 'riverWidthScale') min=0.25 max=3 step=0.05}}
     {{> "modules/filrodens-world-map-builder/templates/shell/parts/shared-range.hbs" name="riverMeander" label="FILRODENSWMB.UI.RiverMeander" hint="FILRODENSWMB.UI.RiverMeanderHint" value=(lookup uiState 'riverMeander') min=0 max=2 step=0.05}}

@@ -65,6 +65,25 @@
             <i class="fwmb-icon fwmb-icon--info" data-tooltip="{{localize 'FILRODENSWMB.UI.MapUnitHint'}}"></i>
         </div>
     </div>
+    {{!-- How many km one unit is (the Units track): every figure is worked out in km and shown in
+         the unit. Not named after its state key, as the unit's name isn't --}}
+    <div class="fwmb-form-group">
+        <label for="fwmb-map-unit-km">{{localize "FILRODENSWMB.UI.MapUnitKm"}}</label>
+        <div class="fwmb-form-fields">
+            <input type="number" id="fwmb-map-unit-km" name="mapUnitKmField" value="{{unitSetup.km}}" placeholder="1" min="{{unitSetup.kmMin}}" max="{{unitSetup.kmMax}}" step="any" />
+            <i class="fwmb-icon fwmb-icon--info" data-tooltip="{{localize 'FILRODENSWMB.UI.MapUnitKmHint'}}"></i>
+        </div>
+    </div>
+    {{!-- Settlement maps' smaller unit, offered once the unit is renamed (Ken, 2026-12-10); shown
+         or hidden in place as the unit's name is typed --}}
+    <div class="fwmb-form-group{{#unless unitSetup.renamed}} fwmb-hidden{{/unless}}" data-small-unit>
+        <label for="fwmb-map-small-unit">{{localize "FILRODENSWMB.UI.MapSmallUnit"}}</label>
+        <div class="fwmb-form-fields">
+            <input type="text" id="fwmb-map-small-unit" name="mapSmallUnitName" value="{{unitSetup.small}}" placeholder="{{unitSetup.smallPlaceholder}}" maxlength="{{fwmbTextLimit 'name'}}" aria-label="{{localize 'FILRODENSWMB.UI.MapSmallUnit'}}" />
+            <input type="number" name="mapSmallUnitPerField" value="{{unitSetup.smallPer}}" placeholder="{{unitSetup.smallPerPlaceholder}}" min="{{unitSetup.smallPerMin}}" max="{{unitSetup.smallPerMax}}" step="any" aria-label="{{localize 'FILRODENSWMB.UI.MapSmallUnitPer'}}" data-tooltip="{{localize 'FILRODENSWMB.UI.MapSmallUnitPer'}}" />
+            <i class="fwmb-icon fwmb-icon--info" data-tooltip="{{localize 'FILRODENSWMB.UI.MapSmallUnitHint'}}"></i>
+        </div>
+    </div>
     {{!-- What one pixel measures, written in place as the latitudes, area factor or unit change --}}
     <p class="fwmb-hint" id="fwmb-pixel-scale" data-pixel-scale>{{pixelScale}}</p>
 

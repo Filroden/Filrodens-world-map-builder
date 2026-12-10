@@ -1,6 +1,7 @@
 import { FILRODENSWMB } from "../../../config.js";
 import { platform } from "../../../platform/index.js";
-import { cleanUnit, formatDistance } from "../../../kernel/data/MapUnit.js";
+import { Measure } from "../../../kernel/data/Measure.js";
+import { heightOf, mapUnitOf } from "../data/MapScale.js";
 import { ProceduralEngine } from "../generation/ProceduralEngine.js";
 import { MapStateManager } from "./MapStateManager.js";
 import { ThematicRun } from "./ThematicRun.js";
@@ -68,9 +69,14 @@ export class GroundReading {
         return culture ? platform.i18n.format("FILRODENSWMB.UI.ThematicCultureValue", { name: culture.name, share: Math.round(culture.share * PERCENT) }) : null;
     }
 
-    /** A density as the thematic view writes it ("12 per km²"). */
+    /** A density as the thematic view writes it, per the world's unit squared ("12 per km²"). */
     static densityText(app, density) {
-        return Number.isFinite(density) ? platform.i18n.format("FILRODENSWMB.UI.ThematicPerArea", { value: formatDistance(density), unit: cleanUnit(app.uiState?.mapUnit) }) : null;
+        return Number.isFinite(density) ? Measure.density(mapUnitOf(app.uiState), density) : null;
+    }
+
+    /** An elevation as a height from the map's sea level, in the world's unit ("0.42 km above the datum"; Ken, 2026-12-10). */
+    static heightText(app, elevation) {
+        return Number.isFinite(elevation) ? Measure.height(mapUnitOf(app.uiState), heightOf(app.uiState, elevation)) : null;
     }
 
     /** A fraction as the information bar writes it: uncapped, so elevation pushed past the old range reads honestly. */

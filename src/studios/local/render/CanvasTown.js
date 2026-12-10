@@ -1048,8 +1048,10 @@ const DRAW = {
         ctx.fillText(town.name, fs * 1.8, fs * 2.2);
         ctx.font = `italic ${fs * 0.62}px ${style.font}`;
         ctx.fillText(sub, fs * 1.8, fs * 3.2);
-        // A scale bar about a sixth of the view's width
-        const bar = niceBar((wPx * m) / 6);
+        // A scale bar about a sixth of the view's width: a round number of the world's smaller unit
+        // (metres unless the world names its own), which the words choose and write
+        const scale = D.words?.scaleBar?.((wPx * m) / 6) ?? { metres: niceBar((wPx * m) / 6), text: null };
+        const bar = scale.metres;
         const bw = bar / m, bx = fs * 1.2, by = hPx - fs * 1.4;
         ctx.fillStyle = rgba(style.paper, 0.85);
         ctx.fillRect(bx - fs * 0.4, by - fs * 1.4, bw + fs * 3.8, fs * 2);
@@ -1059,7 +1061,7 @@ const DRAW = {
         ctx.font = `${fs * 0.55}px ${style.font}`;
         ctx.fillText("0", bx, by - fs * 0.55);
         ctx.textAlign = "center";
-        ctx.fillText(D.words?.length ? D.words.length(bar) : bar >= 1000 ? `${bar / 1000} km` : `${bar} m`, bx + bw, by - fs * 0.55);
+        ctx.fillText(scale.text ?? String(bar), bx + bw, by - fs * 0.55);
         // North
         const nx = wPx - fs * 1.8, ny = hPx - fs * 2.2;
         ctx.fillStyle = rgba(style.paper, 0.85);
@@ -1854,9 +1856,10 @@ function gatehouse(D, g, depth, timber = false) {
     ctx.stroke();
 }
 
+/** A round bar near m metres, without words (tests and previews): 1, 2 or 5 × 10ⁿ. */
 function niceBar(m) {
-    const steps = [20, 50, 100, 200, 250, 500, 1000, 2000];
-    return steps.reduce((a, b) => (Math.abs(b - m) < Math.abs(a - m) ? b : a));
+    const power = 10 ** Math.floor(Math.log10(Math.max(m, 1)));
+    return [1, 2, 5, 10].map((step) => step * power).reduce((a, b) => (Math.abs(b - m) < Math.abs(a - m) ? b : a));
 }
 
 export { mix };

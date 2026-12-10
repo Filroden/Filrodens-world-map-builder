@@ -31,6 +31,7 @@
  * passed in.
  */
 import { Idiomorph } from "../../vendor/idiomorph/idiomorph.esm.js";
+import { RangeCurve } from "../kernel/util/RangeCurve.js";
 import { RangeDisplay } from "../kernel/util/RangeDisplay.js";
 import { StudioHold } from "./StudioHold.js";
 import { nameFilePickers } from "./aria.js";
@@ -338,13 +339,13 @@ export class StudioView {
      * display and track (above) and reaches whatever listens for changes, as a drag would; the
      * change event that follows commits it, as letting go of a drag would (fields that save only
      * when let go, such as the Generate panel's). Sliders without data-default are left to the
-     * studio.
+     * studio. A curved or measured slider's data-default is its stored value (see RangeCurve.put).
      */
     #onSliderDoubleClick = (event) => {
         const target = event.target;
         if (!StudioView.#isRange(target)) return;
-        if (target.dataset.default === undefined || target.value === target.dataset.default) return;
-        target.value = target.dataset.default;
+        if (target.dataset.default === undefined || RangeCurve.read(target) === target.dataset.default) return;
+        RangeCurve.put(target, target.dataset.default);
         // The slider's own page's events (a popped-out window has its own)
         const PageEvent = target.ownerDocument.defaultView?.Event ?? Event;
         target.dispatchEvent(new PageEvent("input", { bubbles: true }));

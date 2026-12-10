@@ -70,13 +70,28 @@ test("split and merge copy rather than share", () => {
     assert.notDeepEqual(merged.cultures, settings.cultures.list ?? null);
 });
 
-test("a held regional world keeps its own setup and links every other group", () => {
+test("a held regional world keeps its own setup (but the unit) and links every other group", () => {
     const own = WorldSettings.split(MAPS.eldoria).settings;
     const source = { ...WorldSettings.split(MAPS.p0jbva).settings, icons: { custom: [{ id: "a", name: "A", path: "a.svg" }], disabled: [] } };
     const linked = WorldSettings.linked(own, source);
-    assert.deepEqual(linked.setup, own.setup);
+    const withoutUnit = ({ unit, unitKm, smallUnit, smallPer, ...rest }) => rest;
+    assert.deepEqual(withoutUnit(linked.setup), withoutUnit(own.setup));
+    assert.equal(linked.setup.unit, source.setup.unit);
     for (const group of LINKED_GROUPS) assert.deepEqual(linked[group], source[group], group);
     assert.deepEqual(WorldSettings.linked(own, {}).icons, WorldSettings.emptyIcons());
+});
+
+test("a held regional world measures in the unit of the world above it, and keeps its own for when it is released", async () => {
+    const { WorldRecord } = await import("../../src/kernel/worlds/WorldRecord.js");
+    const own = { setup: { latTop: 50, unit: "km" } };
+    const source = { setup: { latTop: 70, unit: "leagues", unitKm: 4.8, smallUnit: "paces", smallPer: 3200 } };
+    const linked = WorldRecord.linked(own, source);
+    assert.deepEqual(linked.setup, { latTop: 50, unit: "leagues", unitKm: 4.8, smallUnit: "paces", smallPer: 3200 });
+    // None above: none here either
+    assert.deepEqual(WorldRecord.linked({ setup: { unit: "miles", unitKm: 1.6 } }, { setup: {} }).setup, {});
+    // Saved while held, the studio's linked unit is not written over the world's own
+    assert.deepEqual(WorldRecord.ownSetup(linked.setup, own.setup), { latTop: 50, unit: "km" });
+    assert.deepEqual(WorldRecord.ownSetup({ latTop: 40, unit: "leagues", unitKm: 4.8 }, null), { latTop: 40 });
 });
 
 test("changedGroups names the groups that differ", () => {

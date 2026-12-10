@@ -273,6 +273,10 @@ export class MapStateManager {
             travel: { mode: "foot", season: "year", speeds: { ...FILRODENSWMB.TRAVEL_TIME.SPEEDS }, interval: null, start: null },
             // The map's unit (see MapUnit): the name every distance shown is labelled with
             mapUnit: FILRODENSWMB.MAP_UNIT.DEFAULT,
+            // The unit's size and settlement maps' smaller unit: none until set (see MapUnit.unitOf)
+            mapUnitKm: null,
+            mapSmallUnit: null,
+            mapSmallUnitPer: null,
             cartographyScaleEnable: false,
             // A new map's scale bar measures the world as it is (see MapUnit.scaleBarTick)
             cartographyScaleMatchWorld: true,

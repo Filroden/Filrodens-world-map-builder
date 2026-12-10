@@ -347,7 +347,8 @@ test("an older culture's bands show as its one zone, and become that zone when a
     const habitat = { temperature: [0.2, 0.5], moisture: null, height: [0.5, 1], relief: null, coast: 0, river: 0 };
     const app = await withCulture(structuredClone(habitat));
     assert.equal(form(app).elements.habitatClimate.value, "zones");
-    assert.match(form(app).querySelector(".fwmb-culture-zones").textContent, /0\.50–1\.00/);
+    // Elevation as heights from its sea level (0.4) in the world's unit (the Units track): 1 to 6 km
+    assert.match(form(app).querySelector(".fwmb-culture-zones").textContent, /MeasureRange \{"from":"1","to":"6","unit":"km"\}/);
     await commitField(form(app).elements.cultureOpenness, "0.3");
     const written = culture(app).habitat;
     assert.equal(written.climate, "zones");

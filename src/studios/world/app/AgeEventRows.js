@@ -1,6 +1,8 @@
 import { FILRODENSWMB } from "../../../config.js";
 import { EVENT_ORDER } from "../generator/GeneratorSettings.js";
 import { platform } from "../../../platform/index.js";
+import { Measure } from "../../../kernel/data/Measure.js";
+import { mapUnitOf } from "../data/MapScale.js";
 import { CultureMarkers } from "./CultureMarkers.js";
 
 /**
@@ -93,6 +95,8 @@ export class AgeEventRows {
                     })),
                 })),
                 hint: `FILRODENSWMB.UI.GenerateEventHint${capitalise(event.kind)}`,
+                // A disaster's reach in the world's unit (the other hints have no figure)
+                reach: Measure.distance(mapUnitOf(app.uiState), FILRODENSWMB.GENERATOR.EVENTS.DISASTER_KM),
                 cultures: peoples
                     ? cultures.map((culture) => ({ value: culture.id, label: culture.name, selected: culture.id === event.culture, disabled: taken.has(culture.id) }))
                     : null,

@@ -231,7 +231,7 @@
         <dt>{{localize "FILRODENSWMB.UI.GenerateResultPopulation"}}</dt>
         <dd class="fwmb-readout">{{generate.results.population}}</dd>
         {{#if generate.results.density}}
-        <dt data-tooltip="{{localize 'FILRODENSWMB.UI.GenerateResultDensityHint'}}">{{localize "FILRODENSWMB.UI.GenerateResultDensity"}}</dt>
+        <dt data-tooltip="{{localize 'FILRODENSWMB.UI.GenerateResultDensityHint' france=generate.results.densityFrance}}">{{generate.results.densityLabel}}</dt>
         <dd class="fwmb-readout">{{generate.results.density}}</dd>
         {{/if}}
         {{#each generate.results.cultures}}

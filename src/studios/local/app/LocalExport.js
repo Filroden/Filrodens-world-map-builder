@@ -19,6 +19,7 @@
 import { FILRODENSWMB } from "../../../config.js";
 import { platform } from "../../../platform/index.js";
 import { ExportScale } from "../../../kernel/export/ExportScale.js";
+import { Measure } from "../../../kernel/data/Measure.js";
 
 /** Each preset's label, the image line's key and its part of the file name. */
 const PRESETS = Object.freeze({
@@ -74,18 +75,19 @@ export const LocalExport = Object.freeze({
         return Math.abs(scale - this.ceiling()) < 1e-9 ? platform.i18n.localize("FILRODENSWMB.UI.ExportFinest") : null;
     },
 
-    /** The ground an area and a pixel cover: in km from a kilometre across, in m below; a pixel in m. */
-    measure() {
-        const { i18n } = platform;
-        const m = FILRODENSWMB.LOCAL.EXPORT.M_PER_PX;
+    /**
+     * The ground an area and a pixel cover, in the world's smaller unit (metres unless the world
+     * names its own), as every settlement map measure is.
+     * @param {object} unit - MapUnit.unitOf.
+     */
+    measure(unit) {
+        const km = FILRODENSWMB.LOCAL.EXPORT.M_PER_PX / 1000;
         return {
             lengths(width, height) {
-                const wide = Math.max(width, height) * m >= 1000;
-                const text = (px) => (wide ? (px * m) / 1000 : px * m).toLocaleString(i18n.lang, { maximumFractionDigits: wide ? 1 : 0 });
-                return { width: text(width), height: text(height), unit: wide ? "km" : "m" };
+                return { width: Measure.smallValue(unit, width * km), height: Measure.smallValue(unit, height * km), unit: unit.small.name };
             },
             pixel(scale) {
-                return { distance: (m / scale).toLocaleString(i18n.lang, { maximumFractionDigits: 2 }), unit: "m" };
+                return { distance: Measure.smallValue(unit, km / scale), unit: unit.small.name };
             },
         };
     },

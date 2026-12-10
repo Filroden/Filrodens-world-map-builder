@@ -1,5 +1,6 @@
 import { platform } from "../../../platform/index.js";
-import { cleanUnit, formatDistance } from "../../../kernel/data/MapUnit.js";
+import { Measure } from "../../../kernel/data/Measure.js";
+import { mapUnitOf } from "../data/MapScale.js";
 import { Frame } from "../layers/Frame.js";
 import { GeologyReadout } from "../layers/GeologyReadout.js";
 import { DepositText } from "../layers/DepositText.js";
@@ -70,7 +71,7 @@ export class UndergroundReading {
             cavern,
             // A biome painted with the Biomes tool says so (Sub B2b4), as painted rock does on the Geology map
             here: kind.group === "floor" && map.paintedAt(px, py) ? platform.i18n.format("FILRODENSWMB.UI.UndergroundPaintedHere", { biome: UndergroundReading.kindName(kind) }) : UndergroundReading.kindName(kind),
-            rockOver: cavern ? UndergroundReading.metres(cavern.rockM) : null,
+            rockOver: cavern ? UndergroundReading.metres(app, cavern.rockM) : null,
             rockAbove: UndergroundReading.rockAbove(app, px, py),
             surface: app.geology ? GeologyReadout.surfaceText(app, px, py) : "–",
             band: bandWords(app, map.band),
@@ -97,9 +98,9 @@ export class UndergroundReading {
         return kind.label ? platform.i18n.localize(kind.label) : platform.i18n.localize("FILRODENSWMB.UI.UndergroundRockHere");
     }
 
-    /** A depth or thickness in metres ("1,860 m"), as the Geology map writes heights. */
-    static metres(value) {
-        return platform.i18n.format("FILRODENSWMB.UI.GeologyMetres", { metres: Math.round(value).toLocaleString(platform.i18n.lang) });
+    /** A depth or thickness given in metres, in the world's unit ("1.86 km"), as every height is written. */
+    static metres(app, value) {
+        return Measure.metres(mapUnitOf(app.uiState), value);
     }
 
     /** The Geology map's rock at a point ("Granite", or "Water" under the sea), or a dash. */
@@ -124,7 +125,7 @@ export class UndergroundReading {
 
     /** A depth below the datum in the world's unit ("1.24 km below the datum"), as heights are shown (a label only). */
     static depth(app, metres) {
-        return platform.i18n.format("FILRODENSWMB.UI.UndergroundBelowDatum", { depth: `${formatDistance(metres / M_PER_KM)} ${cleanUnit(app.uiState?.mapUnit)}` });
+        return Measure.height(mapUnitOf(app.uiState), -metres);
     }
 
     /**
@@ -137,7 +138,7 @@ export class UndergroundReading {
     static aboveBottom(app, metres) {
         const band = app.undergroundShown?.file?.band;
         if (!band) return UndergroundReading.depth(app, metres);
-        return platform.i18n.format("FILRODENSWMB.UI.UndergroundAboveBottom", { height: `${formatDistance(Math.max(0, band.bottom * M_PER_KM - metres) / M_PER_KM)} ${cleanUnit(app.uiState?.mapUnit)}` });
+        return platform.i18n.format("FILRODENSWMB.UI.UndergroundAboveBottom", { height: Measure.metres(mapUnitOf(app.uiState), Math.max(0, band.bottom * M_PER_KM - metres)) });
     }
 
     /** A cavern's lowest point above the band's bottom, or null where it keeps no heights. */
@@ -174,12 +175,12 @@ export class UndergroundReading {
 
     /** A cavern's width ("9 km"), in the world's unit (a label only). */
     static across(app, node) {
-        return `${formatDistance(2 * node.radiusKm)} ${cleanUnit(app.uiState?.mapUnit)}`;
+        return Measure.distance(mapUnitOf(app.uiState), 2 * node.radiusKm);
     }
 
     /** A tunnel's length ("118 km"), in the world's unit. */
     static length(app, tunnel) {
-        return `${formatDistance(tunnel.lengthKm)} ${cleanUnit(app.uiState?.mapUnit)}`;
+        return Measure.distance(mapUnitOf(app.uiState), tunnel.lengthKm);
     }
 
     /** A cavern's place and radius in the map's pixels. */

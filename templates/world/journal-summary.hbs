@@ -51,7 +51,7 @@
             {{#if (or (eq generationEngine "standard") (eq generationEngine "flat"))}}
                 <tr>
                     <td><strong>{{localize "FILRODENSWMB.JOURNAL.SeaLevel"}}</strong></td>
-                    <td>{{params.seaLevel}}</td>
+                    <td>{{journalHeights.seaLevel}}</td>
                 </tr>
             {{/if}}
 
@@ -228,7 +228,7 @@
             </tr>
             <tr>
                 <td><strong>{{localize "FILRODENSWMB.JOURNAL.SpringAltOffset"}}</strong></td>
-                <td>{{params.hydrology.springAltOffset}}</td>
+                <td>{{journalHeights.springAltOffset}}</td>
             </tr>
             <tr>
                 <td><strong>{{localize "FILRODENSWMB.JOURNAL.SpringMoistMin"}}</strong></td>
@@ -264,7 +264,7 @@
         <tbody>
             <tr>
                 <td><strong>{{localize "FILRODENSWMB.UI.ContourInterval"}}</strong></td>
-                <td>{{params.display.contourInterval}}</td>
+                <td>{{journalHeights.contourInterval}}</td>
             </tr>
             <tr>
                 <td><strong>{{localize "FILRODENSWMB.JOURNAL.ReliefShading"}}</strong></td>

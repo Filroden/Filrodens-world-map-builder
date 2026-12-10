@@ -1,6 +1,7 @@
 import { FILRODENSWMB } from "../../../config.js";
 import { platform } from "../../../platform/index.js";
-import { cleanUnit, formatDistance } from "../../../kernel/data/MapUnit.js";
+import { Measure } from "../../../kernel/data/Measure.js";
+import { mapUnitOf } from "../data/MapScale.js";
 import { GeneratorRevision } from "../generator/GeneratorRevision.js";
 import { LAYERS, ThematicSource, TradeIndex, scalePosition, tradeLines } from "../thematic/ThematicData.js";
 import { CultureMarkers } from "./CultureMarkers.js";
@@ -247,15 +248,22 @@ export class ThematicView {
 
     /** A value as the information bar and the legend's ticks word it (see THEMATIC's READOUT). */
     static formatValue(app, layer, value) {
-        if (layer.readout === "percent") return platform.i18n.format("FILRODENSWMB.UI.ThematicPercent", { value: Math.round(value * PERCENT) });
-        const amount = formatDistance(value);
-        if (layer.readout === "perArea") return platform.i18n.format("FILRODENSWMB.UI.ThematicPerArea", { value: amount, unit: cleanUnit(app.uiState?.mapUnit) });
-        return amount;
+        if (layer.readout === "percent") return Measure.share(value);
+        if (layer.readout === "perArea") return Measure.density(mapUnitOf(app.uiState), value);
+        return Measure.number(value);
     }
 
-    /** A tick of a graded legend: a share as a percentage, anything else as the number. */
-    static #tickText(layer, value) {
-        return layer.readout === "percent" ? platform.i18n.format("FILRODENSWMB.UI.ThematicPercent", { value: Math.round(value * PERCENT) }) : formatDistance(value);
+    /**
+     * A graded legend's ticks, each with its label and where it falls on the layer's scale: a share
+     * as a percentage; a density per the world's unit squared, the configured ticks converted and
+     * rounded to one significant figure, so the legend reads round numbers in the user's own unit
+     * (Measure.ticks), and placed where those values fall.
+     */
+    static #ticks(app, layer) {
+        if (layer.readout === "percent") return layer.ticks.map((tick) => ({ at: scalePosition(layer.scale, tick), label: Measure.share(tick) }));
+        const unit = mapUnitOf(app.uiState);
+        const scale = layer.readout === "perArea" ? unit.km * unit.km : 1;
+        return Measure.ticks(layer.ticks, scale).map((tick) => ({ at: scalePosition(layer.scale, tick.at), label: Measure.number(tick.shown) }));
     }
 
     // ------------------------------------------------------------------ the legend
@@ -285,7 +293,7 @@ export class ThematicView {
         const travel = TravelView.legendSignature(app);
         // Worked out once a legend is shown, since it reads the map's own items (see RunInputs)
         const stale = layer || trade ? RunInputs.stale(app) : false;
-        const signature = layer || trade || travel ? JSON.stringify([layer?.id ?? null, trade, travel, (HistoryView.thematicRun(app) ?? app.modelRun ?? app.parentRun)?.run ?? null, layer?.id === "culture" ? ThematicRun.source(app)?.useCultures(app.uiState?.cultures) : null, this.inherited(app), cleanUnit(app.uiState?.mapUnit), stale, rtl, layer ? isFolded(layer.id) : false, isFolded("trade"), isFolded("travel")]) : "";
+        const signature = layer || trade || travel ? JSON.stringify([layer?.id ?? null, trade, travel, (HistoryView.thematicRun(app) ?? app.modelRun ?? app.parentRun)?.run ?? null, layer?.id === "culture" ? ThematicRun.source(app)?.useCultures(app.uiState?.cultures) : null, this.inherited(app), mapUnitOf(app.uiState), stale, rtl, layer ? isFolded(layer.id) : false, isFolded("trade"), isFolded("travel")]) : "";
         if (container.dataset.signature === signature) return;
         container.dataset.signature = signature;
         const legends = [];
@@ -318,8 +326,8 @@ export class ThematicView {
             const classes = ThematicRun.source(app).cultureClasses().filter((culture) => !cultures || cultures.has(culture.index));
             if (classes.length) sections.push({ title: i18n.localize(layer.label), entries: classes.map((culture) => ({ kind: "swatch", colour: culture.color, label: culture.name })), note: join(i18n.localize(layer.unit), runNote) });
         } else if (layer) {
-            const ticks = layer.ticks.map((tick) => ({ at: scalePosition(layer.scale, tick), label: this.#tickText(layer, tick) }));
-            sections.push({ title: i18n.localize(layer.label), entries: [{ kind: "ramp", colours: [...layer.ramp], ticks }], note: join(i18n.format(layer.unit, { unit: cleanUnit(app.uiState?.mapUnit) }), runNote) });
+            const ticks = this.#ticks(app, layer);
+            sections.push({ title: i18n.localize(layer.label), entries: [{ kind: "ramp", colours: [...layer.ramp], ticks }], note: join(i18n.format(layer.unit, { unit: mapUnitOf(app.uiState).name }), runNote) });
         }
         if (trade) {
             const widths = THEMATIC.TRADE.CLASSES.map((entry) => ({ kind: "line", width: 1 + entry.widthPx, colour: null, label: i18n.localize(entry.label) }));
@@ -390,12 +398,12 @@ export class ThematicView {
         marker.dataset.thematicMarker = "";
         bar.append(marker);
         const ticks = make("div", "fwmb-ramp-ticks");
-        for (const tick of layer.ticks) {
-            const label = make("span", "", this.#tickText(layer, tick));
-            label.style.insetInlineStart = `${scalePosition(layer.scale, tick) * PERCENT}%`;
+        for (const tick of this.#ticks(app, layer)) {
+            const label = make("span", "", tick.label);
+            label.style.insetInlineStart = `${tick.at * PERCENT}%`;
             ticks.append(label);
         }
-        const unit = make("div", "fwmb-ramp-unit", platform.i18n.format(layer.unit, { unit: cleanUnit(app.uiState?.mapUnit) }));
+        const unit = make("div", "fwmb-ramp-unit", platform.i18n.format(layer.unit, { unit: mapUnitOf(app.uiState).name }));
         ramp.append(bar, ticks, unit);
         return ramp;
     }

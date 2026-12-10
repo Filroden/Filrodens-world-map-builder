@@ -11,14 +11,15 @@
       hint: optional localisation key for the info icon's tooltip
       lo, hi: the band (the whole track when not given)
       min, max, step: the track's ends and a handle's step
-      format: "percent" to read values as percentages of the track's scale, else the number
+      format: "percent" to read values as percentages of the track's scale, "measure" to read them
+          in the world's unit (with measure: {scale, places, unit}; see RangeTrack), else the number
       startLabel, endLabel: localisation keys naming the track's ends (Cold, Hot), shown under it
           and read for a handle at an end
       anyLabel: localisation key read when the band is the whole track
       zones: optional quick picks: { label (localisation key), from, to }
       marker: optional value marked on the track (the sea level)
 --}}
-<div class="fwmb-range fwmb-range-band" data-range-band data-min="{{min}}" data-max="{{max}}" data-step="{{step}}" {{#if format}}data-format="{{format}}"{{/if}} {{#if startLabel}}data-start-label="{{localize startLabel}}"{{/if}} {{#if endLabel}}data-end-label="{{localize endLabel}}"{{/if}} {{#if anyLabel}}data-any-label="{{localize anyLabel}}"{{/if}}>
+<div class="fwmb-range fwmb-range-band" data-range-band data-range-to="{{localize 'FILRODENSWMB.UI.RangeTo'}}" data-min="{{min}}" data-max="{{max}}" data-step="{{step}}" {{#if format}}data-format="{{format}}"{{/if}} {{#if measure}}data-measure-scale="{{measure.scale}}" data-measure-places="{{measure.places}}" data-measure-unit="{{measure.unit}}"{{/if}} {{#if startLabel}}data-start-label="{{localize startLabel}}"{{/if}} {{#if endLabel}}data-end-label="{{localize endLabel}}"{{/if}} {{#if anyLabel}}data-any-label="{{localize anyLabel}}"{{/if}}>
     <div class="fwmb-range-header">
         <span class="fwmb-range-label">
             <span class="fwmb-range-name">{{localize label}}</span>

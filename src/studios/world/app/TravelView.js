@@ -1,6 +1,7 @@
 import { FILRODENSWMB } from "../../../config.js";
 import { platform } from "../../../platform/index.js";
-import { cleanUnit } from "../../../kernel/data/MapUnit.js";
+import { RangeMeasure } from "../../../kernel/util/RangeMeasure.js";
+import { mapUnitOf } from "../data/MapScale.js";
 import { decodeModelRun } from "../generator/ModelRun.js";
 import { GeneratorRevision } from "../generator/GeneratorRevision.js";
 import { blendValues, blendWeights } from "../thematic/ThematicData.js";
@@ -254,7 +255,9 @@ export class TravelView {
         if (event.type !== "change") return true;
         const key = name.slice(FIELD_PREFIX.length);
         if (!Object.hasOwn(T.SPEEDS, key)) return true;
-        const value = Number(event.target.value);
+        // Typed in the world's unit a day, kept in km a day (see RangeMeasure)
+        const typed = Number(event.target.value);
+        const value = Number.isFinite(typed) && String(event.target.value).trim() !== "" ? RangeMeasure.stored(typed, 1 / mapUnitOf(app.uiState).km) : Number.NaN;
         const { MIN, MAX } = T.SPEED_RANGE;
         const speeds = { ...this.setting(app).speeds, [key]: Number.isFinite(value) ? Math.min(MAX, Math.max(MIN, value)) : T.SPEEDS[key] };
         this.#save(app, { speeds });
@@ -487,7 +490,7 @@ export class TravelView {
         const { mode, speeds, interval, start } = this.setting(app);
         const season = this.season(app);
         const conditioned = this.hasConditions(app);
-        const unit = cleanUnit(app.uiState?.mapUnit);
+        const unit = mapUnitOf(app.uiState);
         const auto = this.autoInterval(app);
         const ready = !!TravelNetwork.ready(app);
         const journey = this.journey(app);
@@ -498,7 +501,11 @@ export class TravelView {
             seasons: conditioned ? T.SEASONS.map((id) => ({ id, label: SEASON_LABELS[id], chosen: id === season })) : null,
             older: conditioned ? null : Generation.heldByParent(app) ? "FILRODENSWMB.UI.TravelOlderRegional" : "FILRODENSWMB.UI.TravelOlder",
             startClosed: !!journey?.startClosed,
-            speeds: Object.keys(T.SPEEDS).map((key) => ({ name: `${FIELD_PREFIX}${key}`, label: SPEED_LABELS[key], value: speeds[key], min: T.SPEED_RANGE.MIN, max: T.SPEED_RANGE.MAX, unit: platform.i18n.format("FILRODENSWMB.UI.TravelPerDay", { unit }) })),
+            // Typed in the world's unit a day, stepping in it (km a day kept; see RangeMeasure)
+            speeds: Object.keys(T.SPEEDS).map((key) => {
+                const control = RangeMeasure.control({ min: T.SPEED_RANGE.MIN, max: T.SPEED_RANGE.MAX, step: 1, value: speeds[key], scale: 1 / unit.km });
+                return { name: `${FIELD_PREFIX}${key}`, label: SPEED_LABELS[key], value: Number(control.value.toFixed(control.places)), min: control.min, max: control.max, step: control.step, unit: platform.i18n.format("FILRODENSWMB.UI.TravelPerDay", { unit: unit.name }) };
+            }),
             intervals: [
                 { value: AUTO, label: platform.i18n.format("FILRODENSWMB.UI.TravelIntervalAuto", { days: this.#days(auto) }), chosen: interval === null },
                 ...T.INTERVALS.map((value) => ({ value, label: this.#days(value), chosen: interval === value })),
