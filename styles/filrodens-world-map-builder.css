@@ -3928,7 +3928,7 @@
    Update all's dialogue draw the same item. */
 .fwmb-notice-block {
     container-type: inline-size;
-    margin: 0.5rem 0.5rem 0;
+    margin: 0;
     border: 1px solid var(--fwmb-border-main);
     border-radius: 6px;
     background: var(--fwmb-bg-panel);
@@ -3939,8 +3939,12 @@
 .fwmb-notice-block:has(> .fwmb-notice-group--needs) {
     border-color: var(--fwmb-color-warning);
 }
-.fwmb-notice-block--flush {
-    margin: 0;
+/* Only at a panel's head does the block need setting in (it sits straight in the panel, as the
+   plain notice does); everywhere else its container's padding already lines it up with what is
+   around it (Ken's testing: on Cultures it sat inside the table's edge). A page's or board's head
+   sets it in further (.fwmb-panel--page, .fwmb-panel--board). */
+.fwmb-notice-block.fwmb-panel-notice {
+    margin: 0.5rem 0.5rem 0;
 }
 .fwmb-notice-group {
     padding: 0.5rem 0.625rem 0.375rem;
