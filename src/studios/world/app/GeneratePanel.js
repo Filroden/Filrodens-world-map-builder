@@ -1,4 +1,5 @@
-import { GenerateAll } from "./GenerateAll.js";
+import { UpdateAll } from "./UpdateAll.js";
+import { MapNotices } from "./MapNotices.js";
 import { GenerateGuard } from "./GenerateGuard.js";
 import { WorldEditors } from "./WorldEditors.js";
 import { FILRODENSWMB } from "../../../config.js";
@@ -35,18 +36,6 @@ const MINE_KINDS = Object.freeze({ ore: "FILRODENSWMB.UI.GenerateResultMinesOre"
 const UNPLACED_NOTICE = Object.freeze({
     off: { heading: "FILRODENSWMB.UI.GenerateUnplacedOffHeading", hint: "FILRODENSWMB.UI.GenerateUnplacedOffHint" },
     noRock: { heading: "FILRODENSWMB.UI.GenerateUnplacedNoRockHeading", hint: "FILRODENSWMB.UI.GenerateUnplacedNoRockHint" },
-});
-
-/** What each kind of the run's fingerprint names when it has changed since (see RunInputs), in its order. */
-const CHANGED_KINDS = Object.freeze({
-    routes: "FILRODENSWMB.UI.GenerateChangedRoutes",
-    seats: "FILRODENSWMB.UI.GenerateChangedSeats",
-    regions: "FILRODENSWMB.UI.GenerateChangedRegions",
-    cultures: "FILRODENSWMB.UI.GenerateChangedCultures",
-    rivers: "FILRODENSWMB.UI.GenerateChangedRivers",
-    features: "FILRODENSWMB.UI.GenerateChangedFeatures",
-    influences: "FILRODENSWMB.UI.GenerateChangedInfluences",
-    geology: "FILRODENSWMB.UI.GenerateChangedGeology",
 });
 
 /**
@@ -110,8 +99,6 @@ export class GeneratePanel {
             nameBases: this.nameBaseChoices(settings.nameBase),
             estimate: this.#estimate(app),
             stale,
-            // What of the map's own the run read has changed since, named (UC, board U3)
-            staleWhat: stale ? this.#changedSince(app) : null,
             older,
             // The Generation section's heading: fill in only on a map holding its parent's run; else
             // the run's marks (MapMarks, as the layer switcher and the overview show them), every
@@ -119,9 +106,9 @@ export class GeneratePanel {
             runBadge: held ? "FILRODENSWMB.UI.GenerateHeldBadge" : null,
             runMarks: held ? [] : MapMarks.named(MapMarks.of({ hasRun, runEdited: stale, older })),
             notices: this.#notices(app),
-            // A map the run reads out of date (U-surface, board M2: the Geology map while Mines or
-            // Underground settlements read it), each with its own notice (the run's reads; FA3, 8.2)
-            readsStale: held ? [] : this.#readsStale(app),
+            // The Run section's notice block (FA4a, decision 69): this map's items (Generate is their
+            // act), then each map the run reads that is out of date (U-surface, board M2; FA3, 8.2)
+            runNotices: held ? null : this.runNotices(app),
             hasRun,
             world: WORLD_FIELDS.map(({ key, label, hint }) => {
                 const range = FILRODENSWMB.GENERATOR.WORLD[key];
@@ -293,6 +280,34 @@ export class GeneratePanel {
     }
 
     /**
+     * The Run section's notice block (FA4a, decision 69): the Surface map's items Peoples and realms
+     * shows, drawn without their act (Generate, above, is it), then each map the run reads (the
+     * run's `reads`: the Geology map while Mines or Underground settlements read it) that is out of
+     * date, with its own act and, after its reason, that Generate refreshes it first in any case
+     * (see GenerateGuard), then how many other maps need doing. Null when there is nothing to say.
+     * @param {object} app
+     * @returns {object|null}
+     */
+    static runNotices(app) {
+        const entries = MapNotices.entries(app);
+        const own = MapNotices.items(app, { scope: "map", mapId: app.mapId, tool: "generate", at: "panel", others: false, entries });
+        const strip = (list) => (list ?? []).map((item) => ({ ...item, act: null }));
+        const stale = new Set(GenerateGuard.readsOf(app).filter((read) => read.state === "stale").map((read) => read.id));
+        const first = platform.i18n.localize("FILRODENSWMB.UI.NoticeReadFirst");
+        const reads = entries
+            .filter((map) => stale.has(map.id))
+            .flatMap((map) => MapNotices.itemsOf(app, map, { at: "panel" }).filter((item) => !item.could))
+            .map((item) => ({ ...item, reasons: [...item.reasons, first], reason: [item.reason, first].filter(Boolean).join(" ") }));
+        const items = [...strip(own.needs?.maps), ...strip(own.needs?.settlements?.items), ...reads, ...strip(own.could?.maps)];
+        const block = MapNotices.block(items);
+        const shown = new Set(items.map((item) => item.id));
+        const rest = entries.flatMap((map) => MapNotices.itemsOf(app, map, { actions: false })).filter((item) => !item.could && !shown.has(item.id)).length;
+        if (rest) block.others = MapNotices.others(rest);
+        block.empty = !block.needs && !block.could && !block.others;
+        return block.empty ? null : block;
+    }
+
+    /**
      * The notices the panel shows: on a regional map holding content generated on the map it was
      * cut from, that in-fill is the way to refine it; on a map covering a small area, that it will
      * get few realms and only the larger settlements; and, after a run, each culture whose
@@ -318,30 +333,6 @@ export class GeneratePanel {
             notices.push({ text: platform.i18n.format(key, { name: culture.name, count: culture.homelandsLeftOut }) });
         }
         return notices;
-    }
-
-    /**
-     * Run's needs-doing lines (U-surface; U0's §3, answer 4; FA3, 8.2): each map the run reads
-     * (MapRuns' `reads`: the Geology map while Mines or Underground settlements read it) that is out
-     * of date, with its own notice (Refresh from surface…, off in view only and while it is being
-     * made). Generate refreshes it first in any case (see GenerateGuard).
-     */
-    static #readsStale(app) {
-        return GenerateGuard.readsOf(app)
-            .filter((read) => read.state === "stale" && typeof read.notice === "function")
-            .map((read) => read.notice(app));
-    }
-
-    /**
-     * The map's own items the last run read that have changed since, as one sentence ("Changed
-     * since: settlement pins and their entered populations, and routes."), or null when none has
-     * (a change to the terrain, climate or settings is said by the hint alone).
-     */
-    static #changedSince(app) {
-        const kinds = RunInputs.changed(app).filter((kind) => CHANGED_KINDS[kind]);
-        if (!kinds.length) return null;
-        const list = new Intl.ListFormat(platform.i18n.lang, { type: "conjunction" }).format(kinds.map((kind) => platform.i18n.localize(CHANGED_KINDS[kind])));
-        return platform.i18n.format("FILRODENSWMB.UI.GenerateChangedSince", { list });
     }
 
     /**
@@ -629,8 +620,8 @@ export class GeneratePanel {
         // The guard: a run that reads another map out of date asks first (the Surface map's run's reads; see GenerateGuard)
         const first = await GenerateGuard.before(app, platform.i18n.localize("FILRODENSWMB.UI.LayerSurfaceFull"), "surface");
         if (first === null) return false;
-        // What it reads brought up to date first, as Generate all does it (the Geology map refreshed from the surface, never asked)
-        if (first.length) await GenerateAll.runMaps(app, first, { follow: false });
+        // What it reads brought up to date first, as Update all does it (the Geology map refreshed from the surface, never asked)
+        if (first.length) await UpdateAll.runMaps(app, first, { follow: false });
         const done = await Generation.run(app);
         if (done) app.view?.render(["context"]);
         return done;

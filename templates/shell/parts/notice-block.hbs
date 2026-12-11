@@ -1,0 +1,34 @@
+{{!--
+    The notice block (decision 69; FA4a; the design system's NoticeBlock card; see MapNotices): what
+    the world's maps need, the same look wherever a map's state shows. Needs doing (the warning
+    look, counted) and Could be done (quiet, never counted), each the world's maps first, then the
+    settlement maps in their own scrolling list under their own heading and count. A world's block
+    (`block.flush`: the overview, Worlds' side panel) has the groups' headings, Update all… in Needs
+    doing's (`block.update`); a map's (a panel's head, the inspector's card) has its items alone,
+    then how many other maps need doing with Go: World overview (`block.others`). An empty block
+    isn't drawn. `place` adds the classes of where it shows; `noAct` draws no acts (the Run section's
+    own item).
+    Context: block, place, noAct.
+--}}
+{{#unless block.empty}}
+<div class="fwmb-notice-block{{#if block.flush}} fwmb-notice-block--flush{{/if}}{{#if place}} {{place}}{{/if}}" data-notice-block>
+    {{#if block.needs}}
+    <div class="fwmb-notice-group fwmb-notice-group--needs" role="status">
+        {{#if block.flush}}<div class="fwmb-notice-head"><span class="fwmb-icon fwmb-icon--warning-mark" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.NoticeNeedsDoing"}}<span class="fwmb-notice-count">{{block.needs.count}}</span>{{#if block.update}}<button type="button" class="fwmb-btn fwmb-btn--primary" data-action="{{block.update.action}}" data-tooltip="{{block.update.hint}}"><span class="fwmb-icon fwmb-icon--{{block.update.icon}}" aria-hidden="true"></span>{{block.update.label}}</button>{{/if}}</div>{{/if}}
+        {{#if block.needs.maps.length}}<div class="fwmb-notice-list">{{#each block.needs.maps}}{{> "modules/filrodens-world-map-builder/templates/shell/parts/notice-item.hbs" item=this noAct=../noAct}}{{/each}}{{#unless block.flush}}{{#each block.needs.settlements.items}}{{> "modules/filrodens-world-map-builder/templates/shell/parts/notice-item.hbs" item=this noAct=../noAct}}{{/each}}{{/unless}}</div>
+        {{else}}{{#unless block.flush}}<div class="fwmb-notice-list">{{#each block.needs.settlements.items}}{{> "modules/filrodens-world-map-builder/templates/shell/parts/notice-item.hbs" item=this noAct=../noAct}}{{/each}}</div>{{/unless}}{{/if}}
+        {{#if block.flush}}{{#if block.needs.settlements}}
+        <div class="fwmb-notice-sub"><span class="fwmb-icon fwmb-icon--location-city" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.NoticeSettlementMaps"}}<span class="fwmb-notice-count">{{block.needs.settlements.count}}</span></div>
+        <div class="fwmb-notice-list fwmb-notice-list--settlements">{{#each block.needs.settlements.items}}{{> "modules/filrodens-world-map-builder/templates/shell/parts/notice-item.hbs" item=this short=true noAct=../noAct}}{{/each}}</div>
+        {{/if}}{{/if}}
+    </div>
+    {{/if}}
+    {{#if block.could}}
+    <div class="fwmb-notice-group fwmb-notice-group--could" role="note">
+        {{#if block.flush}}<div class="fwmb-notice-head"><span class="fwmb-icon fwmb-icon--info" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.CouldBeDone"}}</div>{{/if}}
+        <div class="fwmb-notice-list">{{#each block.could.maps}}{{> "modules/filrodens-world-map-builder/templates/shell/parts/notice-item.hbs" item=this noAct=../noAct}}{{/each}}{{#each block.could.settlements.items}}{{> "modules/filrodens-world-map-builder/templates/shell/parts/notice-item.hbs" item=this noAct=../noAct}}{{/each}}</div>
+    </div>
+    {{/if}}
+    {{#if block.others}}<div class="fwmb-notice-more"><span>{{block.others.label}}</span><button type="button" class="fwmb-btn fwmb-btn--go" data-action="{{block.others.go.action}}"{{#each block.others.go.data}} data-{{this.name}}="{{this.value}}"{{/each}}>{{block.others.go.label}}</button></div>{{/if}}
+</div>
+{{/unless}}

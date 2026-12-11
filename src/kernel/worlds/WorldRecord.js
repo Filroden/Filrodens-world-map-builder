@@ -123,6 +123,19 @@ const copy = (value) => (value === undefined ? undefined : structuredClone(value
 /** The largest thumbnail a map's card keeps (a data URL), well past the 320px images the studio makes. */
 const MAX_THUMBNAIL = 256 * 1024;
 const THUMBNAIL = /^data:image\/(?:webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/;
+/** A map's or settlement map's states as its card keeps them (FA4a; MapNotices.saved), by name. */
+const CARD_STATES = Object.freeze(["stale", "older", "leftOut", "pinGone", "noRun"]);
+/** What could be done on a map as its card keeps it (FA4a): an offer's kind, with a count where it has one. */
+const CARD_OFFERS = Object.freeze(["terrain", "pins", "cultures"]);
+/** A card's states read safely: the known names, each once, in CARD_STATES' order; null when not a list. */
+const statesOf = (value) => (Array.isArray(value) ? CARD_STATES.filter((state) => value.includes(state)) : null);
+/** A card's offers read safely: the known kinds, each once, a count kept where it is a whole number. */
+const offersOf = (value) => {
+    if (!Array.isArray(value)) return null;
+    return CARD_OFFERS.map((kind) => value.find((offer) => offer?.kind === kind))
+        .filter(Boolean)
+        .map((offer) => (Number.isInteger(offer.count) && offer.count >= 1 && offer.count <= MAX_PEOPLE ? { kind: offer.kind, count: offer.count } : { kind: offer.kind }));
+};
 
 export class WorldRecord {
     /** A new world's pin icons: the built-ins only, none hidden. */
@@ -135,8 +148,11 @@ export class WorldRecord {
      * field that is not one is left out.
      * @param {*} card
      * A Surface map's card keeps, too, whether its run was Out of date when saved (`edited`) and
-     * whether its older terrain rules were on offer (`terrain`; FA3), so Worlds shows every state.
-     * @returns {{thumbnail?: string, run?: boolean, older?: boolean, edited?: boolean, terrain?: boolean, digest?: string, madeFrom?: string}}
+     * whether its older terrain rules were on offer (`terrain`; FA3). Since FA4a every map card keeps
+     * its states and offers as the notice block said them at the save (`states`, `offers`; see
+     * cardStates), so Worlds shows what the overview showed; FA3's fields are read for a card saved
+     * before.
+     * @returns {{thumbnail?: string, run?: boolean, older?: boolean, edited?: boolean, terrain?: boolean, states?: string[], offers?: object[], digest?: string, madeFrom?: string}}
      */
     static mapCard(card) {
         const out = {};
@@ -146,6 +162,10 @@ export class WorldRecord {
         if (typeof card.older === "boolean") out.older = card.older;
         if (typeof card.edited === "boolean") out.edited = card.edited;
         if (typeof card.terrain === "boolean") out.terrain = card.terrain;
+        const states = statesOf(card.states);
+        if (states) out.states = states;
+        const offers = offersOf(card.offers);
+        if (offers) out.offers = offers;
         // The map's revision and last changed save, as its record has them (shown in Worlds)
         if (Number.isInteger(card.revision) && card.revision >= 1) out.revision = card.revision;
         if (typeof card.savedAt === "string" && card.savedAt.length <= 40 && Number.isFinite(Date.parse(card.savedAt))) out.savedAt = card.savedAt;
@@ -328,6 +348,9 @@ export class WorldRecord {
             if (Object.keys(parts).length) out.parts = parts;
         }
         if (Array.isArray(card.stale)) out.stale = SETTLEMENT_PARTS.filter((part) => card.stale.includes(part));
+        // Its states as the notice block said them at the save (FA4a): Out of date, Older rules, Pin gone
+        const states = statesOf(card.states);
+        if (states) out.states = states.filter((state) => state !== "leftOut" && state !== "noRun");
         if (card.supply && typeof card.supply === "object" && !Array.isArray(card.supply)) {
             const supply = {};
             for (const [figure, most] of Object.entries(SETTLEMENT_SUPPLY)) if (Number.isFinite(card.supply[figure]) && card.supply[figure] >= 0 && card.supply[figure] <= most) supply[figure] = card.supply[figure];
@@ -509,6 +532,46 @@ export class WorldRecord {
         if (WorldRecord.undergroundStale(world)) marks.push("undergroundStale");
         if (world?.held) marks.push("held");
         return marks;
+    }
+
+    /**
+     * A map card's states and offers as saved (FA4a): its own `states` and `offers`, or, for a card
+     * saved before, what FA3's fields tell (the Surface map's `run`, `edited`, `older` and `terrain`;
+     * a Geology or Underground map made from a surface digest it is behind). A held regional world's
+     * Surface map has no states of its own (its runs are its parent's).
+     * @param {object} world
+     * @param {object} map - One of its map cards.
+     * @returns {{states: string[], offers: object[]}}
+     */
+    static cardStates(world, map) {
+        const card = WorldRecord.mapCard(map);
+        if (card.states || card.offers) return { states: card.states ?? [], offers: card.offers ?? [] };
+        const states = [];
+        const maps = Array.isArray(world?.maps) ? world.maps : [];
+        if (map?.type === MAP_TYPES.SURFACE) {
+            if (world?.held) return { states, offers: [] };
+            if (card.run === false) states.push("noRun");
+            else {
+                if (card.edited) states.push("stale");
+                if (card.older) states.push("older");
+            }
+            return { states, offers: card.terrain ? [{ kind: "terrain" }] : [] };
+        }
+        if (cardStale(maps, map)) states.push("stale");
+        return { states, offers: [] };
+    }
+
+    /**
+     * A settlement card's states as saved (FA4a), or, for a card saved before, Out of date where
+     * parts differed at the save (`stale`).
+     * @param {object} card
+     * @returns {string[]}
+     */
+    static settlementStates(card) {
+        const read = WorldRecord.settlementCard(card);
+        if (!read) return [];
+        if (read.states) return read.states;
+        return read.stale?.length ? ["stale"] : [];
     }
 
     /**

@@ -129,8 +129,8 @@ export const WORLD_DEFINITION = defineStudio({
         tool("library", "worldSettings", "palette", "FILRODENSWMB.UI.ToolLibrary", { lede: null, mapTypes: ALL }),
         tool("worldBiomes", "worldSettings", "forest", "FILRODENSWMB.UI.WorldBiomes", { lede: null, mapTypes: ALL }),
         tool("worldGeology", "worldSettings", "strata", "FILRODENSWMB.UI.WorldGeology", { lede: null, mapTypes: ALL }),
-        // Generate all acts at once (its dialogue), with no panel of its own
-        { ...tool("worldGenerateAll", "worldWhole", "run", "FILRODENSWMB.UI.GenerateAll", { lede: null, mapTypes: ALL }), act: "generateAll" },
+        // Update all acts at once (its dialogue), with no panel of its own (FA4a: Generate all renamed)
+        { ...tool("worldUpdateAll", "worldWhole", "run", "FILRODENSWMB.UI.UpdateAll", { lede: null, mapTypes: ALL }), act: "updateAll" },
         // Cut regional world… (S0 step 5; board W7): the crop on the Surface map's canvas, beside
         // the world's rail, with its panel
         tool("worldCut", "worldWhole", "crop", "FILRODENSWMB.UI.CutRegionalWorld", { mapTypes: ALL }),

@@ -120,6 +120,8 @@ export class Worlds {
                         settingsSavedAt: world.settingsSavedAt ?? null,
                         // How many settlement maps it keeps (Worlds' family tree)
                         settlements: WorldRecord.settlementCards(world).length,
+                        // Their cards, for what each needs as saved (FA4a: Worlds' notice block)
+                        settlementCards: WorldRecord.settlementCards(world).map((card) => ({ ...card })),
                         children: [],
                     },
                 ];
@@ -156,7 +158,7 @@ export class Worlds {
      * @param {boolean} [options.settingsChanged] - Whether the settings changed since the world was
      *     opened, when the caller knows better than a comparison with the saved record can (a map's
      *     load fills in defaults the record never held, which are not a change of the user's).
-     * @param {{saved?: Array<{record: object, card: object, page?: object}>, deleted?: string[]}} [options.settlements]
+     * @param {{saved?: Array<{record: object, card: object, page?: object}>, deleted?: string[], stale?: object|null, states?: object|null}} [options.settlements]
      *     The settlement maps kept or changed since the last save (each its record, its card and,
      *     for Foundry, its readable page `{name, html}`), and the ids of those deleted. The others
      *     are left as they are (Save as copies them).
@@ -267,7 +269,10 @@ export class Worlds {
         // What is Out of date at this save, by id (null leaves each card's as it was): kept on the
         // cards for a held regional world's form, which cannot work it out
         const stale = settlements.stale && typeof settlements.stale === "object" ? settlements.stale : null;
-        const withStale = (card) => (stale && Array.isArray(stale[card.id]) ? { ...card, stale: [...stale[card.id]] } : card);
+        // Each one's states as the notice block said them at this save (FA4a, §10, 3), by id
+        const states = settlements.states && typeof settlements.states === "object" ? settlements.states : null;
+        const withStates = (card) => (states && Array.isArray(states[card.id]) ? { ...card, states: [...states[card.id]] } : card);
+        const withStale = (card) => withStates(stale && Array.isArray(stale[card.id]) ? { ...card, stale: [...stale[card.id]] } : card);
         const changed = new Map(saved.map((entry) => [entry.record.id, entry]));
         const sourceOf = (id) => (id && fromSurface.has(id) ? fromSurface.get(id) : (id ?? surfaceId));
         const cards = [];

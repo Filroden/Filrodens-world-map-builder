@@ -55,5 +55,6 @@
     "FILRODENSWMB.UI.LinksNoneToJoin": "No map to join: links need the Surface map and an Underground map, or two neighbouring bands.",
     "FILRODENSWMB.UI.MapUnitKm": "Kilometres in one unit",
     "FILRODENSWMB.UI.MapUnitKmHint": "How many kilometres one unit is: 1 for kilometres, 1.609 for miles, 4.8 for a league of three miles. Left empty, the unit is a kilometre. Nothing is made again: every distance and height is shown worked out in the unit.",
-    "FILRODENSWMB.UI.MapSmallUnitHint": "The unit settlement maps measure in, and how many of it make one of the world's unit (yards, with 1,760 in a mile, say). Left empty, settlement maps measure in metres."
+    "FILRODENSWMB.UI.MapSmallUnitHint": "The unit settlement maps measure in, and how many of it make one of the world's unit (yards, with 1,760 in a mile, say). Left empty, settlement maps measure in metres.",
+    "FILRODENSWMB.UI.NoticeOlderTerrain": "Its terrain was made by older rules. Upgrading changes the land; its dialogue says how. Update all leaves it."
 }

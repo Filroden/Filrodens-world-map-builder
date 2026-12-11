@@ -13,7 +13,6 @@ import { BandGauge } from "./BandGauge.js";
 import { MapMarks } from "./MapMarks.js";
 import { WorldLinks } from "./WorldLinks.js";
 import { WorldsPanel } from "./WorldsPanel.js";
-import { StaleNotice } from "./StaleNotice.js";
 
 const DIALOGS = "modules/filrodens-world-map-builder/templates/world/dialogs/";
 /** The Underground maps whose Map setup change is being asked about now (see UndergroundStudio.change). */
@@ -375,7 +374,7 @@ export const UndergroundStudio = Object.freeze({
      */
     cards(app, selected = null) {
         const made = (app.underground?.made ?? []).map((map) => ({ ...UndergroundStudio.card(app, map), selected: !!selected && (selected === map.id || (map.mapId && selected === map.mapId)) }));
-        // Those left out (FA2), by depth among the rest, each with its notice and Make the Underground map again…
+        // Those left out (FA2), by depth among the rest, each with its card; its notice block offers Make it again…
         const leftOut = (app.underground?.leftOut ?? []).map((held) => ({ ...UndergroundStudio.leftOutCard(app, held), selected: !!selected && selected === held.mapId }));
         return [...made, ...leftOut].sort((a, b) => a.band.top - b.band.top);
     },
@@ -401,7 +400,6 @@ export const UndergroundStudio = Object.freeze({
             meta: i18n.format("FILRODENSWMB.UI.OverviewUndergroundMeta", { band: bandWords(app, held.band), number: held.number }),
             saved: "",
             marks: MapMarks.named(MapMarks.of({ leftOut: true })),
-            notice: StaleNotice.leftOut({ leftOut: held, label: "FILRODENSWMB.UI.UndergroundRemakeLeftOut", action: "remakeUnderground", attr: "inspector-action", off: app.viewOnly ? app.viewOnlyHint?.() : null }),
             leftOut: true,
         };
     },
@@ -460,7 +458,6 @@ export const UndergroundStudio = Object.freeze({
             saved: [Number.isFinite(saved) ? WorldsPanel.savedLabel(saved) : i18n.localize("FILRODENSWMB.UI.OverviewNotSaved"), record?.revision ? i18n.format("FILRODENSWMB.UI.WorldMapRevision", { revision: record.revision }) : null].filter(Boolean).join(" · "),
             marks: MapMarks.named(MapMarks.forMap(app, map.id)),
             band: map.band,
-            notice: map.stale ? StaleNotice.refresh({ line: "FILRODENSWMB.UI.UndergroundStaleLine", action: "refreshUnderground", attr: "inspector-action", off }) : null,
             remove: { off },
         };
     },

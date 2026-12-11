@@ -10,8 +10,8 @@ import { RunRevisions } from "./RunRevisions.js";
  */
 export const MapMarks = Object.freeze({
     /**
-     * The marks for a map's state, most pressing first. A map with no run has none for it (see
-     * couldBeDone). Pure.
+     * The marks for a map's state, most pressing first. A map with no run has none for it (No run
+     * yet is said quietly, by the notice block's Could be done; see MapNotices). Pure.
      * @param {{hasRun?: boolean, runEdited?: boolean, older?: boolean, regionalStale?: boolean, geologyStale?: boolean, geologyOlder?: boolean, undergroundStale?: boolean, leftOut?: boolean}} state
      * @returns {Array<{kind: string, icon: string, label: string}>} labels as localisation keys
      */
@@ -19,27 +19,15 @@ export const MapMarks = Object.freeze({
         const marks = [];
         if (state.leftOut) marks.push(MARKS.leftOut);
         if (state.regionalStale) marks.push(MARKS.regionalStale);
-        if (state.geologyStale) marks.push(MARKS.geologyStale);
+        if (state.geologyStale) marks.push(MARKS.stale);
         // A Geology map made by older rules (its stamp; FA2), whatever its run
         if (state.geologyOlder) marks.push(MARKS.older);
-        if (state.undergroundStale) marks.push(MARKS.undergroundStale);
+        if (state.undergroundStale) marks.push(MARKS.stale);
         if (state.hasRun) {
-            if (state.runEdited) marks.push(MARKS.runEdited);
+            if (state.runEdited) marks.push(MARKS.stale);
             if (state.older) marks.push(MARKS.older);
         }
         return marks;
-    },
-
-    /**
-     * What could be done on a map but nothing requires, in quiet words (never a mark, never counted):
-     * a Surface map's first run. Null when there is nothing to offer (a held regional world reads
-     * its parent's run).
-     * @param {{hasRun?: boolean}} state
-     * @param {{held?: boolean}} [options]
-     * @returns {string|null} A localisation key.
-     */
-    couldBeDone(state, { held = false } = {}) {
-        return !state.hasRun && !held ? "FILRODENSWMB.UI.NoRunYet" : null;
     },
 
     /** The open Surface map's state, as `of` reads it. */
@@ -80,7 +68,7 @@ export const MapMarks = Object.freeze({
     },
 
     /**
-     * The open Geology map's marks: Out of date, Older generator, or left out (FA2).
+     * The open Geology map's marks: Out of date, Older rules, or Can’t be opened (FA2).
      * @param {object} app
      */
     geology(app) {

@@ -30,7 +30,7 @@ const i18n = { localize: (key) => key, format: (key, data) => `${key} ${JSON.str
 const handlebars = Handlebars.create();
 registerHelpers(handlebars, i18n);
 const templates = createWebTemplates({ handlebars, prefix: "modules/filrodens-world-map-builder/templates/", fetchText: async (path) => readFileSync(join(ROOT, "templates", path), "utf8") });
-await templates.load(["shell/parts/section.hbs", "shell/parts/shared-range.hbs", "shell/parts/range-band.hbs", "world/parts/inspector-culture.hbs", "world/parts/world-editor-head.hbs", "world/parts/world-cultures.hbs", "world/tools-worldCultures.hbs", "world/dialogs/culture-zones-editor.hbs", "world/dialogs/biome-rule-editor.hbs"]);
+await templates.load(["shell/parts/notice-block.hbs", "shell/parts/notice-item.hbs", "shell/parts/section.hbs", "shell/parts/shared-range.hbs", "shell/parts/range-band.hbs", "world/parts/inspector-culture.hbs", "world/parts/world-editor-head.hbs", "world/parts/world-cultures.hbs", "world/tools-worldCultures.hbs", "world/dialogs/culture-zones-editor.hbs", "world/dialogs/biome-rule-editor.hbs"]);
 
 // A dialogue choice: `choose(options)` answers it (the rule editor's), by default with Cancel
 const answers = { confirm: true, choose: async () => "cancel" };
@@ -605,7 +605,7 @@ test("Dwelling and Mining affinity (U-surface, boards M1 and M1b): drawn, applie
     noUndo(app);
 });
 
-test("the Cultures table names each culture's Dwelling and Mining affinity; the page's quiet line counts cultures below while Underground settlements is off", async () => {
+test("the Cultures table names each culture's Dwelling and Mining affinity; the page's Could be done item counts cultures below while Underground settlements is off (FA4a)", async () => {
     const app = studio();
     app.surfaceMade = true;
     await addCulture(app, "Valefolk");
@@ -614,18 +614,19 @@ test("the Cultures table names each culture's Dwelling and Mining affinity; the 
     await drawPanel(app);
     const cells = [...app.root.querySelectorAll("tr[data-list-item]")].map((row) => [...row.querySelectorAll("td")].slice(2, 4).map((cell) => cell.textContent.trim()));
     assert.deepEqual(cells, [["FILRODENSWMB.UI.CultureDwellingSurface", "FILRODENSWMB.UI.CultureMiningNeutral"], ["FILRODENSWMB.UI.CultureDwellingUnderground", "FILRODENSWMB.UI.CultureMiningShuns"]]);
-    assert.ok(!app.root.querySelector(".fwmb-page-stack > .fwmb-offer"), "following the cultures, settlements are on: no line");
+    assert.ok(!app.root.querySelector(".fwmb-cultures-notices"), "following the cultures, settlements are on: no item");
     app.uiState.generatorSettings.underground = { settlements: false };
     await drawPanel(app);
-    const line = app.root.querySelector(".fwmb-page-stack > .fwmb-offer");
-    assert.match(line.textContent, /CulturesBelowOffOne/);
-    assert.ok(!line.closest(".fwmb-notice"), "could be done, never a warning");
-    const go = line.querySelector('[data-action="goToMapTool"]');
+    const item = app.root.querySelector(".fwmb-cultures-notices .fwmb-notice-item");
+    assert.match(item.textContent, /NoticeCulturesBelowOne/);
+    assert.ok(item.closest(".fwmb-notice-group--could"), "could be done, never Needs doing");
+    const go = item.querySelector('[data-action="goToMapTool"]');
     assert.deepEqual([go.dataset.tool, go.dataset.section, go.dataset.map], ["generate", "generateUnderground", "surface"]);
+    assert.equal(app.root.querySelectorAll(".fwmb-cultures-notices .fwmb-notice-item").length, 1, "only the item this page shows");
     culture(app, 0).dwelling = "both";
-    assert.match(CultureLists.belowOff(app), /CulturesBelowOffMany \{"count":2\}/);
+    assert.match(CultureLists.notices(app).could.maps[0].reason, /NoticeCulturesBelow \{"count":"2"\}/);
     app.surfaceMade = false;
-    assert.equal(CultureLists.belowOff(app), null, "no Surface map, no line");
+    assert.equal(CultureLists.notices(app), null, "no Surface map, no item");
 });
 
 test("on a held regional world Dwelling and Mining affinity are read only", async () => {

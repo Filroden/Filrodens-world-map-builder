@@ -499,7 +499,9 @@ export class TravelView {
             modes: T.MODES.map((id) => ({ id, label: MODE_LABELS[id], chosen: id === mode })),
             // The seasons on a map that follows revision 2; an older map says how to bring them
             seasons: conditioned ? T.SEASONS.map((id) => ({ id, label: SEASON_LABELS[id], chosen: id === season })) : null,
-            older: conditioned ? null : Generation.heldByParent(app) ? "FILRODENSWMB.UI.TravelOlderRegional" : "FILRODENSWMB.UI.TravelOlder",
+            // An older map: its Older rules item at the tool's head says what to do (FA4a, §10, 7);
+            // here one plain hint of what its times leave out. A held regional map's is its parent's
+            older: conditioned ? null : Generation.heldByParent(app) ? "FILRODENSWMB.UI.TravelOlderRegional" : "FILRODENSWMB.UI.TravelOlderHint",
             startClosed: !!journey?.startClosed,
             // Typed in the world's unit a day, stepping in it (km a day kept; see RangeMeasure)
             speeds: Object.keys(T.SPEEDS).map((key) => {

@@ -62,6 +62,8 @@ Hooks.once("init", async () => {
         "modules/filrodens-world-map-builder/templates/world/parts/painted-list.hbs",
         "modules/filrodens-world-map-builder/templates/world/parts/map-stack.hbs",
         "modules/filrodens-world-map-builder/templates/shell/parts/notice.hbs",
+        "modules/filrodens-world-map-builder/templates/shell/parts/notice-block.hbs",
+        "modules/filrodens-world-map-builder/templates/shell/parts/notice-item.hbs",
         "modules/filrodens-world-map-builder/templates/world/parts/toolbar-geologyRock.hbs",
         "modules/filrodens-world-map-builder/templates/world/parts/toolbar-undergroundCaverns.hbs",
         "modules/filrodens-world-map-builder/templates/world/parts/toolbar-undergroundBiomes.hbs",
@@ -97,7 +99,7 @@ Hooks.once("init", async () => {
         "modules/filrodens-world-map-builder/templates/shell/dialogs/export.hbs",
         "modules/filrodens-world-map-builder/templates/world/dialogs/terrain-upgrade.hbs",
         "modules/filrodens-world-map-builder/templates/world/dialogs/first-opening.hbs",
-        "modules/filrodens-world-map-builder/templates/world/dialogs/generate-all.hbs",
+        "modules/filrodens-world-map-builder/templates/world/dialogs/update-all.hbs",
         "modules/filrodens-world-map-builder/templates/world/dialogs/generate-guard.hbs",
 
         "modules/filrodens-world-map-builder/templates/shell/parts/bar-modes.hbs",

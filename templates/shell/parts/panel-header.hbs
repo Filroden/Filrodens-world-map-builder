@@ -14,9 +14,9 @@
     {{else}}<button type="button" class="fwmb-btn fwmb-btn--subtle fwmb-btn--square fwmb-panel-close" data-action="{{panel.closes}}" aria-label="{{localize 'FILRODENSWMB.UI.Close'}}" data-tooltip="{{localize 'FILRODENSWMB.UI.Close'}}"><span class="fwmb-icon fwmb-icon--cancel" aria-hidden="true"></span></button>{{/if}}{{/if}}
 </div>
 {{#if panel.lede}}<p class="fwmb-lede">{{panel.lede}}</p>{{/if}}
-{{!-- The action notice (S0 step 6; FA3, 5.4): a state of this map that needs action, in every one
-     of its tools, drawn as the one notice (notice.hbs) --}}
+{{!-- A fact that is not a map's state (FA4a, §10, 2): a world open view only, a browser that can't
+     draw maps, a settlement map held by its owner, drawn as the plain notice (notice.hbs) --}}
 {{#if panel.notice}}{{> "modules/filrodens-world-map-builder/templates/shell/parts/notice.hbs" notice=panel.notice place="fwmb-panel-notice"}}{{/if}}
-{{!-- The map's other notices besides (FA3: a map that is several things at once says all of them,
-     needs doing first, then what could be done) --}}
-{{#each panel.moreNotices}}{{> "modules/filrodens-world-map-builder/templates/shell/parts/notice.hbs" notice=this place="fwmb-panel-notice"}}{{/each}}
+{{!-- The map's states (decision 69): the notice block of the map in view, its items this tool shows,
+     then how many other maps need doing (notice-block.hbs; see MapNotices) --}}
+{{#if panel.notices}}{{> "modules/filrodens-world-map-builder/templates/shell/parts/notice-block.hbs" block=panel.notices place="fwmb-panel-notice"}}{{/if}}

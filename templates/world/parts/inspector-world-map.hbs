@@ -1,22 +1,18 @@
 {{!--
     One of the open world's maps in the inspector, chosen from its card in the world overview (see
     WorldMapCard): its thumbnail, what it is (populated, or made from the surface), what could be
-    done (quietly) and its marks, when it was saved with its revision; the notice its map gives
-    (stale-notice.hbs: Out of date with Refresh from surface…, or left out with Make the map
-    again…); Go to the map (as a second click on its card does), but for a map left out; and on an
-    Underground map, Remove map… (Sub B2a2).
+    done (quietly) and its marks, when it was saved with its revision; its notice block (FA4a,
+    decision 69: its items as the overview's, each with its act); Go to the map (as a second click
+    on its card does), but for a map left out; and on an Underground map, Remove map… (Sub B2a2).
 --}}
 <div class="fwmb-group">
     {{#if map.thumbnail}}<img class="fwmb-world-map-thumb" src="{{map.thumbnail}}" alt="">{{/if}}
     <p class="fwmb-hint">{{map.meta}}</p>
     {{#if map.detail}}<p class="fwmb-hint">{{map.detail}}</p>{{/if}}
     {{#if map.holds}}<p class="fwmb-hint">{{map.holds}}</p>{{/if}}
-    {{#if map.could}}<p class="fwmb-could">{{map.could}}</p>{{/if}}
     {{#if map.marks.length}}<div class="fwmb-world-map-marks">{{#each map.marks}}<span class="fwmb-state-mark fwmb-state-mark--{{this.kind}}"><span class="fwmb-icon fwmb-icon--{{this.icon}}" aria-hidden="true"></span>{{this.label}}</span>{{/each}}</div>{{/if}}
     <p class="fwmb-meta">{{map.saved}}</p>
-    {{#if map.notice}}
-    {{> "modules/filrodens-world-map-builder/templates/shell/parts/notice.hbs" notice=map.notice}}
-    {{/if}}
+    {{#if notices}}{{> "modules/filrodens-world-map-builder/templates/shell/parts/notice-block.hbs" block=notices place="fwmb-inspector-notices"}}{{/if}}
     {{#if map.go}}
     <div class="fwmb-btn-row">
         <button type="button" class="fwmb-btn fwmb-btn--primary fwmb-btn--wide" data-inspector-action="{{map.go}}"><span class="fwmb-icon fwmb-icon--{{map.icon}}" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.WorldGoToMap"}}</button>

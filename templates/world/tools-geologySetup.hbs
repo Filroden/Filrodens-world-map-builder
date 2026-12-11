@@ -8,10 +8,10 @@
 {{#if geologySetup.making}}
 <p class="fwmb-hint fwmb-geology-making">{{geologySetup.line}}</p>
 {{else}}
-{{!-- Out of date or Older generator: the notice at the panel's head says so, in every tool (FA3, 5.4) --}}
-{{#if geologySetup.notice}}{{else}}
+{{!-- Out of date or Older rules: the notice block at the panel's head says so, in every tool (FA4a) --}}
+{{#unless geologySetup.needs}}
 <div class="fwmb-geology-ok" role="status"><span class="fwmb-icon fwmb-icon--check" aria-hidden="true"></span><span>{{localize "FILRODENSWMB.UI.GeologyUpToDate"}}</span></div>
-{{/if}}
+{{/unless}}
 
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="geologyMadeFrom" title="FILRODENSWMB.UI.GeologyMadeFrom"}}
     <dl class="fwmb-geology-made">

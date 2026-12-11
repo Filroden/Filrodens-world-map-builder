@@ -20,7 +20,7 @@ const { MapDocument } = await import("../../src/studios/world/app/MapDocument.js
 const { TerrainBuffers } = await import("../../src/studios/world/app/TerrainBuffers.js");
 const { WorldRecord, SINGLE_TYPES } = await import("../../src/kernel/worlds/WorldRecord.js");
 const { MapMarks } = await import("../../src/studios/world/app/MapMarks.js");
-const { GenerateAll } = await import("../../src/studios/world/app/GenerateAll.js");
+const { UpdateAll } = await import("../../src/studios/world/app/UpdateAll.js");
 const { WorldMapCard } = await import("../../src/studios/world/app/WorldOverview.js");
 
 test("a map document starts empty, as the studio always did, with its own buffers", () => {
@@ -89,10 +89,10 @@ test("each map's marks by its id: the Geology map's Out of date its own, none fo
     assert.deepEqual(MapMarks.forMap(geologyApp(true), "s1"), []);
 });
 
-test("Generate all and the overview's cards name each map by its id", () => {
+test("Update all and the overview's cards name each map by its id", () => {
     const app = { modelRun: null, currentSaveId: "s1", geology: { exists: true, stale: true, mapId: "g1" } };
-    assert.deepEqual(GenerateAll.mapsOf(app).map(({ id, type }) => [id, type]), [["g1", "geology"], ["s1", "surface"]]);
-    assert.deepEqual(GenerateAll.mapsOf({ modelRun: null }).map(({ id }) => id), ["surface"], "unsaved: by its type");
+    assert.deepEqual(UpdateAll.mapsOf(app).map(({ id, type }) => [id, type]), [["g1", "geology"], ["s1", "surface"]]);
+    assert.deepEqual(UpdateAll.mapsOf({ modelRun: null }).map(({ id }) => id), ["surface"], "unsaved: by its type");
     const world = { name: "Aethoria", maps: [{ id: "s1", type: "surface", revision: 2 }] };
     const studio = { inWorld: true, currentSaveId: "s1", world, uiState: {}, geology: { exists: false } };
     assert.equal(WorldMapCard.find(studio, { id: "s1" })?.id, "s1");

@@ -28,7 +28,7 @@ const i18n = { localize: (key) => key, format: (key, data) => `${key} ${JSON.str
 const handlebars = Handlebars.create();
 registerHelpers(handlebars, i18n);
 const templates = createWebTemplates({ handlebars, prefix: "modules/filrodens-world-map-builder/templates/", fetchText: async (path) => readFileSync(join(ROOT, "templates", path), "utf8") });
-await templates.load(["shell/parts/section.hbs", "shell/parts/shared-range.hbs", "shell/parts/range-band.hbs", "world/parts/inspector-age.hbs", "world/tools-generate.hbs", "world/parts/world-editor-head.hbs", "world/parts/world-ages.hbs", "world/tools-worldAges.hbs"]);
+await templates.load(["shell/parts/notice-block.hbs", "shell/parts/notice-item.hbs", "shell/parts/section.hbs", "shell/parts/shared-range.hbs", "shell/parts/range-band.hbs", "world/parts/inspector-age.hbs", "world/tools-generate.hbs", "world/parts/world-editor-head.hbs", "world/parts/world-ages.hbs", "world/tools-worldAges.hbs"]);
 
 // A dialogue choice: `choose(options)` answers it (the rule editor's), by default with Cancel
 const answers = { confirm: true, choose: async () => "cancel" };

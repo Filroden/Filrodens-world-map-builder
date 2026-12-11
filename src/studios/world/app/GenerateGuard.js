@@ -1,5 +1,5 @@
 import { platform } from "../../../platform/index.js";
-import { GenerateAll } from "./GenerateAll.js";
+import { UpdateAll } from "./UpdateAll.js";
 import { MapRuns } from "./MapRuns.js";
 
 /** The client setting keeping the reader's answer once Ask each time is unticked. */
@@ -14,7 +14,7 @@ const DIALOG_TEMPLATE = "modules/filrodens-world-map-builder/templates/world/dia
  * The single Generate's guard (v5, S0 step 4b; board B4). A map can read another map's run (an
  * Underground map reads the Surface map's settlements, a settlement map the map it sits on).
  * When one it reads is out of date, Generate on it asks first: **Run the maps this one reads,
- * then this one** (in Generate all's order) or **Run this map only** (reading the other maps as
+ * then this one** (in Update all's order) or **Run this map only** (reading the other maps as
  * they were last run). **Ask each time**, at the dialogue's footer, is ticked at first; unticked,
  * the choice is kept and no longer asked (a client setting).
  *
@@ -45,14 +45,14 @@ export class GenerateGuard {
     /**
      * What Generate does on a map, given the maps it reads and the kept answer.
      * - `run`: nothing it reads needs a run, so it runs at once;
-     * - `chain`: run what it reads that needs it (in Generate all's order), then it;
+     * - `chain`: run what it reads that needs it (in Update all's order), then it;
      * - `only`: run it alone;
      * - `ask`: show the dialogue.
      * @param {{reads: {id: string, type: string, name: string, state: "noRun"|"stale"|"current"}[], preference?: string}} input
      * @returns {{action: "run"|"chain"|"only"|"ask", chain: object[]}}
      */
     static decide({ reads = [], preference = "ask" }) {
-        const upstream = GenerateAll.plan({ maps: reads }).run;
+        const upstream = UpdateAll.plan({ maps: reads }).run;
         if (!upstream.length) return { action: "run", chain: [] };
         // Only maps refreshed first behind (the Geology map; decision 58): never asked about
         if (upstream.every((map) => map.refreshFirst)) return { action: "chain", chain: upstream };

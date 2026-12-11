@@ -4,7 +4,8 @@
     nothing above it); its family as a tree (the world it belongs to at the top, each regional
     world under the one it was cut from), each row choosing that world, this one lit, the search's
     matches marked, each regional world with its zoom against the world it was cut from and Out of
-    date where it is (S0 step 5); why this one is Out of date; the action list (Cut again… and
+    date where it is (S0 step 5); its maps and their notice block as saved (FA4a, decision 69: why
+    this one is Out of date among its items); the action list (Cut again… and
     Clone as new… only for a held regional world); Delete… apart. Rename and Delete… are off while
     the world (or, for Delete…, a world the delete rewrites) is open for editing in another tab or
     window (WL), their tooltip saying so.
@@ -29,10 +30,11 @@
     <div class="fwmb-section-title">{{localize "FILRODENSWMB.UI.OverviewMaps"}}</div>
     <ul class="fwmb-world-maps">
         {{#each maps}}
-        <li><span class="fwmb-icon fwmb-icon--{{this.icon}}" aria-hidden="true"></span><span class="fwmb-flex-1">{{this.name}}</span>{{#if this.could}}<span class="fwmb-could">{{this.could}}</span>{{/if}}{{#if this.mark}}<span class="fwmb-state-mark fwmb-state-mark--{{this.mark.kind}}"><span class="fwmb-icon fwmb-icon--{{this.mark.icon}}" aria-hidden="true"></span>{{this.mark.label}}</span>{{/if}}</li>
+        <li><span class="fwmb-icon fwmb-icon--{{this.icon}}" aria-hidden="true"></span><span class="fwmb-flex-1">{{this.name}}</span></li>
         {{/each}}
     </ul>
     <p class="fwmb-hint">{{localize "FILRODENSWMB.UI.WorldMapsHint"}}</p>
+    {{#if notices}}{{> "modules/filrodens-world-map-builder/templates/shell/parts/notice-block.hbs" block=notices place="fwmb-inspector-notices" noAct=true}}{{/if}}
 </div>
 {{/if}}
 
@@ -50,13 +52,6 @@
         </button>
         {{/each}}
     </div>
-</div>
-{{/if}}
-
-{{#if stale.length}}
-<div class="fwmb-notice fwmb-inspector-notice" role="note">
-    <span class="fwmb-notice-title"><span class="fwmb-icon fwmb-icon--sync" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.MarkRegionalOutOfDate"}}</span>
-    {{#each stale}}<span>{{this}}</span>{{/each}}
 </div>
 {{/if}}
 

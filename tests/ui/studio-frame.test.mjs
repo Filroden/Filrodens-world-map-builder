@@ -72,7 +72,7 @@ test("the Geology map's rail is its Map setup, Rock and deposits, Export and Ins
     );
     assert.equal(TOOLS.geologySetup.next.tool, "geologyRock", "Map setup's Next leads to Rock and deposits");
     assert.equal(TOOLS.geologyRock.icon, "landslide");
-    for (const id of ["manage", "reference", "worldOverview", "worldSetup", "worldGenerateAll", "worldCut"]) assert.deepEqual([...TOOLS[id].mapTypes], ["surface", "geology", "underground"], `${id} is on every map`);
+    for (const id of ["manage", "reference", "worldOverview", "worldSetup", "worldUpdateAll", "worldCut"]) assert.deepEqual([...TOOLS[id].mapTypes], ["surface", "geology", "underground"], `${id} is on every map`);
     // Switching map keeps the tool where the other map has it, else its stage's first (decision 21)
     assert.equal(WORLD_DEFINITION.toolForMapType("export", "geology"), "export");
     assert.equal(WORLD_DEFINITION.toolForMapType("terrain", "geology"), "geologySetup");

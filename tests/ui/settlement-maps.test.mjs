@@ -36,6 +36,8 @@ installPlatform({
 const { LocalController } = await import("../../src/studios/local/app/LocalController.js");
 const { LOCAL_DEFINITION } = await import("../../src/studios/local/LocalStudio.js");
 const { withWalls } = await import("../../src/studios/local/app/LocalController.js");
+// What changed, in words, as the world's notice block words it (the host's describeChanges)
+const { SettlementMaps } = await import("../../src/studios/world/app/SettlementMaps.js");
 
 /** Workers stood in for: each build waits to be finished by the test. */
 function fakeWorkers(size = 1) {
@@ -98,8 +100,16 @@ function setup() {
     host.pinOf = (pinId) => pins.get(pinId) ?? null;
     host.worldName = () => "Tutorial world";
     host.openOwner = (owner, id) => went.push(`${owner.worldId}/${id}`);
+    // The world's notice block for a settlement map (FA4a; the World studio's MapNotices, through
+    // its host): here its state as the controller worked it out, which the panel draws as given
+    let controller = null;
+    host.describeChanges = (state) => SettlementMaps.describe(state?.changed ?? [], state?.people ?? null);
+    host.notices = (id) => {
+        const state = controller.stateOf(id);
+        return state && (state.pinGone || state.changed.length) ? { empty: false, id, state } : { empty: true };
+    };
     const input = (_source, pin, { seed }) => ({ id: pin.id, name: pins.get(pin.id)?.name ?? "Castford", seed, population: pins.get(pin.id)?.population ?? 2900, tier: "town", kind: "town", walled: false, roads: [], cultures: [{ name: "Local", share: 1 }], relief: { lie: "level" }, biome: "GRASSLAND", frame: { width: 6000, height: 4500 } });
-    const controller = new LocalController({ registry: null }, host, LOCAL_DEFINITION, { workers, inputFrom: input });
+    controller = new LocalController({ registry: null }, host, LOCAL_DEFINITION, { workers, inputFrom: input });
     return { controller, workers, rendered, went, world, pins, host, changes: () => changed };
 }
 
@@ -198,15 +208,16 @@ async function kept() {
 /** The build the controller asked for last, finished. */
 const finishLast = async (workers) => finish(workers.builds.at(-1));
 
-test("Out of date: its pin's population changing puts the notice at the head of its panel, naming it, with Generate again", async () => {
+test("Out of date: its pin's population changing puts the notice block at the head of its panel, its state worked out first, its change named", async () => {
     const { controller, pins } = await kept();
-    assert.equal(controller.panelContext().panel.notice, null, "made now, up to date");
+    assert.equal(controller.panelContext().panel.notices, null, "made now, up to date");
     pins.get("pin1").population = 3400;
     controller.sourceChanged();
-    const notice = controller.panelContext().panel.notice;
-    assert.equal(notice.title, "FILRODENSWMB.UI.MarkOutOfDate");
-    assert.ok(notice.lines[0].includes("SettlementChangedPeople") && notice.lines[0].includes("2,900") && notice.lines[0].includes("3,400"), notice.lines[0]);
-    assert.deepEqual(notice.actions.map((action) => action.data.local), ["generateAgain"]);
+    const { panel } = controller.panelContext();
+    assert.equal(panel.notice, null, "a map's state is the block's, never the plain notice (FA4a)");
+    assert.deepEqual(panel.notices.state.changed, ["people"], "worked out before the world's block reads it");
+    const words = controller.describe(panel.notices.state);
+    assert.ok(words.includes("SettlementChangedPeople") && words.includes("2,900") && words.includes("3,400"), words);
     // Save world keeps what is Out of date on the card
     const { saved, stale } = await controller.changes();
     assert.deepEqual(saved[0].card.stale, ["people"]);
@@ -229,14 +240,14 @@ test("Generate again is one undo step on the settlement map: drawn again from th
     const record = (await controller.changes()).saved[0].record;
     assert.equal(record.input.population, 3400);
     assert.equal(record.seed, seed, "the kept seed");
-    assert.equal(controller.panelContext().panel.notice, null, "up to date again");
+    assert.equal(controller.panelContext().panel.notices, null, "up to date again");
     assert.deepEqual(controller.historyCounts, { undo: 1, redo: 0 });
     const undone = controller.undo();
     await new Promise((done) => setTimeout(done, 5));
     await finishLast(workers);
     await undone;
     assert.equal((await controller.changes()).saved[0].record.input.population, 2900);
-    assert.equal(controller.panelContext().panel.notice?.title, "FILRODENSWMB.UI.MarkOutOfDate", "Out of date once more");
+    assert.deepEqual(controller.panelContext().panel.notices?.state.changed, ["people"], "Out of date once more");
     assert.deepEqual(controller.historyCounts, { undo: 0, redo: 1 });
     const redone = controller.redo();
     await new Promise((done) => setTimeout(done, 5));
@@ -287,13 +298,11 @@ test("Delete settlement map…: after its confirmation, gone from the world at t
     controller.destroy();
 });
 
-test("its pin gone: the notice says so, with Delete settlement map…, and Generate again has nothing to make it from", async () => {
+test("its pin gone: the notice block says so (its act, Delete settlement map…, is the world's run's), and Generate again has nothing to make it from", async () => {
     const { controller, pins } = await kept();
     pins.delete("pin1");
     controller.sourceChanged();
-    const notice = controller.panelContext().panel.notice;
-    assert.equal(notice.title, "FILRODENSWMB.UI.MarkPinGone");
-    assert.deepEqual(notice.actions.map((action) => action.data.local), ["deleteMap"]);
+    assert.equal(controller.panelContext().panel.notices.state.pinGone, true);
     assert.equal(await controller.generateAgain(), false);
     controller.destroy();
 });
@@ -469,7 +478,6 @@ test("Export: the dialogue given the settlement map's parts; while it draws, tha
         during = {
             wait: controller.exportWait(),
             off: panel.local.settings.off,
-            notice: panel.panel.notice.actions[0].off,
             exportOff: panel.local.export.off,
             walls: await controller.setWalls("on"),
             look: await controller.setLook("theme"),
@@ -498,7 +506,7 @@ test("Export: the dialogue given the settlement map's parts; while it draws, tha
     assert.equal(source.title, 'FILRODENSWMB.UI.ExportNamed{"name":"Castford"}');
     // While it drew: Walls, Look, Generate again (the foot, the notice), Choose another version… and Generate all's part waited
     const waiting = 'FILRODENSWMB.UI.ExportWaiting{"name":"Castford"}';
-    assert.deepEqual(during, { wait: waiting, off: waiting, notice: waiting, exportOff: waiting, walls: false, look: false, again: false, another: false, made: 0 });
+    assert.deepEqual(during, { wait: waiting, off: waiting, exportOff: waiting, walls: false, look: false, again: false, another: false, made: 0 });
     // After: free again
     assert.equal(controller.exportWait(), null);
     assert.equal(controller.panelContext().local.settings.off, null);

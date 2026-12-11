@@ -59,14 +59,6 @@
 </fieldset>
 {{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
 
-{{#if terrainUpgradeAvailable}}
-<div class="fwmb-tool-content">
-    <button type="button" class="fwmb-btn fwmb-btn--danger-quiet" data-action="updateMapTerrain" data-tooltip="{{localize 'FILRODENSWMB.UI.UpdateMapHint'}}">
-        <i class="fwmb-icon fwmb-icon--sync"></i> {{localize "FILRODENSWMB.UI.UpdateMap"}}
-    </button>
-</div>
-{{/if}}
-
 {{#if (eq uiState.generationEngine "guided")}}
     {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="landMasks" title="FILRODENSWMB.UI.LandMasks" badge="FILRODENSWMB.UI.BadgeRebuildsMap"}}
         <div role="listbox" aria-label="{{localize 'FILRODENSWMB.UI.LandMasks'}}" data-list-nav data-reorder="landMasks" id="fwmb-scroll-landMasks" class="fwmb-list-container fwmb-scrollable fwmb-scrollable--stable fwmb-reorder-list">

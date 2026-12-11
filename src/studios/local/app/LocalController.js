@@ -652,6 +652,8 @@ export class LocalController {
                 title: choosing ? i18n.localize(this.#another ? "FILRODENSWMB.UI.ChooseAnotherVersionTitle" : "FILRODENSWMB.UI.MakeSettlementMap") : i18n.localize(entry?.label ?? ""),
                 lede: choosing ? i18n.format(this.#another ? "FILRODENSWMB.UI.LedeChooseAnotherVersion" : "FILRODENSWMB.UI.LedeMakeSettlementMap", { name }) : entry?.lede ? i18n.format(entry.lede, { name }) : null,
                 notice: this.#notice(),
+                // Its states (decision 69): the world's notice block for this map, through the host
+                notices: this.#notices(),
                 tag: entry?.mode === "explore" ? i18n.localize("FILRODENSWMB.UI.ExploreReadOnly") : null,
                 meta,
                 state: null,
@@ -689,10 +691,9 @@ export class LocalController {
     }
 
     /**
-     * The action notice at the head of the settlement map's panel (the shell's rule, decision
-     * record Q6; board L3b), in any of its tools: Out of date naming what changed, with Generate
-     * again; its pin gone, with Delete settlement map…; or a held world's parent's map, read only,
-     * with Open in <parent world>.
+     * A fact at the head of the settlement map's panel that is not its state (FA4a, §10, 2), in any
+     * of its tools: a world open view only (WL), or a held world's parent's map, read only, with Open
+     * in <parent world>.
      */
     #notice() {
         const { i18n } = platform;
@@ -700,41 +701,36 @@ export class LocalController {
         // A world open view only (WL): its notice, in every panel
         const viewOnly = this.#host.viewOnlyNotice?.();
         if (viewOnly) return viewOnly;
-        const name = this.#settlementName();
         const local = (action, label, icon) => ({ action: "local", data: { local: action }, label, icon });
         if (this.#owner) {
             const lines = [i18n.format("FILRODENSWMB.UI.SettlementHeldLine", { world: this.#host.worldName?.() ?? "", owner: this.#owner.name })];
             if (this.#owner.stale?.length) lines.push(i18n.format("FILRODENSWMB.UI.SettlementHeldStale", { owner: this.#owner.name, changes: this.describe({ changed: this.#owner.stale, people: null }) }));
             return { title: i18n.format("FILRODENSWMB.UI.SettlementHeldTitle", { owner: this.#owner.name }), icon: "lock", lines, actions: [local("openInOwner", i18n.format("FILRODENSWMB.UI.OpenInWorld", { world: this.#owner.name }), "open-in-new")] };
         }
-        const state = this.stateOf(this.#record.id, { compute: true });
-        if (state?.pinGone) {
-            return { title: i18n.localize("FILRODENSWMB.UI.MarkPinGone"), icon: "warning-mark", lines: [i18n.format("FILRODENSWMB.UI.SettlementPinGoneLine", { name, map: this.#host.mapName() })], actions: [local("deleteMap", i18n.localize("FILRODENSWMB.UI.DeleteSettlementMapEllipsis"), "delete")] };
-        }
-        if (state?.changed.length) {
-            const again = { ...local("generateAgain", i18n.localize("FILRODENSWMB.UI.GenerateAgain"), "run"), off: this.exportWait() };
-            return { title: i18n.localize("FILRODENSWMB.UI.MarkOutOfDate"), icon: "warning-mark", lines: [i18n.format("FILRODENSWMB.UI.SettlementStaleLine", { name, changes: this.describe(state) }), i18n.localize("FILRODENSWMB.UI.SettlementStaleKeeps")], actions: [again] };
-        }
         return null;
     }
 
     /**
-     * What changed, in words: "its population (2,900 to 3,400) and a road".
+     * The settlement map's notice block at the head of its panel (decision 69; board L3b), in any of
+     * its tools, as the world words it (its host's, MapNotices): Out of date naming what changed, or
+     * Older rules, with Generate again; its pin gone, with Delete settlement map…; then how many
+     * other maps need doing. Its state is worked out now first (so the world's block reads it). None
+     * while choosing, or on a held world's parent's map.
+     */
+    #notices() {
+        if (this.mode === "choosing" || !this.#record || this.#owner) return null;
+        this.stateOf(this.#record.id, { compute: true });
+        const block = this.#host.notices?.(this.#record.id) ?? null;
+        return block && !block.empty ? block : null;
+    }
+
+    /**
+     * What changed, in words: "its population (2,900 to 3,400) and a road", as the world's notice
+     * block words it (its host's describeChanges, SettlementMaps.describe).
      * @param {{changed: string[], people?: {was: number, now: number}|null}} state
      */
     describe(state) {
-        const { i18n } = platform;
-        const lang = i18n.lang;
-        const phrases = (state?.changed ?? []).map((part) =>
-            part === "people" && state.people
-                ? i18n.format("FILRODENSWMB.UI.SettlementChangedPeople", { was: state.people.was.toLocaleString(lang), now: state.people.now.toLocaleString(lang) })
-                : i18n.localize(`FILRODENSWMB.UI.SettlementChanged.${part}`),
-        );
-        try {
-            return new Intl.ListFormat(lang, { style: "long", type: "conjunction" }).format(phrases);
-        } catch {
-            return phrases.join(", ");
-        }
+        return this.#host.describeChanges?.(state) ?? "";
     }
 
     /**

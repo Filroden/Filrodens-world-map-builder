@@ -161,6 +161,12 @@
 .fwmb-icon--warning-mark {
     --fwmb-mask: url("../assets/icons/warning_mark.svg");
 }
+.fwmb-icon--broken-image {
+    --fwmb-mask: url("../assets/icons/broken_image.svg");
+}
+.fwmb-icon--location-off {
+    --fwmb-mask: url("../assets/icons/location_off.svg");
+}
 .fwmb-icon--run {
     --fwmb-mask: url("../assets/icons/play_arrow.svg");
 }
@@ -2601,10 +2607,7 @@
     gap: 0.5rem;
     cursor: pointer;
 }
-.fwmb .fwmb-generate-all-dialog .fwmb-steps {
-    margin-block: 0.75rem;
-}
-.fwmb .fwmb-overlay:is(.fwmb-generate-all-dialog, .fwmb-guard-dialog) {
+.fwmb .fwmb-overlay:is(.fwmb-update-all-dialog, .fwmb-guard-dialog) {
     width: min(34rem, calc(100% - 2rem));
 }
 
@@ -3661,12 +3664,20 @@
     height: 0.75rem;
     color: inherit !important;
 }
-/* The needs-doing marks (an older generator included): the warning's colour (the one table of marks,
-   Marks.js). What could be done but nothing requires is never a mark: quiet words (.fwmb-could) or
-   an offer box (.fwmb-offer), never counted. */
+/* The needs-doing marks (decision 69: Out of date, Older rules, Can't be opened, Pin gone): the
+   warning's colour, each its own icon, counted wherever counts are shown (the one table of marks,
+   Marks.js). Danger is for destructive actions only. */
 .fwmb-state-mark--stale,
-.fwmb-state-mark--older {
+.fwmb-state-mark--older,
+.fwmb-state-mark--unopened,
+.fwmb-state-mark--pin-gone {
     color: var(--fwmb-color-warning);
+}
+/* What could be done (No run yet, Older terrain): a neutral badge, secondary text, no icon, never counted */
+.fwmb-state-mark--quiet {
+    color: var(--fwmb-text-secondary);
+    border-color: var(--fwmb-border-main);
+    padding-inline-start: 0.3125rem;
 }
 /* A fact, quiet (FA2): a settlement map changed since the world was saved */
 .fwmb-state-mark--unsaved {
@@ -3680,11 +3691,6 @@
 }
 .fwmb-state-mark--icon {
     padding: 0 0.125rem;
-}
-/* Could be done, said quietly: words in the secondary text colour, no border, icon or count */
-.fwmb-could {
-    color: var(--fwmb-text-secondary);
-    font: 400 0.75rem/1rem var(--fwmb-font-ui);
 }
 /* A map's marks as icons on its layer switcher segment (MapMarks; the words are in its tooltip) */
 .fwmb-layer-mark {
@@ -3859,9 +3865,9 @@
 /* v5: notices in the panel. The held banner (a held regional world: its parent's settings read
    only) and the action notice (a state that needs action: Refresh from surface). The title is
    primary text for contrast; the colour is on the icon and the border only: the accent for held,
-   warning for an action. */
+   warning for an action. A map's state is the notice block's (below); the plain notice is kept for
+   facts that are not a map's state (view only, a browser that can't draw maps, an export's warnings). */
 .fwmb-held,
-.fwmb-offer,
 .fwmb-notice {
     margin: 0.5rem 0.5rem 0;
     padding: 0.625rem;
@@ -3880,45 +3886,6 @@
 .fwmb-notice {
     border: 1px solid var(--fwmb-color-warning);
     background: var(--fwmb-bg-base);
-}
-/* An offer (could be done): the notice's shape in the quiet border, with a plain button */
-.fwmb-offer {
-    border: 1px solid var(--fwmb-border-main);
-    background: var(--fwmb-bg-panel);
-}
-.fwmb-offer b {
-    color: var(--fwmb-text-primary);
-    font-size: 0.8125rem;
-    font-weight: 400;
-}
-/* An offer's title is said as quietly as the rest of it: sentence case, not the notice's capitals,
-   and its icon muted, never the warning's colour (that colour means something needs doing) */
-.fwmb-offer .fwmb-notice-title {
-    font: 400 0.8125rem/1rem var(--fwmb-font-ui);
-    text-transform: none;
-    letter-spacing: normal;
-}
-.fwmb-offer .fwmb-notice-title .fwmb-icon {
-    color: var(--fwmb-text-muted);
-}
-.fwmb-offer.fwmb-overview-could {
-    flex-direction: row;
-    align-items: flex-start;
-    gap: 0.625rem;
-}
-.fwmb-offer.fwmb-overview-could > .fwmb-icon {
-    flex: none;
-    color: var(--fwmb-text-muted);
-}
-.fwmb-offer.fwmb-overview-could > div {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-}
-.fwmb-offer-actions {
-    display: flex;
-    gap: 0.25rem;
-    margin-top: 0.125rem;
 }
 .fwmb-held b,
 .fwmb-notice b {
@@ -3951,6 +3918,199 @@
 }
 .fwmb-notice-actions .fwmb-btn {
     justify-content: flex-start;
+}
+
+/* v5: the notice block (decision 69; the design system's NoticeBlock card). One block reports a
+   map's state wherever it shows: a Needs doing group (warning icon, counted) and a Could be done
+   group (quiet, never counted). Each item: its state icon, its map, its state words as marks, its
+   reason, one action. A place chooses which items, never how they look: the width alone moves the
+   action under the reason (a container query), so the panel, the overview, Worlds' side panel and
+   Update all's dialogue draw the same item. */
+.fwmb-notice-block {
+    container-type: inline-size;
+    margin: 0.5rem 0.5rem 0;
+    border: 1px solid var(--fwmb-border-main);
+    border-radius: 6px;
+    background: var(--fwmb-bg-panel);
+    font-size: 0.75rem;
+    line-height: 1rem;
+    color: var(--fwmb-text-secondary);
+}
+.fwmb-notice-block:has(> .fwmb-notice-group--needs) {
+    border-color: var(--fwmb-color-warning);
+}
+.fwmb-notice-block--flush {
+    margin: 0;
+}
+.fwmb-notice-group {
+    padding: 0.5rem 0.625rem 0.375rem;
+}
+.fwmb-notice-group + .fwmb-notice-group {
+    border-top: 1px solid var(--fwmb-border-subtle);
+}
+.fwmb-notice-head {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-height: 1.75rem;
+    margin: 0;
+    color: var(--fwmb-text-primary);
+    font: 700 0.75rem/1rem var(--fwmb-font-ui);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+.fwmb-notice-head > .fwmb-icon {
+    color: var(--fwmb-text-muted);
+}
+.fwmb-notice-group--needs > .fwmb-notice-head > .fwmb-icon {
+    color: var(--fwmb-color-warning);
+}
+.fwmb-notice-head .fwmb-btn {
+    margin-inline-start: auto;
+    text-transform: none;
+    letter-spacing: 0;
+}
+.fwmb-notice-count {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.0625rem 0.3125rem;
+    border-radius: 3px;
+    border: 1px solid var(--fwmb-border-main);
+    background: var(--fwmb-bg-base);
+    color: var(--fwmb-text-secondary);
+    font: 500 0.6875rem/0.875rem var(--fwmb-font-readout);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0;
+}
+.fwmb-notice-list {
+    max-height: 18rem;
+    overflow-y: auto;
+}
+.fwmb-notice-sub {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    margin: 0.375rem 0 0.25rem;
+    color: var(--fwmb-text-primary);
+    font: 700 0.75rem/1rem var(--fwmb-font-ui);
+}
+.fwmb-notice-sub > .fwmb-icon {
+    color: var(--fwmb-text-muted);
+}
+.fwmb-notice-list--settlements {
+    max-height: 9.5rem;
+    padding: 0 0.5rem;
+    border: 1px solid var(--fwmb-border-subtle);
+    border-radius: 6px;
+    background: var(--fwmb-bg-base);
+}
+.fwmb-notice-item {
+    display: grid;
+    grid-template-columns: 1rem minmax(0, 1fr) auto;
+    column-gap: 0.5rem;
+    row-gap: 0.125rem;
+    align-items: start;
+    padding: 0.375rem 0;
+}
+.fwmb-notice-item + .fwmb-notice-item {
+    border-top: 1px solid var(--fwmb-border-subtle);
+}
+.fwmb-notice-item > .fwmb-icon {
+    grid-row: 1 / span 2;
+    margin-top: 0.0625rem;
+    color: var(--fwmb-color-warning);
+}
+.fwmb-notice-item--could > .fwmb-icon {
+    color: var(--fwmb-text-muted);
+}
+.fwmb-notice-map {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.375rem;
+    min-width: 0;
+}
+.fwmb-notice-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    color: var(--fwmb-text-primary);
+    font: 700 0.8125rem/1.125rem var(--fwmb-font-ui);
+}
+.fwmb-notice-name > .fwmb-icon {
+    width: 0.875rem;
+    height: 0.875rem;
+    color: var(--fwmb-text-muted);
+}
+.fwmb-notice-why {
+    grid-column: 2;
+    margin: 0;
+    color: var(--fwmb-text-secondary);
+}
+.fwmb-notice-act {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    align-self: center;
+    display: flex;
+    gap: 0.25rem;
+}
+@container (max-width: 30rem) {
+    .fwmb-notice-item {
+        grid-template-columns: 1rem minmax(0, 1fr);
+    }
+    .fwmb-notice-act {
+        grid-column: 2;
+        grid-row: auto;
+        justify-self: start;
+        margin-top: 0.25rem;
+    }
+}
+/* Update all's dialogue: the same items with a step number or a tick box before them */
+.fwmb-notice-item--step {
+    grid-template-columns: 1.25rem 1rem minmax(0, 1fr);
+}
+.fwmb-notice-item--step > .fwmb-icon {
+    grid-column: 2;
+}
+.fwmb-notice-item--step > :is(.fwmb-notice-map, .fwmb-notice-why) {
+    grid-column: 3;
+}
+.fwmb-notice-step {
+    grid-row: 1 / span 2;
+    justify-self: end;
+    color: var(--fwmb-text-muted);
+    font: 500 0.75rem/1.125rem var(--fwmb-font-readout);
+    font-variant-numeric: tabular-nums;
+}
+.fwmb-notice-item--step > .fwmb-checkbox {
+    grid-row: 1 / span 2;
+    margin: 0.0625rem 0 0;
+}
+label.fwmb-notice-item {
+    cursor: pointer;
+}
+/* A map's block ends with the way to the rest of the world */
+.fwmb-notice-more {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.375rem 0.625rem;
+    border-top: 1px solid var(--fwmb-border-subtle);
+    color: var(--fwmb-text-secondary);
+}
+.fwmb-notice-more .fwmb-btn {
+    margin-inline-start: auto;
+    flex: none;
+}
+@media (pointer: coarse) {
+    .fwmb-notice-act .fwmb-btn,
+    .fwmb-notice-more .fwmb-btn,
+    .fwmb-notice-head .fwmb-btn {
+        height: 2.5rem;
+    }
+}
+.fwmb-touch :is(.fwmb-notice-act, .fwmb-notice-more, .fwmb-notice-head) .fwmb-btn {
+    height: 2.5rem;
 }
 
 /* What a change reaches, beside Revert changes in a world settings editor */
@@ -5434,10 +5594,6 @@ button.fwmb-format {
 .fwmb .fwmb-hint.fwmb-underground-quiet {
     color: var(--fwmb-text-secondary);
 }
-/* The Cultures page's could-be-done line (board M1b) sits on the page's own edge, as the table does */
-.fwmb .fwmb-page-stack > .fwmb-offer {
-    margin: 0;
-}
 .fwmb .fwmb-settlement-seg button[aria-disabled="true"] {
     cursor: default;
     opacity: 0.55;
@@ -5776,11 +5932,6 @@ button.fwmb-format {
         overflow: hidden;
         clip-path: inset(50%);
         white-space: nowrap;
-    }
-    .fwmb .fwmb-settlement-table .fwmb-settlement-again {
-        width: 1.75rem;
-        padding: 0;
-        justify-content: center;
     }
     .fwmb .fwmb-settlement-table .fwmb-state-mark {
         padding-inline: 0.1875rem;
@@ -10841,36 +10992,9 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
 .fwmb .fwmb-notice > .fwmb-btn {
     align-self: flex-start;
 }
-.fwmb .fwmb-inspector-notice {
-    margin: 0 0 0.5rem;
-}
 .fwmb .fwmb-overview-cut {
     margin: 0;
     max-width: 36rem;
-}
-/* Bringing the world up to date (L-surface step 4b, board L4b): what Generate all would run, at
-   the head of the In group, in a box scrolling past five names however many maps need a run */
-.fwmb .fwmb-overview-update {
-    margin: 0;
-    max-width: 36rem;
-}
-.fwmb .fwmb-overview-update-list {
-    margin: 0;
-    padding: 0.375rem 0.75rem 0.375rem 1.75rem;
-    max-height: 6.5rem;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    border: 1px solid var(--fwmb-border-main);
-    border-radius: 6px;
-    background: var(--fwmb-bg-panel);
-}
-.fwmb .fwmb-overview-update-list li {
-    margin: 0;
-}
-.fwmb .fwmb-overview-update .fwmb-notice-actions {
-    align-items: flex-start;
 }
 .fwmb-worldbar .fwmb-worldbar-stale,
 .fwmb-worldbar .fwmb-worldbar-view {
@@ -11514,26 +11638,14 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
     height: 1rem;
     color: var(--fwmb-accent-main);
 }
-.fwmb-generate-could {
+/* Update all's groups (FA4a, decision 69): the notice block's items, a step number or a tick box
+   before each, stacked as the block's lists are; its group headings are the panel's sub-headings,
+   whose muted text keeps 4.5:1 on the dialogue in every theme (FA3, Ken's testing) */
+.fwmb :is(.fwmb-update-all-run, .fwmb-update-all-older, .fwmb-update-all-could, .fwmb-update-all-apart) {
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
-    margin-block: 0.5rem;
-}
-/* Generate all's group headings sit on the dialogue, not on a canvas overlay: the panel's muted text,
-   which keeps 4.5:1 there in every theme (FA3, Ken's testing: the overlays' muted text was 1.9:1 on
-   the light themes' base) */
-.fwmb :is(.fwmb-generate-could, .fwmb-generate-apart) > .fwmb-layer-menu-label {
-    color: var(--fwmb-text-muted);
-}
-/* Generate all's Older generator rows (FA3): the box beside the first line, the line wrapping within the dialogue */
-.fwmb .fwmb-generate-older .fwmb-checkbox-label {
-    align-items: flex-start;
-    max-inline-size: 100%;
-}
-.fwmb .fwmb-generate-row {
-    min-inline-size: 0;
-    white-space: normal;
+    margin-block: 0.25rem 0.5rem;
 }
 
 /* World › Rocks and deposits: a deposit type's symbol in its table row, the size of a swatch chip */

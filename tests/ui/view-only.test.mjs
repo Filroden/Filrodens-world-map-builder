@@ -30,7 +30,7 @@ const handlebars = Handlebars.create();
 registerHelpers(handlebars, i18n);
 const PREFIX = "modules/filrodens-world-map-builder/templates/";
 const templates = createWebTemplates({ handlebars, prefix: PREFIX, fetchText: async (path) => readFileSync(join(ROOT, "templates", path), "utf8") });
-await templates.load(["world/parts/map-stack.hbs", "world/tools-manage.hbs", "world/parts/inspector-world.hbs", "shell/worldbar.hbs", "shell/parts/page-head.hbs"]);
+await templates.load(["shell/parts/notice-block.hbs", "shell/parts/notice-item.hbs", "world/parts/map-stack.hbs", "world/tools-manage.hbs", "world/parts/inspector-world.hbs", "shell/worldbar.hbs", "shell/parts/page-head.hbs"]);
 
 let next = 0;
 const newId = () => `id${String(++next).padStart(4, "0")}`;
@@ -66,7 +66,8 @@ const { WorldAccess } = await import("../../src/kernel/worlds/WorldAccess.js");
 const { WorldsPanel, WorldEditor } = await import("../../src/studios/world/app/WorldsPanel.js");
 const { WorldEditors } = await import("../../src/studios/world/app/WorldEditors.js");
 const { Generation } = await import("../../src/studios/world/app/Generation.js");
-const { GenerateAll } = await import("../../src/studios/world/app/GenerateAll.js");
+const { UpdateAll } = await import("../../src/studios/world/app/UpdateAll.js");
+const { MapNotices } = await import("../../src/studios/world/app/MapNotices.js");
 const { SettlementMaps } = await import("../../src/studios/world/app/SettlementMaps.js");
 
 const surface = () => ({ id: null, type: "surface", data: { mapWidth: 10, mapHeight: 10 }, owners: {}, modelRun: null, changed: true, card: { run: true } });
@@ -175,8 +176,8 @@ test("a world open view only writes nothing: its settings read only, no runs, no
     const head = WorldEditors.head(viewing, { tool: "worldAges", changed: true, heldCount: 0, heldBy: null });
     assert.deepEqual([head.locked, head.held, head.canRevert], [true, false, false], "its pages' fields off, with no held banner and nothing to revert");
     assert.equal(await Generation.run(viewing), false);
-    assert.equal(await GenerateAll.open(viewing), false);
-    assert.equal(GenerateAll.overview(viewing), null);
+    assert.equal(await UpdateAll.open(viewing), false);
+    assert.equal(MapNotices.updateAll(viewing), null, "Update all… not offered");
     assert.equal(await SettlementMaps.make(viewing, "p"), false);
     assert.equal(await SettlementMaps.deleteMap(viewing, "s"), false);
     assert.equal(await SettlementMaps.regenerate(viewing, "s"), false);

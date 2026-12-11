@@ -2,7 +2,6 @@ import { platform } from "../../../platform/index.js";
 import { Measure } from "../../../kernel/data/Measure.js";
 import { mapUnitOf } from "../data/MapScale.js";
 import { DepositText } from "./DepositText.js";
-import { StaleNotice } from "../app/StaleNotice.js";
 
 
 /**
@@ -25,27 +24,15 @@ export class GeologyPanel {
         return {
             stale: geology.stale,
             busy: geology.busy,
-            // Out of date, or made by older rules (FA2), with Refresh from surface…: off in view only (WL), its tooltip saying why
-            notice: geology.stale || geology.older ? GeologyPanel.notice(app, { classes: "fwmb-geology-stale" }) : null,
+            // Out of date, or made by older rules (FA2): the notice block at the panel's head says so,
+            // with Refresh from surface… (FA4a, decision 69); Up to date is said here otherwise
+            needs: !!(geology.stale || geology.older),
             madeFrom: GeologyPanel.#madeFrom(app, geology),
             rocks: DepositText.rockKey(summary),
             deposits: DepositText.kindKey(summary),
             depositCount: summary.deposits.toLocaleString(lang),
             depositHint: GeologyPanel.#depositHint(app, summary),
         };
-    }
-
-    /**
-     * The Geology map's Out of date (or Older generator) notice with Refresh from surface… (StaleNotice), for its Map setup and its card in the inspector.
-     * @param {object} app
-     * @param {{line?: string, attr?: string, classes?: string}} [options] - Its line, how its button is wired, its classes.
-     */
-    static notice(app, { line = "FILRODENSWMB.UI.GeologyStaleLine", attr = "action", classes = "" } = {}) {
-        const geology = app.geology;
-        const older = !geology.stale && geology.older;
-        // Out of date and made by older rules both: both said, Out of date first (FA3)
-        const also = geology.stale && geology.older ? ["FILRODENSWMB.UI.GeologyOlderLine"] : [];
-        return StaleNotice.refresh({ line: older ? "FILRODENSWMB.UI.GeologyOlderLine" : line, action: "refreshGeology", attr, off: app.viewOnly ? platform.i18n.localize("FILRODENSWMB.UI.GeologyRefreshViewOnly") : null, busy: geology.busy, older, also, classes });
     }
 
     /** What the map was made from, row by row: when, the faults, the plates (an Advanced map's only) and the rock seed. */

@@ -1,3 +1,4 @@
+import { MARKS } from "./Marks.js";
 import { FILRODENSWMB } from "../../../config.js";
 import { platform } from "../../../platform/index.js";
 import { Measure } from "../../../kernel/data/Measure.js";
@@ -318,8 +319,9 @@ export class ThematicView {
         const trade = this.tradeShown(app);
         if (!layer && !trade) return [];
         const stale = RunInputs.stale(app);
-        // The inherited or stale run's line, as the information bar's legend ends with it
-        const runNote = this.inherited(app) ? i18n.localize("FILRODENSWMB.UI.ThematicInherited") : stale ? i18n.localize("FILRODENSWMB.UI.ThematicStale") : null;
+        // The inherited run's line, as the information bar's legend ends with it; an out of date run's
+        // mark in its words (FA4a: the chip's, where the legend has no room for a chip)
+        const runNote = this.inherited(app) ? i18n.localize("FILRODENSWMB.UI.ThematicInherited") : stale ? i18n.localize(MARKS.stale.label) : null;
         const join = (...lines) => lines.filter(Boolean).join(" · ");
         const sections = [];
         if (layer && ThematicSource.isClassLayer(layer.id)) {
@@ -376,12 +378,19 @@ export class ThematicView {
         const arrow = make("span", "fwmb-icon fwmb-icon--arrow-drop-down");
         arrow.setAttribute("aria-hidden", "true");
         toggle.append(arrow);
-        title.append(name, toggle);
+        // An out of date run: the Out of date chip by its name (FA4a, §10, 7), the notice block at
+        // the tool's head saying why; the day bands are worked out now, so never out of date
+        if (layer.id !== "travel" && stale && !this.inherited(app)) {
+            const chip = make("span", `fwmb-state-mark fwmb-state-mark--${MARKS.stale.kind}`);
+            const icon = make("span", `fwmb-icon fwmb-icon--${MARKS.stale.icon}`);
+            icon.setAttribute("aria-hidden", "true");
+            chip.append(icon, platform.i18n.localize(MARKS.stale.label));
+            title.append(name, chip, toggle);
+        } else title.append(name, toggle);
         section.append(title, this.#legendBody(app, layer, make, rtl));
 
         // The day bands are worked out now, from the terrain as it is, so they are never out of date
         if (layer.id !== "travel" && this.inherited(app)) section.append(make("p", "fwmb-legend-note", platform.i18n.localize("FILRODENSWMB.UI.ThematicInherited")));
-        else if (layer.id !== "travel" && stale) section.append(make("p", "fwmb-legend-note", platform.i18n.localize("FILRODENSWMB.UI.ThematicStale")));
         return section;
     }
 

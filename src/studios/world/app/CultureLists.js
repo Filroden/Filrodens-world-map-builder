@@ -1,7 +1,9 @@
+import { MapNotices } from "./MapNotices.js";
+import { WorldRecord } from "../../../kernel/worlds/WorldRecord.js";
 import { WorldEditors } from "./WorldEditors.js";
 import { FILRODENSWMB } from "../../../config.js";
 import { CultureEditor } from "./CultureEditor.js";
-import { culturesBelow, dwellingOf, miningAffinityOf, miningWordOf, resolveUnderground } from "../generator/GeneratorSettings.js";
+import { dwellingOf, miningAffinityOf, miningWordOf } from "../generator/GeneratorSettings.js";
 import { Inspector } from "./Inspector.js";
 import { ListNav } from "../../../shell/ListNav.js";
 import { Sanitize } from "../../../kernel/data/Sanitize.js";
@@ -58,23 +60,21 @@ export class CultureLists {
         if (naming && !naming.id) rows.push({ naming: true, value: naming.value, label: this.#NAMING_LABEL });
         // A table of more than a few rows may be squeezed and scroll on a short page (see the
         // stylesheet's fwmb-world-table-wrap--scroll); a shorter one keeps its height
-        return { rows, count: cultures.length, scrolls: rows.length > WorldEditors.SCROLL_ROWS, empty: cultures.length === 0 && !naming, canAdd: cultures.length < FILRODENSWMB.GENERATOR.CULTURES.MAX, below: this.belowOff(app) };
+        return { rows, count: cultures.length, scrolls: rows.length > WorldEditors.SCROLL_ROWS, empty: cultures.length === 0 && !naming, canAdd: cultures.length < FILRODENSWMB.GENERATOR.CULTURES.MAX, notices: this.notices(app) };
     }
 
     /**
-     * The page's quiet line (board M1b): cultures live underground but Underground settlements is
-     * set off on the Surface map, so its runs place none of their settlements. A could-be-done line,
-     * never counted; it counts the cultures rather than naming them. Null otherwise, or with no
-     * Surface map.
+     * The page's notice block (board M1b; FA4a, §10, 6): the Surface map's items the Cultures page
+     * shows, its Could be done when cultures live underground but Underground settlements is set off
+     * on the Surface map (so its runs place none of their settlements), with Go: Peoples and realms.
+     * Null otherwise, or with no Surface map.
      * @param {object} app
-     * @returns {string|null}
+     * @returns {object|null}
      */
-    static belowOff(app) {
+    static notices(app) {
         if (!app.surfaceMade) return null;
-        const cultures = app.uiState.cultures ?? [];
-        const count = culturesBelow(cultures).length;
-        if (!count || resolveUnderground(app.uiState.generatorSettings?.underground, cultures).settlements) return null;
-        return count === 1 ? platform.i18n.localize("FILRODENSWMB.UI.CulturesBelowOffOne") : platform.i18n.format("FILRODENSWMB.UI.CulturesBelowOffMany", { count });
+        const block = MapNotices.items(app, { scope: "map", mapId: WorldRecord.openId("surface", app.currentSaveId ?? null), tool: "worldCultures", others: false });
+        return block.empty ? null : block;
     }
 
     /** + Culture: a naming row at the list's foot. */

@@ -26,7 +26,7 @@ const i18n = { localize: (key) => key.replace("FILRODENSWMB.UI.", ""), format: (
 const handlebars = Handlebars.create();
 registerHelpers(handlebars, i18n);
 const templates = createWebTemplates({ handlebars, prefix: "modules/filrodens-world-map-builder/templates/", fetchText: async (path) => readFileSync(join(ROOT, "templates", path), "utf8") });
-await templates.load(["world/parts/map-stack.hbs", "shell/parts/section.hbs", "shell/parts/shared-range.hbs", "shell/parts/page-head.hbs", "world/parts/world-editor-head.hbs", "world/tools-worldOverview.hbs", "world/tools-worldSetup.hbs", "world/tools-climate.hbs", "world/tools-scene.hbs", "world/tools-scene-foot.hbs", "world/parts/toolbar-unmade.hbs", "world/tools-worldBiomes.hbs", "world/parts/inspector-biome-builtin.hbs", "world/parts/inspector-world-map.hbs", "shell/toolbar.hbs"]);
+await templates.load(["shell/parts/notice-block.hbs", "shell/parts/notice-item.hbs", "world/parts/map-stack.hbs", "shell/parts/section.hbs", "shell/parts/shared-range.hbs", "shell/parts/page-head.hbs", "world/parts/world-editor-head.hbs", "world/tools-worldOverview.hbs", "world/tools-worldSetup.hbs", "world/tools-climate.hbs", "world/tools-scene.hbs", "world/tools-scene-foot.hbs", "world/parts/toolbar-unmade.hbs", "world/tools-worldBiomes.hbs", "world/parts/inspector-biome-builtin.hbs", "world/parts/inspector-world-map.hbs", "shell/toolbar.hbs"]);
 let next = 0;
 installPlatform({ i18n, templates, module: { version: "5.0.0", host: "web", hostVersion: null }, store: createWebStore(new MemoryRecords(), { newId: () => `id${++next}` }), utils: { ...platform.utils } });
 
@@ -71,14 +71,14 @@ test("the world's rail: World settings (the overview first) and All maps, none o
     const rail = WORLD_DEFINITION.worldRail("surface").map((stage) => `${stage.id}:${stage.tools.map((tool) => tool.id + (tool.later ? "(later)" : "")).join(",")}`);
     assert.deepEqual(rail, [
         "worldSettings:worldOverview,worldSetup,worldCultures,worldAges,library,worldBiomes,worldGeology",
-        "worldWhole:worldGenerateAll,worldCut",
+        "worldWhole:worldUpdateAll,worldCut",
     ]);
     assert.equal(WORLD_DEFINITION.tool("worldNameStyle"), null, "the default naming style is Cultures'");
     assert.equal(WORLD_DEFINITION.tool("worldClimate"), null, "Climate base is the Surface map's Climate tool");
     // Climate: Shape, between Terrain and Biomes, with the Nexts on both sides
     assert.deepEqual(WORLD_DEFINITION.railStages("surface", "create")[0].tools.map((tool) => tool.id), ["scene", "terrain", "climate", "biomes", "features"]);
     assert.deepEqual([WORLD_DEFINITION.tool("terrain").next.tool, WORLD_DEFINITION.tool("climate").next.tool, WORLD_DEFINITION.tool("climate").icon], ["climate", "biomes", "temperature"]);
-    assert.deepEqual([WORLD_DEFINITION.tool("worldCultures").icon, WORLD_DEFINITION.tool("worldGenerateAll").icon], ["groups", "run"]);
+    assert.deepEqual([WORLD_DEFINITION.tool("worldCultures").icon, WORLD_DEFINITION.tool("worldUpdateAll").icon], ["groups", "run"]);
     for (const tool of ["worldOverview", ...Object.keys(WORLD_EDITORS)]) {
         assert.ok(WORLD_DEFINITION.isWorldTool(tool), `${tool} is the world's`);
         assert.ok(WORLD_DEFINITION.offers(tool, "surface", "create") && WORLD_DEFINITION.offers(tool, "surface", "explore"), `${tool} in either mode`);
@@ -100,7 +100,7 @@ test("the world's rail: World settings (the overview first) and All maps, none o
         }
     }
     assert.deepEqual([WORLD_EDITORS.worldGeology.readByMap, WORLD_DEFINITION.tool("worldGeology").icon], ["geology", "strata"]);
-    assert.equal(WORLD_DEFINITION.tool("worldGenerateAll").act, "generateAll", "Generate all acts at once");
+    assert.equal(WORLD_DEFINITION.tool("worldUpdateAll").act, "updateAll", "Update all acts at once");
     assert.ok(WorldEditors.isAside("manage") && !WorldEditors.isAside("worldBiomes"), "only Worlds closes back to the tool left");
 });
 
@@ -111,7 +111,7 @@ test("the world's rail drawn: its tools open as the world's, Generate all acts, 
     assert.deepEqual([...box.querySelectorAll(".fwmb-rail-stage")].map((stage) => stage.textContent), ["StageWorldSettings", "StageWorldWhole"]);
     assert.equal(box.querySelector('[aria-current="page"]').dataset.tool, "worldBiomes");
     assert.deepEqual([...box.querySelectorAll('[data-action="openWorldTool"]')].map((button) => button.dataset.tool), ["worldOverview", "worldSetup", "worldCultures", "worldAges", "library", "worldBiomes", "worldGeology", "worldCut"]);
-    assert.equal(box.querySelector('[data-action="generateAll"]').dataset.tool, "worldGenerateAll");
+    assert.equal(box.querySelector('[data-action="updateAll"]').dataset.tool, "worldUpdateAll");
     assert.deepEqual([...box.querySelectorAll('.fwmb-rail-btn[aria-disabled="true"]')], [], "nothing drawn for later");
     // With no Surface map it can cut from, Cut regional world… is off with why (MapStudio's cutOff)
     const cutOff = railStages.map((stage) => ({ ...stage, tools: stage.tools.map((tool) => (tool.id === "worldCut" ? { ...tool, disabled: true, tooltip: "SurfaceMapNotMade" } : tool)) }));
@@ -279,13 +279,21 @@ test("the overview's two groups: what is in the world, and the regional worlds c
 test("the Surface map in the inspector, from its card: its state, when saved, and Show map", async () => {
     const app = { ...studio(), inWorld: true, world: { name: "Aethoria", maps: [{ type: "surface", savedAt: new Date().toISOString(), revision: 3 }] } };
     const map = WorldMapCard.find(app, { id: "surface" });
-    assert.deepEqual([map.name, map.meta, map.could], ["LayerSurfaceFull", "OverviewShaped", "NoRunYet"], "no run yet: said quietly, never a mark");
-    assert.deepEqual(map.marks, []);
+    assert.deepEqual([map.name, map.meta], ["LayerSurfaceFull", "OverviewShaped"]);
+    assert.deepEqual(map.marks, [], "no run yet: never a mark");
     assert.match(map.saved, /WorldSavedToday · WorldMapRevision 3/);
     assert.equal(WorldMapCard.header(app, map).subtitle, "Aethoria");
     assert.equal(WorldMapCard.find({ ...app, inWorld: false }, { id: "surface" }), null, "gone once a map is being worked on");
-    const box = await render("world/parts/inspector-world-map.hbs", WorldMapCard.context(app, map));
+    // No run yet: the notice block's quiet item (FA4a, decision 69), its chip, why, and Go: Peoples and realms
+    const context = WorldMapCard.context(app, map);
+    assert.deepEqual(context.notices.could.maps.map((item) => [item.key, item.chips.map((chip) => chip.label), item.act.action]), [["noRun", ["MarkNoRun"], "goToMapTool"]]);
+    assert.equal(context.notices.needs, null);
+    const box = await render("world/parts/inspector-world-map.hbs", context);
     assert.ok(box.querySelector('[data-inspector-action="showMap"]'));
+    const item = box.querySelector(".fwmb-notice-group--could .fwmb-notice-item");
+    assert.match(item.textContent, /NoticeNoRun/);
+    assert.ok(item.querySelector(".fwmb-state-mark--quiet"), "a quiet chip, no icon");
+    assert.equal(item.querySelector("button").dataset.action, "goToMapTool");
     let shown = false;
     WorldMapCard.actions.showMap({ showMap: () => (shown = true) });
     assert.ok(shown);

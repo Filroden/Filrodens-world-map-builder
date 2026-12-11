@@ -1,6 +1,6 @@
 {{!--
-    Peoples and realms (tool id "generate"; see GeneratePanel): the run itself at the top, with
-    Generate all for every map of the world that needs it, on a regional map Fill in (see
+    Peoples and realms (tool id "generate"; see GeneratePanel): the run itself at the top (Update
+    all… is the world overview's, FA4a), its notice block in its Run section, on a regional map Fill in (see
     Infilling), then the settings: what this map's run reads from the world (Go blocks to its
     Cultures, Ages and events and Default name style, S0 step 4b), Society and Output. On a regional map holding its parent's run
     (generate.held, see Generation.heldByParent) there is no Generate: Fill in only, with the
@@ -13,10 +13,6 @@
 <div class="fwmb-generate-action">
     <button type="button" class="fwmb-btn fwmb-btn--primary fwmb-btn--wide" data-action="generateWorld" data-tooltip="{{localize 'FILRODENSWMB.UI.GenerateRunHint'}}">
         <span class="fwmb-icon fwmb-icon--run" aria-hidden="true"></span>{{#if generate.hasRun}}{{localize "FILRODENSWMB.UI.GenerateAgain"}}{{else}}{{localize "FILRODENSWMB.UI.GenerateRun"}}{{/if}}
-    </button>
-    {{!-- Every map of the world that needs it, in order (S0 step 4b; see GenerateAll) --}}
-    <button type="button" class="fwmb-btn fwmb-btn--wide" data-action="generateAll" data-tooltip="{{localize 'FILRODENSWMB.UI.GenerateAllHint'}}">
-        <span class="fwmb-icon fwmb-icon--run" aria-hidden="true"></span>{{generate.generateAllLabel}}
     </button>
 </div>
 {{/unless}}
@@ -48,12 +44,9 @@
     {{#if generate.estimate.long}}<p class="fwmb-hint">{{localize "FILRODENSWMB.UI.GenerateLongRun"}}</p>{{/if}}
     {{/if}}
 
-    {{#if generate.held}}{{else if generate.stale}}<p class="fwmb-hint fwmb-generate-notice">{{localize "FILRODENSWMB.UI.GenerateOutOfDateHint"}}{{#if generate.staleWhat}} {{generate.staleWhat}}{{/if}}</p>{{/if}}
-    {{!-- A map the run reads out of date (U-surface, board M2; FA3: the run's reads): read as it stands, never refused --}}
-    {{#each generate.readsStale}}
-    {{> "modules/filrodens-world-map-builder/templates/shell/parts/notice.hbs" notice=this}}
-    {{/each}}
-    {{#if generate.held}}{{else if generate.older}}<p class="fwmb-hint fwmb-generate-notice">{{localize "FILRODENSWMB.UI.GenerateOlderRevisionHint"}}</p>{{/if}}
+    {{!-- The map's notice block (FA4a, decision 69): its own items, Generate their act, then each map
+         the run reads that is out of date (U-surface, board M2), refreshed first, never refused --}}
+    {{#if generate.runNotices}}{{> "modules/filrodens-world-map-builder/templates/shell/parts/notice-block.hbs" block=generate.runNotices place="fwmb-generate-notices"}}{{/if}}
     {{#each generate.notices}}
     {{#if this.items}}
     <div class="fwmb-generate-notice fwmb-generate-notice--list">

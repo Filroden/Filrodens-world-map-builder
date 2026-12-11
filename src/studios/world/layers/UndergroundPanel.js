@@ -3,7 +3,6 @@ import { RangeMeasure } from "../../../kernel/util/RangeMeasure.js";
 import { mapUnitOf } from "../data/MapScale.js";
 import { platform } from "../../../platform/index.js";
 import { BandGauge } from "../app/BandGauge.js";
-import { StaleNotice } from "../app/StaleNotice.js";
 import { UndergroundStudio, bandRefusalLine, bandWords } from "../app/UndergroundStudio.js";
 import { SETTING_DEFAULTS, SETTING_LIMITS, TERRAIN_SETTINGS } from "./UndergroundFile.js";
 
@@ -70,8 +69,8 @@ export class UndergroundPanel {
             readOnly,
             // View only (WL): Refresh and Remove off, their tooltip saying why
             off: app.viewOnly ? app.viewOnlyHint?.() : null,
-            // Out of date, with Refresh from surface… (the one notice, FA2)
-            notice: map.stale ? StaleNotice.refresh({ line: "FILRODENSWMB.UI.UndergroundStaleLine", action: "refreshUnderground", mapId: map.id, off: app.viewOnly ? app.viewOnlyHint?.() : null, busy: map.busy, classes: "fwmb-underground-stale" }) : null,
+            // Out of date: the notice block at the panel's head says so, with Refresh from surface… (FA4a)
+            needs: !!map.stale,
             name: map.file.name,
             placeholder: map.names.short,
             // The depth gauge (Sub B2a2b1; board Sb9 C): its own band free for itself, written to the draft

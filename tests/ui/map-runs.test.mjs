@@ -1,5 +1,5 @@
-// FA3, built once: each kind of the world's maps registers its run (MapRuns; what Generate all,
-// Generate's guard and the action notice at the head of every tool read of it), checked by the
+// FA3, built once: each kind of the world's maps registers its run (MapRuns; what Update all,
+// Generate's guard and the notice block wherever a map's state shows read of it), checked by the
 // registry as the legends are; Show's rows and Thematic views registered per map type; the styles
 // a world lacks added from their seeds (StyleSeeds); and one biome editor for both biome tables,
 // each refusing a change in view only and replacing the world's list.
@@ -24,19 +24,20 @@ const { BiomeEditor, SURFACE_BIOMES } = await import("../../src/studios/world/ap
 const { UndergroundBiomeEditor, UNDERGROUND_BIOMES } = await import("../../src/studios/world/app/UndergroundBiomeEditor.js");
 
 const minimal = (extra) => ({ id: "t", label: "T", mapTypes: ["a", "b"], stages: [], tools: [], ...extra });
-const run = { maps: () => [], run: async () => ({}), line: () => "", reads: () => [] };
+const run = { maps: () => [], run: async () => ({}), reads: () => [], reason: () => null, act: () => null, shows: () => "overview", effect: () => null };
 
 test("every kind of the world's maps registers its run, in the order maps are brought up to date; the registry refuses a run without its members (FA3, 8.1)", () => {
     assert.deepEqual(Object.keys(MAP_RUNS), MAP_ORDER.filter((type) => type !== "aerial"), "Geology, Surface, Underground, then settlement maps");
     for (const type of Object.keys(MAP_RUNS)) {
         const registered = WORLD_DEFINITION.runFor(type);
         assert.equal(registered, MAP_RUNS[type], type);
-        for (const member of ["maps", "run", "line", "reads"]) assert.equal(typeof registered[member], "function", `${type}.${member}`);
+        for (const member of ["maps", "run", "reads", "reason", "act", "shows", "effect"]) assert.equal(typeof registered[member], "function", `${type}.${member}`);
     }
     assert.equal(WORLD_DEFINITION.runFor("aerial"), null, "none until Layers 4 adds it");
     assert.equal(defineStudio(minimal({ runs: { a: run } })).runFor("a"), run);
     assert.throws(() => defineStudio(minimal({ runs: { a: { ...run, reads: undefined } } })), /the run for a has no reads\(\)/);
-    assert.throws(() => defineStudio(minimal({ runs: { a: { ...run, notice: "yes" } } })), /notice that is not a function/);
+    // What its notice block item says and does (FA4a): each refused when missing
+    for (const member of ["reason", "act", "shows", "effect"]) assert.throws(() => defineStudio(minimal({ runs: { a: { ...run, [member]: undefined } } })), new RegExp(`the run for a has no ${member}\\(\\)`));
 });
 
 test("each of Show's rows is a part of its own, and Thematic views list the layers and lines each map type offers (FA3, 6.3)", () => {

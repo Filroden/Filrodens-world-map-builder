@@ -1,0 +1,16 @@
+{{!--
+    One item of the notice block (decision 69; the design system's NoticeBlock card; see MapNotices):
+    its state icon, its map (icon and name, or its short name in a settlement maps list), its chips
+    (the marks' short words, `kind` for the look, the reason or what it says more in the tooltip), its
+    reason, and its one act (or none). Update all's dialogue draws the same item with a step number
+    (`step`) or a tick box (`tick`: {name, value, checked}) before it, or a blank (`blank`), and its
+    line (`line`: what acting does) in place of the reason.
+    Context: item, short, step, tick, blank, line, noAct.
+--}}
+<{{#if tick}}label{{else}}div{{/if}} class="fwmb-notice-item{{#if item.could}} fwmb-notice-item--could{{/if}}{{#if step}} fwmb-notice-item--step{{else if tick}} fwmb-notice-item--step{{else if blank}} fwmb-notice-item--step{{/if}}" data-notice-item="{{item.id}}" data-notice-key="{{item.key}}">
+    {{#if step}}<span class="fwmb-notice-step">{{step}}</span>{{/if}}{{#if tick}}<input type="checkbox" class="fwmb-checkbox" name="{{tick.name}}" value="{{tick.value}}"{{#if tick.checked}} checked{{/if}} />{{/if}}{{#if blank}}<span></span>{{/if}}
+    <span class="fwmb-icon fwmb-icon--{{item.stateIcon}}" aria-hidden="true"></span>
+    <div class="fwmb-notice-map"><span class="fwmb-notice-name">{{#if short}}{{item.short}}{{else}}<span class="fwmb-icon fwmb-icon--{{item.icon}}" aria-hidden="true"></span>{{item.name}}{{/if}}</span>{{#each item.chips}}<span class="fwmb-state-mark fwmb-state-mark--{{this.kind}}"{{#if this.tooltip}} data-tooltip="{{this.tooltip}}"{{/if}}>{{#if this.icon}}<span class="fwmb-icon fwmb-icon--{{this.icon}}" aria-hidden="true"></span>{{/if}}{{this.label}}</span>{{/each}}</div>
+    {{#if line}}<p class="fwmb-notice-why">{{line}}</p>{{else if item.reason}}<p class="fwmb-notice-why">{{item.reason}}</p>{{/if}}
+    {{#unless noAct}}{{#with item.act as |act|}}<div class="fwmb-notice-act"><button type="button" class="fwmb-btn{{#if act.style}} fwmb-btn--{{act.style}}{{/if}}"{{#if act.off}} aria-disabled="true" data-tooltip="{{act.off}}"{{else if act.busy}} aria-disabled="true"{{else}} data-action="{{act.action}}"{{#each act.data}} data-{{this.name}}="{{this.value}}"{{/each}}{{/if}}>{{#if act.icon}}<span class="fwmb-icon fwmb-icon--{{act.icon}}" aria-hidden="true"></span>{{/if}}{{act.label}}</button></div>{{/with}}{{/unless}}
+</{{#if tick}}label{{else}}div{{/if}}>

@@ -175,19 +175,19 @@ for (const [reason, tamper, expected] of [
         await edit(reopened, (elevation) => elevation.fill(0.8, 0, SIZE * 8));
         assert.equal(geology.exists, false, "not made from the first digest");
         assert.deepEqual(geology.leftOut, expected, "still left out");
-        // Refresh from surface, Generate's refresh first and Generate all's: none act on it
+        // Refresh from surface, Generate's refresh first and Update all's: none act on it
         assert.equal(geology.stale, false);
         assert.equal(geology.refreshable, false);
         assert.equal(await geology.refresh(), null);
-        const { GenerateAll } = await import("../../src/studios/world/app/GenerateAll.js");
+        const { UpdateAll } = await import("../../src/studios/world/app/UpdateAll.js");
         const { GenerateGuard } = await import("../../src/studios/world/app/GenerateGuard.js");
         const { Generation } = await import("../../src/studios/world/app/Generation.js");
         reopened.uiState.cultures = [];
         reopened.uiState.generatorSettings = {};
-        // Generate all lists it apart (FA3): never counted, never run
-        const plan = GenerateAll.plan({ maps: GenerateAll.mapsOf(reopened) });
-        assert.deepEqual(plan.apart.map((map) => [map.type, map.state]), [["geology", "leftOut"]], "Generate all lists it apart");
-        assert.equal([...plan.run, ...plan.older].filter((map) => map.type === "geology").length, 0, "Generate all leaves it alone");
+        // Update all lists it apart (FA3; FA4a: Not done here): never run
+        const plan = UpdateAll.plan({ maps: UpdateAll.mapsOf(reopened) });
+        assert.deepEqual(plan.apart.map((map) => [map.type, map.state]), [["geology", "leftOut"]], "Update all lists it apart");
+        assert.equal([...plan.run, ...plan.older].filter((map) => map.type === "geology").length, 0, "Update all leaves it alone");
         assert.deepEqual(GenerateGuard.readsOf(reopened), [], "Generate doesn't refresh it first");
         // The Surface map's run goes ahead without it: its mines read no deposits
         assert.equal(await Generation.belowReads(reopened, { underground: { mines: true, settlements: true } }), null);

@@ -68,15 +68,17 @@ export const MODES = Object.freeze(["create", "explore"]);
 
 /**
  * A map type's run (FA3; the World studio's MapRuns): what bringing a map of the type up to date
- * takes, read by Generate all, Generate's guard and the action notice at the head of each panel.
- * The shell checks only its shape; its meaning is the studio's.
+ * takes, read by Update all, Generate's guard and the notice block (FA4a, decision 69) wherever a
+ * map's state shows. The shell checks only its shape; its meaning is the studio's.
  *
  * @typedef {object} RunDefinition
  * @property {function(object, object=): object[]} maps - The world's maps of the type, each with its state.
  * @property {function(object, object[], object=): Promise<object>} run - Brings the maps given up to date.
- * @property {function(object): string} line - A map's line, by its state (a localisation key).
  * @property {function(object): object[]} reads - The maps its run reads.
- * @property {function(object): object|null} [notice] - Its action notice at the head of its tools.
+ * @property {function(object, string, object): string|null} reason - Why a map is in a state, in words.
+ * @property {function(object, object, string, string): object|null} act - The act that fixes a state, by where it shows.
+ * @property {function(string, object): string|string[]} shows - The tools whose panel head shows a state's item ("every", or their ids).
+ * @property {function(object, object): string|null} effect - What Update all does to a map, in words.
  */
 
 /**
@@ -289,8 +291,8 @@ function checkMapControls(studio, mapTypes, mapControls) {
 function checkRuns(studio, runs) {
     const byType = new Map();
     for (const [mapType, entry] of Object.entries(runs)) {
-        for (const member of ["maps", "run", "line", "reads"]) if (typeof entry?.[member] !== "function") fail(studio, `the run for ${mapType} has no ${member}()`);
-        if (entry.notice !== undefined && typeof entry.notice !== "function") fail(studio, `the run for ${mapType} has a notice that is not a function`);
+        // What its notice block items say and do (FA4a, decision 69; see MapNotices): its reason, act, where it shows and what Update all does
+        for (const member of ["maps", "run", "reads", "reason", "act", "shows", "effect"]) if (typeof entry?.[member] !== "function") fail(studio, `the run for ${mapType} has no ${member}()`);
         byType.set(mapType, entry);
     }
     return byType;

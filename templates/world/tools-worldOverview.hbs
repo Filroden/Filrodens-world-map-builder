@@ -5,37 +5,18 @@
     beside the world's rail and the inspector. A card is chosen as in Worlds: one click shows it in the inspector, a second
     goes to the map or opens the regional world. Cut regional world… opens the crop (S0 step 5),
     off with why when the Surface map cannot be cut from; a held regional world says what it was
-    cut from, why it is Out of date, and offers Cut again…. Parts a later track builds are drawn in
-    their places: Add a map… (Sub B2a2). Its settlement maps are a table (L-surface, board
-    L4). Bringing the world up to date (step 4b, board L4b): a notice at the head of the In
-    group, only when something needs doing, listing what Generate all would bring up to date in its
-    order (a box scrolling past five names) with Generate all…; under it, a quiet "Could be done" box
-    when something could be done that nothing requires (a first run, settlement maps for pins), never
-    counted, with a plain Peoples and realms button; Generate again on each of the world's own Out of
-    date rows (off, with why, while that map's export draws: L-surface step 5). Its maps' cards: the
-    Surface map's, the Geology map's once made and each Underground map's, with the map stack
-    beside them (Sub B2a2b1). See WorldOverview.
+    cut from, and offers Cut again… (its Out of date is the notice block's). Parts a later track
+    builds are drawn in their places: Add a map… (Sub B2a2). Its settlement maps are a table
+    (L-surface, board L4). The world's state (FA4a, decision 69): the notice block at the head of the
+    In group (notice-block.hbs; see MapNotices), every map's items, Needs doing and Could be done,
+    with every act on offer and Update all… in Needs doing's heading. Its maps' cards: the Surface
+    map's, the Geology map's once made and each Underground map's, with the map stack beside them
+    (Sub B2a2b1). See WorldOverview.
 --}}
 <div class="fwmb-overview">
     <section class="fwmb-world-group" aria-labelledby="fwmb-overview-in">
         <div class="fwmb-world-group-head"><span class="fwmb-icon fwmb-icon--public" aria-hidden="true"></span><div><b id="fwmb-overview-in">{{overview.inTitle}}</b><span class="fwmb-hint">{{localize "FILRODENSWMB.UI.OverviewInHint"}}</span></div></div>
-        {{#if overview.update}}
-        <div class="fwmb-notice fwmb-overview-update" role="status">
-            <span class="fwmb-notice-title"><span class="fwmb-icon fwmb-icon--warning-mark" aria-hidden="true"></span>{{overview.update.title}}</span>
-            <ol class="fwmb-overview-update-list" aria-label="{{localize 'FILRODENSWMB.UI.OverviewUpdateList'}}">{{#each overview.update.maps}}<li><b>{{this.name}}</b> · {{this.line}}</li>{{/each}}</ol>
-            <div class="fwmb-notice-actions"><button type="button" class="fwmb-btn fwmb-btn--primary" data-action="generateAll" data-tooltip="{{localize 'FILRODENSWMB.UI.GenerateAllHint'}}"><span class="fwmb-icon fwmb-icon--run" aria-hidden="true"></span>{{overview.update.label}}</button></div>
-        </div>
-        {{/if}}
-        {{#if overview.could}}
-        <div class="fwmb-offer fwmb-overview-could" role="note">
-            <span class="fwmb-icon fwmb-icon--info" aria-hidden="true"></span>
-            <div class="fwmb-flex-1">
-                <b>{{localize "FILRODENSWMB.UI.CouldBeDone"}}</b>
-                <span>{{overview.could.text}}</span>
-                <div class="fwmb-offer-actions"><button type="button" class="fwmb-btn" data-action="goToMapTool" data-tool="generate"><span class="fwmb-icon fwmb-icon--generate" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.ToolGenerate"}}</button></div>
-            </div>
-        </div>
-        {{/if}}
+        {{#if overview.notices}}{{> "modules/filrodens-world-map-builder/templates/shell/parts/notice-block.hbs" block=overview.notices place="fwmb-overview-notices"}}{{/if}}
         <div class="fwmb-overview-group">
             <div class="fwmb-section-title">{{localize "FILRODENSWMB.UI.OverviewMaps"}} <span class="fwmb-badge fwmb-badge--count">{{overview.maps.length}}</span></div>
             {{!-- The map stack beside the cards (Sub B2a2b1; board Sb10 A): every map by height and
@@ -49,8 +30,7 @@
                     <span class="fwmb-card-body">
                         <span class="fwmb-card-title"><span class="fwmb-icon fwmb-icon--{{this.icon}}" aria-hidden="true"></span>{{this.name}}</span>
                         <span class="fwmb-card-meta fwmb-card-line">{{this.meta}}</span>
-                        {{#if this.marks.length}}<span class="fwmb-card-meta">{{#each this.marks}}<span class="fwmb-state-mark fwmb-state-mark--{{this.kind}}"{{#if this.tooltip}} data-tooltip="{{this.tooltip}}"{{/if}}><span class="fwmb-icon fwmb-icon--{{this.icon}}" aria-hidden="true"></span>{{this.label}}</span>{{/each}}</span>{{/if}}
-                        {{#if this.could}}<span class="fwmb-card-meta fwmb-could">{{this.could}}</span>{{/if}}
+                        {{#if this.marks.length}}<span class="fwmb-card-meta">{{#each this.marks}}<span class="fwmb-state-mark fwmb-state-mark--{{this.kind}}"{{#if this.tooltip}} data-tooltip="{{this.tooltip}}"{{/if}}>{{#if this.icon}}<span class="fwmb-icon fwmb-icon--{{this.icon}}" aria-hidden="true"></span>{{/if}}{{this.label}}</span>{{/each}}</span>{{/if}}
                     </span>
                 </button>
                 {{else}}
@@ -66,14 +46,10 @@
         {{#if overview.cutFrom}}
         <div class="fwmb-overview-group">
             <div class="fwmb-section-title">{{localize "FILRODENSWMB.UI.OverviewCutFromTitle"}}</div>
-            {{#if overview.cutFrom.stale.length}}
-            <div class="fwmb-notice fwmb-overview-cut" role="note">
-                <span class="fwmb-notice-title"><span class="fwmb-icon fwmb-icon--sync" aria-hidden="true"></span>{{overview.cutFrom.line}}</span>
-            {{else}}
+            {{!-- The quiet fact (FA4a, §10, 2): what it was cut from; Out of date is the notice block's,
+                 with Cut again… as its act, so the button is here only while it is not --}}
             <div class="fwmb-held fwmb-overview-cut" role="note">
                 <span class="fwmb-held-title"><span class="fwmb-icon fwmb-icon--crop" aria-hidden="true"></span>{{overview.cutFrom.line}}</span>
-            {{/if}}
-                {{#each overview.cutFrom.stale}}<span>{{this}}</span>{{/each}}
                 {{#if overview.cutFrom.again}}
                 <button type="button" class="fwmb-btn"{{#if overview.cutFrom.again.off}} aria-disabled="true" data-tooltip="{{overview.cutFrom.again.off}}"{{else}} data-action="cutAgain" data-world-id="{{overview.cutFrom.id}}" data-tooltip="{{overview.cutFrom.again.note}}"{{/if}}><span class="fwmb-icon fwmb-icon--crop" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.WorldCutAgain"}}</button>
                 {{/if}}
@@ -83,10 +59,9 @@
 
         {{!-- Its settlement maps (L-surface; board L4): a searchable table scrolling past five rows,
              so the regional worlds below stay in view; each row's Open, and Delete… for the world's
-             own (Ken, 2026-11-24: deleting one by one from each pin took too long); Generate again
-             on the world's own Out of date rows (step 4b). Narrow, Generate again and the marks
-             show their icon alone, their words kept for screen readers and in their tooltips
-             (board L4b) --}}
+             own (Ken, 2026-11-24: deleting one by one from each pin took too long). Generate again
+             is the notice block's (FA4a, §10, 4). Narrow, the marks show their icon alone, their
+             words kept for screen readers and in their tooltips (board L4b) --}}
         <div class="fwmb-overview-group fwmb-overview-settlements" data-settlement-list>
             <div class="fwmb-section-title">{{localize "FILRODENSWMB.UI.SettlementMaps"}} <span class="fwmb-badge fwmb-badge--count">{{overview.settlements.length}}</span>
                 {{#if overview.settlements.length}}<input type="search" class="fwmb-settlement-search" data-settlement-search data-panel-ui placeholder="{{localize 'FILRODENSWMB.UI.Search'}}" aria-label="{{localize 'FILRODENSWMB.UI.SearchSettlementMaps'}}" />{{/if}}
@@ -103,7 +78,7 @@
                             <td class="fwmb-num">{{this.people}}</td>
                             <td>{{this.from}}</td>
                             <td>{{#each this.marks}}<span class="fwmb-state-mark fwmb-state-mark--{{this.kind}}" data-tooltip="{{this.tooltip}}"><span class="fwmb-icon fwmb-icon--{{this.icon}}" aria-hidden="true"></span><span class="fwmb-compact-label">{{this.label}}</span></span>{{/each}}</td>
-                            <td class="fwmb-end"><span class="fwmb-settlement-actions">{{#if this.again}}<button type="button" class="fwmb-btn fwmb-settlement-again"{{#if this.waiting}} aria-disabled="true" data-tooltip="{{this.waiting}}"{{else}} data-action="regenerateSettlementMap" data-settlement-id="{{this.id}}" data-tooltip="{{localize 'FILRODENSWMB.UI.GenerateAgainNamed' name=this.name}}"{{/if}} aria-label="{{localize 'FILRODENSWMB.UI.GenerateAgainNamed' name=this.name}}"><span class="fwmb-icon fwmb-icon--run" aria-hidden="true"></span><span class="fwmb-compact-label">{{localize "FILRODENSWMB.UI.GenerateAgain"}}</span></button> {{/if}}<button type="button" class="fwmb-btn fwmb-btn--go" data-action="openSettlementMap" data-settlement-id="{{this.id}}" aria-label="{{localize 'FILRODENSWMB.UI.OpenNamed' name=this.name}}">{{localize "FILRODENSWMB.UI.Open"}}</button>{{#if this.deletable}} <button type="button" class="fwmb-btn fwmb-btn--square fwmb-btn--danger-quiet" data-action="deleteSettlementMap" data-settlement-id="{{this.id}}" aria-label="{{localize 'FILRODENSWMB.UI.DeleteSettlementMapNamed' name=this.name}}" data-tooltip="{{localize 'FILRODENSWMB.UI.DeleteSettlementMapNamed' name=this.name}}"><i class="fwmb-icon fwmb-icon--delete" aria-hidden="true"></i></button>{{/if}}</span></td>
+                            <td class="fwmb-end"><span class="fwmb-settlement-actions"><button type="button" class="fwmb-btn fwmb-btn--go" data-action="openSettlementMap" data-settlement-id="{{this.id}}" aria-label="{{localize 'FILRODENSWMB.UI.OpenNamed' name=this.name}}">{{localize "FILRODENSWMB.UI.Open"}}</button>{{#if this.deletable}} <button type="button" class="fwmb-btn fwmb-btn--square fwmb-btn--danger-quiet" data-action="deleteSettlementMap" data-settlement-id="{{this.id}}" aria-label="{{localize 'FILRODENSWMB.UI.DeleteSettlementMapNamed' name=this.name}}" data-tooltip="{{localize 'FILRODENSWMB.UI.DeleteSettlementMapNamed' name=this.name}}"><i class="fwmb-icon fwmb-icon--delete" aria-hidden="true"></i></button>{{/if}}</span></td>
                         </tr>
                         {{/each}}
                     </tbody>

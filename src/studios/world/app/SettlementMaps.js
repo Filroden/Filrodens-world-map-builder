@@ -10,6 +10,7 @@ import { MapStateManager } from "./MapStateManager.js";
 import { UserFigures } from "./UserFigures.js";
 import { MARKS } from "./Marks.js";
 import { RunRevisions } from "./RunRevisions.js";
+import { Measure } from "../../../kernel/data/Measure.js";
 
 /**
  * The World studio's side of settlement maps (L-surface step 2a; `claude/v5-l-surface-step2-plan.md`
@@ -156,7 +157,7 @@ export class SettlementMaps {
         const state = card.owner ? { changed: card.stale ?? [], pinGone: false } : this.existing(app)?.stateOf(card.id);
         const marks = [];
         if (state?.pinGone) marks.push(MARKS.pinGone);
-        else if (state?.changed?.length) marks.push(MARKS.settlementStale);
+        else if (state?.changed?.length) marks.push(MARKS.stale);
         if (RunRevisions.isOlder("settlement", app, card)) marks.push(MARKS.older);
         return marks;
     }
@@ -176,7 +177,7 @@ export class SettlementMaps {
      * by an older settlement engine (`older`, made again when ticked), and those whose pin is gone
      * (`pinGone`, listed apart: nothing to make them from). Up to date ones are not listed.
      */
-    static forGenerateAll(app, { compute = false } = {}) {
+    static forUpdateAll(app, { compute = false } = {}) {
         if (!this.available(app) || app.world?.held) return [];
         const states = compute ? this.statesNow(app) : this.existing(app)?.states({ compute: false });
         if (!states) return [];
@@ -189,7 +190,7 @@ export class SettlementMaps {
             return { state: older ? "older" : null, also: [] };
         };
         return this.#ownCards(app)
-            .map((card) => ({ id: card.id, type: "settlement", name: this.#nameOf(app, card), ...stateOf(card) }))
+            .map((card) => ({ id: card.id, type: "settlement", name: this.#nameOf(app, card), also: [], ...stateOf(card) }))
             .filter((map) => map.state);
     }
 
@@ -200,7 +201,7 @@ export class SettlementMaps {
      */
     static async regenerateStale(app, { also = [] } = {}) {
         if (app.viewOnly) return 0;
-        const listed = this.forGenerateAll(app, { compute: true });
+        const listed = this.forUpdateAll(app, { compute: true });
         const wanted = new Set(also);
         const ids = listed.filter((map) => map.state === "stale" || (map.state === "older" && wanted.has(map.id))).map((map) => map.id);
         if (!ids.length) return 0;
@@ -218,12 +219,42 @@ export class SettlementMaps {
         if (!this.available(app) || app.viewOnly) return false;
         const card = this.#ownCards(app).find((each) => each.id === id);
         const state = card ? this.existing(app)?.stateOf(id) : null;
-        if (!state?.changed?.length || state.pinGone) return false;
+        // Out of date, or made by older rules (FA4a: the notice block's Generate again fixes both)
+        if (!state || state.pinGone || !(state.changed?.length || RunRevisions.isOlder("settlement", app, card))) return false;
         // Its export drawing (L-surface step 5): Generate again waits until it ends
         if (this.existing(app)?.exportWait(id)) return false;
         const made = await this.controller(app).regenerate([id]);
         app.view?.render(["worldbar", "context"]);
         return made > 0;
+    }
+
+    /**
+     * What changed since a settlement map was made, in words: "its population (2,900 to 3,400) and
+     * a road" (every figure by Measure.count; the ranges' "to").
+     * @param {string[]} changed - Its changed parts (OutOfDate).
+     * @param {{was: number, now: number}|null} [people]
+     * @returns {string}
+     */
+    static describe(changed, people = null) {
+        const { i18n } = platform;
+        const phrases = (changed ?? []).map((part) => (part === "people" && people ? i18n.format("FILRODENSWMB.UI.SettlementChangedPeople", { was: Measure.count(people.was), now: Measure.count(people.now) }) : i18n.localize(`FILRODENSWMB.UI.SettlementChanged.${part}`)));
+        try {
+            return new Intl.ListFormat(i18n.lang, { style: "long", type: "conjunction" }).format(phrases);
+        } catch {
+            return phrases.join(", ");
+        }
+    }
+
+    /** What changed since one of the world's own settlement maps was made, in words, or null when nothing has. */
+    static changesOf(app, id) {
+        const card = this.#ownCards(app).find((each) => each.id === id);
+        const state = card ? this.existing(app)?.stateOf(id) : null;
+        return state?.changed?.length ? this.describe(state.changed, state.people ?? null) : null;
+    }
+
+    /** Why Generate again waits on a settlement map (its export drawing; L-surface step 5), or null. */
+    static exportWaitOf(app, id) {
+        return this.existing(app)?.exportWait?.(id) ?? null;
     }
 
     /** The pins with a settlement map of this world's own (kept since included), by id. */
@@ -366,6 +397,10 @@ export class SettlementMaps {
             unit: () => mapUnitOf(app.uiState),
             // Generate again's guard (FA3, 8.2): the Surface map's run first, if out of date and wanted
             beforeGenerate: (name) => app.beforeSettlementGenerate?.(name) ?? true,
+            // What changed, in words (describe), and the settlement map's own notice block: its
+            // items as the world's notice block words them (MapNotices; decision 69), its acts its own
+            describeChanges: (state) => this.describe(state?.changed ?? [], state?.people ?? null),
+            notices: (id) => app.settlementNotices?.(id) ?? null,
             // A world open view only (WL): explored, never changed, with its notice
             viewOnly: () => app.viewOnly === true,
             viewOnlyNotice: () => app.viewOnlyNotice?.() ?? null,
@@ -563,7 +598,6 @@ export class SettlementMaps {
         this.#ensureStates(app);
         const card = this.#allCards(app).find((each) => each.pinId === pin.id) ?? null;
         const name = pin.name || i18n.localize("FILRODENSWMB.UI.UnnamedPin");
-        const lang = i18n.lang;
         if (card?.owner) {
             // A held world's parent's settlement map: read only here, or opened in its world
             return { heldOwn: true, id: card.id, owner: card.owner.name, ownerId: card.owner.worldId, name, stale: card.stale?.length ? this.#named(this.#marksOf(app, card)) : [] };
@@ -575,9 +609,10 @@ export class SettlementMaps {
                 card: true,
                 id: card.id,
                 name,
-                line: i18n.format("FILRODENSWMB.UI.SettlementCardLine", { kind: this.tierLabel(card.tier), people: (card.people ?? 0).toLocaleString(lang) }),
+                line: i18n.format("FILRODENSWMB.UI.SettlementCardLine", { kind: this.tierLabel(card.tier), people: Measure.count(card.people ?? 0) }),
                 marks,
-                staleLine: state?.changed.length ? i18n.format("FILRODENSWMB.UI.SettlementCardStale", { changes: controller.describe(state) }) : null,
+                // Its reason, as the notice block words it (decision 69)
+                staleLine: state?.changed.length ? i18n.format("FILRODENSWMB.UI.NoticeSettlementStale", { changes: this.describe(state.changed, state.people ?? null) }) : null,
                 unsaved: !!controller && !app.world?.settlements?.some?.((saved) => saved.id === card.id) ? this.unsavedMark : null,
             };
         }
@@ -612,27 +647,20 @@ export class SettlementMaps {
         const cards = this.#allCards(app);
         const lang = i18n.lang;
         const surface = i18n.localize("FILRODENSWMB.UI.LayerSurfaceFull");
-        const controller = this.existing(app);
         // A world open view only (WL): its settlement maps opened, never made again or deleted
         const viewOnly = app.viewOnly === true;
         return cards
             .map((card) => {
                 const name = this.#nameOf(app, card);
-                const state = card.owner ? null : controller?.stateOf(card.id);
                 return {
                     id: card.id,
                     name,
                     kind: this.tierLabel(card.tier),
-                    people: (card.people ?? 0).toLocaleString(lang),
+                    people: Measure.count(card.people ?? 0),
                     from: card.owner ? i18n.format("FILRODENSWMB.UI.SettlementMadeFromOwner", { owner: card.owner.name, map: surface }) : surface,
-                    marks: this.#named(this.#marksOf(app, card)).map((mark) => ({ ...mark, tooltip: this.#markTip(app, card, mark, name) })),
+                    marks: this.#named(this.#marksOf(app, card)).map((mark) => ({ ...mark, tooltip: this.#markTip(app, card, mark) })),
                     // A held world's parent's map is deleted in its own world (Ken, 2026-11-24: Delete here too)
                     deletable: !card.owner && !viewOnly,
-                    // Generate again on the row (step 4b): the world's own (a held world's Fill in maps
-                    // included, as in their Map setup), Out of date, its pin there
-                    again: !card.owner && !viewOnly && !!state?.changed?.length && !state.pinGone,
-                    // …and waiting while its export draws (step 5)
-                    waiting: card.owner ? null : (controller?.exportWait(card.id) ?? null),
                     search: name.toLocaleLowerCase(lang),
                 };
             })
@@ -640,16 +668,15 @@ export class SettlementMaps {
     }
 
     /**
-     * A mark's tooltip in the overview's table (board L4b): the state and what changed, as the
-     * mark shows only its icon where the table is narrow.
+     * A mark's tooltip in the overview's table (board L4b): its reason, as the notice block words
+     * it (decision 69), as the mark shows only its icon where the table is narrow.
      */
-    static #markTip(app, card, mark, name) {
+    static #markTip(app, card, mark) {
         const { i18n } = platform;
-        const controller = this.existing(app);
-        if (mark.label === i18n.localize("FILRODENSWMB.UI.MarkPinGone")) return i18n.format("FILRODENSWMB.UI.SettlementPinGoneLine", { name, map: i18n.localize("FILRODENSWMB.UI.LayerSurfaceFull") });
-        const state = card.owner ? { changed: card.stale ?? [] } : controller?.stateOf(card.id);
-        const changes = state?.changed?.length && controller ? controller.describe(state) : null;
-        return changes ? i18n.format("FILRODENSWMB.UI.SettlementMarkChanged", { changes }) : mark.label;
+        if (mark.label === i18n.localize(MARKS.pinGone.label)) return i18n.localize("FILRODENSWMB.UI.NoticePinGone");
+        if (mark.label === i18n.localize(MARKS.older.label)) return i18n.localize("FILRODENSWMB.UI.NoticeOlderSettlement");
+        const state = card.owner ? { changed: card.stale ?? [] } : this.existing(app)?.stateOf(card.id);
+        return state?.changed?.length ? i18n.format("FILRODENSWMB.UI.NoticeSettlementStale", { changes: this.describe(state.changed, state.people ?? null) }) : mark.label;
     }
 
     /**

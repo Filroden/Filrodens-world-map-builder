@@ -12,8 +12,8 @@
 {{else}}
 {{#if undergroundSetup.carried}}
 <p class="fwmb-hint fwmb-geology-making fwmb-underground-carried">{{undergroundSetup.carried}}</p>
-{{!-- Out of date: the notice at the panel's head says so, in every tool (FA3, 5.4) --}}
-{{else if undergroundSetup.notice}}
+{{!-- Out of date: the notice block at the panel's head says so, in every tool (FA4a) --}}
+{{else if undergroundSetup.needs}}
 {{else}}
 <div class="fwmb-geology-ok fwmb-underground-ok" role="status"><span class="fwmb-icon fwmb-icon--check" aria-hidden="true"></span><span>{{localize "FILRODENSWMB.UI.UndergroundUpToDate"}}</span></div>
 {{/if}}

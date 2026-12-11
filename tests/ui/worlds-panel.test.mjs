@@ -28,7 +28,7 @@ const i18n = { localize: (key) => key.replace("FILRODENSWMB.UI.", ""), format: (
 const handlebars = Handlebars.create();
 registerHelpers(handlebars, i18n);
 const templates = createWebTemplates({ handlebars, prefix: "modules/filrodens-world-map-builder/templates/", fetchText: async (path) => readFileSync(join(ROOT, "templates", path), "utf8") });
-await templates.load(["world/tools-manage.hbs", "world/tools-manage-head.hbs", "world/tools-manage-foot.hbs", "world/parts/inspector-world.hbs"]);
+await templates.load(["shell/parts/notice-block.hbs", "shell/parts/notice-item.hbs", "world/tools-manage.hbs", "world/tools-manage-head.hbs", "world/tools-manage-foot.hbs", "world/parts/inspector-world.hbs"]);
 
 const settings = new Map();
 let host = null;

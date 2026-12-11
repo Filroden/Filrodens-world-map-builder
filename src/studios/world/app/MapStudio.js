@@ -121,7 +121,8 @@ import { WorldThumbnails } from "./WorldThumbnails.js";
 import { MapMarks } from "./MapMarks.js";
 import { WorldEditors } from "./WorldEditors.js";
 import { WorldMapCard, WorldOverview } from "./WorldOverview.js";
-import { GenerateAll } from "./GenerateAll.js";
+import { UpdateAll } from "./UpdateAll.js";
+import { MapNotices } from "./MapNotices.js";
 import { GenerateGuard } from "./GenerateGuard.js";
 import { DetailLevel } from "./DetailLevel.js";
 import { ContentRows } from "./ContentRows.js";
@@ -306,7 +307,8 @@ export class MapStudio {
         clearInfluences(_e, t)      { InfluenceView.clear(this, t.dataset.kind, (title, message) => MapDialogManager._confirmDialog(title, message, { confirmLabel: platform.i18n.localize("FILRODENSWMB.UI.ActionClear") })); },
         // --- GENERATE ---
         generateWorld()             { GeneratePanel.generate(this); },
-        generateAll()               { if (this.surfaceMade) GenerateAll.open(this); },
+        // Update all… (FA4a, decision 69): the world overview's Needs doing heading and the world's rail
+        updateAll()                 { if (this.surfaceMade) UpdateAll.open(this); },
         removeGenerated()           { GeneratePanel.removeGenerated(this); },
         randomizeGeneratorSeed()    { GeneratePanel.randomizeSeed(this); },
         addAge()                    { GeneratePanel.editAges(this, "add"); },
@@ -367,6 +369,10 @@ export class MapStudio {
         // A tunnel Remake caverns left ending in rock, framed on the map (Sub B2b1)
         showUndergroundTunnel(_e, t)    { this.#showUndergroundTunnel(t.dataset.routeId); },
         refreshGeology()                { this.refreshGeology(); },
+        // The notice block's acts (FA4a, decision 69): the same dialogue from the overview as from its tool
+        remakeGeology()                 { this.remakeGeology(); },
+        remakeUnderground(_e, t)        { UndergroundStudio.remakeLeftOut(this, t.dataset.mapId); },
+        upgradeTerrain()                { this.upgradeTerrain(); },
         toggleShowSurface()             { if (this.mapType === MAP_TYPES.GEOLOGY) this.#setGeologyView({ surface: !this.geology.view.surface }); else if (this.undergroundShown) this.#setUndergroundView({ surface: !this.undergroundShown.view.surface }); },
         // Sub B2a2: Add a map…, an Underground map's Remove…, Refresh from surface… and its Map setup
         addMap()                        { UndergroundStudio.add(this); },
@@ -468,7 +474,6 @@ export class MapStudio {
         toggleLock(e, t)                { this._onToggleLock(e, t); },
         toggleVisibility(e, t)          { this._onToggleVisibility(e, t); },
         undoBrush(e, t)                 { if (this.inSettlement) this.#settlementHistory("undo"); else this._onUndoBrush(e, t); },
-        updateMapTerrain(e, t)          { this._onUpdateMapTerrain(e, t); },
         zoomIn(e, t)                    { if (this.inSettlement) SettlementMaps.existing(this).zoomIn(); else this._onZoomIn(e, t); },
         zoomOut(e, t)                   { if (this.inSettlement) SettlementMaps.existing(this).zoomOut(); else this._onZoomOut(e, t); },
         zoomToFeature(e, t)             { this._onZoomToFeature(e, t); },
@@ -796,7 +801,7 @@ export class MapStudio {
         this.#useWorldIcons(WorldRecord.emptyIcons());
 
         // What updating the open map to the current terrain rules would change, or null if it is
-        // already current or would not change (see TerrainUpgrade). Drives the Update Map button.
+        // already current or would not change (see TerrainUpgrade). Drives the notice block's Upgrade terrain… (Older terrain).
         this.terrainUpgrade = null;
         // Size of the map at the top of the open map's chain of crops, when the open map is a
         // legacy regional map (which did not record it) and it could be found by following its
@@ -1497,7 +1502,7 @@ export class MapStudio {
             ...stage,
             tools: stage.tools.map((tool) => ({
                 ...tool,
-                // Generate all acts at once (its dialogue); the others open their panel
+                // Update all acts at once (its dialogue); the others open their panel
                 action: tool.act ?? "openWorldTool",
                 disabled: !!tool.later,
                 tooltip: !tool.later ? i18n.localize(tool.label) : tool.later === tool.label ? i18n.format("FILRODENSWMB.UI.NotBuiltYet", { name: i18n.localize(tool.label) }) : i18n.localize(tool.later),
@@ -1510,7 +1515,7 @@ export class MapStudio {
         const only = (keep) => railStages.map((stage) => ({ ...stage, tools: stage.tools.filter((tool) => keep(tool.id)) })).filter((stage) => stage.tools.length);
         if (this.#creatingWorld) railStages = only((id) => id === "worldSetup");
         else if (!this.surfaceMade && !inWorld) railStages = only((id) => id === "scene");
-        else if (!this.surfaceMade && inWorld) railStages = railStages.map((stage) => ({ ...stage, tools: stage.tools.map((tool) => (tool.id === "worldGenerateAll" ? { ...tool, disabled: true, tooltip: i18n.localize("FILRODENSWMB.UI.SurfaceMapNotMade") } : tool)) }));
+        else if (!this.surfaceMade && inWorld) railStages = railStages.map((stage) => ({ ...stage, tools: stage.tools.map((tool) => (tool.id === "worldUpdateAll" ? { ...tool, disabled: true, tooltip: i18n.localize("FILRODENSWMB.UI.SurfaceMapNotMade") } : tool)) }));
         // Cut regional world… needs a Surface map the cut can read
         const cutOff = this.cutOff();
         // View only (WL): Explore's tools, Export and the world's pages; what runs or cuts goes
@@ -1567,8 +1572,8 @@ export class MapStudio {
         surface.markWords = surface.marks.map((mark) => mark.label).join(", ");
         this.#surfaceMarksDrawn = surface.markWords;
         surface.tooltip = unmade ? i18n.localize("FILRODENSWMB.UI.LayerSurfaceUnmade") : surface.markWords ? i18n.format("FILRODENSWMB.UI.LayerWithMarks", { map: surface.full, marks: surface.markWords }) : surface.full;
-        // A Surface map with no run is not a mark, but its tooltip says so (a fact, not a fault)
-        if (!unmade && !noWorld && !surface.markWords && MapMarks.state(this).hasRun === false && !this.world?.held) surface.tooltip = i18n.format("FILRODENSWMB.UI.LayerNoRunYet", { map: surface.full });
+        // A Surface map with no run is not a mark, but its tooltip says so in its quiet chip's words (decision 69)
+        if (!unmade && !noWorld && !surface.markWords && MapMarks.state(this).hasRun === false && !this.world?.held) surface.tooltip = i18n.format("FILRODENSWMB.UI.LayerWithMarks", { map: surface.full, marks: i18n.localize("FILRODENSWMB.UI.MarkNoRun") });
         // Nothing to switch to with no world open, nor while one is being made
         if (noWorld || creating) {
             const off = i18n.localize(noWorld ? "FILRODENSWMB.UI.NoWorldOpenHint" : "FILRODENSWMB.UI.CreatingWorldHint");
@@ -1760,12 +1765,13 @@ export class MapStudio {
             title: i18n.localize(entry?.label ?? ""),
             // What the tool does on this map, under its title (Appearance › Tool descriptions hides it)
             lede: (entry?.ledes?.[this.mapType] ?? entry?.lede) ? i18n.localize(entry.ledes?.[this.mapType] ?? entry.lede) : null,
-            // A state of the map that needs action, at the head of every one of its tools
-            // A world open view only (WL) says so first, in every panel
-            // A browser that can't draw maps says so first, in every panel, Worlds included
-            // The map type's own notice comes from its run (FA3, 5.4; see MapRuns): never chosen here by its name
-            // A run's notice may be several (FA3: every state the map is in, needs doing first, then offers)
-            ...MapStudio.#panelNotices(this.drawingUnavailable ? MapStudio.#noDrawingNotice() : this.viewOnly ? this.viewOnlyNotice() : this.#isMapTool(tool) && this.surfaceMade ? (this.definition.runFor?.(this.mapType)?.notice?.(this) ?? null) : null),
+            // A fact that is not a map's state, at the head of every panel (FA4a, §10, 2): a browser
+            // that can't draw maps, Worlds included; a world open view only (WL)
+            notice: this.drawingUnavailable ? MapStudio.#noDrawingNotice() : this.viewOnly ? this.viewOnlyNotice() : null,
+            // The map's states (decision 69): the notice block of the map in view, its items this tool
+            // shows (each run's `shows`; see MapNotices), then how many other maps need doing. Peoples
+            // and realms draws its own in its Run section
+            notices: !this.drawingUnavailable && this.#isMapTool(tool) && this.surfaceMade && tool !== "generate" ? MapNotices.items(this, { scope: "map", mapId: this.mapId, tool, at: "panel" }) : null,
             // Explore's tools read the map and change nothing on it
             tag: entry?.mode === "explore" ? i18n.localize("FILRODENSWMB.UI.ExploreReadOnly") : null,
             // A world settings editor's: what it edits is the world's, not this map's (board W2);
@@ -1800,18 +1806,12 @@ export class MapStudio {
         if (marks.map((mark) => mark.label).join(", ") !== this.#surfaceMarksDrawn) this.view?.render(["worldbar"]);
     }
 
-    /** The panel header's notices from one or several: the first as `notice`, the rest as `moreNotices`. */
-    static #panelNotices(notices) {
-        const list = [notices].flat().filter(Boolean);
-        return { notice: list[0] ?? null, moreNotices: list.slice(1) };
-    }
-
     /**
      * Whether the Surface map's older terrain rules are on offer (an offer, never counted): its
      * terrain would change under the latest engine. Said quietly wherever the map's states are
-     * listed (the overview's Could be done, Worlds' card, Generate all's row) whether or not its
-     * prompt was turned down for good (Ken, FA3 testing: the update stays in Map setup either way);
-     * "don't ask again" ends only the prompt and the notice at the head of its tools (surfaceNotice).
+     * listed (the notice block's Could be done, at Map setup's head and in the overview; Worlds' card;
+     * Update all's row) whether or not its prompt was turned down for good (Ken, FA4a §10, 10):
+     * "don't ask again" ends only the prompt on opening.
      */
     terrainOffer() {
         // The Surface map's, whichever map is in view (an Underground map has its own, always none)
@@ -1845,46 +1845,29 @@ export class MapStudio {
     }
 
     /**
-     * The Surface map's action notice (S0 step 6; the GoAndNotices card): a state of the Surface map
-     * that needs action, at the head of every one of its tools' panels, or null. Its run registers
-     * it (FA3, 5.4: MapRuns' SURFACE_RUN.notice), as the Geology and Underground maps register their
-     * Out of date; it is read here, as its states are the studio's: a held regional world Out of
-     * date, with Cut again… and Open parent world settings; and a map whose terrain would change
-     * under the latest engine, with the update (once its offer was turned down for good, the update
-     * is Map setup's button alone). A run edited since it was made is not one: it shows as a mark (MapMarks).
-     * Both at once are both shown (FA3, Ken's testing), needs doing first, then the offer.
-     * @returns {Array<{title: string, icon: string, lines: string[], actions: Array<{action: string, label: string, icon: string, off?: string, data?: object}>}>}
+     * A held regional world's Out of date (S0 step 5), for its Surface run's item (MapRuns): why, as
+     * Worlds words it, the world it was cut from, and why Cut again… is off where it can't run
+     * (WorldEditor.cutAgain, as Worlds last drew the world; not yet drawn this sitting, it is offered
+     * and Cut again… says why if it cannot). Null on any other world, or when it is not out of date.
+     * @returns {{lines: string[], parent: string, off: string|null}|null}
      */
-    surfaceNotice() {
-        const { i18n } = platform;
-        const notices = [];
-        if (this.world?.held && this.#staleLines.length) {
-            // Off, with why, when it cannot run (WorldEditor.cutAgain), as Worlds last drew the world;
-            // not yet drawn this sitting, it is offered and Cut again… says why if it cannot
-            const node = WorldsPanel.find(this, this.world.id);
-            const again = node ? WorldEditor.cutAgain(this, node) : null;
-            notices.push({
-                title: i18n.localize("FILRODENSWMB.UI.MarkOutOfDate"),
-                icon: "sync",
-                lines: [...this.#staleLines, i18n.localize("FILRODENSWMB.UI.NoticeStaleHint")],
-                actions: [
-                    { action: "cutAgain", label: i18n.localize("FILRODENSWMB.UI.WorldCutAgain"), icon: "crop", off: again?.off ?? null, data: { worldId: this.world.id } },
-                    { action: "openParentSettings", label: i18n.localize("FILRODENSWMB.UI.OpenParentSettings"), icon: "open-in-new" },
-                ],
-            });
-        }
-        // Older terrain rules: an offer, not a warning. The map is never changed without the
-        // user's say, and nothing requires the update (but a cut, which says so where it is asked for)
-        if (this.terrainUpgrade && !this.uiState.terrainUpgradeDismissed) {
-            notices.push({
-                offer: true,
-                title: i18n.localize("FILRODENSWMB.UI.NoticeOlderTerrain"),
-                icon: "info",
-                lines: [i18n.localize("FILRODENSWMB.UI.UpdateMapHint")],
-                actions: [{ action: "updateMapTerrain", label: i18n.localize("FILRODENSWMB.UI.UpdateMap"), icon: "sync" }],
-            });
-        }
-        return notices;
+    regionalStale() {
+        if (!this.world?.held || !this.#staleLines.length) return null;
+        const node = WorldsPanel.find(this, this.world.id);
+        const again = node ? WorldEditor.cutAgain(this, node) : null;
+        const parent = node?.parentName || platform.i18n.localize("FILRODENSWMB.UI.UnnamedWorld");
+        return { lines: [...this.#staleLines], parent, off: this.viewOnly ? this.viewOnlyHint() : (again?.off ?? null) };
+    }
+
+    /**
+     * A settlement map's notice block at the head of its panel (decision 69), through its host (the
+     * Local studio never imports the World studio): its items as the world's block words them, with
+     * its own acts (Generate again, Delete settlement map…), then how many other maps need doing.
+     * @param {string} id - The settlement map's id.
+     * @returns {object}
+     */
+    settlementNotices(id) {
+        return MapNotices.items(this, { scope: "map", mapId: id, tool: null, at: "settlement" });
     }
 
     /**
@@ -2277,8 +2260,6 @@ export class MapStudio {
         // The value per tick a bar matching the world draws (a number field, so unformatted)
         context.scaleBarValue = scaleBarTick(this.uiState, this.mapHeight).value;
         context.currentSaveName = this.currentSaveName;
-        // Map setup's own Update button once the notice's offer was turned down for good
-        context.terrainUpgradeAvailable = this.terrainUpgrade !== null && this.uiState.terrainUpgradeDismissed === true;
         context.usesCurrentCoastline = TerrainVersion.usesCurrentCoastline(this.uiState);
         context.engineLabels = this.#getEngineLabels();
         if (this.activeTool === "scene") context.terrainChoice = this.#terrainChoiceContext();
@@ -2397,7 +2378,7 @@ export class MapStudio {
             // The climate is the world's: a held regional world reads its parent's, read only
             if (this.activeTool === "climate" && this.world?.held) context.climateHeld = platform.i18n.format("FILRODENSWMB.UI.ClimateHeld", { name: (await this.#heldSourceName()) ?? "" });
             if (this.activeTool === "generate") {
-                context.generate = { ...GeneratePanel.context(this), infill: Infilling.context(this), fromWorld: this.#readFromWorld(), generateAllLabel: GenerateAll.buttonLabel(this), homelands: CultureMarkers.rows(this) };
+                context.generate = { ...GeneratePanel.context(this), infill: Infilling.context(this), fromWorld: this.#readFromWorld(), homelands: CultureMarkers.rows(this) };
             }
             // The world's cultures and ages (S0 step 4b), as Peoples and realms drew them before
             if (this.activeTool === "worldCultures") context.cultureList = CultureLists.context(this);
@@ -5988,6 +5969,20 @@ export class MapStudio {
         // The Underground map in view, found again after the save by its number, as its id changes
         const shownNumber = this.#undergroundNumber();
         const entries = this.surfaceMade ? [surfaceEntry, ...(geology ? [geology] : []), ...underground.map(({ entry }) => entry)] : [];
+        // What each map needs and offers as the notice block says it at this save (FA4a, §10, 3), so
+        // Worlds shows what the overview showed: on each map's card, and each settlement map's
+        if (this.surfaceMade) {
+            const said = MapNotices.saved(this);
+            const onCard = (entry, id) => {
+                const states = said.get(id);
+                if (states) entry.card = { ...entry.card, states: states.states, offers: states.offers };
+            };
+            onCard(surfaceEntry, WorldRecord.openId(MAP_TYPES.SURFACE, this.currentSaveId ?? null));
+            if (geology) onCard(geology, this.#geologyId());
+            for (const { map, entry } of underground) onCard(entry, map.id);
+            const settlementStates = [...said].filter(([, value]) => value.settlement).map(([id, value]) => [id, value.states]);
+            if (settlementStates.length || settlementsOpen) settlements.states = Object.fromEntries(settlementStates);
+        }
         // Each map named as the world's links name it in the open world (Sub B2b3), so the save puts its saved id in their place
         surfaceEntry.linkId = this.#surface.id;
         for (const { map, entry } of underground) entry.linkId = map.id;
@@ -7252,7 +7247,7 @@ export class MapStudio {
     }
 
     /**
-     * Makes the Geology map again from the surface as it is now, without asking (Generate all,
+     * Makes the Geology map again from the surface as it is now, without asking (Update all,
      * whose dialogue named it, and Refresh from surface once confirmed). One undo step.
      * @returns {Promise<boolean>} Whether it was refreshed.
      */
@@ -7280,13 +7275,13 @@ export class MapStudio {
      * @returns {Promise<boolean>}
      */
     async beforeSettlementGenerate(name) {
-        const first = await GenerateGuard.before(this, platform.i18n.format("FILRODENSWMB.UI.GenerateAllSettlementName", { name }), "settlement");
+        const first = await GenerateGuard.before(this, platform.i18n.format("FILRODENSWMB.UI.SettlementMapNamed", { name }), "settlement");
         if (first === null) return false;
-        if (first.length) await GenerateAll.runMaps(this, first, { follow: false });
+        if (first.length) await UpdateAll.runMaps(this, first, { follow: false });
         return true;
     }
 
-    /** Refreshes an Underground map without asking (Generate all; see UndergroundStudio.refreshNow). */
+    /** Refreshes an Underground map without asking (Update all; see UndergroundStudio.refreshNow). */
     refreshUndergroundNow(id) {
         return UndergroundStudio.refreshNow(this, id);
     }
@@ -9348,8 +9343,8 @@ export class MapStudio {
 
     /**
      * Works out whether the map just loaded would change under the current terrain rules and, if
-     * so, offers to update it. A map whose owner chose "don't ask again" is not asked, but the
-     * Update Map button (see _onUpdateMapTerrain) stays available for it.
+     * so, offers to update it. A map whose owner chose "don't ask again" is not asked, but its
+     * notice block's Upgrade terrain… (Map setup's head, the overview; see upgradeTerrain) stays.
      */
     async #offerTerrainUpgrade() {
         this.terrainUpgrade = await this.#assessTerrainUpgrade();
@@ -9362,7 +9357,7 @@ export class MapStudio {
         if (choice.apply) await this.#applyTerrainUpgrade();
         else if (choice.dismiss) {
             await TerrainUpgrade.dismiss(this);
-            // The notice goes; Map setup's Update button stays for it
+            // The prompt goes; the notice block's Upgrade terrain… stays for it
             this.view?.render(["context"]);
         }
     }
@@ -9397,9 +9392,13 @@ export class MapStudio {
     }
 
     /**
-     * The Update Map button: the same offer as on load, without the "don't ask again" option.
+     * Upgrade terrain… (FA4a; the notice block's act at Map setup's head and in the overview): the
+     * same offer as on load, without the "don't ask again" option, the Surface map brought into view
+     * first (its terrain is what changes).
      */
-    async _onUpdateMapTerrain(_event, _target) {
+    async upgradeTerrain() {
+        if (this.viewOnly || !this.terrainOffer()) return;
+        if (this.mapType !== MAP_TYPES.SURFACE || this.inWorld || this.inSettlement) await this.showMap();
         if (!this.terrainUpgrade) return;
 
         const choice = await MapDialogManager.promptTerrainUpgrade(this.terrainUpgrade, false);

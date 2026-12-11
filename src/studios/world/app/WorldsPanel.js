@@ -1,26 +1,18 @@
 import { Worlds } from "../../../kernel/worlds/Worlds.js";
 import { WorldAccess } from "../../../kernel/worlds/WorldAccess.js";
-import { WorldRecord } from "../../../kernel/worlds/WorldRecord.js";
 import { Inspector } from "./Inspector.js";
 import { WorldThumbnails } from "./WorldThumbnails.js";
 import { ListQuery } from "./ListQuery.js";
 import { platform } from "../../../platform/index.js";
 import { MARKS as ALL_MARKS } from "./Marks.js";
+import { MapNotices } from "./MapNotices.js";
 
 /**
- * The marks a world can carry here (WorldRecord.marks), from the one table (Marks.js, FA2), on a
- * world's card in the words that name the map where they must (`world`): "Geology map out of
- * date". A world with no run yet carries none for it: its card's line says so, as a fact (see
- * summary). WorldRecord names a held regional world out of date "stale".
+ * The marks a world's card carries besides how many of its maps need doing (FA4a, decision 69; see
+ * marks), from the one table (Marks.js): a held regional world's, and open elsewhere (WL).
  */
 const MARKS = Object.freeze({
-    // Its Surface map's run Out of date when saved (FA3), in words naming the map
-    runEdited: Object.freeze({ ...ALL_MARKS.runEdited, world: "FILRODENSWMB.UI.MarkSurfaceOutOfDate" }),
     held: ALL_MARKS.held,
-    older: ALL_MARKS.older,
-    geologyStale: ALL_MARKS.geologyStale,
-    undergroundStale: ALL_MARKS.undergroundStale,
-    stale: ALL_MARKS.regionalStale,
     elsewhere: ALL_MARKS.elsewhere,
 });
 
@@ -93,8 +85,6 @@ export class WorldsPanel {
                 thumbnail: node.thumbnail,
                 marks: WorldsPanel.marks(node),
                 meta: WorldsPanel.summary(node),
-                // What could be done besides, quietly (FA3): its Surface map's older terrain rules
-                could: WorldsPanel.could(node),
                 regional: count ? i18n.format(count === 1 ? "FILRODENSWMB.UI.WorldRegionalOne" : "FILRODENSWMB.UI.WorldRegionalCount", { count }) : null,
                 // The regional worlds the search found in this family, each chosen from its chip
                 matches: inside.map((member) => ({ id: member.id, name: WorldsPanel.named(member), selected: member.id === selected })),
@@ -158,23 +148,38 @@ export class WorldsPanel {
         return !needle || WorldsPanel.named(node).toLocaleLowerCase().includes(needle);
     }
 
-    /** What could be done on a world, said quietly (never a mark): its Surface map's terrain update, or null. */
-    static could(node) {
-        const surface = (node?.maps ?? []).find((map) => map.type === "surface");
-        return surface?.terrain ? platform.i18n.localize("FILRODENSWMB.UI.CouldTerrainOffer") : null;
+    /**
+     * A saved world's notice block (FA4a, decision 69), from its record as saved (MapNotices.ofRecord),
+     * a held regional world's Out of date worked out now: its side panel draws it, its card counts it.
+     * @param {object} node - Its tree node (see load).
+     * @returns {object}
+     */
+    static notices(node) {
+        const parent = node?.parentName || platform.i18n.localize("FILRODENSWMB.UI.UnnamedWorld");
+        return MapNotices.ofRecord(node, { staleLines: WorldsPanel.staleLines(node), parent });
     }
 
-    /** A world's marks, as they show (MARKS). */
+    /**
+     * A world's marks, as its card shows them: how many of its maps need doing ("3 maps need
+     * doing", the Needs doing count; its tooltip naming them), then held and open elsewhere (MARKS).
+     * What could be done is never counted, nor marked here (its side panel's block says it).
+     */
     static marks(node) {
-        return [...(node.marks ?? []), ...(node.elsewhere ? ["elsewhere"] : [])]
+        const { i18n } = platform;
+        const block = WorldsPanel.notices(node);
+        const needs = block.needs ? [...block.needs.maps, ...(block.needs.settlements?.items ?? [])] : [];
+        const count = needs.length
+            ? [{
+                  kind: ALL_MARKS.stale.kind,
+                  icon: ALL_MARKS.stale.icon,
+                  label: needs.length === 1 ? i18n.localize("FILRODENSWMB.UI.WorldsNeedDoingOne") : i18n.format("FILRODENSWMB.UI.WorldsNeedDoing", { count: block.needs.count }),
+                  tooltip: needs.map((item) => item.name).join(", "),
+              }]
+            : [];
+        const others = [...(node.marks ?? []).filter((mark) => mark === "held"), ...(node.elsewhere ? ["elsewhere"] : [])]
             .map((mark) => MARKS[mark])
-            .filter(Boolean)
-            .map((mark) => ({
-                ...mark,
-                label: platform.i18n.localize(mark.world ?? mark.label),
-                ...(mark.kind === "stale" ? { tooltip: WorldsPanel.staleLines(node).join(" ") } : {}),
-                ...(mark.tooltip ? { tooltip: platform.i18n.localize(mark.tooltip) } : {}),
-            }));
+            .map((mark) => ({ ...mark, label: i18n.localize(mark.label), ...(mark.tooltip ? { tooltip: i18n.localize(mark.tooltip) } : {}) }));
+        return [...count, ...others];
     }
 
     /**
@@ -338,23 +343,19 @@ function undergroundName(card) {
 
 export const WorldEditor = Object.freeze({
     /**
-     * A world's maps in its side panel: each with a warning mark where something needs
-     * doing (an out-of-date Geology map) and quiet words where something could be (no run yet).
+     * A world's maps in its side panel, each by its icon and name; what they need is the notice
+     * block's under them (FA4a, decision 69; WorldsPanel.notices).
      * @param {object} world - Its tree node.
      * @returns {object[]}
      */
     maps(world) {
         const { i18n } = platform;
-        // Each map's own mark, by its id (Sub B2a1): a map made from the digest, behind it
-        const stale = (map) => (map.id ? WorldRecord.mapStale(world, map.id) : (world.marks ?? []).includes("geologyStale") && map.type === "geology");
         return (world.maps ?? [])
             .filter((map) => MAP_ROWS[map.type])
             .map((map) => ({
                 id: map.id ?? null,
                 icon: MAP_ROWS[map.type].icon,
                 name: map.type === "underground" ? undergroundName(map) : i18n.localize(MAP_ROWS[map.type].label),
-                could: map.type === "surface" && world.noRun ? i18n.localize("FILRODENSWMB.UI.NoRunYetLower") : null,
-                mark: stale(map) ? { ...ALL_MARKS.geologyStale, label: i18n.localize(ALL_MARKS.geologyStale.label) } : null,
             }));
     },
 
@@ -371,6 +372,11 @@ export const WorldEditor = Object.freeze({
         family: WorldEditor.family(app, world),
         about: WorldEditor.about(world),
         maps: WorldEditor.maps(world),
+        // What its maps need, as saved (FA4a): the notice block, drawn without acts (Open is the panel's)
+        notices: (() => {
+            const block = WorldsPanel.notices(world);
+            return block.needs || block.could ? block : null;
+        })(),
         isOpen: app.world?.id === world.id,
         held: world.held,
         hasMap: !!world.mapId,

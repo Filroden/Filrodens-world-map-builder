@@ -5,11 +5,9 @@ import { Inspector } from "./Inspector.js";
 import { MapMarks } from "./MapMarks.js";
 import { WorldEditor, WorldsPanel } from "./WorldsPanel.js";
 import { SettlementMaps } from "./SettlementMaps.js";
-import { GenerateAll } from "./GenerateAll.js";
+import { MapNotices } from "./MapNotices.js";
 import { UndergroundStudio } from "./UndergroundStudio.js";
 import { MapStack } from "./MapStack.js";
-import { GeologyPanel } from "../layers/GeologyPanel.js";
-import { StaleNotice } from "./StaleNotice.js";
 
 /** The engines' short names, as World setup and Worlds name them. */
 const ENGINES = Object.freeze({
@@ -88,12 +86,18 @@ export class WorldOverview {
             cutFrom: node?.held && node.parentId ? WorldOverview.#cutFrom(app, node) : null,
             // Its settlement maps (L-surface; board L4), a searchable table
             settlements: SettlementMaps.overview(app),
-            // What Generate all would run, at the head of the In group when anything needs a run (step 4b; board L4b)
-            update: GenerateAll.overview(app),
-            // What could be done that nothing requires: a quiet box under it, never counted
-            could: GenerateAll.couldBeDone(app),
+            // The world's notice block at the head of the In group (FA4a, decision 69): every map's
+            // items, Needs doing and Could be done, with Update all… in Needs doing's heading; none
+            // for a world with no maps yet
+            notices: app.surfaceMade === false ? null : WorldOverview.notices(app),
             settlementsHere: SettlementMaps.available(app),
         };
+    }
+
+    /** The overview's notice block (see MapNotices.items), or null when nothing needs or could be done. */
+    static notices(app) {
+        const block = MapNotices.items(app, { scope: "world", update: true });
+        return block.empty ? null : block;
     }
 
     /**
@@ -112,9 +116,6 @@ export class WorldOverview {
         const read = () => MapMarks.state(app);
         const state = typeof app.onSurface === "function" ? app.onSurface(read) : read();
         const saved = Date.parse(map?.savedAt ?? "");
-        // What could be done, quietly: a first run, and its older terrain rules' update (FA3: said
-        // with its marks, never instead of them)
-        const could = [MapMarks.couldBeDone(state, { held: !!app.world?.held }), app.terrainOffer?.() ? "FILRODENSWMB.UI.CouldTerrainOffer" : null].filter(Boolean);
         return {
             id,
             icon: "landscape",
@@ -122,8 +123,6 @@ export class WorldOverview {
             name: i18n.localize("FILRODENSWMB.UI.LayerSurfaceFull"),
             thumbnail: (!app.isDirty && map?.thumbnail) || WorldOverview.#drawnThumbnail(app) || map?.thumbnail || null,
             meta: i18n.localize(!state.hasRun ? "FILRODENSWMB.UI.OverviewShaped" : state.runEdited ? "FILRODENSWMB.UI.OverviewRunEdited" : "FILRODENSWMB.UI.OverviewRun"),
-            // What could be done, said quietly below (never a mark)
-            could: could.length ? could.map((key) => i18n.localize(key)).join(" · ") : null,
             saved: [
                 Number.isFinite(saved) ? WorldsPanel.savedLabel(saved) : i18n.localize("FILRODENSWMB.UI.OverviewNotSaved"),
                 map?.revision ? i18n.format("FILRODENSWMB.UI.WorldMapRevision", { revision: map.revision }) : null,
@@ -136,7 +135,7 @@ export class WorldOverview {
     /**
      * The open world's Geology map as its card and the inspector show it, once made: when it was
      * made from the surface, its marks (Out of date), when it was saved with its revision, and, out
-     * of date, Refresh from surface… (off in view only).
+     * of date, its notice block's Refresh from surface… (off in view only).
      */
     static geology(app) {
         const geology = app.geology;
@@ -162,14 +161,13 @@ export class WorldOverview {
                 map?.revision ? i18n.format("FILRODENSWMB.UI.WorldMapRevision", { revision: map.revision }) : null,
             ].filter(Boolean).join(" · "),
             marks: MapMarks.named(MapMarks.geology(app)),
-            notice: geology.stale || geology.older ? GeologyPanel.notice(app, { attr: "inspector-action" }) : null,
         };
     }
 
     /**
      * The Geology map left out (FA2): its file saved by a newer version or one that can't be read,
-     * kept as it is; its card says why, with Make the Geology map again… (off in view only), and
-     * has no Go to the map.
+     * kept as it is; its card's notice block says why, with Make it again… (off in view only), and
+     * it has no Go to the map.
      */
     static #leftOutGeology(app) {
         const { i18n } = platform;
@@ -186,7 +184,6 @@ export class WorldOverview {
             meta: i18n.localize("FILRODENSWMB.UI.OverviewLeftOut"),
             saved: [Number.isFinite(saved) ? WorldsPanel.savedLabel(saved) : null, map?.revision ? i18n.format("FILRODENSWMB.UI.WorldMapRevision", { revision: map.revision }) : null].filter(Boolean).join(" · "),
             marks: MapMarks.named(MapMarks.geology(app)),
-            notice: StaleNotice.leftOut({ leftOut: geology.leftOut, label: "FILRODENSWMB.UI.GeologyRemake", action: "remakeGeology", attr: "inspector-action", off: app.viewOnly ? i18n.localize("FILRODENSWMB.UI.GeologyRefreshViewOnly") : null }),
             leftOut: true,
         };
     }
@@ -228,9 +225,9 @@ export class WorldOverview {
         return {
             id: node.id,
             line: zoom ? i18n.format("FILRODENSWMB.UI.OverviewCutFromZoom", { name: parentName, zoom }) : i18n.format("FILRODENSWMB.UI.OverviewCutFromLine", { name: parentName }),
-            stale: WorldsPanel.staleLines(node),
-            // Not from a world open view only (WL): Cut again… writes it
-            again: app.viewOnly ? null : WorldEditor.cutAgain(app, node),
+            // Not from a world open view only (WL): Cut again… writes it. While it is Out of date, Cut
+            // again… is its notice block item's act (FA4a), so not here
+            again: app.viewOnly || WorldsPanel.staleLines(node).length ? null : WorldEditor.cutAgain(app, node),
         };
     }
 
@@ -289,7 +286,11 @@ export const WorldMapCard = Object.freeze({
         return held ? UndergroundStudio.leftOutCard(app, held) : null;
     },
     header: (app, map) => ({ title: map.name, subtitle: app.world?.name || platform.i18n.localize("FILRODENSWMB.UI.OverviewUnsaved"), swatch: null }),
-    context: (_app, map) => ({ map }),
+    // Its notice block (FA4a, decision 69): its items as the overview's, every one of them, each with its act
+    context: (app, map) => {
+        const notices = MapNotices.items(app, { scope: "map", mapId: map.id, at: "inspector", others: false });
+        return { map, notices: notices.empty ? null : notices };
+    },
     apply: () => false,
     actions: {
         showMap: (app) => app.showMap(),

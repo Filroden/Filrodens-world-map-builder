@@ -1,0 +1,46 @@
+{{!--
+    Update all (S0 step 4b; board S2; FA4a, decision 69; see UpdateAll): the maps of the world that
+    need doing, drawn as the notice block's items (notice-item.hbs), each with what acting does as its
+    line and its reason in its chips' tooltips. Will be updated, in order: those Out of date,
+    numbered, the world's maps first, then the settlement maps in their own scrolling list under their
+    count; Made by older rules, updated when ticked, each with a tick box that starts unticked (Ken:
+    today's rules can change results the user accepted); Could also be generated (no run yet),
+    unticked; Not done here: those it can't act on (Can't be opened, Pin gone) and the older terrain on
+    offer, each saying where it is done; the maps already up to date; the held regional worlds left
+    out; and, at the footer's start, Save world when it finishes. The run button names how many maps
+    it would update, and is off while there are none.
+--}}
+<p class="fwmb-hint">{{localize "FILRODENSWMB.UI.UpdateAllLede"}}</p>
+{{#if nothing}}
+<p>{{#if apart.length}}{{localize "FILRODENSWMB.UI.UpdateAllNothingNeeded"}}{{else}}{{localize "FILRODENSWMB.UI.UpdateAllNothing"}}{{/if}}</p>
+{{else}}
+{{#if nothingNeeded}}
+<p>{{localize "FILRODENSWMB.UI.UpdateAllNothingNeeded"}}</p>
+{{else}}
+<div class="fwmb-subhead">{{localize "FILRODENSWMB.UI.UpdateAllInOrder"}}</div>
+<div class="fwmb-update-all-run">
+    {{#each run}}{{> "modules/filrodens-world-map-builder/templates/shell/parts/notice-item.hbs" item=this.item line=this.line step=this.step noAct=true}}{{/each}}
+    {{#if runSettlements}}
+    <div class="fwmb-notice-sub"><span class="fwmb-icon fwmb-icon--location-city" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.NoticeSettlementMaps"}}<span class="fwmb-notice-count">{{runSettlements.count}}</span></div>
+    <div class="fwmb-notice-list fwmb-notice-list--settlements">{{#each runSettlements.rows}}{{> "modules/filrodens-world-map-builder/templates/shell/parts/notice-item.hbs" item=this.item line=this.line step=this.step short=true noAct=true}}{{/each}}</div>
+    {{/if}}
+</div>
+{{/if}}
+{{/if}}
+{{#if older.length}}
+<div class="fwmb-subhead">{{localize "FILRODENSWMB.UI.UpdateAllOlderTitle"}}</div>
+<div class="fwmb-update-all-older">{{#each older}}{{> "modules/filrodens-world-map-builder/templates/shell/parts/notice-item.hbs" item=this.item line=this.line tick=this.tick noAct=true}}{{/each}}</div>
+{{/if}}
+{{#if could.length}}
+<div class="fwmb-subhead">{{localize "FILRODENSWMB.UI.UpdateAllCould"}}</div>
+<div class="fwmb-update-all-could">{{#each could}}{{> "modules/filrodens-world-map-builder/templates/shell/parts/notice-item.hbs" item=this.item line=this.line tick=this.tick noAct=true}}{{/each}}</div>
+{{/if}}
+{{#if apart.length}}
+<div class="fwmb-subhead">{{localize "FILRODENSWMB.UI.UpdateAllApart"}}</div>
+<div class="fwmb-update-all-apart">{{#each apart}}{{> "modules/filrodens-world-map-builder/templates/shell/parts/notice-item.hbs" item=this.item line=this.line blank=true noAct=true}}{{/each}}</div>
+{{/if}}
+{{#if current}}<p class="fwmb-hint">{{current}}</p>{{/if}}
+{{#if heldLine}}<p class="fwmb-hint">{{heldLine}}</p>{{/if}}
+{{#unless nothing}}
+<label class="fwmb-start fwmb-checkbox-label"><input type="checkbox" name="saveWhenDone" class="fwmb-checkbox" /> {{localize "FILRODENSWMB.UI.UpdateAllSave"}}</label>
+{{/unless}}
