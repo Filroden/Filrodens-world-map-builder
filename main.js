@@ -33,9 +33,8 @@ Hooks.once("init", async () => {
         // Every template drawn as a partial must be here (tests/ui/templates.test.mjs checks): the
         // studio's regions, the tools' panels, and the panel and bar parts
         "modules/filrodens-world-map-builder/templates/shell/context.hbs",
-        "modules/filrodens-world-map-builder/templates/world/journal-summary.hbs",
-        "modules/filrodens-world-map-builder/templates/world/journal-geology.hbs",
-        "modules/filrodens-world-map-builder/templates/world/journal-underground.hbs",
+        // Every map's journal page, one shape (FA4b; see JournalPage)
+        "modules/filrodens-world-map-builder/templates/shell/parts/journal-page.hbs",
         "modules/filrodens-world-map-builder/templates/world/world-summary.hbs",
         "modules/filrodens-world-map-builder/templates/world/map.hbs",
         "modules/filrodens-world-map-builder/templates/shell/studio.hbs",

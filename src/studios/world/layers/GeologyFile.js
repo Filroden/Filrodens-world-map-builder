@@ -1,7 +1,7 @@
 import { Sanitize } from "../../../kernel/data/Sanitize.js";
 import { GEOLOGY_VERSION, KINDS } from "./Geology.js";
 import { GeologyKeys } from "./GeologyKeys.js";
-import { PaintStrokes } from "../tools/PaintStrokes.js";
+import { LayerFile } from "./LayerFile.js";
 import { isPaintable } from "./RockStrokes.js";
 
 /**
@@ -34,6 +34,9 @@ import { isPaintable } from "./RockStrokes.js";
  * written over. Its `rules` stamp says which Geology rules made its rock: an older stamp is marked
  * Older generator (see GeologyMap.older), a newer one refused as a newer file is.
  *
+ * Its header (version, `madeFrom`, `madeAt`, `seed`, `strokes`) is every layer map's, read by
+ * LayerFile (FA4b, 13.5); the rest is the Geology map's own.
+ *
  * The Surface map's file is MapSerializer's alone; this file is read and written only here. Reading
  * one checks every field, since files come from saved worlds, backups and imported world files: a
  * field that is not what it should be is dropped (a deposit), emptied (a list) or set to its
@@ -49,11 +52,6 @@ export const MAX_DEPOSIT_EDITS = 50000;
 export { MAX_POINTS, MAX_STROKE_POINTS, MAX_STROKES } from "../tools/PaintStrokes.js";
 /** A deposit's visibility (as a pin's): everyone, the GM only, or hidden; everyone when absent. */
 export const DEPOSIT_VISIBILITIES = Object.freeze(["all", "gm", "none"]);
-/** The longest seed and deposit name kept, and the longest date. */
-const MAX_TEXT = 200;
-const MAX_DATE = 40;
-/** A blob's hash (see Blobs): 32 hex. */
-const HASH = /^[0-9a-f]{32}$/;
 /** A generated deposit's id: its grid cell in the root world (see Geology.deposits). */
 const GENERATED_ID = /^d-?\d{1,9}_-?\d{1,9}$/;
 /** A hand-placed deposit's id. */
@@ -74,7 +72,7 @@ export class GeologyFile {
      * @returns {object}
      */
     static create({ madeFrom, seed, madeAt = null }) {
-        return { version: GEOLOGY_FILE_VERSION, rules: GEOLOGY_VERSION, madeFrom: HASH.test(madeFrom ?? "") ? madeFrom : null, madeAt: GeologyFile.#date(madeAt), seed: GeologyFile.#text(seed) ?? "", strokes: [], deposits: { hand: [], removed: [], edits: {} } };
+        return { version: GEOLOGY_FILE_VERSION, rules: GEOLOGY_VERSION, ...LayerFile.header({ madeFrom, madeAt, seed }), strokes: [], deposits: { hand: [], removed: [], edits: {} } };
     }
 
     /**
@@ -95,9 +93,8 @@ export class GeologyFile {
      * @returns {{file: object}|{refused: "newer", version: number}|{refused: "unreadable"}}
      */
     static check(raw) {
-        if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { refused: "unreadable" };
-        if (!Number.isInteger(raw.version) || raw.version < 1) return { refused: "unreadable" };
-        if (raw.version > GEOLOGY_FILE_VERSION) return { refused: "newer", version: raw.version };
+        const refusal = LayerFile.refusal(raw, GEOLOGY_FILE_VERSION);
+        if (refusal) return refusal;
         // Its rules' stamp (FA2), 1 when absent (a file saved before the stamp)
         const rules = raw.rules === undefined ? 1 : raw.rules;
         if (!Number.isInteger(rules) || rules < 1) return { refused: "unreadable" };
@@ -106,10 +103,8 @@ export class GeologyFile {
         const file = {
             version: GEOLOGY_FILE_VERSION,
             rules,
-            madeFrom: HASH.test(raw.madeFrom ?? "") ? raw.madeFrom : null,
-            madeAt: GeologyFile.#date(raw.madeAt),
-            seed: GeologyFile.#text(raw.seed) ?? "",
-            strokes: GeologyFile.#strokes(raw.strokes),
+            ...LayerFile.header(raw),
+            strokes: LayerFile.strokes(raw.strokes, "rock", isPaintable),
             deposits: { hand: GeologyFile.#handDeposits(deposits.hand), removed: GeologyFile.#removed(deposits.removed), edits: GeologyFile.#edits(deposits.edits) },
         };
         return { file };
@@ -182,25 +177,14 @@ export class GeologyFile {
         return out;
     }
 
-    /** Painted rock's strokes, each checked (see PaintStrokes.read): a rock it may paint, or null to erase. */
-    static #strokes(list) {
-        return PaintStrokes.read(list, "rock", isPaintable);
-    }
-
     /** Generated deposits' ids the user removed, each once. */
     static #removed(list) {
         if (!Array.isArray(list)) return [];
         return [...new Set(list.filter((id) => typeof id === "string" && GENERATED_ID.test(id)))].slice(0, MAX_REMOVED_DEPOSITS);
     }
 
-    /** An ISO date, or null. */
-    static #date(value) {
-        return typeof value === "string" && value.length <= MAX_DATE && Number.isFinite(Date.parse(value)) ? value : null;
-    }
-
-    /** A trimmed string within its kind's limit (MAX_TEXT for a seed), or null. */
-    static #text(value, kind = null) {
-        const limit = kind ? Sanitize.textLimit(kind) : MAX_TEXT;
-        return typeof value === "string" && value.trim() ? value.trim().slice(0, limit) : null;
+    /** A trimmed string within its kind's limit, or null. */
+    static #text(value, kind) {
+        return typeof value === "string" && value.trim() ? value.trim().slice(0, Sanitize.textLimit(kind)) : null;
     }
 }

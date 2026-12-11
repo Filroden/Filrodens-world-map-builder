@@ -1,7 +1,7 @@
 import { BAND_LIMITS, MAX_MAP_NAME, MAX_UNDERGROUND, WorldRecord } from "../../../kernel/worlds/WorldRecord.js";
 import { RULES, clean, cleanContext } from "../data/MapRules.js";
 import { createRoute } from "../mesh/Schema.js";
-import { PaintStrokes } from "../tools/PaintStrokes.js";
+import { LayerFile } from "./LayerFile.js";
 import { FRACTURE } from "./Caverns.js";
 import { REALM_DEFAULTS, REALM_VERSION } from "./Realm.js";
 import { WATER_CHOICES, WATER_DEFAULTS, Water } from "./Water.js";
@@ -43,6 +43,9 @@ import { WATER_CHOICES, WATER_DEFAULTS, Water } from "./Water.js";
  * B2b2's, given way to painting in B2b4) is left behind as it is read, so that cavern's floor takes
  * the world's rules again.
  *
+ * Its header (version, `madeFrom`, `madeAt`, `seed`, `strokes`) is every layer map's, read by
+ * LayerFile (FA4b, 13.5); the rest is the Underground map's own.
+ *
  * The file is read and written only here, and reading checks every field, since files come from
  * saved worlds, backups and imported world files: a setting out of range takes its default, a
  * cavern or tunnel that isn't one is left out alone (records name no other record by place), and
@@ -76,15 +79,10 @@ const MAX_TUNNELS_PER_CAVERN = 4;
 /** A cavern's outline: 3 to this many nodes. */
 const MAX_NODES = 200;
 const MIN_NODES = 3;
-/** The longest seed text kept, and the longest date. */
-const MAX_TEXT = 200;
-const MAX_DATE = 40;
 /** The largest root-world size or coordinate a map can have (well past the largest map). */
 const MAX_COORDINATE = 1e6;
 /** The deepest rock over a cavern, in metres (past any surface). */
 const MAX_ROCK_M = 1e5;
-/** A blob's hash (see Blobs): 32 hex. */
-const HASH = /^[0-9a-f]{32}$/;
 /** A painted biome's key: a built-in underground biome's, or a world's own ("u<id>"). */
 const BIOME_KEY = /^[a-zA-Z][a-zA-Z0-9]{0,31}$/;
 /** A generated cavern's id is its grid cell (see Realm); a hand-drawn one's is "h" and its own id. */
@@ -151,9 +149,8 @@ export class UndergroundFile {
      */
     static check(raw) {
         const unreadable = { refused: "unreadable" };
-        if (!raw || typeof raw !== "object" || Array.isArray(raw)) return unreadable;
-        if (!Number.isInteger(raw.version) || raw.version < 1) return unreadable;
-        if (raw.version > UNDERGROUND_FILE_VERSION) return { refused: "newer", version: raw.version };
+        const refusal = LayerFile.refusal(raw, UNDERGROUND_FILE_VERSION);
+        if (refusal) return refusal;
         if (!Number.isInteger(raw.number) || raw.number < 1 || raw.number > MAX_UNDERGROUND) return unreadable;
         const band = WorldRecord.band(raw.band);
         if (!band) return unreadable;
@@ -163,15 +160,16 @@ export class UndergroundFile {
         const made = !!network && !!mesh && Array.isArray(raw.caverns);
         const caverns = made ? UndergroundFile.caverns(raw.caverns, network) : [];
         const ids = new Set(caverns.map((cavern) => cavern.id));
+        const { madeFrom, madeAt, seed } = LayerFile.header(raw);
         const out = {
             version: UNDERGROUND_FILE_VERSION,
             number: raw.number,
             name: typeof raw.name === "string" ? raw.name.trim().slice(0, MAX_MAP_NAME) : "",
-            seed: typeof raw.seed === "string" ? raw.seed.trim().slice(0, MAX_TEXT) : "",
+            seed,
             band,
             settings: UndergroundFile.settings(raw.settings),
-            madeFrom: HASH.test(raw.madeFrom ?? "") ? raw.madeFrom : null,
-            madeAt: typeof raw.madeAt === "string" && raw.madeAt.length <= MAX_DATE && Number.isFinite(Date.parse(raw.madeAt)) ? raw.madeAt : null,
+            madeFrom,
+            madeAt,
             mesh: made ? mesh : null,
             network: made ? network : null,
             caverns,
@@ -191,7 +189,7 @@ export class UndergroundFile {
      * @returns {object[]}
      */
     static strokes(raw) {
-        return PaintStrokes.read(raw, "biome", (key) => typeof key === "string" && BIOME_KEY.test(key));
+        return LayerFile.strokes(raw, "biome", (key) => typeof key === "string" && BIOME_KEY.test(key));
     }
 
     /**

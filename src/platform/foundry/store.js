@@ -1,44 +1,26 @@
 /**
  * Saved maps in Foundry: each map is a JournalEntry in the world compendium, holding the map data
- * (and each level's encoded owner array) in its flags, plus a readable summary page. From v5 a
+ * (and each level's encoded owner array) in its flags, plus a readable page (the studio's). From v5 a
  * map's journal also keeps its world record fields (its world, map type, revision and the time of
  * its last changed save) in a flag of their own, and each world is a JournalEntry in a second
  * compendium, its record in its flags (see Worlds). This is the Foundry implementation of the
  * platform's `store` service (see ../index.js); the shared code reaches it as `platform.store`.
  */
 import { FILRODENSWMB } from "../../config.js";
-import { ColorMath } from "../../kernel/util/ColorMath.js";
 import { Blobs } from "../../kernel/data/Blobs.js";
 import { WorldRecord } from "../../kernel/worlds/WorldRecord.js";
-import { placesFor, unitOf } from "../../kernel/data/MapUnit.js";
-
-/** Decimal places kept when showing a regional map's zoom (a crop's zoom need not be a whole number). */
-const ZOOM_DECIMALS = 2;
-/** Decimal places kept when turning a saved noise scale back into its slider value. */
-const SCALE_DECIMALS = 2;
-/** Decimal places kept when showing the noise's pan offsets. */
-const OFFSET_DECIMALS = 2;
-/** Pin types that mark river sources (added or removed) rather than points of interest. */
-const SPRING_PIN_TYPES = Object.freeze({ ADDED: "spring", REMOVED: "block_spring" });
-/** The localisation key naming each grid type (see FILRODENSWMB.GRID_TYPES). */
-const GRID_LABELS = Object.freeze({
-    none: "FILRODENSWMB.UI.GridNone",
-    square: "FILRODENSWMB.UI.GridSquare",
-    hexR: "FILRODENSWMB.UI.GridHexRows",
-    hexC: "FILRODENSWMB.UI.GridHexCols",
-});
 
 /**
- * How the World studio describes a map for its journal pages (see setDescriber): its regional
- * zoom and coastline, its engine's name and version, and a biome's placement. The World studio
- * hands it over when it is prepared and created (WorldStudio), so the platform need not import the
- * studio (RF1). Until then the pages are written with plain values (no zoom, the engine's id).
- * @type {{regionalZoom: Function, usesCurrentCoastline: Function, engineNameKey: Function, engineVersion: Function, builtInPlacement: Function, customPlacement: Function}|null}
+ * How the World studio names a world's terrain engine on its world's page (see setDescriber). The
+ * World studio hands it over when it is prepared and created (WorldStudio), so the platform need
+ * not import the studio (RF1); until then the page names the engine by its id. A map's own page is
+ * built by the studio and handed to saveMapData (FA4b).
+ * @type {{engineNameKey: Function}|null}
  */
 let describer = null;
 
 /**
- * Sets how a map is described on its journal pages (see describer).
+ * Sets how a world's page names its engine (see describer).
  * @param {object|null} next
  */
 export function setDescriber(next) {
@@ -109,156 +91,6 @@ export async function getSavedMaps() {
     return rootMaps;
 }
 
-/**
- * The values the journal summary (templates/world/journal-summary.hbs) shows that are not stored in
- * the map data as they are displayed: they are worked out from it here, so the template only
- * has to print them.
- *
- * @param {object} payload - The map data being saved.
- * @returns {object} Fields to add to the template's data, each prefixed "journal".
- */
-function buildJournalContext(payload) {
-    // The describer (TerrainVersion) reads these fields from a uiState; the saved payload keeps the wind
-    // distance (from which an older regional map's zoom is recovered) inside its params.
-    const state = {
-        generationEngine: payload.generationEngine,
-        terrainVersion: payload.terrainVersion,
-        world: payload.world,
-        windDistance: payload.params?.climate?.windDistance,
-        mapWidth: payload.mapWidth,
-        mapHeight: payload.mapHeight,
-    };
-    const zoom = describer?.regionalZoom(state) ?? 1;
-
-    return {
-        journalEngineLabel: getEngineLabel(state),
-        journalCurrentCoastline: describer?.usesCurrentCoastline(state) ?? false,
-        journalRegionalZoom: zoom === 1 ? null : Number(zoom.toFixed(ZOOM_DECIMALS)),
-        journalColors: getJournalColors(payload),
-        journalGridType: GRID_LABELS[payload.gridType] ?? payload.gridType,
-        journalGridless: payload.gridType === "none",
-        journalScales: getSliderScales(payload.params?.noise),
-        journalNoiseOffset: {
-            x: roundTo(payload.params?.noise?.offsetX, OFFSET_DECIMALS),
-            y: roundTo(payload.params?.noise?.offsetY, OFFSET_DECIMALS),
-        },
-        journalFeatures: countFeatures(payload),
-        journalHeights: getHeights(payload),
-    };
-}
-
-/**
- * The settings that are heights, written as their sliders show them, in the world's unit (the
- * Units track): Sea level as the change it makes from the land as made, the contour interval and
- * the springs' least height above the sea. The model keeps each as elevation (km = elevation × 10).
- * @param {object} payload - The map data, with its world's settings.
- * @returns {{seaLevel: string, contourInterval: string, springAltOffset: string}}
- */
-function getHeights(payload) {
-    const { i18n } = game;
-    const unit = unitOf(payload);
-    const kmPer = FILRODENSWMB.MESH.METRES_PER_UNIT / 1000;
-    // As Measure writes a number (its precision rule); Measure itself reads the platform, which imports this file
-    const number = (value) => value.toLocaleString(i18n.lang, { maximumFractionDigits: placesFor(value) });
-    const height = (elevation) => (Number.isFinite(elevation) ? i18n.format("FILRODENSWMB.UI.MeasureDistance", { value: number((elevation * kmPer) / unit.km), unit: unit.name }) : "");
-    const sea = Number.isFinite(payload.params?.seaLevel) ? payload.params.seaLevel : FILRODENSWMB.DEFAULTS.SEA_LEVEL;
-    const change = ((sea - FILRODENSWMB.DEFAULTS.SEA_LEVEL) * kmPer) / unit.km;
-    const words = Math.abs(change) < 0.005 ? "FILRODENSWMB.UI.MeasureAsMade" : change > 0 ? "FILRODENSWMB.UI.MeasureRaisedBy" : "FILRODENSWMB.UI.MeasureLoweredBy";
-    return {
-        seaLevel: i18n.format(words, { value: number(Math.abs(change)), unit: unit.name }),
-        contourInterval: height(payload.params?.display?.contourInterval),
-        springAltOffset: height(payload.params?.hydrology?.springAltOffset),
-    };
-}
-
-/**
- * The noise scales as their sliders show them. The map's parameters store each scale as its
- * reciprocal (the noise frequency the engines multiply by), so a slider value of 250 is saved
- * as 0.004; inverting it again gives back the value the user set.
- * @param {object} [noise] - The saved params.noise.
- * @returns {{elevation: number|null, moisture: number|null, temperature: number|null}}
- */
-function getSliderScales(noise) {
-    const fromFrequency = (frequency) => (frequency > 0 ? roundTo(1 / frequency, SCALE_DECIMALS) : null);
-    return {
-        elevation: fromFrequency(noise?.elevation?.scale),
-        moisture: fromFrequency(noise?.moisture?.scale),
-        temperature: fromFrequency(noise?.temperature?.scale),
-    };
-}
-
-/**
- * A number rounded to a number of decimal places, without trailing zeros (250, not 250.00).
- * @param {number|undefined} value
- * @param {number} decimals
- * @returns {number|null} Null when there is no number to round.
- */
-function roundTo(value, decimals) {
-    return Number.isFinite(value) ? Number(value.toFixed(decimals)) : null;
-}
-
-/**
- * How many of each kind of feature the map holds. Procedural rivers are not counted: they are
- * generated from the terrain each time the map loads, so they are not part of the saved data.
- * @param {object} payload - The map data being saved.
- * @returns {object} A count per feature kind.
- */
-function countFeatures(payload) {
-    const pins = payload.mapPins || [];
-    const countPins = (type) => pins.filter((pin) => pin.type === type).length;
-    // A map at vector schema version 4 keeps its regions in the levels of its layer sets; each
-    // level counts as a region layer, as the region layers it replaces did
-    const layers = payload.regionLayers || (payload.layerSets || []).flatMap((set) => set.levels || []);
-    const springs = countPins(SPRING_PIN_TYPES.ADDED);
-    const blocked = countPins(SPRING_PIN_TYPES.REMOVED);
-
-    return {
-        customRivers: payload.manualRivers?.length ?? 0,
-        springsAdded: springs,
-        springsRemoved: blocked,
-        tectonicFeatures: payload.tectonicFaults?.length ?? 0,
-        pointsOfInterest: pins.length - springs - blocked,
-        routes: payload.mapRoutes?.length ?? 0,
-        regionLayers: layers.length,
-        regions: layers.reduce((total, layer) => total + (layer.regions?.length ?? 0), 0),
-        labels: payload.mapLabels?.length ?? 0,
-        decorations: payload.mapDecorations?.length ?? 0,
-    };
-}
-
-/**
- * The engine's name as the engine list shows it, with its version for the engines that have had
- * more than one (for example "Guided v2").
- * @param {object} state - Reads generationEngine and terrainVersion.
- * @returns {string}
- */
-function getEngineLabel(state) {
-    const nameKey = describer?.engineNameKey(state.generationEngine) ?? null;
-    if (!nameKey) return state.generationEngine ?? "";
-    return game.i18n.format("FILRODENSWMB.UI.EngineVersion", { name: game.i18n.localize(nameKey), version: describer.engineVersion(state) });
-}
-
-/**
- * The biome palette rows: every built-in biome whose colour was changed, then every custom
- * biome, each with its colour and placement. Built-in names are localisation keys; custom biome
- * names are the user's own text, which the {{localize}} helper passes through unchanged.
- * @param {object} payload - The map data being saved.
- * @returns {Array<{label: string, hex: string, placement: string}>}
- */
-function getJournalColors(payload) {
-    const builtIn = Object.entries(payload.params?.customColors || {}).map(([key, rgb]) => ({
-        label: `FILRODENSWMB.BIOMES.${key}`,
-        hex: ColorMath.rgbToHex(rgb),
-        placement: describer?.builtInPlacement(key) ?? "",
-    }));
-    const custom = (payload.customBiomes || []).map((biome) => ({
-        label: biome.name,
-        hex: ColorMath.rgbToHex(biome.color),
-        placement: describer?.customPlacement(biome) ?? "",
-    }));
-    return [...builtIn, ...custom];
-}
-
 /** The flag path of the map data, and of the owner arrays and the generator's outputs saved beside it. */
 const MAP_DATA_PATH = `flags.${FILRODENSWMB.ID}.mapData`;
 const OWNERS_PATH = `flags.${FILRODENSWMB.ID}.owners`;
@@ -301,7 +133,7 @@ function isPlainObject(value) {
 
 /**
  * Saves a map to the compendium: a new JournalEntry, or the one with existingId overwritten. The
- * journal holds the map data under its flags, a human-readable summary page, and (for a map on the
+ * journal holds the map data under its flags, its readable page (made by the studio), and (for a map on the
  * display mesh) each level's encoded owner array under its own flag key beside the map data, so
  * the arrays do not have to be read whenever the map data is (see loadMapOwners).
  *
@@ -316,24 +148,20 @@ function isPlainObject(value) {
  *     removes it.
  * @param {object|null} [options.meta] - The map's world record fields (see Worlds); null keeps
  *     those stored.
- * @param {object|null} [options.summary] - The data the Surface map's summary page is drawn from,
- *     when it is not the map data itself (a v5 map's data no longer holds its world's settings,
- *     which the page shows: the caller passes the two merged). Null, with no page, says the map
- *     has no summary page (FA2, 12.2: a layer map's): its page is kept as it is, and a new one
- *     has its name alone; left out, the summary is drawn from the map data (an older caller's).
  * @param {{name?: string, html: string}|null} [options.page] - The map's readable page, made by
- *     the caller, for a map whose page is not the Surface map's summary (a Geology map's).
+ *     the studio (FA4b; see MapPages). None keeps the page the map has (a map left out, FA2), and
+ *     gives a new one a page with its name alone.
  */
-export async function saveMapData(mapName, mapDataPayload, existingId = null, { owners = null, modelRun = undefined, meta = null, summary = undefined, page = null } = {}) {
+export async function saveMapData(mapName, mapDataPayload, existingId = null, { owners = null, modelRun = undefined, meta = null, page = null } = {}) {
     if (!mapDataPayload) return null;
 
     const packName = `world.${FILRODENSWMB.COMPENDIUM.NAME}`;
     const pack = game.packs.get(packName);
     if (!pack) return null;
 
-    // The page handed over; else the Surface map's summary; else (a map with neither) its page kept
-    const keepPage = !page && summary === null;
-    const pages = [page ? { name: page.name || mapName, type: "text", text: { content: page.html ?? "", format: 1 } } : keepPage ? { name: mapName, type: "text", text: { content: "", format: 1 } } : await summaryPage(summary ?? mapDataPayload)];
+    // The page handed over; else its page kept (a new map's has its name alone)
+    const keepPage = !page;
+    const pages = [{ name: page?.name || mapName, type: "text", text: { content: page?.html ?? "", format: 1 } }];
 
     if (existingId) {
         const doc = await pack.getDocument(existingId);
@@ -369,14 +197,6 @@ export async function saveMapData(mapName, mapDataPayload, existingId = null, { 
     if (modelRun) data[MODEL_RUN_PATH] = modelRun;
     if (meta) data[META_PATH] = meta;
     return await JournalEntry.create(data, { pack: pack.collection });
-}
-
-/** A Surface map's readable page: its summary, drawn from its data and its world's settings. */
-async function summaryPage(data) {
-    const context = foundry.utils.deepClone(data);
-    Object.assign(context, buildJournalContext(context));
-    const narrativeHtml = await foundry.applications.handlebars.renderTemplate("modules/filrodens-world-map-builder/templates/world/journal-summary.hbs", context);
-    return { name: game.i18n.localize("FILRODENSWMB.JOURNAL.CartographicData"), type: "text", text: { content: narrativeHtml, format: 1 } };
 }
 
 export async function deleteSavedMap(id) {

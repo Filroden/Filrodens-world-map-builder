@@ -248,11 +248,18 @@ export class UndergroundMaps {
 
     /**
      * Removes one (Remove…, once confirmed): gone from the open world now, and from the store at
-     * the next save (closing without saving keeps it). Can't be undone.
+     * the next save (closing without saving keeps it). Can't be undone. A map left out (FA4b, §8
+     * question 6) is removed by its saved id the same way, its file never read.
      * @param {string} id
-     * @returns {UndergroundMap|null} The map removed.
+     * @returns {UndergroundMap|object|null} The map removed (a left-out one's entry in leftOut).
      */
     remove(id) {
+        const held = this.find(id) ? null : this.leftOutMap(id);
+        if (held) {
+            this.leftOut = this.leftOut.filter((each) => each !== held);
+            this.removed.push(held.mapId);
+            return held;
+        }
         const map = this.find(id);
         if (!map) return null;
         this.maps = this.maps.filter((each) => each !== map);

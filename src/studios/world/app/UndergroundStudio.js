@@ -5,7 +5,7 @@ import { FILRODENSWMB } from "../../../config.js";
 import { platform } from "../../../platform/index.js";
 import { GeologyLayer } from "../canvas/GeologyLayer.js";
 import { RasterThumbnail } from "../canvas/RasterThumbnail.js";
-import { GeologyHistory } from "../layers/GeologyHistory.js";
+import { LayerHistory } from "../layers/LayerHistory.js";
 import { GeologyTypes } from "../layers/GeologyTypes.js";
 import { UndergroundFile } from "../layers/UndergroundFile.js";
 import { UndergroundFloor } from "../layers/UndergroundFloor.js";
@@ -136,11 +136,13 @@ export const UndergroundStudio = Object.freeze({
      * Remove… (Map setup, the overview's inspector; board Sb1b): asks first, naming what goes with
      * it, offering Export world first… (the world as last saved, so the map can be brought back by
      * importing it). Removed from the open world now, and from the store at the next save; can't
-     * be undone (closing without saving keeps it).
+     * be undone (closing without saving keeps it). A map left out (FA4b, §8 question 6) is removed
+     * with the same question, by its saved id, its file never read.
      */
     async remove(app, id) {
         const { i18n } = platform;
-        const map = app.underground.find(id);
+        const held = app.underground.find(id) ? null : app.underground.leftOutMap(id);
+        const map = app.underground.find(id) ?? (held ? { id: held.mapId, names: UndergroundFile.names(held, (key, values) => i18n.format(key, values)) } : null);
         if (!map || app.viewOnly) return;
         // Its links go with it (Sub B2b3), counted
         const links = WorldLinks.withoutMap(app, map.id).gone.length;
@@ -160,7 +162,7 @@ export const UndergroundStudio = Object.freeze({
             if (answer !== "remove") return;
             break;
         }
-        const shown = app.undergroundShown === map;
+        const shown = !held && app.undergroundShown === map;
         const neighbours = UndergroundStudio.neighbours(app, map.id);
         WorldLinks.replace(app, WorldLinks.withoutMap(app, map.id).kept);
         app.underground.remove(map.id);
@@ -241,7 +243,7 @@ export const UndergroundStudio = Object.freeze({
      * @param {{minX: number, minY: number, maxX: number, maxY: number}|null} [bounds] - The map pixels it changed (a stroke, a cavern), which hovering Undo or Redo outlines (Sub B2b4).
      */
     record(map, done, key, values = {}, links = undefined, bounds = null) {
-        GeologyHistory.push(map, { type: "refresh", snapshot: done.before, label: { key, values }, ...(links ? { links } : {}), ...(bounds ? { bounds } : {}) });
+        LayerHistory.push(map, { type: "refresh", snapshot: done.before, label: { key, values }, ...(links ? { links } : {}), ...(bounds ? { bounds } : {}) });
         const document = map.document;
         document.globalHistoryLedger.push(UndergroundStudio.LEDGER);
         document.globalRedoLedger = [];
@@ -381,8 +383,8 @@ export const UndergroundStudio = Object.freeze({
 
     /**
      * A left-out Underground map (FA2) as its overview card and the inspector show it: its name and
-     * band from the world's record, why it can't be opened, and Make the Underground map again…
-     * (off in view only); no Go to the map.
+     * band from the world's record, why it can't be opened, Make the Underground map again… and
+     * Remove map… (each off in view only); no Go to the map.
      * @param {object} app
      * @param {{mapId: string, number: number, name: string, band: object, reason: string, version: number|null}} held
      */
@@ -401,6 +403,8 @@ export const UndergroundStudio = Object.freeze({
             saved: "",
             marks: MapMarks.named(MapMarks.of({ leftOut: true })),
             leftOut: true,
+            // Remove map… as on a made map's card (FA4b, §8 question 6), off in view only
+            remove: { off: app.viewOnly ? app.viewOnlyHint?.() : null },
         };
     },
 

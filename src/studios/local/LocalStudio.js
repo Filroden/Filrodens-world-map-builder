@@ -12,6 +12,8 @@
  */
 import { platform } from "../../platform/index.js";
 import { defineStudio } from "../../shell/StudioRegistry.js";
+import { JournalPage } from "../../shell/JournalPage.js";
+import { Measure } from "../../kernel/data/Measure.js";
 import { Worlds } from "../../kernel/worlds/Worlds.js";
 import { LocalController, tierName } from "./app/LocalController.js";
 import { SettlementRules } from "./data/SettlementRules.js";
@@ -39,17 +41,18 @@ export const LOCAL_DEFINITION = defineStudio({
     ],
 });
 
-/** A settlement map's readable page (Foundry keeps it in its world's journal). */
+/**
+ * A settlement map's readable page (Foundry keeps it in its world's journal), in the shell's one
+ * page shape (FA4b; see JournalPage): what it is, and the seed and day it was drawn from.
+ */
 async function page(record) {
-    const lang = platform.i18n.lang;
-    const html = await platform.templates.render("modules/filrodens-world-map-builder/templates/local/journal-page.hbs", {
-        name: record.name,
-        people: (record.input?.population ?? 0).toLocaleString(lang),
-        tier: tierName(record.input?.tier),
-        seed: record.seed,
-        keptAt: record.keptAt ? new Date(record.keptAt).toLocaleDateString(lang) : null,
-    });
-    return { name: record.name, html };
+    const { i18n } = platform;
+    const lede = i18n.format("FILRODENSWMB.JOURNAL.SettlementLine", { kind: tierName(record.input?.tier), people: Measure.count(record.input?.population ?? 0) });
+    const made = JournalPage.table(i18n.localize("FILRODENSWMB.JOURNAL.SectionMade"), [
+        [i18n.localize("FILRODENSWMB.JOURNAL.Seed"), { text: record.seed ?? "", mono: true }],
+        [i18n.localize("FILRODENSWMB.JOURNAL.Kept"), record.keptAt ? new Date(record.keptAt).toLocaleDateString(i18n.lang) : null],
+    ]);
+    return JournalPage.render({ name: record.name, title: record.name, lede, sections: [made] });
 }
 
 /** A settlement map's Thematic views in the map controls (step 3): the household views, by id and label. */

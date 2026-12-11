@@ -48,6 +48,10 @@ export const ASSET_SCHEME = "fwmb-asset:";
 const ASSET_REFERENCE = /^fwmb-asset:[0-9a-f]{32}$/;
 /** A URL scheme at the start of a string ("https:", "javascript:"). */
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
+/** A blob's hash (see Blobs): 32 lowercase hex digits. */
+const BLOB_HASH = /^[0-9a-f]{32}$/;
+/** The longest date string kept (an ISO date is 24 characters). */
+const MAX_DATE = 40;
 /** Characters that would end a quoted CSS url() or attribute, or start an escape, plus whitespace and controls. */
 const PATH_BREAKERS = /["'()\\<>`\s\p{Cc}]/u;
 
@@ -209,6 +213,24 @@ export class Sanitize {
      */
     static bool(value, fallback = null) {
         return typeof value === "boolean" ? value : fallback;
+    }
+
+    /**
+     * Whether a value is a blob's hash (see Blobs): 32 lowercase hex digits. The one check the
+     * world records and every layer map's file make of a hash (FA4b, 13.5).
+     * @param {*} value
+     */
+    static isHash(value) {
+        return typeof value === "string" && BLOB_HASH.test(value);
+    }
+
+    /**
+     * A date string the browser can read, at most MAX_DATE long, or null (FA4b, 13.5).
+     * @param {*} value
+     * @returns {string|null}
+     */
+    static date(value) {
+        return typeof value === "string" && value.length > 0 && value.length <= MAX_DATE && Number.isFinite(Date.parse(value)) ? value : null;
     }
 
     /**

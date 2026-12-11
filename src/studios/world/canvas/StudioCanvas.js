@@ -27,6 +27,7 @@ import { Measure } from "../../../kernel/data/Measure.js";
 import { mapUnitOf, scaleBarTick } from "../data/MapScale.js";
 import { GeologyLayer } from "./GeologyLayer.js";
 import { UndergroundLayer } from "./UndergroundLayer.js";
+import { MapThumbnail, THUMBNAIL_SIDE } from "./MapThumbnail.js";
 
 /** The cursor over each part of the crop box (see #getCropHitZone); anywhere else shows the crosshair. */
 /** Show › Mines' mark (U-surface): its icon, its size as a share of its pin's, and how far down and right of the pin's centre it sits, in pin widths. */
@@ -1620,18 +1621,16 @@ export class StudioCanvas {
 
     /**
      * A small picture of the map for its card in Worlds (S0 step 3b): drawn as an export draws it,
-     * at the scale that makes its long side `side` pixels, as a WebP (a JPEG where the browser
-     * cannot write WebP). Null when the map cannot be drawn.
-     * @param {number} [side=320]
+     * at the scale that makes its long side `side` pixels, written by MapThumbnail as every map's
+     * is (FA4b). Null when the map cannot be drawn.
+     * @param {number} [side=THUMBNAIL_SIDE]
      * @returns {string|null} A data URL.
      */
-    thumbnail(side = 320) {
+    thumbnail(side = THUMBNAIL_SIDE) {
         try {
-            const longest = Math.max(this.mapWidth, this.mapHeight);
-            if (!(longest > 0)) return null;
-            const canvas = this.#withoutWorkingAids(() => this.#renderForExport(Math.min(1, side / longest)));
-            const webp = canvas.toDataURL("image/webp", 0.8);
-            return webp.startsWith("data:image/webp") ? webp : canvas.toDataURL("image/jpeg", 0.8);
+            if (!(Math.max(this.mapWidth, this.mapHeight) > 0)) return null;
+            const canvas = this.#withoutWorkingAids(() => this.#renderForExport(MapThumbnail.scale(this.mapWidth, this.mapHeight, side)));
+            return MapThumbnail.encode(canvas);
         } catch (error) {
             console.warn("FWMB | The map's thumbnail could not be drawn:", error);
             return null;

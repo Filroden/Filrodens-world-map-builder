@@ -4,7 +4,7 @@ import { DepositEdits } from "./DepositEdits.js";
 import { DepositText } from "./DepositText.js";
 import { ROCK } from "./Geology.js";
 import { DEPOSIT_VISIBILITIES } from "./GeologyFile.js";
-import { GeologyHistory } from "./GeologyHistory.js";
+import { LayerHistory } from "./LayerHistory.js";
 import { GeologyTypes, depositSymbolPx } from "./GeologyTypes.js";
 import { PAINTABLE, ROCK_BRUSH, RockStrokes, rockOfCode } from "./RockStrokes.js";
 import { PaintedAreas } from "../app/PaintedAreas.js";
@@ -24,7 +24,7 @@ import { PaintedAreas } from "../app/PaintedAreas.js";
  * - **Ctrl+click** on a deposit removes it, in Select and Deposit (as Ctrl+click deletes in the
  *   map's other tools): a generated one is kept as removed, a hand-placed one goes.
  *
- * Each edit is one step of the Geology map's own history (GeologyHistory). The tool's state (the
+ * Each edit is one step of the Geology map's own history (LayerHistory). The tool's state (the
  * pointer's object) is kept on the Geology map, which lives as long as the studio.
  */
 
@@ -42,6 +42,8 @@ const BRUSH_MODES = new Set(["paint", "erase"]);
 const PICK_MARGIN_PX = 6;
 /** How far Zoom to frames a deposit: this many map pixels around it. */
 const ZOOM_MARGIN_PX = 60;
+/** Map pixels around a deposit that hovering Undo or Redo outlines (MapStudio's VECTOR_PREVIEW_PADDING, a pin's). */
+const DEPOSIT_PREVIEW_PADDING = 50;
 /** The visibilities' names, as a pin's are given. */
 const VISIBILITY_LABELS = Object.freeze({ all: "FILRODENSWMB.UI.VisibleToAll", gm: "FILRODENSWMB.UI.VisibleToGM", none: "FILRODENSWMB.UI.VisibleToNone" });
 
@@ -154,7 +156,7 @@ export class GeologyRockTool {
         if (!deposit) return false;
         const after = DepositEdits.remove(app.geology.depositEdits, deposit);
         if (!after) return false;
-        return this.#recordDeposits(app, after, { key: "FILRODENSWMB.UI.GeologyUndoRemove", values: { name: DepositText.name(deposit) } });
+        return this.#recordDeposits(app, after, { key: "FILRODENSWMB.UI.GeologyUndoRemove", values: { name: DepositText.name(deposit) } }, deposit);
     }
 
     /** Brings back a generated deposit removed, one undo step. */
@@ -163,7 +165,7 @@ export class GeologyRockTool {
         const deposit = app.geology.generatedDeposit(id);
         const after = DepositEdits.restore(app.geology.depositEdits, id);
         if (!after || !deposit) return false;
-        return this.#recordDeposits(app, after, { key: "FILRODENSWMB.UI.GeologyUndoBringBack", values: { name: DepositText.name({ ...deposit, ...(app.geology.depositEdits.edits?.[id] ?? {}) }) } });
+        return this.#recordDeposits(app, after, { key: "FILRODENSWMB.UI.GeologyUndoBringBack", values: { name: DepositText.name({ ...deposit, ...(app.geology.depositEdits.edits?.[id] ?? {}) }) } }, deposit);
     }
 
     /** Places a deposit of the bar's type at a map point on land, one undo step, and opens it. */
@@ -173,17 +175,29 @@ export class GeologyRockTool {
         if (app.viewOnly || !code || code === ROCK.water) return false;
         const placed = DepositEdits.place(geology.depositEdits, { id: `h${platform.utils.randomID()}`, x, y, kind: this.kind(app), rock: rockOfCode(code) });
         if (!placed) return false;
-        this.#recordDeposits(app, placed.edits, { key: "FILRODENSWMB.UI.GeologyUndoPlace", values: { type: DepositText.kindName(placed.deposit.kind) } });
+        this.#recordDeposits(app, placed.edits, { key: "FILRODENSWMB.UI.GeologyUndoPlace", values: { type: DepositText.kindName(placed.deposit.kind) } }, placed.deposit);
         void DepositEditor.open(app, placed.deposit.id);
         return true;
     }
 
-    /** Gives the map new deposit edits as one undo step. */
-    static #recordDeposits(app, after, label) {
+    /**
+     * The area hovering Undo or Redo outlines for a step on one deposit: around its point, as a
+     * pin's step is outlined on the Surface map (Ken, FA4b testing).
+     * @param {{x: number, y: number}|null} deposit
+     * @returns {{minX: number, minY: number, maxX: number, maxY: number}|null}
+     */
+    static bounds(deposit) {
+        if (!Number.isFinite(deposit?.x) || !Number.isFinite(deposit?.y)) return null;
+        return { minX: deposit.x - DEPOSIT_PREVIEW_PADDING, minY: deposit.y - DEPOSIT_PREVIEW_PADDING, maxX: deposit.x + DEPOSIT_PREVIEW_PADDING, maxY: deposit.y + DEPOSIT_PREVIEW_PADDING };
+    }
+
+    /** Gives the map new deposit edits as one undo step, outlined around the deposit it is on. */
+    static #recordDeposits(app, after, label, deposit = null) {
         const geology = app.geology;
         const before = geology.depositEdits;
         geology.setDepositEdits(after);
-        GeologyHistory.push(geology, { type: "deposits", before, after, label });
+        const bounds = GeologyRockTool.bounds(deposit);
+        LayerHistory.push(geology, { type: "deposits", before, after, label, ...(bounds ? { bounds } : {}) });
         app.geologyEdited();
         return true;
     }
@@ -270,7 +284,7 @@ export class GeologyRockTool {
         const done = geology.endStroke();
         if (!done) return;
         const label = done.stroke.rock ? { key: "FILRODENSWMB.UI.GeologyUndoPaint", values: { rock: DepositText.rockName(done.stroke.rock) } } : { key: "FILRODENSWMB.UI.GeologyUndoErase", values: {} };
-        GeologyHistory.push(geology, { type: "strokes", before: done.before, after: done.after, label, bounds: RockStrokes.bounds(done.stroke) });
+        LayerHistory.push(geology, { type: "strokes", before: done.before, after: done.after, label, bounds: RockStrokes.bounds(done.stroke) });
         app.geologyEdited();
     }
 
@@ -371,7 +385,8 @@ export class DepositEditor {
         if (!after) return false;
         const before = app.geology.depositEdits;
         app.geology.setDepositEdits(after);
-        GeologyHistory.push(app.geology, { type: "deposits", before, after, label: { key: "FILRODENSWMB.UI.GeologyUndoChange", values: { name: DepositText.name(deposit) } } });
+        const bounds = GeologyRockTool.bounds(deposit);
+        LayerHistory.push(app.geology, { type: "deposits", before, after, label: { key: "FILRODENSWMB.UI.GeologyUndoChange", values: { name: DepositText.name(deposit) } }, ...(bounds ? { bounds } : {}) });
         app.geologyEdited({ inspector: false });
         return true;
     }

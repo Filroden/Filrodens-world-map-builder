@@ -339,12 +339,14 @@ test("a backup carries each world's Underground maps' files, read back unchecked
         maps: [{ id: "mapTopAAAAAAAAAA", name: "Top", parentId: null, file: { name: "Top", ...WorldSettings.split(top).mapData } }],
         assets: new Map(),
         worlds: [WorldRecord.create({ id: "worldTopAAAAAAAA", name: "Top", maps: [{ id: "mapTopAAAAAAAAAA", type: "surface" }] })],
-        underground: new Map([["worldTopAAAAAAAA", files]]),
+        layers: new Map([["underground", new Map([["worldTopAAAAAAAA", files]])]]),
         app: "web",
         version: "5.0.0",
     });
-    const backup = Backup.read(bytes);
-    assert.deepEqual(backup.undergroundOf("worldTopAAAAAAAA"), files);
-    assert.deepEqual(backup.undergroundOf("worldOtherAAAAAA"), [], "none for a world without any");
-    assert.deepEqual(backup.undergroundOf("../manifest"), []);
+    const backup = Backup.read(bytes, { layers: ["geology", "underground"] });
+    assert.deepEqual(backup.layerOf("underground", "worldTopAAAAAAAA"), files);
+    assert.equal(backup.layerOf("underground", "worldOtherAAAAAA"), null, "none for a world without any");
+    assert.equal(backup.layerOf("underground", "../manifest"), null);
+    assert.equal(backup.layerOf("maps", "worldTopAAAAAAAA"), null, "only the folders a kind names");
+    assert.throws(() => Backup.pack({ maps: [], assets: new Map(), layers: new Map([["maps", new Map()]]), app: "web", version: "5.0.0" }), /not a backup folder/, "a kind's folder is never one of the backup's own");
 });

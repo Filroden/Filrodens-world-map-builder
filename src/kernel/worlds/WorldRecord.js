@@ -1,4 +1,5 @@
 import { RegionalRecord } from "./RegionalRecord.js";
+import { Sanitize } from "../data/Sanitize.js";
 
 /**
  * The world record (v5's family records; `claude/v5-s0-shell-handoff.md` §4) and the version gate
@@ -111,8 +112,6 @@ const plain = (value, most) => (typeof value === "string" ? value.replace(/[<>]/
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 /** An 8-hex fingerprint. */
 const PRINT = /^[0-9a-f]{8}$/;
-/** A blob's hash (see Blobs): 32 hex. */
-const BLOB_HASH = /^[0-9a-f]{32}$/;
 /** The longest name a card keeps. */
 const MAX_NAME = 200;
 /** The most people a card shows (well past any settlement). */
@@ -138,6 +137,19 @@ const offersOf = (value) => {
 };
 
 export class WorldRecord {
+    /** The map types a world's record keeps, in their listed order (see useTypes). */
+    static #types = MAP_ORDER;
+
+    /**
+     * The map types a world's record keeps, in order: MAP_ORDER, or the World studio's registered
+     * map kinds' (FA4b; MapKinds.use hands them over), so a type registered there is kept as these
+     * are. A type not among them is left out (one a newer version made).
+     * @param {string[]|null} types - Null for MAP_ORDER.
+     */
+    static useTypes(types) {
+        WorldRecord.#types = Object.freeze([...(types ?? MAP_ORDER)]);
+    }
+
     /** A new world's pin icons: the built-ins only, none hidden. */
     /**
      * What Worlds shows of a map, kept on its entry in the world's `maps` (S0 step 3b): its
@@ -168,9 +180,9 @@ export class WorldRecord {
         if (offers) out.offers = offers;
         // The map's revision and last changed save, as its record has them (shown in Worlds)
         if (Number.isInteger(card.revision) && card.revision >= 1) out.revision = card.revision;
-        if (typeof card.savedAt === "string" && card.savedAt.length <= 40 && Number.isFinite(Date.parse(card.savedAt))) out.savedAt = card.savedAt;
-        if (BLOB_HASH.test(card.digest ?? "")) out.digest = card.digest;
-        if (BLOB_HASH.test(card.madeFrom ?? "")) out.madeFrom = card.madeFrom;
+        if (Sanitize.date(card.savedAt)) out.savedAt = card.savedAt;
+        if (Sanitize.isHash(card.digest)) out.digest = card.digest;
+        if (Sanitize.isHash(card.madeFrom)) out.madeFrom = card.madeFrom;
         // An Underground map's number, its name (when given) and its band (Sub B2a2)
         if (Number.isInteger(card.number) && card.number >= 1 && card.number <= MAX_UNDERGROUND) out.number = card.number;
         if (typeof card.name === "string" && card.name.trim()) out.name = card.name.trim().slice(0, MAX_MAP_NAME);
@@ -301,9 +313,9 @@ export class WorldRecord {
     }
 
     /**
-     * A world's maps in their listed order (MAP_ORDER by type; maps of one type in the order the
-     * record keeps them), each once by id, and a type a world holds once (SINGLE_TYPES) only once;
-     * a type this version doesn't know is left out.
+     * A world's maps in their listed order (MAP_ORDER by type, or the registered types', see
+     * useTypes; maps of one type in the order the record keeps them), each once by id, and a type a
+     * world holds once (SINGLE_TYPES) only once; a type this version doesn't know is left out.
      * @param {object} world
      * @returns {object[]}
      */
@@ -311,7 +323,7 @@ export class WorldRecord {
         const maps = Array.isArray(world?.maps) ? world.maps : [];
         const seen = new Set();
         const listed = [];
-        for (const type of MAP_ORDER) {
+        for (const type of WorldRecord.#types) {
             const ofType = maps.filter((map) => map?.type === type);
             // Underground maps by depth, the top band first, then by number (Sub B2a2)
             if (type === MAP_TYPES.UNDERGROUND) ofType.sort(byDepth);
@@ -357,7 +369,7 @@ export class WorldRecord {
             if (Object.keys(supply).length) out.supply = supply;
         }
         if (Number.isInteger(card.revision) && card.revision >= 1) out.revision = card.revision;
-        if (typeof card.savedAt === "string" && card.savedAt.length <= 40 && Number.isFinite(Date.parse(card.savedAt))) out.savedAt = card.savedAt;
+        if (Sanitize.date(card.savedAt)) out.savedAt = card.savedAt;
         // The settlement engine's revision that kept it (FA2), absent on a card saved before
         if (Number.isInteger(card.engineRevision) && card.engineRevision >= 1) out.engineRevision = card.engineRevision;
         return out;
@@ -435,7 +447,7 @@ export class WorldRecord {
 
     /** A cave mouth's reading of the surface above it, read safely, or null. */
     static #linkReading(raw) {
-        if (!raw || typeof raw !== "object" || !BLOB_HASH.test(raw.digest ?? "")) return null;
+        if (!raw || typeof raw !== "object" || !Sanitize.isHash(raw.digest)) return null;
         const number = (value, low, high) => (Number.isFinite(Number(value)) ? Math.min(high, Math.max(low, Number(value))) : null);
         const out = {
             digest: raw.digest,
@@ -450,7 +462,7 @@ export class WorldRecord {
                 .filter((place) => place.name && place.km !== null),
             culture: plain(raw.culture, LINK_LIMITS.CULTURE) || null,
         };
-        if (typeof raw.at === "string" && raw.at.length <= 40 && Number.isFinite(Date.parse(raw.at))) out.at = raw.at;
+        if (Sanitize.date(raw.at)) out.at = raw.at;
         return out;
     }
 

@@ -75,7 +75,9 @@ import { AgeEditor } from "./AgeEditor.js";
 import { AgeEventRows } from "./AgeEventRows.js";
 import { CultureMarkers } from "./CultureMarkers.js";
 import { RegionPainter } from "./RegionPainter.js";
-import { GeologyHistory } from "../layers/GeologyHistory.js";
+import { LayerHistory } from "../layers/LayerHistory.js";
+import { MapKinds } from "./MapKinds.js";
+import { MapPages } from "./MapPages.js";
 import { GeologyReadout } from "../layers/GeologyReadout.js";
 import { CavernTool } from "../layers/CavernTool.js";
 import { UndergroundBiomeTool } from "../layers/UndergroundBiomeTool.js";
@@ -144,9 +146,7 @@ import { MAP_TYPES, WorldRecord } from "../../../kernel/worlds/WorldRecord.js";
 import { GeologyMap } from "../layers/GeologyMap.js";
 import { GeologyTypes } from "../layers/GeologyTypes.js";
 import { GeologyTypeEditor } from "./GeologyTypeEditor.js";
-import { GeologyCut } from "../layers/GeologyCut.js";
 import { UndergroundCut } from "../layers/UndergroundCut.js";
-import { UndergroundFile } from "../layers/UndergroundFile.js";
 import { GeologyPanel } from "../layers/GeologyPanel.js";
 import { WorldSettings } from "../data/WorldSettings.js";
 import { CropFingerprint } from "./CropFingerprint.js";
@@ -3048,10 +3048,12 @@ export class MapStudio {
      * icons' page (S0 step 4c-1), which has no canvas but whose changes are undo steps of the map.
      */
     #updateHistoryButtons() {
-        // The Geology map's undo is its own, each button naming its next step (an Underground map's
-        // steps through its document's ledger, as the Surface map's do; Sub B2b1)
-        if (this.#onGeologyMap()) {
-            this.#updateGeologyHistoryButtons();
+        // A layer map whose undo keeps its own order (the Geology map's), each button naming its next
+        // step; one whose steps share its document's ledger (an Underground map's, Sub B2b1) is
+        // counted with the rest, each button naming its own step when it is next (FA4b)
+        const layer = this.#layerInView();
+        if (layer && !layer.kind.history.ledger) {
+            this.#updateLayerHistoryButtons(layer);
             return;
         }
         // A settlement map's undo is its own (its Generate again steps)
@@ -3067,24 +3069,24 @@ export class MapStudio {
             undoBtn.disabled = (undoCount === 0 && !drafting) || !!waiting;
             if (drafting) undoBtn.dataset.tooltip = platform.i18n.localize("FILRODENSWMB.UI.UndoWaypoint");
             else if (waiting && undoCount > 0) undoBtn.dataset.tooltip = waiting;
-            else undoBtn.dataset.tooltip = this.#undergroundStepName("undo") ?? (undoCount > 0 ? platform.i18n.format("FILRODENSWMB.UI.UndoCount", { count: undoCount }) : platform.i18n.localize("FILRODENSWMB.UI.Undo"));
+            else undoBtn.dataset.tooltip = this.#ledgerStepName(layer, "undo") ?? (undoCount > 0 ? platform.i18n.format("FILRODENSWMB.UI.UndoCount", { count: undoCount }) : platform.i18n.localize("FILRODENSWMB.UI.Undo"));
         }
         for (const redoBtn of this.root.querySelectorAll('[data-action="redoBrush"]')) {
             redoBtn.disabled = redoCount === 0 || !!waiting;
             if (waiting && redoCount > 0) redoBtn.dataset.tooltip = waiting;
-            else redoBtn.dataset.tooltip = this.#undergroundStepName("redo") ?? (redoCount > 0 ? platform.i18n.format("FILRODENSWMB.UI.RedoCount", { count: redoCount }) : platform.i18n.localize("FILRODENSWMB.UI.Redo"));
+            else redoBtn.dataset.tooltip = this.#ledgerStepName(layer, "redo") ?? (redoCount > 0 ? platform.i18n.format("FILRODENSWMB.UI.RedoCount", { count: redoCount }) : platform.i18n.localize("FILRODENSWMB.UI.Redo"));
         }
     }
 
     /**
-     * On an Underground map, Undo or Redo named for its next step when that step is the map's own
-     * (Refresh from surface, Remake caverns, Cavern fracture), as B2a2 named them; null otherwise,
-     * the Routes tool's steps counted as the Surface map's are.
+     * Undo or Redo named for its next step when that step is a layer map's own (an Underground
+     * map's Refresh from surface, Remake caverns, Cavern fracture, as B2a2 named them) or a link's;
+     * null otherwise, the Routes tool's steps counted as the Surface map's are.
+     * @param {{kind: object, map: object}|null} layer - The layer map in view (see #layerInView).
      * @param {"undo"|"redo"} direction
      * @returns {string|null}
      */
-    #undergroundStepName(direction) {
-        const underground = this.#onUndergroundMap();
+    #ledgerStepName(layer, direction) {
         const ledger = direction === "undo" ? this.globalHistoryLedger : this.globalRedoLedger;
         // A link's step (Sub B2b3), named on whichever map it was made on
         if (ledger?.at(-1) === WorldLinks.LEDGER) {
@@ -3093,33 +3095,32 @@ export class MapStudio {
             const what = platform.i18n.format(label.key, label.values ?? {});
             return platform.i18n.format(direction === "undo" ? "FILRODENSWMB.UI.LinkUndoNamed" : "FILRODENSWMB.UI.LinkRedoNamed", { what });
         }
-        if (!underground || ledger?.at(-1) !== UndergroundStudio.LEDGER) return null;
-        const step = GeologyHistory.next(underground, direction === "undo");
-        if (!step) return null;
-        const what = platform.i18n.format(step.label.key, step.label.values ?? {});
-        return platform.i18n.format(direction === "undo" ? "FILRODENSWMB.UI.UndergroundUndoNamed" : "FILRODENSWMB.UI.UndergroundRedoNamed", { map: underground.names.full, what });
+        if (!this.#layerStepNext(layer, direction)) return null;
+        return this.#layerStepName(layer, direction, LayerHistory.next(layer.map, direction === "undo"));
     }
 
     /**
-     * Undo and Redo on the Geology map: each names the map and the step it would take ("Undo on
-     * the Geology map: paint Granite"), or is off with nothing to step.
+     * A layer map's step as Undo and Redo name it (FA4b, §8 question 8: one pair for every layer
+     * map), "Undo on “Geology map”: paint Granite"; null with no step.
      */
-    #updateGeologyHistoryButtons() {
+    #layerStepName(layer, direction, step) {
+        if (!step) return null;
         const i18n = platform.i18n;
-        // The Geology map's, or the Underground map's in view (named, as several can be)
-        const underground = this.#onUndergroundMap();
-        const owner = underground ?? this.geology;
-        const named = (direction, step) => {
-            if (!step) return i18n.localize(direction === "undo" ? "FILRODENSWMB.UI.Undo" : "FILRODENSWMB.UI.Redo");
-            const what = i18n.format(step.label.key, step.label.values ?? {});
-            if (underground) return i18n.format(direction === "undo" ? "FILRODENSWMB.UI.UndergroundUndoNamed" : "FILRODENSWMB.UI.UndergroundRedoNamed", { map: underground.names.full, what });
-            return i18n.format(direction === "undo" ? "FILRODENSWMB.UI.GeologyUndoNamed" : "FILRODENSWMB.UI.GeologyRedoNamed", { what });
-        };
+        const what = i18n.format(step.label.key, step.label.values ?? {});
+        return i18n.format(direction === "undo" ? "FILRODENSWMB.UI.LayerUndoNamed" : "FILRODENSWMB.UI.LayerRedoNamed", { map: layer.kind.title(this, layer.map), what });
+    }
+
+    /**
+     * Undo and Redo on a layer map that keeps its own order (the Geology map): each names the map
+     * and the step it would take, or is off with nothing to step.
+     */
+    #updateLayerHistoryButtons(layer) {
+        const i18n = platform.i18n;
         for (const [direction, isUndo] of [["undo", true], ["redo", false]]) {
-            const step = GeologyHistory.next(owner, isUndo);
+            const step = LayerHistory.next(layer.map, isUndo);
             for (const button of this.root.querySelectorAll(`[data-action="${direction}Brush"]`)) {
                 button.disabled = !step || this.viewOnly;
-                button.dataset.tooltip = named(direction, step);
+                button.dataset.tooltip = this.#layerStepName(layer, direction, step) ?? i18n.localize(isUndo ? "FILRODENSWMB.UI.Undo" : "FILRODENSWMB.UI.Redo");
             }
         }
     }
@@ -5929,9 +5930,8 @@ export class MapStudio {
         // Its entry in the world record, by its saved id (Sub B2a1), else the world's one Surface map
         const maps = this.world?.maps ?? [];
         const kept = (maps.find((map) => map.id && map.id === this.currentSaveId) ?? maps.find((map) => map.type === MAP_TYPES.SURFACE))?.thumbnail ?? null;
-        // On the Geology map the canvas shows its rock: the Surface map's thumbnail is drawn on the Surface map only
-        const drawable = !this.canvasEngine?.geologyShown && !this.canvasEngine?.undergroundShown;
-        const thumbnail = (changed || !kept) && drawable ? (this.canvasEngine?.thumbnail?.() ?? kept) : kept;
+        // Drawn as its kind draws it (FA4b; see MapKinds): on the Surface map only, the canvas showing another map's ground elsewhere
+        const thumbnail = changed || !kept ? (MapKinds.of(MAP_TYPES.SURFACE).thumbnail(this) ?? kept) : kept;
         const edited = !!modelRun && this.onSurface(() => RunInputs.stale(this));
         return { ...(thumbnail ? { thumbnail } : {}), run: !!(modelRun || payload?.parentRun), older: GeneratorRevision.isOlder(payload), edited, terrain: this.terrainOffer() };
     }
@@ -5955,20 +5955,27 @@ export class MapStudio {
         // The settlement maps kept, changed or deleted since the last save (L-surface)
         const settlementsOpen = SettlementMaps.existing(this);
         const settlements = settlementsOpen ? await settlementsOpen.changes(this.shell?.registry?.get("local")?.page) : {};
-        // The Geology map, once made (an older world's is made as it opens, and waited for here)
-        const geology = this.surfaceMade ? await this.geology.saveEntry({ asNew: asNew || createsNewMap }) : null;
-        // Its thumbnail drawn from its rock (Sub B2a2: every map has one), kept while it is unchanged
-        if (geology) geology.card.thumbnail = UndergroundStudio.geologyThumbnail(this) ?? undefined;
-        // Its Underground maps, each with its thumbnail (Sub B2a2), and those removed since the last save
-        const underground = this.surfaceMade ? await this.underground.saveEntries({ asNew: asNew || createsNewMap, thumbnail: (map) => UndergroundStudio.thumbnail(map) }) : [];
-        // The Surface map's journal page lists its links too (Sub B2b3), beside the summary the save reads
-        const surfaceLinks = this.surfaceMade ? this.linkLines(this.#surface.id) : [];
-        const surfaceEntry = { id: createsNewMap ? null : this.currentSaveId, type: MAP_TYPES.SURFACE, data: mapData, owners, modelRun, summary: surfaceLinks.length ? { ...payload, journalLinks: surfaceLinks } : payload, changed: this.#dirty || createsNewMap, card: { ...this.#mapCard(payload, modelRun, this.#dirty || createsNewMap), ...this.geology.surfaceCard() } };
+        // Each layer map as its kind saves it (FA4b; see MapKinds, `save`), each with its thumbnail
+        // (the Geology map once made: an older world's is made as it opens, and waited for here)
+        const layerSaves = [];
+        for (const kind of MapKinds.layers()) layerSaves.push(...(await kind.save(this, { asNew: asNew || createsNewMap })));
+        // Save as: each map left out (FA2) carried to the copy as it is in the store, never read (§8 question 5)
+        const carried = asNew && this.world ? MapKinds.layers().flatMap((kind) => kind.maps(this).filter((map) => map.leftOut && map.savedId).map((map) => ({ id: map.savedId, type: kind.type, carry: true }))) : [];
+        // Each map's journal page and the title its entry is named by (FA4b; see MapPages): the
+        // Surface map's from its data and settings, with its links (Sub B2b3); a layer map's as its kind builds it
+        const surfaceKind = MapKinds.of(MAP_TYPES.SURFACE);
+        const surfacePage = this.surfaceMade ? await MapPages.of(this, surfaceKind, { payload, links: this.linkLines(this.#surface.id) }) : null;
+        for (const { map, entry } of layerSaves) {
+            const kind = MapKinds.of(entry.type);
+            entry.title = kind.title(this, map);
+            entry.page = await MapPages.of(this, kind, map);
+        }
+        const surfaceEntry = { id: createsNewMap ? null : this.currentSaveId, type: MAP_TYPES.SURFACE, title: surfaceKind.title(this), data: mapData, owners, modelRun, page: surfacePage, changed: this.#dirty || createsNewMap, card: { ...this.#mapCard(payload, modelRun, this.#dirty || createsNewMap), ...this.geology.surfaceCard() } };
         // Every map the world holds, each found again in the result by its place in the list (Sub
         // B2a1: by entry, not by type); a world with no maps saves its settings alone (board N3)
         // The Underground map in view, found again after the save by its number, as its id changes
         const shownNumber = this.#undergroundNumber();
-        const entries = this.surfaceMade ? [surfaceEntry, ...(geology ? [geology] : []), ...underground.map(({ entry }) => entry)] : [];
+        const entries = this.surfaceMade ? [surfaceEntry, ...layerSaves.map(({ entry }) => entry), ...carried] : [];
         // What each map needs and offers as the notice block says it at this save (FA4a, §10, 3), so
         // Worlds shows what the overview showed: on each map's card, and each settlement map's
         if (this.surfaceMade) {
@@ -5978,14 +5985,12 @@ export class MapStudio {
                 if (states) entry.card = { ...entry.card, states: states.states, offers: states.offers };
             };
             onCard(surfaceEntry, WorldRecord.openId(MAP_TYPES.SURFACE, this.currentSaveId ?? null));
-            if (geology) onCard(geology, this.#geologyId());
-            for (const { map, entry } of underground) onCard(entry, map.id);
+            for (const { id, entry } of layerSaves) onCard(entry, id);
             const settlementStates = [...said].filter(([, value]) => value.settlement).map(([id, value]) => [id, value.states]);
             if (settlementStates.length || settlementsOpen) settlements.states = Object.fromEntries(settlementStates);
         }
         // Each map named as the world's links name it in the open world (Sub B2b3), so the save puts its saved id in their place
         surfaceEntry.linkId = this.#surface.id;
-        for (const { map, entry } of underground) entry.linkId = map.id;
         const result = await Worlds.save({
             world: this.world,
             name: this.currentSaveName,
@@ -5995,7 +6000,7 @@ export class MapStudio {
             removedLinks: this.surfaceMade ? (this.removedLinks ?? []) : undefined,
             datum: this.geology.worldDatum,
             settlements,
-            removed: this.underground.removed,
+            removed: MapKinds.layers().flatMap((kind) => kind.removed(this)),
             asNew: asNew && !!this.world,
             // A held world writes only its own World setup, so only that can change its revision
             settingsChanged: opened ? WorldRecord.changedGroups(this.world?.held ? { setup: opened.setup } : opened, this.world?.held ? { setup: settings.setup } : settings).length > 0 : undefined,
@@ -6005,12 +6010,11 @@ export class MapStudio {
         const savedId = (entry) => (entry ? (result.maps[entries.indexOf(entry)]?.id ?? null) : null);
         // The links and their undo steps now name each map by its saved id (Sub B2b3)
         WorldLinks.saved(this, result.world, new Map(entries.filter((entry) => entry.linkId && savedId(entry)).map((entry) => [entry.linkId, savedId(entry)])));
-        this.geology.saved(savedId(geology));
-        for (const { map, entry } of underground) map.saved(savedId(entry));
-        this.underground.saved();
-        // An Underground map in view keeps its place under its saved id
-        const shown = underground.find(({ map }) => map.number === shownNumber);
-        if (shown) this.#undergroundId = shown.map.id;
+        for (const { entry, saved } of layerSaves) saved(savedId(entry));
+        for (const kind of MapKinds.layers()) kind.afterSave?.(this);
+        // An Underground map in view keeps its place under its saved id (its id changes with the save)
+        const shown = this.underground.made.find((map) => map.number === shownNumber);
+        if (shown) this.#undergroundId = shown.id;
         // The regional worlds it holds learn whether it changed inside their crops (rule 1)
         const mapId = savedId(this.surfaceMade ? surfaceEntry : null);
         if (mapId && (this.#dirty || createsNewMap) && !asNew && (await this.#updateChildFingerprints(result.world, mapId))) {
@@ -6179,10 +6183,12 @@ export class MapStudio {
      */
     #previewActionBounds(direction) {
         if (!this.canvasEngine) return;
-        // An Underground map's own steps: a stroke's or a cavern's area, named as the button names it
-        // (Sub B2b4); Remake, Refresh and the Terrain card's settings cover the whole map, so nothing
-        if (this.#onUndergroundMap() && (direction === "undo" ? this.globalHistoryLedger : this.globalRedoLedger)?.at(-1) === UndergroundStudio.LEDGER) {
-            const step = GeologyHistory.next(this.undergroundShown, direction === "undo");
+        // A layer map's own step (FA4b: every layer map's alike): a stroke's or a cavern's area,
+        // named as the button names it (Sub B2b4); Remake, Refresh and the Terrain card's settings
+        // cover the whole map, so nothing
+        const layer = this.#layerInView();
+        if (this.#layerStepNext(layer, direction)) {
+            const step = LayerHistory.next(layer.map, direction === "undo");
             if (!step?.bounds) return;
             const prefix = platform.i18n.localize(direction === "undo" ? "FILRODENSWMB.UI.ActionUndo" : "FILRODENSWMB.UI.ActionRedo");
             this.canvasEngine.showActionPreview(step.bounds, `${prefix} ${platform.i18n.format(step.label.key, step.label.values ?? {})}`);
@@ -6190,14 +6196,6 @@ export class MapStudio {
         }
         // A link's step is one point: nothing to outline (Sub B2b3)
         if ((direction === "undo" ? this.globalHistoryLedger : this.globalRedoLedger)?.at(-1) === WorldLinks.LEDGER) return;
-        // On the Geology map, a stroke's area, named as the button names it
-        if (this.#onGeologyMap()) {
-            const step = GeologyHistory.next(this.geology, direction === "undo");
-            if (!step?.bounds) return;
-            const prefix = platform.i18n.localize(direction === "undo" ? "FILRODENSWMB.UI.ActionUndo" : "FILRODENSWMB.UI.ActionRedo");
-            this.canvasEngine.showActionPreview(step.bounds, `${prefix} ${platform.i18n.format(step.label.key, step.label.values ?? {})}`);
-            return;
-        }
         // Undo while a route is being placed takes back its last waypoint, which the draft shows
         if (direction === "undo" && RouteTool.drafting(this)) return;
 
@@ -6425,18 +6423,15 @@ export class MapStudio {
      * tried, so a single Undo or Redo always changes something while anything is left.
      */
     async #processHistoryStep(isUndo) {
-        // An Underground map's Refresh from surface, Remake caverns and Cavern fracture steps are in
-        // its own history (Sub B2a2), ordered with its tunnels' steps by its document's ledger (B2b1)
-        const underground = this.#onUndergroundMap();
-        if (underground && (this.viewOnly || underground.busy)) return;
-        if (underground) {
-            CavernTool.cancel(this);
-            UndergroundBiomeTool.cancel(this);
-        }
-        // The Geology map keeps its own history: Undo and Redo step it while it is in view
-        if (this.#onGeologyMap()) {
-            GeologyRockTool.cancel(this);
-            if (GeologyHistory.step(this.geology, isUndo)) this.geologyEdited({ history: true });
+        // A layer map in view has its own history (FA4b; see MapKinds, `history`): the Geology map's
+        // in its own order, stepped while it is in view; an Underground map's (Refresh from surface,
+        // Remake caverns, Cavern fracture; Sub B2a2) ordered with its tunnels' by its document's ledger
+        const layer = this.#layerInView();
+        if (layer && (this.viewOnly || layer.kind.history.busy?.(layer.map))) return;
+        layer?.kind.history.cancel(this);
+        if (layer && !layer.kind.history.ledger) {
+            const step = LayerHistory.step(layer.map, isUndo);
+            if (step) layer.kind.history.after(this, step, isUndo);
             return;
         }
 
@@ -6472,24 +6467,22 @@ export class MapStudio {
      */
     async #stepHistoryAction(action, isUndo, targetLedger) {
         if (action === "vector") return this.#stepVectorHistory(isUndo, targetLedger);
-        if (action === UndergroundStudio.LEDGER) return this.#stepUndergroundHistory(isUndo, targetLedger);
+        // A layer map's own step, ordered by the ledger (FA4b): only on that map, in view
+        if (MapKinds.byLedger(action)) return this.#stepLayerHistory(action, isUndo, targetLedger);
         // A link changed on this map (Sub B2b3): the world's links as they were
         if (action === WorldLinks.LEDGER) return WorldLinks.step(this, isUndo, targetLedger);
         if (action === "raster") return this.#stepRasterHistory(isUndo, targetLedger);
         return false;
     }
 
-    /** Steps the Underground map in view's own history (Remake caverns, Refresh from surface, Cavern fracture). */
-    #stepUndergroundHistory(isUndo, targetLedger) {
-        const underground = this.#onUndergroundMap();
-        const step = underground ? GeologyHistory.step(underground, isUndo) : null;
+    /** Steps the layer map in view's own history where the ledger orders it (an Underground map's Remake caverns, Refresh from surface, Cavern fracture). */
+    #stepLayerHistory(ledger, isUndo, targetLedger) {
+        const layer = this.#layerInView();
+        if (layer?.kind.history.ledger !== ledger) return false;
+        const step = LayerHistory.step(layer.map, isUndo);
         if (!step) return false;
-        targetLedger.push(UndergroundStudio.LEDGER);
-        // The links the step placed again (Remake caverns, Refresh from surface; Sub B2b3) go back with it
-        WorldLinks.restore(this, step, isUndo);
-        this.showUnsaved();
-        this.undergroundChanged();
-        this._repaintVectors();
+        targetLedger.push(ledger);
+        layer.kind.history.after(this, step, isUndo);
         return true;
     }
 
@@ -7120,6 +7113,7 @@ export class MapStudio {
         this.view?.render(["worldbar"]);
         if (this.activeTool === UndergroundPanel.TOOL || this.activeTool === CavernTool.ID || this.activeTool === UndergroundBiomeTool.ID || this.activeTool === "worldOverview" || this.activeTool === "manage") this.view?.render(["context"]);
         CavernTool.refresh(this);
+        this.#drawLayerThumbnails();
     }
 
     /**
@@ -7184,6 +7178,7 @@ export class MapStudio {
         // Peoples and realms' Run says when the Geology map it reads is out of date (U-surface); an
         // Underground map is out of date by the same digest (Sub B2a2)
         if (this.activeTool === "geologySetup" || this.activeTool === GeologyRockTool.ID || this.activeTool === UndergroundPanel.TOOL || this.activeTool === "worldOverview" || this.activeTool === "generate") this.view?.render(["context"]);
+        this.#drawLayerThumbnails();
     }
 
     /**
@@ -7257,7 +7252,7 @@ export class MapStudio {
         try {
             const done = await this.geology.refresh();
             if (!done) return false;
-            GeologyHistory.push(this.geology, { type: "refresh", snapshot: done.before, label: { key: "FILRODENSWMB.UI.GeologyUndoRefresh", values: {} } });
+            LayerHistory.push(this.geology, { type: "refresh", snapshot: done.before, label: { key: "FILRODENSWMB.UI.GeologyUndoRefresh", values: {} } });
             this.markDirty();
             this.geologyChanged();
             this.#updateHistoryButtons();
@@ -7294,14 +7289,25 @@ export class MapStudio {
         else readout.dataset.reading = this.undergroundShown?.exists ? "underground" : "surface";
     }
 
-    /** Whether the Geology map is the map in view (its own history is the one Undo and Redo step). */
-    #onGeologyMap() {
-        return this.mapType === MAP_TYPES.GEOLOGY && !this.inWorld && !this.inSettlement && this.activeTool !== "manage";
+    /**
+     * The layer map in view whose own history Undo and Redo step (FA4b; see MapKinds, `history`),
+     * with its kind; null on the Surface map, in the world's rail, a settlement map or Manage.
+     * @returns {{kind: object, map: object}|null}
+     */
+    #layerInView() {
+        if (this.inWorld || this.inSettlement || this.activeTool === "manage") return null;
+        for (const kind of MapKinds.layers()) {
+            const map = kind.history.owner(this);
+            if (map) return { kind, map };
+        }
+        return null;
     }
 
-    /** The Underground map in view, whose own history Undo and Redo step (Sub B2a2), or null. */
-    #onUndergroundMap() {
-        return !this.inWorld && !this.inSettlement && this.activeTool !== "manage" ? this.undergroundShown : null;
+    /** Whether the next Undo (or Redo) is the layer map's own step: always where it keeps its own order, else when its ledger key is next. */
+    #layerStepNext(layer, direction) {
+        if (!layer) return false;
+        if (!layer.kind.history.ledger) return true;
+        return (direction === "undo" ? this.globalHistoryLedger : this.globalRedoLedger)?.at(-1) === layer.kind.history.ledger;
     }
 
     /**
@@ -8322,23 +8328,21 @@ export class MapStudio {
                 this.uiState.regionalInfill = askedInfill;
             }
             const { payload, owners, plan } = cut;
-            // The Geology map's edits inside the crop are read from it as the parent has it now
-            await this.geology.ready();
+            // Each layer map read as the parent has it now (its edits inside the crop)
+            for (const kind of MapKinds.layers()) await kind.ready(this);
             const fingerprint = CropFingerprint.of(this, { crop: plan.cropBox, width: plan.targetWidth, align });
             const base = await Blobs.pack(RegionalExtractor.cutBase(payload, owners));
-            const geology = GeologyCut.file(GeologyCut.of(this.geology, plan), payload.seed ?? this.uiState.mapSeed);
-            // Its Underground maps: each its parent's records carried into the crop (Sub B2b1)
-            await this.underground.ready();
-            const underground = this.underground.filesForCut(payload);
             // Its links inside the crop (Sub B2b3), with their ids, each end its map's in the regional world
-            const parentBands = this.underground.ordered.filter((map) => map.exists).map((map) => map.id);
             const cutRoot = [WorldLinks.toRoot(this, plan.cropBox.x, plan.cropBox.y), WorldLinks.toRoot(this, plan.cropBox.x + plan.cropBox.width, plan.cropBox.y + plan.cropBox.height)];
             const links = WorldLinks.all(this).filter((link) => link.x >= cutRoot[0].x && link.y >= cutRoot[0].y && link.x < cutRoot[1].x && link.y < cutRoot[1].y);
 
             const { settings, mapData } = WorldSettings.split(payload);
-            // Each layer map's journal page named for it until its first save writes it in full (FA2, 12.2:
-            // never the Surface map's summary drawn from a layer map's file)
-            const layerPage = (name) => ({ name, html: "" });
+            // Each layer map's entries as its kind's cut gives them (FA4b; see MapKinds, `cut`):
+            // the Geology map's edits inside the crop, each Underground map's records carried, each
+            // page its title and lede until its first save writes its figures (FA2, 12.2)
+            const layers = [];
+            for (const kind of MapKinds.layers()) layers.push(...(await kind.cut.entries(this, plan, payload)));
+            const surfaceKind = MapKinds.of(MAP_TYPES.SURFACE);
             const result = await Worlds.save({
                 world: { parentWorldId: parent.id, held: true, regional: null },
                 asNew: true,
@@ -8347,11 +8351,8 @@ export class MapStudio {
                 // Its heights measured from its parent's datum, so the two worlds' Geology maps agree
                 datum: this.geology.worldDatum,
                 maps: [
-                    { id: null, linkId: this.#surface.id, type: MAP_TYPES.SURFACE, data: mapData, owners, modelRun: null, summary: payload, changed: true, card: { run: !!payload.parentRun, older: GeneratorRevision.isOlder(payload) } },
-                    // Its Geology map: the parent's edits inside the crop, made when the world first opens
-                    { id: null, type: MAP_TYPES.GEOLOGY, data: geology, changed: true, card: { madeFrom: null }, blobs: [], page: layerPage(platform.i18n.localize("FILRODENSWMB.UI.LayerGeologyFull")) },
-                    // Carried, so never out of date by the regional world's own surface (plan §3, question 6)
-                    ...underground.map((file, index) => ({ id: null, linkId: parentBands[index], type: MAP_TYPES.UNDERGROUND, data: file, changed: true, card: { number: file.number, band: file.band, ...(file.name ? { name: file.name } : {}) }, blobs: [], page: layerPage(UndergroundFile.names(file, (key, values) => platform.i18n.format(key, values)).full) })),
+                    { id: null, linkId: this.#surface.id, type: MAP_TYPES.SURFACE, title: surfaceKind.title(this), data: mapData, owners, modelRun: null, page: await MapPages.of(this, surfaceKind, { payload }), changed: true, card: { run: !!payload.parentRun, older: GeneratorRevision.isOlder(payload) } },
+                    ...layers,
                 ],
                 links,
                 // The generated links deleted near the crop, as its fingerprint reads them (FA2, 13.2)
@@ -8913,23 +8914,71 @@ export class MapStudio {
     }
 
     /**
-     * The open map's card thumbnail, when its world's record has none (a world made from a 4.3
-     * map; S0 step 8d): drawn from the canvas and written to the world's record only (see
-     * Worlds.setThumbnail), so the map is not saved and nothing is marked unsaved.
-     * @returns {Promise<boolean>} Whether one was written.
+     * Each of the open world's maps' card thumbnails its world's record has none of (a world made
+     * from a 4.3 map, S0 step 8d; every layer map after an import, a restore or a cut, FA4b §8
+     * question 7): drawn as each kind draws its picture (see MapKinds, `thumbnail`) and written to
+     * the world's record only (Worlds.setThumbnails), so no map is saved and nothing is marked
+     * unsaved; never over a picture a card has, never in view only. The Surface map's is drawn at
+     * once; the layer maps' once each has loaded (`wait`: before this returns, as Draw thumbnails
+     * needs; otherwise after, so the world opens without waiting for them).
+     * @param {{wait?: boolean}} [options]
+     * @returns {Promise<boolean>} Whether any was written (the layer maps' only when waited for).
      */
-    async #drawMissingThumbnail() {
+    async #drawMissingThumbnail({ wait = false } = {}) {
         const world = this.world;
-        const entry = world?.maps?.find((map) => map.id === this.currentSaveId && map.type === MAP_TYPES.SURFACE);
-        if (!entry || entry.thumbnail) return false;
-        const thumbnail = this.canvasEngine?.thumbnail?.();
-        if (!thumbnail) return false;
+        if (!world || this.viewOnly) return false;
+        const drawn = await this.#writeThumbnails(world, MapKinds.all().filter((kind) => !kind.layer));
+        const layers = async () => {
+            for (const kind of MapKinds.layers()) await kind.ready(this);
+            return this.world?.id === world.id && !this.viewOnly ? this.#writeThumbnails(this.world, MapKinds.layers()) : false;
+        };
+        if (wait) return (await layers()) || drawn;
+        layers().catch((error) => console.warn("FWMB | The world's thumbnails could not be written:", error));
+        return drawn;
+    }
+
+    /**
+     * The layer maps' missing card thumbnails drawn as each is made or changed (a regional world's
+     * Geology map is made after its world has opened), without waiting: only for a saved map whose
+     * card has none, never in view only (see #drawMissingThumbnail).
+     */
+    #drawLayerThumbnails() {
+        const world = this.world;
+        if (!world?.maps?.length || this.viewOnly) return;
+        this.#writeThumbnails(world, MapKinds.layers()).catch((error) => console.warn("FWMB | The world's thumbnails could not be written:", error));
+    }
+
+    /** The thumbnail writes in progress, one after another, so none writes over another's (see #writeThumbnails). */
+    #thumbnailWrites = Promise.resolve();
+
+    /**
+     * The missing thumbnails of the kinds given, drawn and written at once (see
+     * #drawMissingThumbnail), after any write already under way, each reading the cards as the last
+     * left them.
+     */
+    #writeThumbnails(world, kinds) {
+        const write = this.#thumbnailWrites.then(() => this.#writeThumbnailsNow(this.world?.id === world.id ? this.world : world, kinds));
+        this.#thumbnailWrites = write.catch(() => false);
+        return write;
+    }
+
+    async #writeThumbnailsNow(world, kinds) {
+        const pictures = new Map();
+        for (const kind of kinds) {
+            for (const { savedId, map } of kind.maps(this)) {
+                const card = savedId && map ? world.maps?.find((each) => each.id === savedId) : null;
+                if (!card || card.thumbnail) continue;
+                const thumbnail = kind.thumbnail(this, map);
+                if (thumbnail) pictures.set(savedId, thumbnail);
+            }
+        }
+        if (!pictures.size) return false;
         try {
-            const written = await Worlds.setThumbnail(world.id, entry.id, thumbnail);
+            const written = await Worlds.setThumbnails(world.id, pictures);
             if (!written) return false;
-            // The open world's record as written, so a later write of it (the first-opening
-            // notice's, a save's) keeps the picture
-            if (this.world?.id === written.id) this.world = { ...this.world, maps: written.maps };
+            // The open world's record with the pictures, so a later write of it (the first-opening
+            // notice's, a save's) keeps them; its other cards as the studio holds them now
+            if (this.world?.id === written.id) this.world = { ...this.world, maps: (this.world.maps ?? []).map((map) => (pictures.has(map.id) && !map.thumbnail ? { ...map, thumbnail: written.maps.find((each) => each.id === map.id)?.thumbnail } : map)) };
             return true;
         } catch (error) {
             console.warn("FWMB | The world's thumbnail could not be written:", error);
@@ -8947,7 +8996,7 @@ export class MapStudio {
         await WorldThumbnails.run(this, {
             gate: () => this.#gateUnsavedChanges(),
             open: () => (this.worldOpen && this.world?.id ? { worldId: this.world.id, mapId: this.surfaceMade ? this.currentSaveId : null, name: this.world.name || this.currentSaveName || "" } : null),
-            drawOpen: () => this.#drawMissingThumbnail(),
+            drawOpen: () => this.#drawMissingThumbnail({ wait: true }),
             openQuietly: (mapId, name) => this.#loadMap(mapId, name, { thumbnailOnly: true }),
             hold: (text) => this.#holdProcessingText(text),
             restore: async (open, left) => {
@@ -9003,7 +9052,8 @@ export class MapStudio {
             // before anything below draws, so no Create tool shows. Draw thumbnails claims nothing
             await this.#takeAccess(world?.id ?? null, { claim: !thumbnailOnly });
             this.currentSaveId = mapId;
-            this.currentSaveName = name;
+            // The world's name (FA4b: a map's journal entry is named "{world}: {map}")
+            this.currentSaveName = world?.name ?? name;
             this.world = world;
             this.#setMapType(MAP_TYPES.SURFACE);
             this.worldSettingsOpened = settings;
@@ -9031,7 +9081,7 @@ export class MapStudio {
             await this.#refreshStale();
             // A world made from a 4.3 map has no thumbnail until its first save in v5: one is drawn
             // now, from the map as saved, before anything below changes it (S0 step 8d)
-            const drawn = this.viewOnly ? false : await this.#drawMissingThumbnail();
+            const drawn = this.viewOnly ? false : await this.#drawMissingThumbnail({ wait: thumbnailOnly });
             if (thumbnailOnly) {
                 // Nothing of it was changed or is to be asked: what its opening does waits for the
                 // next time it is opened

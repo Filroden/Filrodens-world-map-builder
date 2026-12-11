@@ -269,6 +269,8 @@ const BARE_KEYS = new Set([
     "UI.GeologyDepositTitle",
     // An Underground map's full name: the label, then its name after a mark (Sub B2a2)
     "UI.LayerUndergroundNamed",
+    // A map's journal entry (FA4b): its world's name, then the map's after a mark
+    "UI.MapEntryName",
 ].map((key) => `FILRODENSWMB.${key}`));
 const isBare = (key) => BARE_KEYS.has(key) || BARE_PREFIXES.some((prefix) => key.startsWith(prefix));
 

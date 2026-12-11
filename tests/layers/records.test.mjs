@@ -163,37 +163,67 @@ test("the map lists hold Surface maps only: a Geology map belongs to its world",
 test("a world file carries the Geology map and its digest; on import the digest is checked against its hash", async () => {
     const blob = await digestBlob();
     const file = GeologyFile.create({ madeFrom: blob.hash, seed: "abc" });
-    const written = WorldFile.write({ name: "Aethoria", mapId: "m1", file: { mapWidth: 8, mapHeight: 8, mapPins: [] }, geology: { file, hash: blob.hash, bytes: blob.bytes }, version: "5.0.0" });
-    assert.deepEqual(written.maps.map((map) => map.type), ["surface", "geology"]);
+    const written = WorldFile.write({ name: "Aethoria", mapId: "m1", file: { mapWidth: 8, mapHeight: 8, mapPins: [] }, layers: [{ type: "geology", part: "geology", file, blobs: [{ hash: blob.hash, bytes: blob.bytes }] }], version: "5.0.0" });
+    assert.deepEqual(written.maps.map((map) => [map.id, map.type]), [["m1", "surface"], ["m1-geology", "geology"]]);
     assert.ok(written.world.blobs[blob.hash], "its digest among the world's blobs");
     const read = WorldFile.read(JSON.parse(JSON.stringify(written)));
     assert.deepEqual(read.maps.map((map) => map.type), ["surface"], "the Surface map as a map file; the Geology map apart");
-    assert.deepEqual(read.geology.file, file);
-    assert.deepEqual(read.geology.bytes, blob.bytes);
+    assert.deepEqual(read.layers.get("geology"), [{ file }]);
+    assert.deepEqual(read.blobBytes(blob.hash), blob.bytes);
+    const bytesOf = (bytes) => () => bytes;
 
     // Arriving: a world made from the Surface map, then its Geology map attached when its digest is whole
     const made = await Worlds.save({ world: null, name: "Imported", settings: SETTINGS, maps: [surface()] });
-    assert.equal(await GeologyTransfer.attach(made.world.id, { file, bytes: Uint8Array.from(blob.bytes).fill(7, 20, 40) }), false, "a damaged digest is not kept");
-    assert.equal(await GeologyTransfer.attach(made.world.id, { file: { ...file, madeFrom: "c".repeat(32) }, bytes: blob.bytes }), false, "bytes that aren't the content the hash names");
-    assert.equal(await GeologyTransfer.attach(made.world.id, { file: { version: 9 }, bytes: blob.bytes }), false);
+    assert.equal(await GeologyTransfer.attach(made.world.id, [{ file }], { blobBytes: bytesOf(Uint8Array.from(blob.bytes).fill(7, 20, 40)) }), false, "a damaged digest is not kept");
+    assert.equal(await GeologyTransfer.attach(made.world.id, [{ file: { ...file, madeFrom: "c".repeat(32) } }], { blobBytes: bytesOf(blob.bytes) }), false, "bytes that aren't the content the hash names");
+    assert.equal(await GeologyTransfer.attach(made.world.id, [{ file: { version: 9 } }], { blobBytes: bytesOf(blob.bytes) }), false, "a newer file not carried (no card) is not kept");
     assert.equal(Worlds.mapOf(await Worlds.get(made.world.id), MAP_TYPES.GEOLOGY), null);
-    assert.equal(await GeologyTransfer.attach(made.world.id, { file, bytes: blob.bytes }), true);
+    assert.equal(await GeologyTransfer.attach(made.world.id, [{ file }], { blobBytes: bytesOf(blob.bytes) }), true);
     const arrived = await Worlds.get(made.world.id);
     const geologyId = Worlds.mapOf(arrived, MAP_TYPES.GEOLOGY);
     assert.deepEqual(await platform.store.listMapBlobs(geologyId), [blob.hash]);
     assert.equal(arrived.datum, 0.35, "the world takes the datum its digest measures from");
-    assert.deepEqual(await GeologyTransfer.gather(arrived), { file: GeologyFile.read(file), hash: blob.hash, bytes: blob.bytes }, "and it leaves again as it came");
-    assert.equal(await GeologyTransfer.attach(made.world.id, { file, bytes: blob.bytes }), false, "a world keeps the one it has");
+    assert.deepEqual(await GeologyTransfer.gather(arrived), [{ file: GeologyFile.read(file), blobs: [{ hash: blob.hash, bytes: blob.bytes }] }], "and it leaves again as it came");
+    assert.equal(await GeologyTransfer.attach(made.world.id, [{ file }], { blobBytes: bytesOf(blob.bytes) }), false, "a world keeps the one it has");
+});
+
+test("a Geology map left out is carried untouched, with its card and digest, and left out where it arrives (FA4b)", async () => {
+    const blob = await digestBlob();
+    const newer = { version: 99, rules: 99, madeFrom: blob.hash, seed: "abc", somethingNew: [1, 2, 3] };
+    const made = await Worlds.save({ world: null, name: "Here", settings: SETTINGS, maps: [surface(), { id: null, type: MAP_TYPES.GEOLOGY, data: newer, changed: true, card: { madeFrom: blob.hash }, blobs: [{ hash: blob.hash, bytes: blob.bytes }] }] });
+    const gathered = await GeologyTransfer.gather(made.world);
+    assert.equal(gathered.length, 1);
+    assert.equal(gathered[0].carried, true);
+    assert.deepEqual(gathered[0].file, newer, "its stored file as it is, never read");
+    assert.deepEqual(gathered[0].blobs, [{ hash: blob.hash, bytes: blob.bytes }], "its digest with it");
+    // Through a world file
+    const written = WorldFile.write({ name: "Here", mapId: "m1", file: { mapWidth: 8, mapHeight: 8, mapPins: [] }, layers: gathered.map((entry) => ({ ...entry, type: "geology", part: "geology" })), version: "5.0.0" });
+    assert.equal(written.maps[1].carried, true);
+    assert.equal(written.maps[1].card.madeFrom, blob.hash, "its card beside it");
+    const read = WorldFile.read(JSON.parse(JSON.stringify(written)));
+    const there = await Worlds.save({ world: null, name: "There", settings: SETTINGS, maps: [surface()] });
+    assert.equal(await GeologyTransfer.attach(there.world.id, read.layers.get("geology"), { blobBytes: read.blobBytes }), true, "kept as it came");
+    const arrived = await Worlds.get(there.world.id);
+    const geologyId = Worlds.mapOf(arrived, MAP_TYPES.GEOLOGY);
+    assert.deepEqual(await platform.store.loadMapData(geologyId), newer, "the same file, untouched");
+    assert.deepEqual(await platform.store.listMapBlobs(geologyId), [blob.hash]);
+    assert.equal(GeologyFile.check(await platform.store.loadMapData(geologyId)).refused, "newer", "so it is left out there as it was here");
+    // Through a backup (the folder's content as the kind packs it)
+    const { GEOLOGY_KIND } = await import("../../src/studios/world/layers/GeologyKind.js");
+    assert.deepEqual(GEOLOGY_KIND.transfer.fromBackup(JSON.parse(JSON.stringify(GEOLOGY_KIND.transfer.toBackup(gathered)))), [{ file: newer, card: { madeFrom: blob.hash }, carried: true }]);
+    assert.deepEqual(GEOLOGY_KIND.transfer.fromBackup(JSON.parse(JSON.stringify(GEOLOGY_KIND.transfer.toBackup([{ file: { version: 1 } }])))), [{ file: { version: 1 } }], "a made map's file as it always was");
 });
 
 test("a backup carries each world's Geology map file, its digest among the blobs", async () => {
     const blob = await digestBlob();
     const file = GeologyFile.create({ madeFrom: blob.hash, seed: "abc" });
     const world = { ...WorldRecord.create({ id: "w1", name: "Aethoria", maps: [{ id: "m1", type: "surface" }, { id: "g1", type: "geology", madeFrom: blob.hash }] }) };
-    const bytes = Backup.pack({ maps: [{ id: "m1", name: "Aethoria", parentId: null, file: { mapWidth: 8, mapHeight: 8 } }], assets: new Map(), worlds: [world], blobs: new Map([[blob.hash, blob.bytes]]), geology: new Map([["w1", file]]), app: "web", version: "5.0.0" });
-    const read = Backup.read(bytes);
+    const bytes = Backup.pack({ maps: [{ id: "m1", name: "Aethoria", parentId: null, file: { mapWidth: 8, mapHeight: 8 } }], assets: new Map(), worlds: [world], blobs: new Map([[blob.hash, blob.bytes]]), layers: new Map([["geology", new Map([["w1", file]])]]), app: "web", version: "5.0.0" });
+    const read = Backup.read(bytes, { layers: ["geology", "underground"] });
     assert.deepEqual(read.worlds[0].maps.map((map) => map.type), ["surface"], "the world's maps restored as map files: its Surface map");
-    assert.deepEqual(read.geologyOf("w1"), { file, bytes: blob.bytes });
-    assert.equal(read.geologyOf("w2"), null);
-    assert.equal(read.geologyOf("../w1"), null);
+    assert.deepEqual(read.layerOf("geology", "w1"), file, "in the folder it has always had");
+    assert.deepEqual(read.blobBytes(blob.hash), blob.bytes);
+    assert.equal(read.layerOf("geology", "w2"), null);
+    assert.equal(read.layerOf("geology", "../w1"), null);
+    assert.throws(() => Backup.read(bytes), (error) => error.reason === "damaged", "a folder no kind names refuses the file, as any unknown entry does");
 });

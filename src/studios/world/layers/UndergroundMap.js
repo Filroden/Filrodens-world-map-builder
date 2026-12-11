@@ -1,8 +1,6 @@
 import { FILRODENSWMB } from "../../../config.js";
 import { MAP_TYPES } from "../../../kernel/worlds/WorldRecord.js";
 import { platform } from "../../../platform/index.js";
-import { bandDepth } from "../app/MapStack.js";
-import { mapUnitOf } from "../data/MapScale.js";
 import { MapDocument } from "../app/MapDocument.js";
 import { MeshLoader } from "../mesh/MeshLoader.js";
 import { Mesh, MeshBuilder } from "../mesh/MeshBuilder.js";
@@ -29,8 +27,6 @@ import { PaintedAreas } from "../app/PaintedAreas.js";
 
 /** How strongly the surface shows beneath the caverns, at first (Show the surface's opacity; board Sb4). */
 const DEFAULT_SURFACE_OPACITY = 0.35;
-/** The Underground map's readable page in Foundry's journal. */
-const PAGE_TEMPLATE = "modules/filrodens-world-map-builder/templates/world/journal-underground.hbs";
 /** Metres in a km (the band is kept in km, rock over a cavern in metres). */
 const M_PER_KM = 1000;
 /** A record's points are kept to 1/16 of a root pixel (Caverns' quantum). */
@@ -104,7 +100,7 @@ export class UndergroundMap {
         this.changed = !mapId;
         /** Whether its caverns or mask are being made now. */
         this.busy = false;
-        /** Its own undo steps for Remake and Refresh (see GeologyHistory), ordered by its document's ledger. */
+        /** Its own undo steps for Remake and Refresh (see LayerHistory), ordered by its document's ledger. */
         this.history = [];
         this.redo = [];
         /** What the last Remake caverns or Refresh from surface kept and made (see CavernRemake), for Map setup. */
@@ -1103,7 +1099,6 @@ export class UndergroundMap {
             changed: this.changed || asNew || !this.mapId,
             card,
             blobs: [],
-            page: await this.#page(),
         };
     }
 
@@ -1114,30 +1109,5 @@ export class UndergroundMap {
             this.document.savedId = mapId;
         }
         this.changed = false;
-    }
-
-    /** The world's unit the map's figures are written in (see Measure). */
-    #unit() {
-        return mapUnitOf(this.#app.uiState);
-    }
-
-    /** The map's readable page (Foundry's journal): its band, its caverns by kind, its tunnels and its links. */
-    async #page() {
-        const { i18n } = platform;
-        const summary = this.summary;
-        if (!summary || !platform.templates?.render) return null;
-        const lang = i18n.lang;
-        const number = (value) => value.toLocaleString(lang);
-        const html = await platform.templates.render(PAGE_TEMPLATE, {
-            band: i18n.format("FILRODENSWMB.UI.UndergroundBandValue", { top: bandDepth(this.#unit(), this.file.band.top), bottom: bandDepth(this.#unit(), this.file.band.bottom), unit: this.#unit().name }),
-            caverns: number(summary.kinds.cavern),
-            lakes: number(summary.kinds.lake),
-            seas: number(summary.kinds.sea),
-            drowned: number(summary.kinds.drowned),
-            tunnels: i18n.format("FILRODENSWMB.UI.UndergroundTunnelsValue", { main: number(summary.tunnels.main), side: number(summary.tunnels.side) }),
-            // Its links to the maps above and below (Sub B2b3), each a line
-            links: this.#app.linkLines?.(this.id) ?? [],
-        });
-        return { name: this.names.full, html };
     }
 }

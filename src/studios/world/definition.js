@@ -29,6 +29,9 @@
  * lines the map type offers (`thematic`), so a map type offers the rows it has (B3: an Underground
  * map's regions, labels and places, without Terrain or Biomes).
  *
+ * Each kind of the world's maps registers what the rest of the studio reads of it (`maps`; FA4b, see
+ * MapKinds): its title, its maps, its file, history, cut, transfer, thumbnail, card and page.
+ *
  * Each kind of the world's maps registers its run (`runs`; FA3, see MapRuns): what Generate all,
  * Generate's guard and the action notice at the head of every tool read of it, so none of them
  * tells map types apart by name. Settlement maps are listed too, as the world holds them.
@@ -40,6 +43,7 @@
 import { defineStudio } from "../../shell/StudioRegistry.js";
 import { FILRODENSWMB } from "../../config.js";
 import { MAP_RUNS } from "./app/MapRuns.js";
+import { MAP_KINDS } from "./app/MapKinds.js";
 import { GEOLOGY_LEGEND, SURFACE_LEGEND, UNDERGROUND_LEGEND } from "./app/MapLegends.js";
 import { GEOLOGY_INSPECT } from "./inspect/GeologyKinds.js";
 import { SURFACE_INSPECT } from "./inspect/SurfaceKinds.js";
@@ -168,4 +172,7 @@ export const WORLD_DEFINITION = defineStudio({
     legend: { surface: SURFACE_LEGEND, geology: GEOLOGY_LEGEND, underground: UNDERGROUND_LEGEND },
     // What bringing each kind of the world's maps up to date takes (FA3; see MapRuns), in Generate all's order
     runs: MAP_RUNS,
+    // What the save, the cut, the crop fingerprint, world files, backups, Undo and Redo, the
+    // thumbnails and the journal pages read of each kind of the world's maps (FA4b; see MapKinds)
+    maps: MAP_KINDS,
 });

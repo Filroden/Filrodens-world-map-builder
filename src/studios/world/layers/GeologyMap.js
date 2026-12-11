@@ -18,8 +18,6 @@ import { RockStrokes } from "./RockStrokes.js";
 const SETTLE_MS = 400;
 /** How strongly the surface shows beneath the rock, at first (Show the surface's opacity). */
 const DEFAULT_SURFACE_OPACITY = 0.6;
-/** The Geology map's readable page in Foundry's journal. */
-const PAGE_TEMPLATE = "modules/filrodens-world-map-builder/templates/world/journal-geology.hbs";
 
 /**
  * The open world's Geology map, as the studio holds it: its saved file, the digest it was made from,
@@ -49,7 +47,7 @@ const PAGE_TEMPLATE = "modules/filrodens-world-map-builder/templates/world/journ
  * rock shown (`made.raster`, the paint over it), so a stroke changes only the pixels it covers, and
  * the generated deposits are read again from the rock shown after each stroke (painted rock holds
  * the deposits its class would). Each edit is one step of the Geology map's own history (see
- * GeologyHistory), kept apart from the Surface map's.
+ * LayerHistory), kept apart from the Surface map's.
  *
  * **The world's rock and deposit types** (GeologyTypes.current) decide what of the paint shows (a
  * custom rock type deleted since shows the generated rock again) and which hand-placed deposits are
@@ -105,7 +103,7 @@ export class GeologyMap {
         this.changed = false;
         /** Whether it is being made or refreshed now. */
         this.busy = false;
-        /** The Geology map's own undo steps and those undone (see GeologyHistory). */
+        /** The Geology map's own undo steps and those undone (see LayerHistory). */
         this.history = [];
         this.redo = [];
         /** The painted rock (see RockStrokes.paint), made when the map is made or first painted. */
@@ -539,7 +537,6 @@ export class GeologyMap {
             changed,
             card: { madeFrom: hash },
             blobs: [{ hash, bytes }],
-            page: await this.#page(),
         };
     }
 
@@ -689,18 +686,5 @@ export class GeologyMap {
             console.warn("FWMB | The Geology map could not be made:", error);
             return null;
         }
-    }
-
-    /** The map's readable page (Foundry's journal): its rock shares and its deposits by kind. */
-    async #page() {
-        const { i18n } = platform;
-        const summary = this.summary;
-        if (!summary || !platform.templates?.render) return null;
-        const lang = i18n.lang;
-        const types = GeologyTypes.current;
-        const rocks = Object.entries(summary.shares).filter(([rock]) => types.rock(rock)).map(([rock, share]) => ({ name: types.rock(rock).name, share: share.toLocaleString(lang) }));
-        const kinds = Object.entries(summary.kinds).filter(([kind]) => types.deposit(kind)).map(([kind, count]) => ({ name: types.deposit(kind).name, count: count.toLocaleString(lang) }));
-        const html = await platform.templates.render(PAGE_TEMPLATE, { rocks, kinds, deposits: summary.deposits.toLocaleString(lang) });
-        return { name: i18n.localize("FILRODENSWMB.UI.LayerGeologyFull"), html };
     }
 }

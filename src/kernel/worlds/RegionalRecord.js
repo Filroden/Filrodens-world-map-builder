@@ -1,3 +1,4 @@
+import { Sanitize } from "../data/Sanitize.js";
 /**
  * A held regional world's record (`claude/v5-s0-shell-handoff.md` §4; why each field is kept:
  * `claude/v5-r-regional-diff.md` §6): what a later release needs to update a regional world from
@@ -43,8 +44,6 @@
 /** The record's own version: a record without it is 2a's placeholder, filled in by the migration. */
 export const REGIONAL_VERSION = 1;
 
-/** A blob's hash, as MapPackage names an asset: the first 128 bits of a SHA-256, in hex. */
-export const BLOB_HASH = /^[0-9a-f]{32}$/;
 /** The crop fingerprint: a 32-bit FNV-1a, in hex. */
 const FINGERPRINT = /^[0-9a-f]{8}$/;
 /** A record id (Foundry's and the web's random ids, and ids a test gives). */
@@ -102,7 +101,7 @@ export class RegionalRecord {
     /** The blob hashes a record names for one map: what that map must keep. */
     static blobsOf(record, mapId) {
         const hash = RegionalRecord.forMap(record, mapId)?.cutBase;
-        return typeof hash === "string" && BLOB_HASH.test(hash) ? [hash] : [];
+        return Sanitize.isHash(hash) ? [hash] : [];
     }
 
     /**
@@ -191,7 +190,7 @@ function checkEntry(entry) {
         parentSavedAt: text(entry.parentSavedAt),
         cropFingerprint: typeof entry.cropFingerprint === "string" && FINGERPRINT.test(entry.cropFingerprint) ? entry.cropFingerprint : null,
         inheritedStrokes: Number.isInteger(entry.inheritedStrokes) && entry.inheritedStrokes >= 0 && entry.inheritedStrokes <= MAX_STROKES ? entry.inheritedStrokes : 0,
-        cutBase: typeof entry.cutBase === "string" && BLOB_HASH.test(entry.cutBase) ? entry.cutBase : null,
+        cutBase: Sanitize.isHash(entry.cutBase) ? entry.cutBase : null,
         // Every crop before this field was fitted to the grid
         gridAligned: entry.gridAligned !== false,
     });
@@ -223,4 +222,4 @@ const isObject = (value) => !!value && typeof value === "object" && !Array.isArr
 const isId = (value) => typeof value === "string" && ID.test(value);
 const positive = (value, max) => (Number.isFinite(value) && value > 0 && value <= max ? value : null);
 const revision = (value) => (Number.isInteger(value) && value >= 1 && value <= Number.MAX_SAFE_INTEGER ? value : null);
-const text = (value) => (typeof value === "string" && value.length > 0 && value.length <= MAX_TEXT && !Number.isNaN(Date.parse(value)) ? value : null);
+const text = (value) => Sanitize.date(value);

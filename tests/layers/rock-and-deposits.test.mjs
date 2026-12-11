@@ -3,7 +3,7 @@
 // painted counted from the paint; the deposits
 // read again from the rock shown after a stroke; deposits placed, changed, removed and brought
 // back (DepositEdits); thinning when zoomed out, in nested cells (DepositThinning); the file's strokes and edits
-// read safely (GeologyFile); and the Geology map's own history (GeologyHistory), each step one undo,
+// read safely (GeologyFile); and the Geology map's own history (LayerHistory), each step one undo,
 // apart from the Surface map's. On a stand-in studio, the jobs on the main thread.
 import "../mesh/foundry-stubs.mjs";
 import assert from "node:assert/strict";
@@ -20,7 +20,7 @@ const { Geology, ROCK } = await import("../../src/studios/world/layers/Geology.j
 const { GeologyFile, MAX_STROKE_POINTS } = await import("../../src/studios/world/layers/GeologyFile.js");
 const { DepositEdits } = await import("../../src/studios/world/layers/DepositEdits.js");
 const { DepositThinning } = await import("../../src/studios/world/layers/DepositThinning.js");
-const { GeologyHistory } = await import("../../src/studios/world/layers/GeologyHistory.js");
+const { LayerHistory } = await import("../../src/studios/world/layers/LayerHistory.js");
 const { DepositText } = await import("../../src/studios/world/layers/DepositText.js");
 
 const SIZE = 96;
@@ -255,29 +255,29 @@ test("the Geology map keeps its own history: a stroke, a deposit placed and a re
     const app = await made();
     const geology = app.geology;
     const strokeStep = paint(app, "granite", 6, LINE);
-    GeologyHistory.push(geology, { type: "strokes", before: strokeStep.before, after: strokeStep.after, label: { key: "paint" } });
+    LayerHistory.push(geology, { type: "strokes", before: strokeStep.before, after: strokeStep.after, label: { key: "paint" } });
     const painted = new Uint8Array(geology.made.raster);
     const before = geology.depositEdits;
     const after = DepositEdits.place(before, { id: "h9", x: 80, y: 40, kind: "salt" }).edits;
     geology.setDepositEdits(after);
-    GeologyHistory.push(geology, { type: "deposits", before, after, label: { key: "place" } });
+    LayerHistory.push(geology, { type: "deposits", before, after, label: { key: "place" } });
     assert.ok(geology.deposit("h9"));
 
-    assert.equal(GeologyHistory.next(geology, true).label.key, "place", "Undo names the step it takes");
-    GeologyHistory.step(geology, true);
+    assert.equal(LayerHistory.next(geology, true).label.key, "place", "Undo names the step it takes");
+    LayerHistory.step(geology, true);
     assert.equal(geology.deposit("h9"), null, "the deposit undone");
     assert.deepEqual(geology.made.raster, painted, "the stroke still there");
-    GeologyHistory.step(geology, true);
+    LayerHistory.step(geology, true);
     assert.deepEqual(geology.made.raster, geology.made.generated, "the stroke undone");
-    assert.equal(GeologyHistory.can(geology, true), false);
-    GeologyHistory.step(geology, false);
-    GeologyHistory.step(geology, false);
+    assert.equal(LayerHistory.can(geology, true), false);
+    LayerHistory.step(geology, false);
+    LayerHistory.step(geology, false);
     assert.deepEqual(geology.made.raster, painted);
     assert.ok(geology.deposit("h9"));
     // A new step forgets what was undone
-    GeologyHistory.step(geology, true);
-    GeologyHistory.push(geology, { type: "deposits", before: geology.depositEdits, after: geology.depositEdits, label: { key: "x" } });
-    assert.equal(GeologyHistory.can(geology, false), false);
+    LayerHistory.step(geology, true);
+    LayerHistory.push(geology, { type: "deposits", before: geology.depositEdits, after: geology.depositEdits, label: { key: "x" } });
+    assert.equal(LayerHistory.can(geology, false), false);
 });
 
 test("painted rock, placed and changed deposits stay through Refresh from surface", async () => {
@@ -314,4 +314,19 @@ test("a deposit's title is its name, or its type's, with its richness in a word"
     assert.equal(DepositText.richnessKey(Number.NaN), "poor");
     assert.equal(DepositText.name({ kind: "ore" }), "FILRODENSWMB.UI.DepositOf.ore");
     assert.equal(DepositText.name({ kind: "ore", name: "Old Crow vein" }), "Old Crow vein");
+});
+
+test("a step on a deposit is outlined around it when Undo or Redo is hovered, as a pin's is (Ken, FA4b testing)", async () => {
+    const { GeologyRockTool } = await import("../../src/studios/world/layers/GeologyRockTool.js");
+    const app = await made();
+    app.geologyEdited = () => {};
+    app.uiState.geologyDepositKind = "salt";
+    assert.ok(GeologyRockTool.place(app, 80, 40), "placed");
+    const step = LayerHistory.next(app.geology, true);
+    {
+        assert.ok(step.bounds && step.bounds.minX < 80 && step.bounds.maxX > 80 && step.bounds.minY < 40 && step.bounds.maxY > 40, JSON.stringify(step?.bounds));
+    }
+    assert.deepEqual(GeologyRockTool.bounds({ x: 10, y: 20 }), { minX: -40, minY: -30, maxX: 60, maxY: 70 });
+    assert.equal(GeologyRockTool.bounds(null), null);
+    assert.equal(GeologyRockTool.bounds({ x: "a", y: 2 }), null);
 });

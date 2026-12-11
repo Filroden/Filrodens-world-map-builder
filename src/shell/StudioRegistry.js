@@ -126,10 +126,12 @@ const fail = (studio, message) => {
  *     holds; a map type left out has none.
  * @param {Object<string, RunDefinition>} [spec.runs] - Each kind of the world's maps' run, keyed by
  *     its type: the studio's map types, and the maps it holds of another studio's (settlement maps).
+ * @param {Object<string, MapKindDefinition>} [spec.maps] - What each of the studio's map types
+ *     registers for the save, the cut, transfer, history, thumbnails and pages (FA4b).
  * @returns {Readonly<object>}
  */
 export function defineStudio(spec) {
-    const { id, label, mapTypes, stages, worldStages = [], tools, occasional = [], engineInHeader = [], inspect = {}, mapControls = {}, legend = {}, runs = {} } = spec;
+    const { id, label, mapTypes, stages, worldStages = [], tools, occasional = [], engineInHeader = [], inspect = {}, mapControls = {}, legend = {}, runs = {}, maps = {} } = spec;
     if (!id) fail("?", "has no id");
     if (!label) fail(id, "has no label");
     if (!mapTypes?.length) fail(id, "has no map types");
@@ -157,6 +159,7 @@ export function defineStudio(spec) {
     const controlsByType = checkMapControls(id, mapTypes, mapControls);
     const legendByType = checkLegend(id, mapTypes, legend);
     const runByType = checkRuns(id, runs);
+    const kindByType = checkMaps(id, mapTypes, maps);
 
     // The world's tools are either mode's: the world is edited and read from the same rail
     const offered = (tool, mapType, mode) => tool.mapTypes.includes(mapType) && (mode == null || tool.mode === mode || worldStageIds.has(tool.stage));
@@ -255,6 +258,11 @@ export function defineStudio(spec) {
         runFor(mapType) {
             return runByType.get(mapType) ?? null;
         },
+
+        /** A map type's kind (see MapKindDefinition), or null when it registers none. */
+        mapKindFor(mapType) {
+            return kindByType.get(mapType) ?? null;
+        },
     });
 }
 
@@ -293,6 +301,57 @@ function checkRuns(studio, runs) {
     for (const [mapType, entry] of Object.entries(runs)) {
         // What its notice block items say and do (FA4a, decision 69; see MapNotices): its reason, act, where it shows and what Update all does
         for (const member of ["maps", "run", "reads", "reason", "act", "shows", "effect"]) if (typeof entry?.[member] !== "function") fail(studio, `the run for ${mapType} has no ${member}()`);
+        byType.set(mapType, entry);
+    }
+    return byType;
+}
+
+/**
+ * @typedef {object} MapKindDefinition
+ * What a map type registers (FA4b, decision 70; the World studio's MapKinds says each member):
+ * every type its `type`, `title()`, `maps()`, `thumbnail()`, `card` and `page` (each a function,
+ * or null until a later track fills it); a layer map (`layer: true`) its `file` (`check`, `read`,
+ * `write`), `ready()`, `save()`, `removed()`, `history` (`owner()`, `cancel()`, `after()`, and its
+ * `ledger` key or null), `cut` (`taken()`, `print()`, `entries()`), `transfer` (its `key`, a
+ * backup folder's name, and `gather()`, `part()`, `toBackup()`, `fromBackup()`, `attach()`),
+ * `setup` and `refresh` (`ask()`, `now()`), or null.
+ */
+
+/** A layer map kind's transfer key: lowercase letters (a backup folder's and the manifest's name). */
+const TRANSFER_KEY = /^[a-z]{1,32}$/;
+
+/** Checks a studio's `maps` registration (see MapKindDefinition), by map type. */
+function checkMaps(studio, mapTypes, maps) {
+    const byType = new Map();
+    const ledgers = new Set();
+    const keys = new Set();
+    const fn = (entry, path, member) => {
+        if (typeof entry?.[member] !== "function") fail(studio, `the map kind ${path} has no ${member}()`);
+    };
+    const fnOrNull = (entry, path, member) => {
+        if (entry?.[member] !== null && typeof entry?.[member] !== "function") fail(studio, `the map kind ${path} names ${member} as neither a function nor null`);
+    };
+    for (const [mapType, entry] of Object.entries(maps)) {
+        if (!mapTypes.includes(mapType)) fail(studio, `maps names a map type the studio does not have (${mapType})`);
+        if (entry?.type !== mapType) fail(studio, `the map kind for ${mapType} says it is ${entry?.type}`);
+        for (const member of ["title", "maps", "thumbnail"]) fn(entry, mapType, member);
+        for (const member of ["card", "page"]) fnOrNull(entry, mapType, member);
+        if (entry.layer) {
+            for (const member of ["check", "read", "write"]) fn(entry.file, `${mapType}'s file`, member);
+            for (const member of ["ready", "save", "removed"]) fn(entry, mapType, member);
+            for (const member of ["owner", "cancel", "after"]) fn(entry.history, `${mapType}'s history`, member);
+            const ledger = entry.history.ledger;
+            if (ledger !== null && (typeof ledger !== "string" || !ledger)) fail(studio, `the map kind ${mapType}'s history names no ledger key`);
+            if (ledger && ledgers.has(ledger)) fail(studio, `two map kinds keep their steps under the ledger key ${ledger}`);
+            if (ledger) ledgers.add(ledger);
+            for (const member of ["taken", "print", "entries"]) fn(entry.cut, `${mapType}'s cut`, member);
+            for (const member of ["gather", "part", "toBackup", "fromBackup", "attach"]) fn(entry.transfer, `${mapType}'s transfer`, member);
+            const key = entry.transfer.key;
+            if (typeof key !== "string" || !TRANSFER_KEY.test(key) || keys.has(key)) fail(studio, `the map kind ${mapType}'s transfer key (${key}) is not a folder name of its own`);
+            keys.add(key);
+            fnOrNull(entry, mapType, "setup");
+            if (entry.refresh !== null) for (const member of ["ask", "now"]) fn(entry.refresh, `${mapType}'s refresh`, member);
+        }
         byType.set(mapType, entry);
     }
     return byType;

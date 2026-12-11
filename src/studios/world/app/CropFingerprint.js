@@ -1,11 +1,11 @@
 import { RegionalExtractor } from "./RegionalExtractor.js";
-import { GeologyCut } from "../layers/GeologyCut.js";
 import { TerrainVersion } from "../tools/TerrainVersion.js";
 import { INFLUENCE_KINDS } from "../mesh/Influences.js";
 import { routeMarkedLine } from "../mesh/Resample.js";
 import { Links } from "../layers/Links.js";
 import { WorldLinks } from "./WorldLinks.js";
 import { UndergroundCut } from "../layers/UndergroundCut.js";
+import { MapKinds } from "./MapKinds.js";
 
 /**
  * The crop fingerprint: a hash of what a cut takes from its parent for one crop, so a held regional
@@ -48,14 +48,13 @@ export class CropFingerprint {
         const hash = new Hasher();
         hash.value(this.#content(payload));
         this.#regions(hash, app, plan.cropBox);
-        // The Geology map's edits inside the crop (see GeologyCut), hashed only where there are
-        // some, so a crop with none keeps the fingerprint it had before the Geology map was edited
-        const geology = GeologyCut.of(app.geology, plan);
-        if (geology) hash.value({ geology });
-        // The reader's own on the Underground maps inside the crop (Sub B2b2), hashed only where a
-        // map has some, so a world whose caverns are all the generator's keeps its fingerprint
-        const underground = CropFingerprint.#underground(app, plan);
-        if (underground) hash.value({ underground });
+        // Each layer map kind's own inside the crop, read from what its cut takes (FA4b; see
+        // MapKinds, `cut.print`): the Geology map's edits, the reader's own on the Underground maps.
+        // Each hashed under its type only where there is some, so earlier fingerprints stand
+        for (const kind of MapKinds.layers()) {
+            const part = kind.cut.print(app, plan);
+            if (part) hash.value({ [kind.type]: part });
+        }
         // The reader's own links inside the crop (Sub B2b3: placed by hand, edited or locked, and the
         // generated ones deleted), hashed only where there are some, so earlier fingerprints stand
         const links = CropFingerprint.#links(app, plan.cropBox);
@@ -81,39 +80,6 @@ export class CropFingerprint {
             .map(({ reading: _reading, ...link }) => link)
             .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
         return own.length || removed.length ? { own, removed } : null;
-    }
-
-    /**
-     * What a cut carries of the reader's own from each Underground map, read by the cut's own code
-     * (UndergroundCut.of, FA2): the caverns drawn or edited by hand whose outline meets the crop,
-     * the tunnels drawn, edited or locked whose drawn line crosses it, the generated caverns deleted
-     * there, and the painted biomes' strokes reaching it (a part only where there are some, so
-     * earlier fingerprints stand); with the map's band and settings. Null where no map has any. The
-     * generated caverns and tunnels are the surface's and the settings', which the rest of the
-     * fingerprint covers.
-     * @returns {object[]|null}
-     */
-    static #underground(app, plan) {
-        const own = (record) => !record.generated || record.generated.edited === true || record.generated.locked === true;
-        const parts = [];
-        for (const map of app.underground?.ordered ?? []) {
-            const taken = UndergroundCut.of(map, plan);
-            if (!taken) continue;
-            const caverns = taken.caverns.filter(own);
-            const routes = taken.routes.map(({ route }) => route).filter(own);
-            const { removed, strokes } = taken;
-            if (!caverns.length && !routes.length && !removed.length && !strokes.length) continue;
-            parts.push({
-                number: map.file.number,
-                band: map.file.band,
-                settings: map.file.settings,
-                caverns,
-                removed,
-                routes: routes.map((route) => ({ id: route.id, waypoints: route.waypoints, class: route.class ?? null, quickStyle: route.quickStyle ?? null, name: route.name ?? null })),
-                ...(strokes.length ? { strokes } : {}),
-            });
-        }
-        return parts.length ? parts : null;
     }
 
     /** The payload's content, the world settings but their per-map parts left out. */

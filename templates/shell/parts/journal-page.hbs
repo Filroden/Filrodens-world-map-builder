@@ -1,0 +1,40 @@
+{{!--
+    A map's readable page in Foundry's journal, one shape for every map type (FA4b; see JournalPage):
+    its title and lede, then its sections, each a table (a first column of labels in bold) or a list.
+    A swatch's colour is the map's own (a biome's), so it is the one style set here.
+--}}
+<div class="fwmb-journal-summary">
+    <h2>{{title}}</h2>
+    {{#if lede}}<p>{{lede}}</p>{{/if}}
+    {{#each sections}}
+        <h3 class="fwmb-summary-title">{{this.title}}</h3>
+        {{#if this.list}}
+            <ul>
+                {{#each this.list}}<li>{{this}}</li>{{/each}}
+            </ul>
+        {{else}}
+            <table class="fwmb-summary-table">
+                <thead>
+                    <tr>{{#each this.columns}}<th>{{this}}</th>{{/each}}</tr>
+                </thead>
+                <tbody>
+                    {{#each this.rows}}
+                        <tr>
+                            {{#each this}}
+                                {{#if @first}}
+                                    <td><strong>{{this.text}}</strong></td>
+                                {{else}}
+                                    <td{{#if this.mono}} class="fwmb-mono"{{/if}}>{{#if this.swatch}}<span class="fwmb-summary-colour"><span class="fwmb-summary-swatch" style="background-color: {{this.swatch}};"></span>{{this.text}}</span>{{else}}{{this.text}}{{/if}}</td>
+                                {{/if}}
+                            {{/each}}
+                        </tr>
+                    {{else}}
+                        <tr>
+                            <td colspan="{{this.columns.length}}" class="fwmb-summary-empty">{{this.empty}}</td>
+                        </tr>
+                    {{/each}}
+                </tbody>
+            </table>
+        {{/if}}
+    {{/each}}
+</div>

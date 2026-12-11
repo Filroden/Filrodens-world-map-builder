@@ -215,7 +215,13 @@ test("names: its own, or Underground and its number; the seed from the world's a
 test("arriving files are each checked: one that can't be read, a repeated number or an overlapping band left out", async () => {
     const { UndergroundTransfer } = await import("../../src/studios/world/layers/UndergroundTransfer.js");
     const file = (number, top, bottom) => UndergroundFile.create({ number, seed: "s", band: { top, bottom } });
-    const kept = UndergroundTransfer.checked([file(1, 0.5, 2), file(1, 3, 4), file(2, 1.5, 3), "nonsense", file(3, 2, 3.5)]);
-    assert.deepEqual(kept.map((each) => each.number), [1, 3]);
+    const entries = [file(1, 0.5, 2), file(1, 3, 4), file(2, 1.5, 3), "nonsense", file(3, 2, 3.5)].map((each) => ({ file: each }));
+    const kept = UndergroundTransfer.checked(entries);
+    assert.deepEqual(kept.map((each) => each.file.number), [1, 3]);
     assert.deepEqual(UndergroundTransfer.checked(null), []);
+    // A left-out map carried (FA4b): kept as it came while its card names a number and band no other map takes
+    const carried = (card, raw = { version: 9 }) => ({ file: raw, card, carried: true });
+    const withCarried = UndergroundTransfer.checked([{ file: file(1, 0.5, 2) }, carried({ number: 2, band: { top: 3, bottom: 4 } }), carried({ number: 3 }), carried({ number: 4, band: { top: 1, bottom: 2.5 } }), { file: { version: 9 } }]);
+    assert.deepEqual(withCarried.map((each) => [each.card.number, each.carried]), [[1, false], [2, true]], "a card without a band, or one whose band overlaps, is dropped; an unreadable file not carried is not kept");
+    assert.deepEqual(withCarried[1].file, { version: 9 }, "its file untouched");
 });

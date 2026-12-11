@@ -1,13 +1,12 @@
-/** A thumbnail's long side in pixels, as the Surface map's (StudioCanvas.thumbnail). */
-export const THUMBNAIL_SIDE = 320;
-/** The image quality a thumbnail is written at. */
-const QUALITY = 0.8;
+import { MapThumbnail, THUMBNAIL_SIDE } from "./MapThumbnail.js";
+
+export { THUMBNAIL_SIDE };
 
 /**
  * A small picture of a map drawn from its own pixels (Sub B2a2: the Geology map's and each
  * Underground map's thumbnail, which the canvas can't draw while another map is shown): the RGBA
- * pixels scaled down to THUMBNAIL_SIDE on their long side, as a WebP (a JPEG where the browser
- * can't write WebP), as the Surface map's thumbnail is.
+ * pixels scaled down to THUMBNAIL_SIDE on their long side, written by MapThumbnail as the Surface
+ * map's thumbnail is.
  */
 export class RasterThumbnail {
     /**
@@ -27,15 +26,14 @@ export class RasterThumbnail {
             const context = full.getContext("2d");
             if (!context?.putImageData) return null;
             context.putImageData(new ImageData(new Uint8ClampedArray(pixels.buffer, pixels.byteOffset, pixels.length), width, height), 0, 0);
-            const scale = Math.min(1, side / Math.max(width, height));
+            const scale = MapThumbnail.scale(width, height, side);
             const small = document.createElement("canvas");
             small.width = Math.max(1, Math.round(width * scale));
             small.height = Math.max(1, Math.round(height * scale));
             const target = small.getContext("2d");
             target.imageSmoothingQuality = "high";
             target.drawImage(full, 0, 0, small.width, small.height);
-            const webp = small.toDataURL("image/webp", QUALITY);
-            return webp.startsWith("data:image/webp") ? webp : small.toDataURL("image/jpeg", QUALITY);
+            return MapThumbnail.encode(small);
         } catch (error) {
             console.warn("FWMB | A map's thumbnail could not be drawn:", error);
             return null;

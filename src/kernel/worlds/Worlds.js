@@ -142,13 +142,16 @@ export class Worlds {
      * @param {string} options.name - The world's name (its maps are named after it).
      * @param {object} options.settings - The world's settings as they are now (for a held world,
      *     only its setup is written).
-     * @param {Array<{id: string|null, type: string, data: object, owners?: object, modelRun?: object|null, summary?: object, page?: object, changed: boolean, card?: object, blobs?: Array<{hash: string, bytes: Uint8Array}>}>} options.maps
+     * @param {Array<{id: string|null, type: string, title?: string, data: object, owners?: object, modelRun?: object|null, page?: object, changed: boolean, card?: object, blobs?: Array<{hash: string, bytes: Uint8Array}>}>} options.maps
      *     Each map, with `linkId` the id the world's links name it by in the open world (an
      *     unsaved map's open id; its `id` when left out), and `card` what Worlds shows of it (WorldRecord.mapCard: its thumbnail, whether
      *     it has a run, whether an older generator made it, its digests); left out keeps the
      *     world's. `blobs` are written with the map (only those it doesn't keep already); `page`
-     *     is its readable page in Foundry's journal, when it is not the Surface map's summary;
-     *     a map handed neither a page nor a summary keeps the page it has (FA2, 12.2).
+     *     is its readable page in Foundry's journal (`{name, html}`, see MapPages); a map handed
+     *     none keeps the page it has (FA2, 12.2). `title` names its entry "{world}: {title}" (FA4b,
+     *     see entryName); left out, the entry has the world's name alone. A map
+     *     marked `carry` (FA4b: one left out, its file never read) is copied as the store holds it
+     *     on Save as, its data, blobs and page under a new id, and otherwise left as it is.
      * @param {number|null} [options.datum] - The world's datum, kept the first time one is given:
      *     once set, it never moves (see WorldRecord).
      * @param {boolean} [options.asNew=false] - Save as a new world (Save as): a held world's copy is
@@ -203,6 +206,11 @@ export class Worlds {
 
         const savedMaps = [];
         for (const map of maps) {
+            if (map.carry) {
+                const copied = fresh ? await Worlds.#carry(world, record, map, name, stamp) : null;
+                if (copied) savedMaps.push(copied);
+                continue;
+            }
             const existingId = fresh ? null : map.id;
             const previous = existingId ? await platform.store.loadMapMeta(existingId) : null;
             const changed = !previous || map.changed === true;
@@ -213,7 +221,7 @@ export class Worlds {
                 savedAt: changed ? stamp : (previous.savedAt ?? null),
             };
             if (map.studio) meta.studio = map.studio;
-            const saved = await platform.store.saveMapData(name, map.data, existingId, { owners: map.owners ?? null, modelRun: map.modelRun, meta, summary: map.summary ?? null, page: map.page ?? null });
+            const saved = await platform.store.saveMapData(Worlds.entryName(name, map.title), map.data, existingId, { owners: map.owners ?? null, modelRun: map.modelRun, meta, page: map.page ?? null });
             if (!saved || !(await Worlds.#writeBlobs(saved.id, map.blobs))) return null;
             savedMaps.push({ id: saved.id, type: map.type, from: map.id ?? null, linkId: map.linkId ?? map.id ?? null, card: map.card ?? null, revision: meta.revision, savedAt: meta.savedAt });
         }
@@ -317,6 +325,39 @@ export class Worlds {
      * @type {((record: object) => Promise<{name: string, html: string}>)|null}
      */
     static pageOf = null;
+
+    /**
+     * A map's title from its card (its type's, or an Underground map's own name), which names its
+     * journal entry (see entryName) when a world is renamed or copied without the studio open; set
+     * by the World studio as the hosts start (FA4b). Absent, an entry has its world's name alone.
+     * @type {((card: object) => (string|null))|null}
+     */
+    static titleOf = null;
+
+    /**
+     * A map's journal entry's name (FA4b, §10 question 4): "{world}: {map}", or the world's name
+     * alone for a map without a title.
+     * @param {string} world - The world's name.
+     * @param {string|null} [title] - The map's title.
+     * @returns {string}
+     */
+    static entryName(world, title) {
+        return title ? platform.i18n.format("FILRODENSWMB.UI.MapEntryName", { world, map: title }) : world;
+    }
+
+    /** The entry name of one of a world's maps, by its card (see titleOf). */
+    static #entryOf(name, card) {
+        return Worlds.entryName(name, Worlds.titleOf?.(card) ?? null);
+    }
+
+    /**
+     * Names each of a world's maps' journal entries for the world and the map (see entryName),
+     * without saving the maps: after a rename, and for a world just made from an import.
+     * @param {object} world - The world record.
+     */
+    static async nameEntries(world) {
+        for (const map of world?.maps ?? []) await platform.store.renameSavedMap(map.id, Worlds.#entryOf(world.name, map));
+    }
 
     /** Copies a world's settlement maps into another world, each under a new id, made from `surfaceId`. */
     /** A world's links for its copy (Sub B2b3): each end under its map's new id, read against the copy's maps. */
@@ -426,7 +467,7 @@ export class Worlds {
         const world = await Worlds.get(worldId);
         if (!world) return null;
         if (await Worlds.refused([worldId], "Renaming the world")) return null;
-        for (const map of world.maps ?? []) await platform.store.renameSavedMap(map.id, name);
+        await Worlds.nameEntries({ ...world, name });
         const saved = await platform.store.saveWorld({ ...world, name });
         WorldAccess.tell("renamed", worldId);
         return saved;
@@ -442,13 +483,29 @@ export class Worlds {
      * @returns {Promise<object|null>} The world record as written, or null when nothing was.
      */
     static async setThumbnail(worldId, mapId, thumbnail) {
+        return Worlds.setThumbnails(worldId, new Map([[mapId, thumbnail]]));
+    }
+
+    /**
+     * Gives several of a world's maps' cards a thumbnail at once (FA4b, §8 question 7: every map's
+     * picture drawn as its world opens), as setThumbnail gives one: only cards without one, the
+     * maps unsaved and unmarked, the world record written once.
+     * @param {string} worldId
+     * @param {Map<string, string>} thumbnails - Data URLs by map id.
+     * @returns {Promise<object|null>} The record as written, or null when nothing was.
+     */
+    static async setThumbnails(worldId, thumbnails) {
         const world = await Worlds.get(worldId);
-        const index = world?.maps?.findIndex((map) => map.id === mapId) ?? -1;
-        if (index < 0 || world.maps[index].thumbnail) return null;
-        const card = WorldRecord.mapCard({ thumbnail });
-        if (!card.thumbnail) return null;
+        if (!world?.maps?.length) return null;
+        const given = new Map();
+        for (const [mapId, thumbnail] of thumbnails) {
+            const held = world.maps.find((map) => map.id === mapId);
+            const card = WorldRecord.mapCard({ thumbnail });
+            if (held && !held.thumbnail && card.thumbnail) given.set(mapId, card.thumbnail);
+        }
+        if (!given.size) return null;
         if (await Worlds.refused([worldId], "Drawing the world's thumbnail")) return null;
-        const maps = world.maps.map((map, i) => (i === index ? { ...map, thumbnail: card.thumbnail } : map));
+        const maps = world.maps.map((map) => (given.has(map.id) ? { ...map, thumbnail: given.get(map.id) } : map));
         const record = { ...world, maps };
         if (!(await platform.store.saveWorld(record))) return null;
         WorldAccess.tell("saved", worldId);
@@ -554,12 +611,26 @@ export class Worlds {
         }
     }
 
+    /**
+     * A map left out (FA2) copied into a world's copy as the store holds it (FA4b, §8 question 5):
+     * its data, blobs and page under a new id, never read, its card as its world held it.
+     */
+    static async #carry(world, record, map, name, stamp) {
+        const card = (world?.maps ?? []).find((each) => each.id === map.id);
+        if (!card) return null;
+        const duplicate = await platform.store.duplicateSavedMap(map.id, Worlds.#entryOf(name, card));
+        if (!duplicate) return null;
+        const previous = await platform.store.loadMapMeta(map.id);
+        await platform.store.saveMapMeta(duplicate.id, { ...(previous ?? {}), worldId: record.id, mapType: card.type, revision: 1, savedAt: stamp });
+        return { id: duplicate.id, type: card.type, from: map.id, linkId: map.id, card: WorldRecord.mapCard(card), revision: 1, savedAt: stamp };
+    }
+
     /** Duplicates a world's maps for a copy of it, each made the copy's at revision 1. */
     static async #copyMaps(world, copy, name, renamed = new Map()) {
         const stamp = Worlds.now();
         const maps = [];
         for (const map of world.maps ?? []) {
-            const duplicate = await platform.store.duplicateSavedMap(map.id, name);
+            const duplicate = await platform.store.duplicateSavedMap(map.id, Worlds.#entryOf(name, map));
             if (!duplicate) continue;
             const previous = await platform.store.loadMapMeta(map.id);
             await platform.store.saveMapMeta(duplicate.id, { ...(previous ?? {}), worldId: copy.id, mapType: map.type, revision: 1, savedAt: stamp });

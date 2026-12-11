@@ -104,10 +104,15 @@ test("map types this version does not know are passed over, and a damaged icon l
 
 test("a world file carries its Underground maps' files, and reading it hands them back to be checked (Sub B2a2)", () => {
     const deeps = { version: 1, number: 1, name: "the Deeps", band: { top: 0.5, bottom: 2 }, network: null };
-    const written = write({ underground: [deeps, { ...deeps, number: 2, name: "", band: { top: 2, bottom: 3 } }] });
+    const files = [deeps, { ...deeps, number: 2, name: "", band: { top: 2, bottom: 3 } }];
+    const written = write({ layers: files.map((each) => ({ type: "underground", part: `underground-${each.number}`, file: each })) });
     assert.deepEqual(written.maps.map((each) => [each.id, each.type]), [["m1", "surface"], ["m1-underground-1", "underground"], ["m1-underground-2", "underground"]]);
     const read = WorldFile.read(JSON.parse(JSON.stringify(written)));
     assert.equal(read.maps.length, 1, "the Surface map alone is a map file");
-    assert.deepEqual(read.underground.map((each) => each.number), [1, 2]);
-    assert.deepEqual(WorldFile.read(JSON.parse(JSON.stringify(write()))).underground, [], "none when it has none");
+    assert.deepEqual(read.layers.get("underground").map((each) => each.file.number), [1, 2]);
+    assert.equal(WorldFile.read(JSON.parse(JSON.stringify(write()))).layers.size, 0, "none when it has none");
+    // A left-out map carried (FA4b): its stored file as it is, its card beside it
+    const carried = write({ layers: [{ type: "underground", part: "underground-3", file: { version: 7, anything: true }, card: { number: 3, band: { top: 4, bottom: 5 } }, carried: true }] });
+    assert.deepEqual(carried.maps[1], { id: "m1-underground-3", type: "underground", file: { version: 7, anything: true }, carried: true, card: { number: 3, band: { top: 4, bottom: 5 } } });
+    assert.deepEqual(WorldFile.read(JSON.parse(JSON.stringify(carried))).layers.get("underground"), [{ file: { version: 7, anything: true }, card: { number: 3, band: { top: 4, bottom: 5 } }, carried: true }]);
 });

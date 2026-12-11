@@ -113,6 +113,25 @@ test("a registration that does not hold together is refused", () => {
     assert.throws(() => registry.register(LocalStudio), /twice/);
 });
 
+test("each map kind the World studio registers names every member its kind needs; one that doesn't is refused (FA4b)", () => {
+    for (const type of WORLD_DEFINITION.mapTypes) {
+        const kind = WORLD_DEFINITION.mapKindFor(type);
+        assert.ok(kind, `${type} is registered`);
+        for (const member of ["title", "maps", "thumbnail", "card", "page"]) assert.equal(typeof kind[member], "function", `${type}'s ${member}`);
+        if (!kind.layer) continue;
+        for (const member of ["ready", "save", "removed", "setup", "lede"]) assert.equal(typeof kind[member], "function", `${type}'s ${member}`);
+        for (const member of ["ask", "now"]) assert.equal(typeof kind.refresh[member], "function", `${type}'s refresh.${member}`);
+    }
+    const base = { id: "bad", label: "l", mapTypes: ["surface", "geology"], stages: [{ id: "shape", label: "s" }], tools: [] };
+    const geology = WORLD_DEFINITION.mapKindFor("geology");
+    assert.doesNotThrow(() => defineStudio({ ...base, maps: { geology } }));
+    assert.throws(() => defineStudio({ ...base, maps: { underground: geology } }), /map type/);
+    assert.throws(() => defineStudio({ ...base, maps: { geology: { ...geology, thumbnail: undefined } } }), /no thumbnail/);
+    assert.throws(() => defineStudio({ ...base, maps: { geology: { ...geology, cut: { ...geology.cut, print: null } } } }), /no print/);
+    assert.throws(() => defineStudio({ ...base, maps: { geology: { ...geology, transfer: { ...geology.transfer, key: "Geology/" } } } }), /transfer key/);
+    assert.throws(() => defineStudio({ ...base, mapTypes: ["geology", "surface"], maps: { geology, surface: { ...geology, type: "surface" } } }), /transfer key/, "two kinds' folders the same");
+});
+
 test("the Local studio registers beside the World studio, its rail Map setup, Export and Households and supply (L-surface)", () => {
     const world = { definition: WORLD_DEFINITION, create: () => ({ mount() {}, canClose: async () => true, destroy() {} }) };
     const shell = new Shell({ studios: [world, LocalStudio] });

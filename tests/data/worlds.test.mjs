@@ -142,6 +142,37 @@ test("setThumbnail gives a map's card a thumbnail without saving the map, and ke
     assert.equal((await Worlds.get(other.world.id)).maps[0].thumbnail, undefined);
 });
 
+test("setThumbnails gives several of a world's cards a picture in one write, each only where it has none (FA4b)", async () => {
+    const made = await Worlds.save({ world: null, name: "Layers", settings: {}, maps: [{ id: null, type: "surface", data: { mapWidth: 8, mapHeight: 8 }, changed: true, card: { thumbnail: "data:image/webp;base64,SSSS" } }, { id: null, type: "geology", data: { version: 1 }, changed: true }, { id: null, type: "underground", data: { version: 1 }, changed: true, card: { number: 1, band: { top: 0.5, bottom: 2 } } }] });
+    const [surface, geology, underground] = made.maps.map((map) => map.id);
+    const written = await Worlds.setThumbnails(made.world.id, new Map([[surface, "data:image/webp;base64,XXXX"], [geology, "data:image/webp;base64,GGGG"], [underground, "data:image/webp;base64,UUUU"], ["nope", "data:image/webp;base64,NNNN"]]));
+    assert.deepEqual(written.maps.map((map) => map.thumbnail), ["data:image/webp;base64,SSSS", "data:image/webp;base64,GGGG", "data:image/webp;base64,UUUU"], "the Surface map keeps its own");
+    assert.deepEqual((await Worlds.get(made.world.id)).maps.map((map) => map.revision), [1, 1, 1], "no map saved");
+    assert.equal(await Worlds.setThumbnails(made.world.id, new Map([[geology, "data:image/webp;base64,ZZZZ"]])), null, "nothing written over a picture");
+});
+
+test("each map's entry is named for its world and itself: on save, rename and copy (FA4b, §10 question 4)", async () => {
+    installPlatform({ i18n: { localize: (key) => key, format: (key, { world, map }) => `${world}: ${map}`, lang: "en" } });
+    const titles = { surface: "Surface map", geology: "Geology map" };
+    Worlds.titleOf = (card) => titles[card.type] ?? null;
+    try {
+        const made = await Worlds.save({ world: null, name: "Aethoria", settings: {}, maps: [surface(undefined, { title: "Surface map" }), { id: null, type: "geology", title: "Geology map", data: { version: 1 }, changed: true }] });
+        const names = async (world) => Promise.all(world.maps.map(async (map) => (await platform.store.listMaps()).find((each) => each.id === map.id).name));
+        assert.deepEqual(await names(made.world), ["Aethoria: Surface map", "Aethoria: Geology map"]);
+        // A map saved without a title has its world's name alone
+        const plain = await newWorld("Plain");
+        assert.deepEqual(await names(plain.world), ["Plain"]);
+        await Worlds.rename(made.world.id, "Elsewhere");
+        assert.deepEqual(await names(await Worlds.get(made.world.id)), ["Elsewhere: Surface map", "Elsewhere: Geology map"]);
+        const copy = await Worlds.copy(made.world.id, "Elsewhere (copy)");
+        assert.deepEqual(await names(copy), ["Elsewhere (copy): Surface map", "Elsewhere (copy): Geology map"]);
+        const clone = await Worlds.cloneAsNew(made.world.id, "Standalone");
+        assert.deepEqual(await names(clone), ["Standalone: Surface map", "Standalone: Geology map"]);
+    } finally {
+        Worlds.titleOf = null;
+    }
+});
+
 test("deleting a top-level world releases its held regional worlds, each keeping its own", async () => {
     const root = await newWorld("Root");
     const kid = { ...WorldRecord.create({ id: "kid", name: "Kid", parentWorldId: root.world.id, held: true, settings: { setup: { seed: "k" } } }) };

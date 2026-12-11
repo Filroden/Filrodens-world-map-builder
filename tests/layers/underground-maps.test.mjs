@@ -2,7 +2,7 @@
 // studio over P0JBVA's digest: added with the lowest free number, the next band below the deepest,
 // a band that overlaps refused; listed by depth with ids from their numbers before their first save
 // (never Math.random); out of date once the surface's digest moves on; Refresh from surface and
-// Remake caverns each one undo step (GeologyHistory), Undo putting the caverns back; a name kept
+// Remake caverns each one undo step (LayerHistory), Undo putting the caverns back; a name kept
 // without remaking anything; removing one, the saved ones named for the next save; what a save
 // hands Worlds; opening a saved world again; a regional world's carried maps. Since Sub B2b1, its
 // records: caverns as polygons and tunnels as routes on the band's mesh (made once, never changed
@@ -24,9 +24,10 @@ const notices = [];
 installPlatform({ ...platform, worldLocks: undefined, notify: { warn: (text) => notices.push(text), info: () => {} }, store: createWebStore(records), i18n: { localize: (key) => key, format: (key, values) => `${key}:${JSON.stringify(values ?? {})}`, lang: "en" }, templates: { render: async () => "<p>page</p>" } });
 
 const { Realm } = await import("../../src/studios/world/layers/Realm.js");
-const { GeologyHistory } = await import("../../src/studios/world/layers/GeologyHistory.js");
+const { LayerHistory } = await import("../../src/studios/world/layers/LayerHistory.js");
 const { UndergroundFile } = await import("../../src/studios/world/layers/UndergroundFile.js");
 const { Worlds } = await import("../../src/kernel/worlds/Worlds.js");
+const { MapKinds } = await import("../../src/studios/world/app/MapKinds.js");
 
 /** P0JBVA's digest as the Geology map takes it ({record, hash}). */
 const surface = loadP0Digest;
@@ -69,19 +70,19 @@ test("out of date once the surface moves on; Refresh and Remake caverns each one
     assert.equal(map.stale, true);
     const refreshed = await map.refresh();
     assert.ok(refreshed);
-    GeologyHistory.push(map, { type: "refresh", snapshot: refreshed.before, label: { key: "k" } });
+    LayerHistory.push(map, { type: "refresh", snapshot: refreshed.before, label: { key: "k" } });
     assert.equal(map.stale, false);
     assert.equal(map.file.madeFrom, "f".repeat(32));
-    GeologyHistory.step(map, true);
+    LayerHistory.step(map, true);
     assert.equal(map.stale, true, "Undo puts it back as it was made");
-    GeologyHistory.step(map, false);
+    LayerHistory.step(map, false);
     assert.equal(map.stale, false, "and Redo");
     // A new band remakes the caverns; Undo brings them back
     const remade = await map.remake({ band: { top: 1, bottom: 2.5 } });
-    GeologyHistory.push(map, { type: "refresh", snapshot: remade.before, label: { key: "k" } });
+    LayerHistory.push(map, { type: "refresh", snapshot: remade.before, label: { key: "k" } });
     assert.notEqual(Realm.fingerprint(map.network), made);
     assert.deepEqual(map.band, { top: 1, bottom: 2.5 });
-    GeologyHistory.step(map, true);
+    LayerHistory.step(map, true);
     assert.equal(Realm.fingerprint(map.network), made);
     assert.deepEqual(map.band, { top: 0.5, bottom: 2 });
     // A setting, then a seed
@@ -130,7 +131,11 @@ test("saved with the world, opened again the same; removing one names it for the
         ["underground", null, true, 2, { top: 2, bottom: 3.5 }, "the Deeps"],
     ]);
     assert.equal(entries[0].entry.card.madeFrom, (await surface()).hash);
-    assert.ok(entries[0].entry.page.html, "its journal page");
+    // Its journal page as its kind builds it (FA4b; see MapPages): made, its band, what it holds
+    const page = MapKinds.of("underground").page(app, first);
+    assert.match(page.title, /LayerUndergroundFullNumbered.*"number":1/);
+    assert.deepEqual(page.sections.map((section) => section.title), ["FILRODENSWMB.JOURNAL.SectionMade", "FILRODENSWMB.JOURNAL.SectionHolds"]);
+    assert.match(page.sections[0].rows.find(([label]) => label.text === "FILRODENSWMB.UI.UndergroundBand")?.[1].text, /UndergroundBandValue/);
     const saved = await Worlds.save({ world: null, name: "Aethoria", settings: {}, maps: [{ id: null, type: "surface", data: { mapWidth: 10, mapHeight: 10 }, changed: true }, ...entries.map(({ entry }) => entry)] });
     entries.forEach(({ map }, index) => map.saved(saved.maps[index + 1].id));
     assert.ok(!first.changed && !second.changed);
@@ -183,6 +188,19 @@ for (const [reason, damage, expected] of [
         const resaved = await Worlds.save({ world: saved.world, name: "Aethoria", settings: {}, maps: [{ id: saved.maps[0].id, type: "surface", data: { mapWidth: 10, mapHeight: 10 }, changed: true }, ...again.map(({ entry }) => entry)] });
         assert.ok(resaved.world.maps.some((card) => card.id === mapId), "still the world's");
         assert.deepEqual((await records.get(mapId)).mapData, kept, "its file untouched");
+        // Save as carries it to the copy as the store holds it, never read (FA4b, §8 question 5)
+        const copy = await Worlds.save({ world: resaved.world, name: "Aethoria copy", settings: {}, asNew: true, maps: [{ id: saved.maps[0].id, type: "surface", data: { mapWidth: 10, mapHeight: 10 }, changed: true }, ...again.map(({ entry }) => ({ ...entry, id: null })), { id: mapId, type: "underground", carry: true }] });
+        const copied = copy.world.maps.find((card) => card.type === "underground" && card.number === 1);
+        assert.ok(copied && copied.id !== mapId, "under a new id");
+        assert.deepEqual([copied.band, copied.revision], [{ top: 0.5, bottom: 2 }, 1], "its card as its world held it");
+        assert.deepEqual((await records.get(copied.id)).mapData, kept, "its file as it was");
+        assert.deepEqual((await records.get(mapId)).mapData, kept, "and the original untouched");
+        // Remove map… takes a left-out map by its saved id, gone from the store at the next save (§8 question 6)
+        const removing = await studio();
+        await removing.underground.open(copy.world);
+        assert.equal(removing.underground.remove(copied.id)?.mapId, copied.id);
+        assert.deepEqual([removing.underground.leftOut, removing.underground.removed], [[], [copied.id]]);
+        assert.equal(removing.underground.nextNumber(), 1, "its number free again");
         // Make the Underground map again…: made in its band, with its number, saved over the old file
         const remade = await maps.remake(mapId);
         assert.ok(remade?.exists);
@@ -261,8 +279,8 @@ test("Remake and Refresh keep the reader's records: an edited tunnel, a named ca
     assert.equal(map.report.tunnels.kept, 1);
     assert.deepEqual(map.summary.own, { caverns: 1, tunnels: 1 });
     // Undo puts the records back as they were
-    GeologyHistory.push(map, { type: "refresh", snapshot: done.before, label: { key: "k" } });
-    GeologyHistory.step(map, true);
+    LayerHistory.push(map, { type: "refresh", snapshot: done.before, label: { key: "k" } });
+    LayerHistory.step(map, true);
     assert.equal(map.file.settings.sizeKm, done.before.file.settings.sizeKm);
     assert.equal(map.caverns, done.before.caverns);
     assert.equal(map.routes, done.before.routes);
@@ -284,8 +302,8 @@ test("Cavern fracture draws the walls again, remakes nothing and is never drafte
     assert.equal(await map.setFracture(1), null, "nothing changed");
     map.redraft({ settings: { fracture: 0 } });
     assert.equal(map.drafting, false, "fracture is applied at once, never drafted");
-    GeologyHistory.push(map, { type: "refresh", snapshot: done.before, label: { key: "k" } });
-    GeologyHistory.step(map, true);
+    LayerHistory.push(map, { type: "refresh", snapshot: done.before, label: { key: "k" } });
+    LayerHistory.step(map, true);
     assert.equal(map.file.settings.fracture, 0.5);
     assert.equal(map.mask, mask);
 });
@@ -326,8 +344,8 @@ test("Water level and Lakes (Sub B2b1b): applied at once, nothing remade, never 
     assert.deepEqual(map.routes.map((route) => route.quickStyle), styles, "a pool floods no tunnel");
     // Undo, one step each, back to the map as it was
     for (const done of [lakes, raised]) {
-        GeologyHistory.push(map, { type: "refresh", snapshot: done.before, label: { key: "k" } });
-        GeologyHistory.step(map, true);
+        LayerHistory.push(map, { type: "refresh", snapshot: done.before, label: { key: "k" } });
+        LayerHistory.step(map, true);
     }
     assert.deepEqual([map.file.settings.waterLevel, map.file.settings.lakes], [0.2, 0.5]);
     assert.deepEqual(map.summary.kinds, kinds);
