@@ -14,18 +14,22 @@ import { MIN_POLYGON_NODES, PolygonNodes } from "./PolygonNodes.js";
  * knows: a Guided map's land masks and the Surface map's routes.
  *
  * Editing is started and stopped with the state block (**Shaping**), as on every editing tool, so a
- * pan or a click to read a cavern never moves its points. While shaping, the bar's modes:
- * - **Select:** a click chooses a cavern (within PICK_PX on screen, so one a pixel across can be
- *   chosen at world zoom) and opens it in the inspector; its points then show as handles. Drag a
- *   point to move it, Shift+click its outline to add one there, Ctrl+click a point to remove it.
- * - **Draw:** click its points (right-click, Enter or a double-click finishes it, Backspace takes
- *   the last back, Escape abandons it), or drag its outline in one stroke, kept to a few points by
- *   the bar's **Detail**, as a route's stroke is. A cavern drawn by hand is never joined by the
- *   generator: its tunnels are the reader's to draw in Routes.
+ * pan or a click to read a cavern never moves its points. **Select** works with editing off too, as
+ * pins' does (FA4c, decision 65): a click chooses a cavern (within PICK_PX on screen, so one a pixel
+ * across can be chosen at world zoom) and opens it in the inspector, a click on empty map lets go.
+ * While shaping, the bar's modes:
+ * - **Select:** the chosen cavern's points show as handles. Drag a point to move it, Shift+click
+ *   its outline to add one there, Ctrl+click a point to remove it.
+ * - **Draw:** click its points (right-click, Enter or a double-click finishes it, Backspace or
+ *   Ctrl+click on a point takes one back, Escape or Ctrl+click on empty map abandons it), or drag
+ *   its outline in one stroke, kept to a few points by the bar's **Detail**, as a route's stroke
+ *   is. A cavern drawn by hand is never joined by the generator: its tunnels are the reader's to
+ *   draw in Routes.
  * - **Move:** drag a cavern to move it whole.
  * - **Resize:** drag a corner of the chosen cavern's box to scale it about its heart.
- * - **Delete** (the inspector, or the Delete key) removes the chosen cavern; a generated one stays
- *   deleted when the caverns are remade.
+ * - **Ctrl+click** on a cavern removes it in Select, Move and Resize (FA4c §10, 6); **Delete** (the
+ *   inspector, or the Delete key) removes the chosen cavern. A generated one stays deleted when the
+ *   caverns are remade. Escape never lets go of the chosen cavern (FA4c §10, 5).
  *
  * Every edit is one step of the map's undo history (UndergroundStudio.record) and marks a generated
  * cavern edited; a moved, resized or reshaped cavern's generated tunnels follow it unless locked
@@ -151,7 +155,7 @@ export class CavernTool {
         const state = CavernTool.#state(app);
         if (!state) return;
         state.chosen = id && app.undergroundShown.cavern(id) ? id : null;
-        if (state.chosen && open) void CavernEditor.open(app, state.chosen);
+        if (state.chosen && open) void CavernEditor.open(app, state.chosen, { keepFocus: true });
         else if (!state.chosen && Inspector.current(app)?.kind.id === CavernEditor.KIND.id) Inspector.close(app);
         CavernTool.refresh(app);
         app.view?.render(["editToolbar"]);
@@ -235,7 +239,7 @@ export class CavernTool {
 
     /**
      * Enter, Backspace, Escape and Delete while shaping: a draft finished, its last point taken back
-     * or abandoned; the chosen cavern let go of, or deleted.
+     * or abandoned; the chosen cavern deleted. Escape never lets go of it (FA4c §10, 5).
      * @returns {boolean} Whether the key was the tool's.
      */
     static handleKey(app, event) {
@@ -251,8 +255,8 @@ export class CavernTool {
             }
             if (event.key === "Escape") return (CavernTool.cancel(app), app.view?.render(["editToolbar"]), true);
         }
-        if (state.chosen && (event.key === "Delete" || event.key === "Backspace")) return (void CavernTool.remove(app, state.chosen), true);
-        if (state.chosen && event.key === "Escape") return (CavernTool.choose(app, null), true);
+        // Delete removes the chosen cavern in Move and Resize; Select never removes (Ken's FA4c tests, A)
+        if (state.chosen && CavernTool.mode(app) !== "select" && (event.key === "Delete" || event.key === "Backspace")) return (void CavernTool.remove(app, state.chosen), true);
         return false;
     }
 
@@ -288,19 +292,30 @@ export class CavernTool {
     static async #down(app, x, y, event) {
         const map = app.undergroundShown;
         const state = CavernTool.#state(app);
-        if (!map?.exists || !state || app.viewOnly || map.busy || map.carried) return;
+        if (!map?.exists || !state) return;
         const reach = PICK_PX / CavernTool.#scale(app);
         const mode = this.mode(app);
-        state.press = { x, y, moved: false };
+        const ctrl = !!(event?.ctrlKey || event?.metaKey);
+        // Its caverns can't be changed: view only, busy, or its parent's (a regional world)
+        const fixed = app.viewOnly || map.busy || map.carried;
+        // Editing off, or a map whose caverns can't be changed: Select chooses and lets go, Ctrl+click
+        // too, nothing more (Select never removes, and removing is editing's: Ken's FA4c tests, A)
+        if (!app.uiState.isEditMode || fixed) {
+            if (mode === "select") CavernTool.choose(app, CavernTool.cavernAt(app, x, y, reach)?.id ?? null);
+            return;
+        }
         if (mode === "draw") {
+            if (ctrl) return CavernTool.#ctrlDraft(app, state, x, y, reach);
+            state.press = { x, y, moved: false };
             state.stroke = [x, y];
             return;
         }
+        state.press = { x, y, moved: false };
         const chosen = state.chosen ? map.cavern(state.chosen) : null;
         const points = chosen ? map.toMap(chosen.points) : null;
         if (mode === "select" && chosen) {
             const node = PolygonNodes.nodeAt(points, x, y, reach);
-            if ((event?.ctrlKey || event?.metaKey) && node >= 0) {
+            if (ctrl && node >= 0) {
                 const next = PolygonNodes.remove(points, node);
                 if (next) await CavernTool.#reshape(app, chosen, next, {}, "FILRODENSWMB.UI.CavernUndoReshape");
                 return;
@@ -328,14 +343,39 @@ export class CavernTool {
                 return;
             }
         }
-        // Otherwise the cavern under the pointer is chosen (and in Move, picked up)
+        // Otherwise the cavern under the pointer is chosen (and in Move, picked up); Ctrl+click removes
+        // it in Move and Resize, never in Select, which only chooses (Ken's FA4c tests, A)
         const hit = CavernTool.cavernAt(app, x, y, reach);
+        if (ctrl && mode !== "select") {
+            state.press = null;
+            if (hit) await CavernTool.remove(app, hit.id);
+            return;
+        }
         if (hit && hit.id !== state.chosen) CavernTool.choose(app, hit.id);
         else if (!hit && mode !== "move") CavernTool.choose(app, null);
         if (hit && mode === "move") {
             const from = map.toMap(hit.points);
             state.drag = { kind: "move", id: hit.id, from, points: from, start: [x, y], dx: 0, dy: 0 };
         }
+    }
+
+    /**
+     * Ctrl+click in Draw (FA4c §10, 5 and 6): on one of the draft's points it takes that point back;
+     * anywhere else it abandons the draft, as Escape does.
+     */
+    static #ctrlDraft(app, state, x, y, reach) {
+        if (!state.draft) return;
+        const node = PolygonNodes.nodeAt(state.draft, x, y, reach);
+        if (node >= 0) {
+            const next = [...state.draft];
+            next.splice(node * 2, 2);
+            state.draft = next.length ? next : null;
+        } else {
+            state.draft = null;
+            state.pointer = null;
+        }
+        CavernTool.refresh(app);
+        app.view?.render(["editToolbar"]);
     }
 
     static #move(app, x, y) {
@@ -373,6 +413,8 @@ export class CavernTool {
         if (mode === "draw") {
             const stroke = state.stroke;
             state.stroke = null;
+            // A Ctrl+click took a point back or abandoned the draft: nothing more
+            if (!press) return;
             // A stroke drawn in one go becomes a cavern; a click adds a point to the draft
             if (press?.moved && stroke && !state.draft) {
                 const tolerance = (CavernTool.detail(app) * DETAIL_PX) / CavernTool.#scale(app);

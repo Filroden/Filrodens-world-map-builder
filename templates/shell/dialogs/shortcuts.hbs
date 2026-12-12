@@ -1,11 +1,15 @@
 {{!--
-    The keyboard shortcuts sheet, opened with "?" or from Help's Show all shortcuts: one table per tool,
+    The keyboard shortcuts sheet, opened with "?" or from Help's Show all shortcuts: a heading per
+    group (Everywhere, each map type, the rest; Ken's FA4c tests, 10), under it one table per tool,
     a caption per mode, built by CanvasHints.sheet from the hint lists and SHORTCUTS.
 --}}
 <div class="fwmb-dialog-content fwmb-shortcuts">
-    {{#each tools}}
+    {{#each groups}}
+    <section class="fwmb-shortcuts-group">
+    <h3 class="fwmb-shortcuts-group-title">{{this.title}}</h3>
+    {{#each this.tools}}
     <section class="fwmb-shortcuts-tool">
-        <h3 class="fwmb-shortcuts-title">{{this.title}}</h3>
+        {{#if this.title}}<h4 class="fwmb-shortcuts-title">{{this.title}}</h4>{{/if}}
         {{#each this.tables}}
         <table class="fwmb-shortcuts-table">
             {{#if this.caption}}<caption>{{this.caption}}</caption>{{/if}}
@@ -16,6 +20,8 @@
             </tbody>
         </table>
         {{/each}}
+    </section>
+    {{/each}}
     </section>
     {{/each}}
 </div>

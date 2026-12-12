@@ -1,6 +1,7 @@
 import { platform } from "../../../platform/index.js";
 import { UndergroundStudio } from "../app/UndergroundStudio.js";
 import { PaintStrokes } from "../tools/PaintStrokes.js";
+import { PaintPointer } from "../tools/PaintPointer.js";
 import { PaintedAreas } from "../app/PaintedAreas.js";
 
 /**
@@ -110,12 +111,10 @@ export class UndergroundBiomeTool {
     static panel(app) {
         const map = app.undergroundShown;
         if (!map?.exists) return { making: true, line: localize("FILRODENSWMB.UI.UndergroundMaking") };
-        const count = map.strokeCount;
         return {
             id: map.id,
             readOnly: !map.paintable,
             carried: map.carried ? localize("FILRODENSWMB.UI.UndergroundCarriedLine") : null,
-            painted: count ? count.toLocaleString(platform.i18n.lang) : localize("FILRODENSWMB.UI.UndergroundEditsNone"),
             biomes: PaintedAreas.rows(map.paintedBiomes, {
                 nameOf: (key) => biomeName(map.biomeTable().find((row) => row.key === key)),
                 colourOf: (key) => map.biomeTable().find((row) => row.key === key)?.colour ?? null,
@@ -138,40 +137,26 @@ export class UndergroundBiomeTool {
 
     /**
      * The canvas's pointer tool while the Biomes tool is painting on an Underground map (see
-     * StudioCanvas.pointerToolProvider): one object per studio, whose methods read the mode on every event.
+     * StudioCanvas.pointerToolProvider): one object per studio, the painting tools' shared pointer
+     * (PaintPointer, FA4c 2.2), whose methods read the mode on every event.
      */
     static tool(app) {
-        app.undergroundPaintPointer ??= {
-            down: (x, y, event) => this.#down(app, x, y, event),
-            move: (x, y) => this.#move(app, x, y),
-            up: () => this.#up(app),
-            hover: (x, y) => this.#hover(app, x, y),
-            doubleClick: () => {},
-            leave: () => app.canvasEngine?.updateBrushCursor(null, null, 0, false),
-        };
+        app.undergroundPaintPointer ??= PaintPointer.make(app, {
+            size: (app) => this.#size(app),
+            stroking: (app) => !!app.undergroundShown?.stroking,
+            press: (app) => !app.undergroundShown?.paintable,
+            picks: (app) => this.mode(app) !== "erase",
+            pick: (app, x, y) => this.#pick(app, x, y),
+            begin: (app) => app.undergroundShown.beginStroke(this.mode(app) === "erase" ? null : this.biome(app), this.#size(app)),
+            extend: (app, x, y) => this.#paintTo(app, x, y),
+            end: (app) => this.#up(app),
+        });
         return app.undergroundPaintPointer;
     }
 
     /** Ends a stroke whose release never arrived (the tool or the map changed), keeping what it painted. */
     static cancel(app) {
         if (app.undergroundShown?.stroking) this.#up(app);
-    }
-
-    static #down(app, x, y, event) {
-        const map = app.undergroundShown;
-        if (!map?.paintable) return;
-        const erasing = this.mode(app) === "erase";
-        if (!erasing && event?.altKey) {
-            this.#pick(app, x, y);
-            return;
-        }
-        if (!map.beginStroke(erasing ? null : this.biome(app), this.#size(app))) return;
-        this.#paintTo(app, x, y);
-    }
-
-    static #move(app, x, y) {
-        this.#hover(app, x, y);
-        if (app.undergroundShown?.stroking) this.#paintTo(app, x, y);
     }
 
     static #up(app) {
@@ -182,15 +167,6 @@ export class UndergroundBiomeTool {
         UndergroundStudio.record(map, done, biome ? "FILRODENSWMB.UI.UndergroundUndoPaint" : "FILRODENSWMB.UI.UndergroundUndoErase", biome ? { biome: this.nameOf(app, biome) } : {}, undefined, PaintStrokes.bounds(done.stroke));
         app.showUnsaved?.();
         app.undergroundChanged();
-    }
-
-    static #hover(app, x, y) {
-        const engine = app.canvasEngine;
-        if (!engine) return;
-        engine.updateBrushCursor(x, y, this.#size(app), true);
-        const canvas = engine.app?.canvas ?? engine.app?.view;
-        const cursor = engine.brushCursorCss("none");
-        if (canvas && canvas.style.cursor !== cursor) canvas.style.cursor = cursor;
     }
 
     /** Paints the stroke under way on to a point, and draws the part it changed. */

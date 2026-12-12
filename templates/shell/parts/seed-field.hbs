@@ -1,0 +1,29 @@
+{{!--
+    A map's seed (FA4c, 5.5): one field, the same on the Surface map's and an Underground map's Map
+    setup and a settlement map's: its label, a name's text limit, plain text, then Randomize where
+    the map takes one.
+
+    Parameters:
+      id: the input's id
+      name: the input's name (what the panel reads it by)
+      value: the seed
+      label: optional localisation key of the label (Map seed unless given)
+      random: a blank seed is drawn at random: the placeholder Random and the hint saying so
+      tooltip: optional localisation key of the field's tooltip (a seed that is never blank: an Underground map's)
+      hint: optional localisation key of a hint line under the field (a settlement map's)
+      randomize: optional action of Randomize beside the field
+      mapId: optional data-map-id of Randomize
+      disabled: read only (view only, a map carried from its parent): the field and Randomize off
+--}}
+<div class="fwmb-form-group">
+    <label{{#if hint}} class="fwmb-label"{{/if}} for="{{id}}">{{#if label}}{{localize label}}{{else}}{{localize "FILRODENSWMB.UI.MapSeed"}}{{/if}}</label>
+    <div class="fwmb-form-fields">
+        <input type="text" id="{{id}}" name="{{name}}" value="{{value}}" maxlength="{{fwmbTextLimit 'name'}}" spellcheck="false" autocomplete="off"{{#if random}} placeholder="{{localize 'FILRODENSWMB.UI.RandomSeed'}}" data-tooltip="{{localize 'FILRODENSWMB.UI.SeedHint'}}"{{else if tooltip}} data-tooltip="{{localize tooltip}}"{{/if}}{{#if hint}} aria-describedby="{{id}}-hint"{{/if}}{{#if disabled}} disabled{{/if}} />
+        {{#if randomize}}
+        <button type="button" class="fwmb-btn fwmb-btn--square"{{#if disabled}} aria-disabled="true"{{else}} data-action="{{randomize}}"{{#if mapId}} data-map-id="{{mapId}}"{{/if}}{{/if}} aria-label="{{localize 'FILRODENSWMB.UI.Randomize'}}" data-tooltip="{{localize 'FILRODENSWMB.UI.Randomize'}}">
+            <i class="fwmb-icon fwmb-icon--shuffle"></i>
+        </button>
+        {{/if}}
+    </div>
+</div>
+{{#if hint}}<p class="fwmb-hint" id="{{id}}-hint">{{localize hint}}</p>{{/if}}

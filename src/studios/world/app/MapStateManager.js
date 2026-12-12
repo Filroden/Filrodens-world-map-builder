@@ -163,6 +163,9 @@ export class MapStateManager {
             oceanRidges: FILRODENSWMB.GENERATION.OCEAN_RIDGES,
 
             activeFeatureMode: "spring",
+            // A Guided map's land masks in Map setup (see MaskTool, FA4c): the bar's mode, and what Draw makes
+            maskMode: "select",
+            sceneMode: "addMask",
             // Rock and deposits on the Geology map (see GeologyRockTool): its mode, the rock painted and the deposit type placed
             geologyMode: "select",
             geologyRock: "granite",

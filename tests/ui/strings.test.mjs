@@ -29,7 +29,7 @@ const SOURCES = ["src", "templates", "web", "main.js", "module.json"].flatMap((p
 const SOURCE = SOURCES.map((file) => file.text).join("\n");
 // FILRODENSWMB's text, from every layer's part of it (RF1: src/config.js puts them together)
 const CONFIG = ["src/kernel/config.js", "src/shell/config.js", "src/platform/config.js", "src/studios/world/config.js", "src/studios/local/config.js"].map((path) => readFileSync(join(ROOT, path), "utf8")).join("\n");
-const STUDIO = readFileSync(join(ROOT, "src/studios/world/app/MapStudio.js"), "utf8");
+const STUDIO = ["src/studios/world/app/MapStudio.js", "src/studios/world/app/MapTools.js"].map((path) => readFileSync(join(ROOT, path), "utf8")).join("\n");
 const DEFINITION = readFileSync(join(ROOT, "src/studios/world/definition.js"), "utf8");
 /** Every quoted word in the code, which the families below look their values up in. */
 const LITERALS = new Set([...SOURCE.matchAll(/["'`]([A-Za-z0-9_]+)["'`]/g)].map((match) => match[1]));
@@ -42,6 +42,8 @@ const LITERALS = new Set([...SOURCE.matchAll(/["'`]([A-Za-z0-9_]+)["'`]/g)].map(
 const FAMILIES = [
     { prefix: "FILRODENSWMB.UI.Hint", values: CONFIG },
     { prefix: "FILRODENSWMB.UI.Shortcut", values: CONFIG },
+    // A tool's keys on the shortcuts sheet, by suffix (its MapTools registration)
+    { prefix: "FILRODENSWMB.UI.Shortcut", values: readFileSync(join(ROOT, "src/studios/world/app/MapTools.js"), "utf8") },
     // The bar's groups and modes, named by suffix through MapStudio's ui(), mode() and the like
     { prefix: "FILRODENSWMB.UI.", values: STUDIO },
     "FILRODENSWMB.UI.Mode",

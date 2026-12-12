@@ -4,7 +4,8 @@ import { platform } from "../../../platform/index.js";
 import { JournalPage } from "../../../shell/JournalPage.js";
 import { MapPages } from "../app/MapPages.js";
 import { UndergroundStudio } from "../app/UndergroundStudio.js";
-import { WorldOverview } from "../app/WorldOverview.js";
+import { MapMarks } from "../app/MapMarks.js";
+import { WorldsPanel } from "../app/WorldsPanel.js";
 import { GeologyCut } from "./GeologyCut.js";
 import { GeologyFile } from "./GeologyFile.js";
 import { GeologyPanel } from "./GeologyPanel.js";
@@ -26,6 +27,9 @@ export const GEOLOGY_KIND = Object.freeze({
     title: () => platform.i18n.localize("FILRODENSWMB.UI.LayerGeologyFull"),
 
     /** What its page says it is (see MapPages). */
+    /** The shortcuts sheet's heading over its tools (a key). */
+    sheetTitle: "FILRODENSWMB.UI.LayerGeologyFull",
+
     lede: () => platform.i18n.localize("FILRODENSWMB.JOURNAL.LedeGeology"),
 
     maps(app) {
@@ -49,6 +53,13 @@ export const GEOLOGY_KIND = Object.freeze({
     },
 
     removed: () => [],
+
+    /**
+     * Whether it has changes of its own not yet saved: a refresh or Undo of one on a saved map (its
+     * edits also mark the world). A first map, made as the world opens, is written at the next save
+     * without marking the world unsaved, as before FA4c.
+     */
+    unsaved: (app) => !!(app.geology?.changed && app.geology.mapId),
 
     history: Object.freeze({
         owner: (app) => (app.mapType === MAP_TYPES.GEOLOGY ? (app.geology ?? null) : null),
@@ -82,12 +93,54 @@ export const GEOLOGY_KIND = Object.freeze({
 
     thumbnail: (app) => UndergroundStudio.geologyThumbnail(app),
 
-    // Today's code, which FA4c makes one (9.3, 5.1, 5.2)
-    card: (app) => WorldOverview.geology(app),
-    setup: (app) => GeologyPanel.context(app),
+    /**
+     * Its card's own lines (FA4c, 9.3; the rest is every card's, see WorldOverview.card): when it was
+     * made from the surface, its marks; left out, why, with no Go to the map.
+     */
+    card(app, entry) {
+        const { i18n } = platform;
+        const marks = MapMarks.geology(app);
+        if (entry.leftOut) return { meta: i18n.localize("FILRODENSWMB.UI.OverviewLeftOut"), marks };
+        const madeAt = Date.parse(entry.map.file?.madeAt ?? "");
+        return { go: "showGeology", meta: Number.isFinite(madeAt) ? i18n.format("FILRODENSWMB.UI.OverviewGeologyMade", { when: WorldsPanel.savedLabel(madeAt) }) : i18n.localize("FILRODENSWMB.UI.OverviewGeologyMadeNow"), marks };
+    },
+
+    /** What it was made from (FA4c, 5.1): its seed, the Surface map on a date, its faults and its plates (an Advanced map's only). */
+    made(_app, geology) {
+        const { i18n } = platform;
+        const plates = geology.record?.plates?.plates?.length;
+        return MapPages.made(geology.file, [
+            MapPages.row(i18n.localize("FILRODENSWMB.UI.GeologyFaults"), i18n.format("FILRODENSWMB.UI.GeologyFaultsCount", { count: (geology.record?.faults ?? []).length })),
+            // Plates only for a map drawn by the Advanced (tectonics) engine, their only source
+            ...(plates ? [MapPages.row(i18n.localize("FILRODENSWMB.UI.GeologyPlates"), i18n.format("FILRODENSWMB.UI.GeologyPlatesCount", { count: plates }))] : []),
+        ]);
+    },
+
+    /** What it holds: its kinds of rock and its deposits, both on its card. */
+    holds(_app, geology) {
+        const { i18n } = platform;
+        const summary = geology.summary;
+        if (!summary) return [];
+        const types = GeologyTypes.current;
+        const rocks = Object.entries(summary.shares).filter(([rock, share]) => share > 0 && types.rock(rock)).length;
+        return [MapPages.row(i18n.localize("FILRODENSWMB.UI.GeologyRockKinds"), Measure.count(rocks), { card: true }), MapPages.row(i18n.localize("FILRODENSWMB.UI.GeologyDeposits"), Measure.count(summary.deposits), { card: true })];
+    },
+
+    /** Map setup's own (see GeologyPanel), its status the shared one (`made`, `holds`). */
+    setup(app) {
+        const own = GeologyPanel.context(app);
+        return own.making ? own : { ...own, status: MapPages.setup(app, GEOLOGY_KIND, app.geology, { ok: !own.needs }) };
+    },
+    // Refresh from surface… (see LayerRefresh): out of date, or made by older rules
     refresh: Object.freeze({
-        ask: (app) => app.refreshGeology(),
-        now: (app) => app.refreshGeologyNow(),
+        find: (app) => (app.geology?.exists ? app.geology : null),
+        can: (geology) => !!geology.refreshable,
+        line: "FILRODENSWMB.UI.GeologyRefreshLine",
+        working: "FILRODENSWMB.UI.GeologyRefreshing",
+        undo: "FILRODENSWMB.UI.GeologyUndoRefresh",
+        keeps: () => ["FILRODENSWMB.UI.GeologyRefreshKeptPaint", "FILRODENSWMB.UI.GeologyRefreshKeptPlaced", "FILRODENSWMB.UI.GeologyRefreshKeptRemoved"].map((key) => platform.i18n.localize(key)),
+        run: (_app, geology) => geology.refresh(),
+        after: (app) => app.geologyChanged(),
     }),
 
     /**
@@ -107,8 +160,7 @@ export const GEOLOGY_KIND = Object.freeze({
             title,
             lede: GEOLOGY_KIND.lede(),
             sections: [
-                MapPages.made(geology.file),
-                JournalPage.table(i18n.localize("FILRODENSWMB.JOURNAL.SectionHolds"), [[i18n.localize("FILRODENSWMB.UI.GeologyDeposits"), Measure.count(summary.deposits)]]),
+                ...MapPages.status(app, GEOLOGY_KIND, geology),
                 JournalPage.table(i18n.localize("FILRODENSWMB.JOURNAL.SectionRock"), rocks, { columns: [i18n.localize("FILRODENSWMB.UI.GeologyRock"), i18n.localize("FILRODENSWMB.JOURNAL.Share")] }),
                 JournalPage.table(i18n.localize("FILRODENSWMB.JOURNAL.SectionDeposits"), kinds, { columns: [i18n.localize("FILRODENSWMB.UI.GeologyDeposits"), i18n.localize("FILRODENSWMB.JOURNAL.FeatureCount")] }),
             ],

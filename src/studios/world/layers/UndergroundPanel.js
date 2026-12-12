@@ -16,8 +16,6 @@ const TERRAIN = Object.freeze({
 });
 /** The range rows' names: the prefix, then the setting (so the studio's own settings never read them). */
 const FIELD_PREFIX = "underground.";
-/** Percent, for the open floor's share. */
-const PERCENT = 100;
 
 /**
  * An Underground map's Map setup (templates/world/tools-undergroundSetup.hbs; boards Sb4 and Sb4b):
@@ -47,10 +45,6 @@ export class UndergroundPanel {
         if (!map?.exists) return { making: true, line: i18n.localize("FILRODENSWMB.UI.UndergroundMaking") };
         const unit = mapUnitOf(app.uiState);
         const readOnly = app.viewOnly || map.carried || !map.makeable;
-        const summary = map.summary;
-        const lang = i18n.lang;
-        const number = (value, digits = 0) => value.toLocaleString(lang, { maximumFractionDigits: digits });
-        const madeAt = Date.parse(map.file.madeAt ?? "");
         // A range row each (shared-range.hbs): its label and hint as keys, the partial localises them
         // Shown as drafted: Map setup's changes wait for Remake caverns… (Ken, 2026-12-02)
         const drafted = map.drafted;
@@ -88,24 +82,8 @@ export class UndergroundPanel {
                 tooltip: refusal ? bandRefusalLine(app, refusal) : map.drafting ? i18n.localize("FILRODENSWMB.UI.RemakeCavernsLine") : i18n.localize("FILRODENSWMB.UI.RemakeCavernsUnchanged"),
                 refusal: refusal ? bandRefusalLine(app, refusal) : null,
             },
-            madeFrom: [
-                { label: i18n.localize("FILRODENSWMB.UI.UndergroundMadeFrom"), value: map.carried ? i18n.localize("FILRODENSWMB.UI.UndergroundMadeFromParent") : map.stale && Number.isFinite(madeAt) ? i18n.format("FILRODENSWMB.UI.UndergroundMadeFromWhen", { when: new Date(madeAt).toLocaleString(lang, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) }) : i18n.localize("FILRODENSWMB.UI.UndergroundMadeFromNow") },
-                // The reader's own records (hand-made, edited or locked), which a remake keeps
-                { label: i18n.localize("FILRODENSWMB.UI.UndergroundEdits"), value: summary && (summary.own.caverns || summary.own.tunnels) ? i18n.format("FILRODENSWMB.UI.UndergroundEditsValue", { caverns: number(summary.own.caverns), tunnels: number(summary.own.tunnels) }) : i18n.localize("FILRODENSWMB.UI.UndergroundEditsNone") },
-            ],
             // What the last Remake caverns or Refresh from surface kept, and the tunnels it left ending in rock
             report: UndergroundPanel.#report(app, map),
-            holds: summary
-                ? [
-                      { label: i18n.localize("FILRODENSWMB.UI.UndergroundCaverns"), value: number(summary.kinds.cavern) },
-                      { label: i18n.localize("FILRODENSWMB.UI.UndergroundLakes"), value: number(summary.kinds.lake) },
-                      { label: i18n.localize("FILRODENSWMB.UI.UndergroundSeas"), value: number(summary.kinds.sea) },
-                      { label: i18n.localize("FILRODENSWMB.UI.UndergroundDrownedCount"), value: number(summary.kinds.drowned) },
-                      { label: i18n.localize("FILRODENSWMB.UI.UndergroundTunnels"), value: i18n.format("FILRODENSWMB.UI.UndergroundTunnelsValue", { main: number(summary.tunnels.main), side: number(summary.tunnels.side) }) },
-                      { label: i18n.localize("FILRODENSWMB.UI.UndergroundFloodedTunnels"), value: number(summary.tunnels.flooded) },
-                      { label: i18n.localize("FILRODENSWMB.UI.UndergroundOpenFloor"), value: i18n.format("FILRODENSWMB.UI.UndergroundOpenFloorValue", { share: number(summary.openShare * PERCENT, 1) }) },
-                  ]
-                : [],
             removeLine: i18n.format("FILRODENSWMB.UI.UndergroundRemoveLine", { map: map.names.full }),
             bandLine: bandWords(app, map.band),
         };

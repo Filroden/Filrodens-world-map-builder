@@ -215,7 +215,7 @@ test("the file keeps custom keys, and drops what is not one", () => {
         ["h1", "c1", "c17"],
         ["h3", "ore", null],
     ]);
-    assert.equal(RockStrokes.start("c17", 5).rock, "c17");
+    assert.equal(RockStrokes.start("c17", 5).stroke.rock, "c17");
 });
 
 test("the types are the world's: their own settings group, kept through a split and merge, and checked by the map's rules", () => {

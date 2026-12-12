@@ -2,8 +2,9 @@
 // layers): a pretend layer map type ("test"), its file on LayerFile, registered beside the World
 // studio's own, is saved, saved as (left out, carried untouched), written to a world file and a
 // backup and read back, undone and redone, and given its page and its entry's name, with no change
-// outside its registration; and the code those go through names no map type, but for the reasons
-// listed here, each at its line.
+// outside its registration; since FA4c, given its overview card, its Map setup's status and Refresh
+// from surface…, and painted with the shared painting pieces (PaintSession, PaintPointer); and the
+// code those go through names no map type, but for the reasons listed here, each at its line.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -31,6 +32,10 @@ const { LayerHistory } = await import("../../src/studios/world/layers/LayerHisto
 const { WorldFile } = await import("../../src/studios/world/data/WorldFile.js");
 const { Backup } = await import("../../src/studios/world/data/Backup.js");
 const { Worlds } = await import("../../src/kernel/worlds/Worlds.js");
+const { WorldOverview } = await import("../../src/studios/world/app/WorldOverview.js");
+const { LayerRefresh } = await import("../../src/studios/world/layers/LayerRefresh.js");
+const { PaintSession } = await import("../../src/studios/world/tools/PaintSession.js");
+const { PaintPointer } = await import("../../src/studios/world/tools/PaintPointer.js");
 
 const TEST_VERSION = 1;
 
@@ -109,9 +114,28 @@ const TEST_KIND = Object.freeze({
         },
     }),
     thumbnail: () => "data:image/webp;base64,VEVTVA==",
-    card: () => null,
-    setup: () => null,
-    refresh: null,
+    // Its card's own lines (FA4c): the rest is every card's (WorldOverview.card)
+    card: (_app, entry) => ({ go: "showTest", meta: entry.leftOut ? "Can't be opened" : "Made from the surface" }),
+    made: (_app, map) => [MapPages.row("Seed", map.file.seed)],
+    holds: (_app, map) => [MapPages.row("Marks", String(map.file.marks.length), { card: true })],
+    unsaved: () => false,
+    setup: (app) => ({ status: MapPages.setup(app, TEST_KIND, app.test, { ok: true }) }),
+    // Refresh from surface… (LayerRefresh): its marks made again, one step on its own history
+    refresh: Object.freeze({
+        find: (app) => (app.test && !app.test.leftOut ? app.test : null),
+        can: (map) => !!map.stale,
+        line: "Refresh line",
+        working: "Refreshing",
+        undo: "Undo refresh",
+        keeps: () => ["Kept"],
+        run: (_app, map) => {
+            const before = map.file;
+            map.file = { ...map.file, marks: [{ x: 0, y: 0 }] };
+            map.stale = false;
+            return { before };
+        },
+        after: (app) => (app.refreshed = (app.refreshed ?? 0) + 1),
+    }),
     page: (_app, map) => ({ name: "Test map", title: "Test map", lede: "A pretend map.", sections: [JournalPage.table("Holds", [["Marks", String(map.file.marks.length)]])] }),
 });
 
@@ -201,6 +225,54 @@ test("its page in the one shape, and a cut's page bare until its first save", as
     assert.deepEqual(JSON.parse(entry.page.html).sections, []);
 });
 
+test("its overview card, its Map setup's status and Refresh from surface… are its kind's (FA4c)", async () => {
+    const map = testMap({ ...TestFile.create({ seed: "sea" }), marks: [{ x: 1, y: 1 }, { x: 2, y: 2 }] });
+    const app = { test: map, world: { maps: [] } };
+    const card = WorldOverview.cards(app).find((each) => each.type === "test");
+    assert.equal(card.name, "Test map");
+    assert.equal(card.meta, "Made from the surface");
+    assert.equal(card.go, "showTest");
+    assert.ok(card.holds, "its Holds line from its kind's holds");
+    const left = WorldOverview.card({ test: { ...map, leftOut: { reason: "newer" } } }, TEST_KIND, { id: map.id, savedId: null, leftOut: { reason: "newer" } });
+    assert.deepEqual([left.leftOut, left.go, left.meta], [true, null, "Can't be opened"]);
+
+    const { status } = TEST_KIND.setup(app);
+    assert.deepEqual(status.made.map((row) => [row.label, row.value]), [["Seed", "sea"]], "Map setup's rows are the page's");
+    assert.deepEqual(status.holds.map((row) => [row.label, row.value]), [["Marks", "2"]]);
+
+    assert.equal(await LayerRefresh.now(app, TEST_KIND), false, "nothing to refresh");
+    map.stale = true;
+    assert.equal(await LayerRefresh.now({ ...app, viewOnly: true }, TEST_KIND), false, "never view only");
+    assert.equal(await LayerRefresh.now(app, TEST_KIND), true);
+    assert.deepEqual([map.file.marks, map.history.length, app.refreshed], [[{ x: 0, y: 0 }], 1, 1], "made again, one step on its own history");
+    map.stale = true;
+    map.leftOut = { reason: "newer" };
+    assert.equal(await LayerRefresh.now(app, TEST_KIND), false, "a left-out map is never refreshed");
+});
+
+test("painted with the shared pieces: its stroke one session, its tool one PaintPointer", () => {
+    const map = testMap();
+    const field = new Uint8Array(20 * 20);
+    let session = null;
+    const app = { test: map, uiState: { isEditMode: true } };
+    const tool = PaintPointer.make(app, {
+        size: () => 2,
+        stroking: () => !!session,
+        begin: () => ((session = new PaintSession("mark", 1, 2)), true),
+        extend: (_app, x, y) => session.extend(x, y, 1, field, 20, 20),
+        end: () => {
+            if (session.painted) map.setStrokes([...map.file.strokes, session.stroke]);
+            session = null;
+        },
+    });
+    tool.down(5, 5, {});
+    tool.move(10, 5, {});
+    tool.up(10, 5, {});
+    assert.equal(map.file.strokes.length, 1);
+    assert.deepEqual(map.file.strokes[0].points.at(-1), { x: 10, y: 5 });
+    assert.ok(field[5 * 20 + 7] === 1, "the buffer painted between the points");
+});
+
 /**
  * The code a map's save, cut, fingerprint, Undo, thumbnails and transfer go through, which reads
  * every map type through MapKinds: each named by file, or by method in MapStudio (the rest of it
@@ -212,9 +284,25 @@ const SCANNED = [
     { file: "src/studios/world/app/MapTransfer.js" },
     { file: "src/studios/world/app/CropFingerprint.js" },
     { file: "src/studios/world/app/MapPages.js" },
+    // FA4c: the overview's cards, Refresh from surface…, and MapStudio's places that read the
+    // canvas tools' table (MapTools, itself a table by tool, which names the layer maps' tools)
+    { file: "src/studios/world/app/WorldOverview.js" },
+    { file: "src/studios/world/layers/LayerRefresh.js" },
+    { file: "src/studios/world/app/MapStudio.js", methods: ["#barModeGroups", "#handleStudioKeydown", "#canvasInteractive", "#applyCanvasInteractivity", "#updateCanvasHint", "refreshLayer"] },
     { file: "src/studios/world/app/MapStudio.js", methods: ["#saveWorld", "#cutWorld", "#mapCard", "#layerInView", "#layerStepNext", "#ledgerStepName", "#layerStepName", "#updateLayerHistoryButtons", "#stepLayerHistory", "#stepHistoryAction", "#processHistoryStep", "#drawMissingThumbnail", "#drawLayerThumbnails", "#writeThumbnails", "#writeThumbnailsNow"] },
 ];
 const REASONS = [
+    // The map inspector's acts, each named by its action (the cards' `go` and `remove` name them too)
+    "showGeology: (app) => app.showGeology()",
+    "remakeGeology: (app) => app.remakeGeology()",
+    "remakeUnderground: (app, map) => UndergroundStudio.remakeLeftOut(app, map.mapId)",
+    "removeUnderground: (app, map) => UndergroundStudio.remove(app, map.mapId)",
+    // Add a map… (Sub B2a2): Underground maps are the only maps a world adds
+    "add: { off: UndergroundStudio.addState(app).off }",
+    'import { UndergroundStudio } from "./UndergroundStudio.js"',
+    // The canvas hint's state, by tool: the layer maps' tools' modes (CanvasHints reads each)
+    "geologyMode: GeologyRockTool.mode(this)",
+    "undergroundPaintMode: UndergroundBiomeTool.mode(this)",
     // The world's datum, kept by the Geology map for the whole world (every map measures from it)
     "this.geology.worldDatum",
     // The Surface map's card names the digest the Geology map is made from (the world's, not a layer's)
@@ -248,7 +336,7 @@ function codeOf({ file, methods }) {
     return code;
 }
 
-test("the code a map's save, cut, Undo, thumbnails and transfer go through names no map type but for a listed reason", () => {
+test("the code a map's save, cut, Undo, thumbnails, transfer, cards, refresh and canvas tools go through names no map type but for a listed reason", () => {
     const named = [];
     for (const entry of SCANNED) {
         for (const { at, text } of codeOf(entry)) {

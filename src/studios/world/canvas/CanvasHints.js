@@ -29,8 +29,9 @@ export class CanvasHints {
      * @param {string} [state.routeMode]  Routes mode (Infrastructure in Route mode): select, draw or edit.
      * @param {string|null} [state.pickMode]  Pins' or labels' mode (see PickTool): select or place.
      * @param {boolean} [state.selecting]  Whether a Select mode of PickTool's is on (rivers and
-     *   faults, land masks, decorations).
-     * @param {boolean} [state.isMaskDrawing]  Whether the Scene tool is drawing land masks.
+     *   faults, decorations).
+     * @param {string|null} [state.maskMode]  A Guided map's land masks' mode: select, draw, move or
+     *   resize (see MaskTool); null on any other map.
      * @param {boolean} [state.pickingHomeland]  Whether the next click adds a culture's homeland (see CultureMarkers).
      * @param {boolean} [state.pickingEventPlace]  Whether the next click sets an age's event's place (see AgeEventRows).
      * @param {string|null} [state.influenceMode]  The Influences tool's mode (see InfluencePainter).
@@ -40,8 +41,7 @@ export class CanvasHints {
      * @param {string} [state.cavernMode]  The Caverns tool's mode: select, draw, move or resize (see CavernTool).
      * @param {string} [state.undergroundPaintMode]  An Underground map's Biomes tool's mode: paint or erase (see UndergroundBiomeTool).
      * @param {string} [state.linkMode]  The Links tool's mode: select, place or move (see LinkTool).
-     * @param {string|null} [state.heldItem]  What the pointer holds: label, decoration, pin or
-     *   mask (a land mask).
+     * @param {string|null} [state.heldItem]  What the pointer holds: label, decoration or pin.
      * @returns {string}  A key of CANVAS_HINTS.CONTEXTS.
      */
     static resolveContext(state) {
@@ -87,17 +87,25 @@ export class CanvasHints {
             case "geologyRock":
                 return CanvasHints.#modeContext("geology", state.geologyMode, "select");
             case "undergroundCaverns":
-                return CanvasHints.#modeContext("caverns", state.cavernMode, "select");
+                return CanvasHints.#offContext(state, CanvasHints.#modeContext("caverns", state.cavernMode, "select"));
             case "undergroundBiomes":
                 return CanvasHints.#modeContext("undergroundBiomes", state.undergroundPaintMode, "paint");
             case "links":
                 return CanvasHints.#modeContext("links", state.linkMode, "select");
             case "scene":
-                if (state.selecting) return "maskSelect";
-                return state.isMaskDrawing ? "mask" : "view";
+                return state.maskMode ? CanvasHints.#offContext(state, CanvasHints.#modeContext("mask", state.maskMode, "select")) : "view";
             default:
                 return "view";
         }
+    }
+
+    /**
+     * A Select mode's list with editing off (`editing` false: the mode picks without it), where the
+     * tool has one (`…Off`): only choosing, its points' actions being editing's (Ken, FA4c's tests).
+     */
+    static #offContext(state, context) {
+        const off = `${context}Off`;
+        return state.editing === false && FILRODENSWMB.UI.CANVAS_HINTS.CONTEXTS[off] ? off : context;
     }
 
     /**
@@ -157,23 +165,28 @@ export class CanvasHints {
      * The keyboard shortcuts sheet: one table per tool, with a caption per mode, each listing the
      * mode's own canvas actions (the hint's items) followed by its keyboard shortcuts. Movement and
      * the shortcuts that work everywhere head the sheet in a table of their own, so no table
-     * repeats them. Built from the same lists as the hint (CANVAS_HINTS) plus SHORTCUTS.
+     * repeats them. Built from the same lists as the hint (CANVAS_HINTS) and the groups given
+     * (MapTools.sheet: a heading per map, each tool's section from its registration, FA4c).
      *
      * @param {(key: string) => string} localize
-     * @returns {{title: string, tables: {caption: string|null, rows: string[]}[]}[]}
+     * @param {{title: string, sections: {title: string|null, tables: {caption: string|null, context: string, keys?: string[]}[]}[]}[]} groups
+     * @returns {{title: string, tools: {title: string|null, tables: {caption: string|null, rows: string[]}[]}[]}[]}
      */
-    static sheet(localize) {
+    static sheet(localize, groups) {
+        return groups.map((group) => ({ title: localize(group.title), tools: CanvasHints.#sections(localize, group.sections) }));
+    }
+
+    static #sections(localize, sections) {
         const { COMMON, CONTEXTS } = FILRODENSWMB.UI.CANVAS_HINTS;
-        const { KEYS, SHEET } = FILRODENSWMB.UI.SHORTCUTS;
         const hint = (suffix) => localize(`${CanvasHints.#KEY_PREFIX}${suffix}`);
         const key = (suffix) => localize(`FILRODENSWMB.UI.Shortcut${suffix}`);
-        return SHEET.map((tool) => ({
-            title: localize(tool.title),
+        return sections.map((tool) => ({
+            title: tool.title ? localize(tool.title) : null,
             tables: tool.tables.map((table) => {
                 const actions = table.context === "everywhere" ? COMMON : (CONTEXTS[table.context] ?? []);
                 return {
                     caption: table.caption ? localize(table.caption) : null,
-                    rows: [...actions.map(hint), ...(KEYS[table.context] ?? []).map(key)],
+                    rows: [...actions.map(hint), ...(table.keys ?? []).map(key)],
                 };
             }),
         }));

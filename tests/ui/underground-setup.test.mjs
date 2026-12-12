@@ -25,7 +25,7 @@ const PREFIX = "modules/filrodens-world-map-builder/templates/";
 const handlebars = Handlebars.create();
 registerHelpers(handlebars, i18n);
 const templates = createWebTemplates({ handlebars, prefix: PREFIX, fetchText: async (path) => read(join("templates", path)) });
-await templates.load(["shell/parts/section.hbs", "shell/parts/shared-range.hbs", "world/parts/map-stack.hbs", "world/tools-undergroundSetup.hbs", "world/tools-undergroundCaverns.hbs"]);
+await templates.load(["shell/parts/section.hbs", "shell/parts/shared-range.hbs", "world/parts/map-stack.hbs", "world/parts/map-status.hbs", "shell/parts/seed-field.hbs", "world/tools-undergroundSetup.hbs", "world/tools-undergroundCaverns.hbs"]);
 
 /** A range row as UndergroundPanel's context gives one. */
 const row = (key, label, hint) => ({ key, name: `underground.${key}`, value: SETTING_DEFAULTS[key], ...SETTING_LIMITS[key], label, hint, resetTo: String(SETTING_DEFAULTS[key]) });
@@ -41,8 +41,7 @@ const context = (readOnly = false) => ({
         gauge: { maps: [], slots: [] },
         settings: [row("spacingKm", "FILRODENSWMB.UI.UndergroundSpacing", "FILRODENSWMB.UI.UndergroundSpacingHint")],
         remake: { off: true, tooltip: "", refusal: null },
-        madeFrom: [],
-        holds: [],
+        status: { ok: true, ids: { made: "undergroundMadeFrom", holds: "undergroundHolds" }, made: [], holds: [] },
     },
 });
 
@@ -90,9 +89,9 @@ test("the Terrain card: the Caverns tool's first card, Cavern fracture, Water le
 test("every card on the Geology and Underground maps' panels: a badge saying what a change costs where its fields change something, none where it only reports", () => {
     // Plan §3b.4: each card listed with its badge (the progress doc lists them for Ken)
     const expected = {
-        "world/tools-geologySetup.hbs": { geologyMadeFrom: null, geologyRock: null, geologyDeposits: null },
+        "world/tools-geologySetup.hbs": { geologyRock: null, geologyDeposits: null },
         "world/tools-geologyRock.hbs": { geologyPainted: null, geologyPlaced: null, geologyChanged: null, geologyLegend: null },
-        "world/tools-undergroundSetup.hbs": { undergroundMap: "FILRODENSWMB.UI.UndergroundSectionBadge", undergroundMadeFrom: null, undergroundHolds: null },
+        "world/tools-undergroundSetup.hbs": { undergroundMap: "FILRODENSWMB.UI.UndergroundSectionBadge" },
         "world/tools-undergroundCaverns.hbs": { undergroundTerrain: "FILRODENSWMB.UI.BadgeInstant", cavernsThisMap: null, cavernsEditing: null },
     };
     for (const [path, badges] of Object.entries(expected)) {
@@ -100,6 +99,9 @@ test("every card on the Geology and Underground maps' panels: a badge saying wha
         const found = Object.fromEntries([...source.matchAll(/section\.hbs" id="(\w+)"([^}]*)\}\}/g)].map(([, id, rest]) => [id, rest.match(/badge="([^"]+)"/)?.[1] ?? null]));
         assert.deepEqual(found, badges, path);
     }
+    // Made from and Holds, every layer map's status (FA4c, 5.1): reports only, no badge
+    const status = read(join("templates", "world/parts/map-status.hbs"));
+    assert.equal((status.match(/section\.hbs" id=status\.ids\.(made|holds) title="[^"]+"\}\}/g) ?? []).length, 2);
     const strings = JSON.parse(read("languages/en.json"));
     assert.equal(strings["FILRODENSWMB.UI.UndergroundSectionBadge"], "remakes its caverns");
     assert.equal(strings["FILRODENSWMB.UI.BadgeInstant"], "instant");

@@ -101,7 +101,7 @@ test("the notice block lists every map's items: Needs doing counted, with Update
     app.geology = { exists: true, stale: true };
     const both = WorldOverview.notices(app);
     assert.equal(both.needs.count, "3");
-    assert.deepEqual(itemsOf(both.needs.maps), [["geology", ["MarkOutOfDate"], "refreshGeology"]]);
+    assert.deepEqual(itemsOf(both.needs.maps), [["geology", ["MarkOutOfDate"], "refreshFromSurface"]]);
     assert.equal(both.update.label, "UpdateAllCount 2");
     const box = await render({ notices: both });
     const head = box.querySelector(".fwmb-notice-block");

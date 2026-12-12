@@ -133,7 +133,7 @@ export const GEOLOGY_RUN = Object.freeze({
     steps: () => ["refresh"],
     async run(app) {
         // Refreshed without asking again: Update all's dialogue named it
-        return { ran: !!(await app.refreshGeologyNow?.()), stop: false };
+        return { ran: !!(await app.refreshLayerNow?.("geology")), stop: false };
     },
     reason(map, state) {
         const { i18n } = platform;
@@ -144,7 +144,7 @@ export const GEOLOGY_RUN = Object.freeze({
     // Refresh from surface… fixes Out of date and older rules both (FA3); Make it again… a map that can't be opened
     act(map, app) {
         if (map.state === "leftOut") return makeAgain(app, "remakeGeology");
-        return act("FILRODENSWMB.UI.RefreshFromSurface", "sync", "refreshGeology", {}, { off: viewOnlyOff(app), busy: !!app.geology?.busy });
+        return act("FILRODENSWMB.UI.RefreshFromSurface", "sync", "refreshFromSurface", { mapType: "geology" }, { off: viewOnlyOff(app), busy: !!app.geology?.busy });
     },
     shows: () => "every",
     effect(map) {
@@ -310,7 +310,7 @@ export const UNDERGROUND_RUN = Object.freeze({
     async run(app, maps) {
         let ran = false;
         for (const chosen of maps) {
-            if (!(await app.refreshUndergroundNow?.(chosen.id))) continue;
+            if (!(await app.refreshLayerNow?.("underground", chosen.id))) continue;
             ran = true;
             // Its refresh line (Sub B2b2): what of the reader's it kept, where there was any
             const report = app.underground?.find(chosen.id)?.report;
@@ -326,7 +326,7 @@ export const UNDERGROUND_RUN = Object.freeze({
     },
     act(map, app) {
         if (map.state === "leftOut") return makeAgain(app, "remakeUnderground", map.id);
-        return act("FILRODENSWMB.UI.RefreshFromSurface", "sync", "refreshUnderground", { mapId: map.id }, { off: viewOnlyOff(app), busy: !!app.underground?.find?.(map.id)?.busy });
+        return act("FILRODENSWMB.UI.RefreshFromSurface", "sync", "refreshFromSurface", { mapType: "underground", mapId: map.id }, { off: viewOnlyOff(app), busy: !!app.underground?.find?.(map.id)?.busy });
     },
     shows: () => "every",
     effect(map) {

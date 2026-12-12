@@ -2,6 +2,7 @@ import { BAND_LIMITS, MAP_TYPES, MAX_UNDERGROUND, WorldRecord } from "../../../k
 import { platform } from "../../../platform/index.js";
 import { UndergroundFile } from "./UndergroundFile.js";
 import { UndergroundMap } from "./UndergroundMap.js";
+import { LayerLoad } from "./LayerLoad.js";
 
 /** The first Underground map's band, km below the datum (the prototype's; board Sb1b). */
 const FIRST_BAND = Object.freeze({ top: 0.5, bottom: 2 });
@@ -24,15 +25,12 @@ export class UndergroundMaps {
     }
 
     #app;
-    /** What the opening is still loading, its promise. */
-    #loading = null;
-    /** Bumped by reset, so a load finishing for a world since closed is dropped. */
-    #generation = 0;
+    /** Its opening's load and generation (see LayerLoad). */
+    #loads = new LayerLoad();
 
     /** Forgets everything: no world, or another world, is open. */
     reset() {
-        this.#generation++;
-        this.#loading = null;
+        this.#loads.reset();
         /** The world's Underground maps, in no order (see ordered). */
         this.maps = [];
         /** The saved ids of those removed since the last save. */
@@ -86,18 +84,14 @@ export class UndergroundMaps {
      */
     open(world) {
         this.reset();
-        const generation = this.#generation;
-        this.#loading = this.#load(world, generation).finally(() => {
-            if (generation === this.#generation) this.#loading = null;
-        });
-        return this.#loading;
+        return this.#loads.start((generation) => this.#load(world, generation));
     }
 
     async #load(world, generation) {
         const cards = WorldRecord.orderedMaps(world).filter((map) => map.type === MAP_TYPES.UNDERGROUND);
         for (const card of cards) {
             const checked = UndergroundFile.check(await platform.store.loadMapData(card.id));
-            if (generation !== this.#generation) return;
+            if (this.#loads.gone(generation)) return;
             if (!checked.file) {
                 console.warn("FWMB | An Underground map's file can't be read, so it is left out and kept as it is.");
                 // Its card names its number and band (a card without them can't be made again, so it is left as it is)
@@ -120,7 +114,7 @@ export class UndergroundMaps {
         for (const map of [...this.maps]) {
             if (!map.hasRecords && !(await this.#digestReady(generation))) continue;
             const made = await map.load();
-            if (generation !== this.#generation) return;
+            if (this.#loads.gone(generation)) return;
             // Each in the layer switcher as soon as it is made, not when the last is
             if (made) this.#app.undergroundChanged?.();
         }
@@ -137,7 +131,7 @@ export class UndergroundMaps {
     async #digestReady(generation) {
         const geology = this.#app.geology;
         for (let waited = 0; waited < UndergroundMaps.#DIGEST_WAIT_MS; waited += 250) {
-            if (generation !== this.#generation) return false;
+            if (this.#loads.gone(generation)) return false;
             await geology?.ready?.();
             if (geology?.surface) return true;
             await new Promise((resolve) => setTimeout(resolve, 250));
@@ -147,7 +141,7 @@ export class UndergroundMaps {
 
     /** Waits for the opening and any map being made, so a save writes them as they are. */
     async ready() {
-        await this.#loading;
+        await this.#loads.done;
         while (this.maps.some((map) => map.busy)) await new Promise((resolve) => setTimeout(resolve, 20));
     }
 

@@ -20,7 +20,7 @@ import { UndergroundBiomes } from "./UndergroundBiomes.js";
 import { UndergroundFloor } from "./UndergroundFloor.js";
 import { WATER_CHOICES, Water } from "./Water.js";
 import { StrokeHistory } from "../tools/StrokeHistory.js";
-import { PaintStrokes } from "../tools/PaintStrokes.js";
+import { PaintSession } from "../tools/PaintSession.js";
 import { UndergroundPaint } from "./UndergroundPaint.js";
 import { UndergroundCut } from "./UndergroundCut.js";
 import { PaintedAreas } from "../app/PaintedAreas.js";
@@ -146,7 +146,7 @@ export class UndergroundMap {
     #painted = null;
     /** Its painted biomes (see UndergroundPaint): the strokes they were made from, their codes and the paint. */
     #paint = null;
-    /** The biome stroke under way (see beginStroke): the stroke, its last stamp, and the map as it was. */
+    /** The biome stroke under way (see beginStroke): its PaintSession, the buffers it stamps, and the map as it was. */
     #stroke = null;
     /** Its network as Inspect and the floor read it, made for its caverns and tunnels (see network). */
     #view = null;
@@ -389,7 +389,7 @@ export class UndergroundMap {
         if (!paint.paint) paint.paint = UndergroundPaint.blank(floor.width, floor.height);
         const targets = UndergroundPaint.targets(paint.paint, biome || null, (key) => this.#placeOf(key));
         if (!targets.length) return false;
-        this.#stroke = { stroke: { biome: biome || null, size: PaintStrokes.size(size), points: [] }, targets, cursor: null, before: this.snapshot(), bounds: null, kinds: null, codes: -1 };
+        this.#stroke = { session: new PaintSession("biome", biome || null, size), targets, before: this.snapshot(), kinds: null, codes: -1 };
         return true;
     }
 
@@ -402,18 +402,15 @@ export class UndergroundMap {
         if (!live) return null;
         const floor = this.floor();
         const paint = this.#paint;
-        live.stroke.points.push({ x, y });
-        const code = UndergroundPaint.codeOf(live.stroke.biome, paint.codes);
+        const code = UndergroundPaint.codeOf(live.session.stroke.biome, paint.codes);
         // A biome named for the first time has its code now, so the codes' kinds are read again
         if (live.codes !== paint.codes.size) {
             live.kinds = UndergroundPaint.kindsOf(paint.codes, floor.kinds);
             live.codes = paint.codes.size;
         }
-        const { bounds, cursor } = PaintStrokes.stampTo(live.stroke, code, live.cursor, x, y, live.targets, floor.width, floor.height);
-        live.cursor = cursor;
+        const bounds = live.session.extend(x, y, code, live.targets, floor.width, floor.height);
         if (!bounds) return null;
         UndergroundPaint.compose(floor, paint.paint, live.kinds, this.mask, bounds, { owns: false });
-        live.bounds = PaintStrokes.union(live.bounds, bounds);
         return bounds;
     }
 
@@ -424,16 +421,17 @@ export class UndergroundMap {
     endStroke() {
         const live = this.#stroke;
         this.#stroke = null;
-        if (!live?.stroke.points.length) return null;
+        if (!live?.session.painted) return null;
         const floor = this.floor();
-        const strokes = [...(this.file.strokes ?? []), live.stroke];
+        const stroke = live.session.stroke;
+        const strokes = [...(this.file.strokes ?? []), stroke];
         this.file = { ...this.file, strokes };
         // The paint already holds the stroke (painted live as it would be replayed): kept, as is the floor
         this.#paint.strokes = strokes;
-        if (live.kinds) UndergroundPaint.compose(floor, this.#paint.paint, live.kinds, this.mask, live.bounds);
+        if (live.kinds) UndergroundPaint.compose(floor, this.#paint.paint, live.kinds, this.mask, live.session.bounds);
         this.changed = true;
         this.stamp++;
-        return { before: live.before, stroke: live.stroke };
+        return { before: live.before, stroke };
     }
 
     /** Whether a biome stroke is under way. */

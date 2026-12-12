@@ -144,10 +144,15 @@ export function defineStudio(spec) {
         if (!MODES.includes(tool.mode)) fail(id, `${tool.id} has no mode`);
         if (!tool.icon || !tool.label) fail(id, `${tool.id} has no icon or label`);
         if (!tool.mapTypes?.length || tool.mapTypes.some((type) => !mapTypes.includes(type))) fail(id, `${tool.id} names a map type the studio does not have`);
-        byId.set(tool.id, Object.freeze({ next: null, stateWord: null, lede: null, sameAs: null, ...tool, mapTypes: Object.freeze([...tool.mapTypes]) }));
+        byId.set(tool.id, Object.freeze({ next: null, nexts: null, stateWord: null, lede: null, sameAs: null, ...tool, mapTypes: Object.freeze([...tool.mapTypes]) }));
     }
     for (const tool of byId.values()) {
         if (tool.next && !byId.has(tool.next.tool)) fail(id, `${tool.id}'s Next names ${tool.next.tool}, which it does not register`);
+        // A map type's own Next (FA4c, 1.3): a tool registered, on that map type, which the tool is on
+        for (const [mapType, own] of Object.entries(tool.nexts ?? {})) {
+            if (!tool.mapTypes.includes(mapType)) fail(id, `${tool.id}'s Next for ${mapType} is for a map type it is not on`);
+            if (!byId.get(own?.tool)?.mapTypes.includes(mapType)) fail(id, `${tool.id}'s Next for ${mapType} names ${own?.tool}, which that map type does not offer`);
+        }
         // Its counterpart on another map type (FA2, 1.1): a tool registered, itself naming none
         if (tool.sameAs && (!byId.has(tool.sameAs) || byId.get(tool.sameAs).sameAs)) fail(id, `${tool.id} is the same as ${tool.sameAs}, which it does not register as a tool of its own`);
     }
@@ -314,7 +319,9 @@ function checkRuns(studio, runs) {
  * `write`), `ready()`, `save()`, `removed()`, `history` (`owner()`, `cancel()`, `after()`, and its
  * `ledger` key or null), `cut` (`taken()`, `print()`, `entries()`), `transfer` (its `key`, a
  * backup folder's name, and `gather()`, `part()`, `toBackup()`, `fromBackup()`, `attach()`),
- * `setup` and `refresh` (`ask()`, `now()`), or null.
+ * `made()` and `holds()` (its Made and Holds rows, read by its page, its Map setup and its card),
+ * `unsaved()` (changes only a save keeps, FA4c), `setup` and `refresh` (`find()`, `can()`,
+ * `keeps()`, `run()`, `after()` and its `line`, `working` and `undo` keys; see LayerRefresh), or null.
  */
 
 /** A layer map kind's transfer key: lowercase letters (a backup folder's and the manifest's name). */
@@ -349,8 +356,12 @@ function checkMaps(studio, mapTypes, maps) {
             const key = entry.transfer.key;
             if (typeof key !== "string" || !TRANSFER_KEY.test(key) || keys.has(key)) fail(studio, `the map kind ${mapType}'s transfer key (${key}) is not a folder name of its own`);
             keys.add(key);
+            for (const member of ["made", "holds", "unsaved"]) fn(entry, mapType, member);
             fnOrNull(entry, mapType, "setup");
-            if (entry.refresh !== null) for (const member of ["ask", "now"]) fn(entry.refresh, `${mapType}'s refresh`, member);
+            if (entry.refresh !== null) {
+                for (const member of ["find", "can", "keeps", "run", "after"]) fn(entry.refresh, `${mapType}'s refresh`, member);
+                for (const member of ["line", "working", "undo"]) if (typeof entry.refresh?.[member] !== "string" || !entry.refresh[member]) fail(studio, `the map kind ${mapType}'s refresh names no ${member} key`);
+            }
         }
         byType.set(mapType, entry);
     }

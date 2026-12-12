@@ -44,6 +44,7 @@ installPlatform({
 const { HelpPanel } = await import("../../src/studios/world/app/HelpPanel.js");
 const { Inspector } = await import("../../src/studios/world/app/Inspector.js");
 const { FILRODENSWMB } = await import("../../src/config.js");
+const { WORLD_DEFINITION } = await import("../../src/studios/world/definition.js");
 
 /** An object kind for Help to cover. */
 const PIN = Object.freeze({
@@ -58,7 +59,7 @@ const PIN = Object.freeze({
 function studio() {
     document.body.innerHTML = '<div class="fwmb-studio"><button data-action="toggleHelp" aria-pressed="false"></button></div>';
     host = document.querySelector(".fwmb-studio");
-    return { root: host, pins: [{ id: "keep", name: "Keep" }, { id: "port", name: "Port" }], mapWidth: 400, mapHeight: 300, meshSession: { mesh: { cellCount: 1234 } }, _expandedSections: new Set(), _collapsedSections: new Set(), view: { render: () => {} } };
+    return { root: host, pins: [{ id: "keep", name: "Keep" }, { id: "port", name: "Port" }], definition: WORLD_DEFINITION, mapWidth: 400, mapHeight: 300, meshSession: { mesh: { cellCount: 1234 } }, _expandedSections: new Set(), _collapsedSections: new Set(), view: { render: () => {} } };
 }
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 const shown = (app) => Inspector.current(app)?.kind.id ?? null;
@@ -80,7 +81,9 @@ test("Help holds About, Help and Acknowledgements, every link opening in a new t
     const hrefs = links.map((link) => link.getAttribute("href"));
     for (const url of [FILRODENSWMB.HELP.SPONSOR, FILRODENSWMB.HELP.REPOSITORY, FILRODENSWMB.HELP.LICENCE, FILRODENSWMB.HELP.CHANGELOG, FILRODENSWMB.HELP.WIKI, FILRODENSWMB.HELP.TUTORIAL, FILRODENSWMB.HELP.ISSUE, FILRODENSWMB.HELP.FOUNDRY_PACKAGE]) assert.ok(hrefs.includes(url), url);
     assert.equal(hrefs.includes(FILRODENSWMB.HELP.WEB_VERSION), false, "the web version is not offered on the web");
-    assert.ok(dialog.querySelectorAll('[data-section^="helpShortcuts"]').length > 3, "a fold per tool");
+    // A fold per group: Everywhere, each map type, then Other (Ken's FA4c tests, 10)
+    const folds = [...dialog.querySelectorAll('[data-section^="helpShortcuts"]:not([data-section="helpShortcuts"]) > summary .fwmb-section-title')].map((title) => title.textContent);
+    assert.deepEqual(folds, ["FILRODENSWMB.UI.ShortcutsEverywhere", "FILRODENSWMB.UI.LayerSurfaceFull", "FILRODENSWMB.UI.LayerGeologyFull", "FILRODENSWMB.UI.ShortcutsUndergroundMaps", "FILRODENSWMB.UI.ShortcutsOther"]);
     assert.ok(dialog.querySelector('[data-inspector-action="copyVersion"]') && dialog.querySelector('[data-inspector-action="showShortcuts"]'));
     assert.equal(app.root.querySelector('[data-action="toggleHelp"]').getAttribute("aria-pressed"), "true");
     Inspector.close(app);

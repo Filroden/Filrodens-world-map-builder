@@ -120,16 +120,6 @@ export class UndergroundFile {
     }
 
     /**
-     * A new seed for Randomize (Map setup): six letters and digits, as the Surface map's.
-     * @returns {string}
-     */
-    static randomSeed() {
-        // Math.random() is enough here: a seed only needs to differ from map to map, and nothing
-        // depends on it being unpredictable (as MapStudio's own)
-        return Math.random().toString(36).substring(2, 8).toUpperCase(); // NOSONAR
-    }
-
-    /**
      * A saved or imported file, checked (see the class comment), or null when it is not an
      * Underground map's file this version can read (another version, one without a number or a
      * band, or not one at all).

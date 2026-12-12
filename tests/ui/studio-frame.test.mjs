@@ -17,6 +17,8 @@ const CSS = stylesheet(STUDIO_SHEET);
 const { FILRODENSWMB } = await import("../../src/config.js");
 const { widthClass, railFold, RAIL_FOLDS, STUDIO_WIDTH } = await import("../../src/shell/StudioLayout.js");
 const { CanvasHints } = await import("../../src/studios/world/canvas/CanvasHints.js");
+const { MapTools } = await import("../../src/studios/world/app/MapTools.js");
+const { MapKinds } = await import("../../src/studios/world/app/MapKinds.js");
 const { MapStudio } = await import("../../src/studios/world/app/MapStudio.js");
 
 // The World studio's registration (src/studios/world/definition.js), in the shapes these checks read
@@ -200,19 +202,33 @@ test("the hint draws one item per action, movement muted", () => {
 
 test("the shortcuts sheet covers every hint context, and every string it uses exists", () => {
     const { CONTEXTS } = FILRODENSWMB.UI.CANVAS_HINTS;
-    const { KEYS, SHEET } = FILRODENSWMB.UI.SHORTCUTS;
+    // Each tool's section from its registration (MapTools, FA4c), the rest the sheet's own
+    const GROUPS = MapTools.sheet(WORLD_DEFINITION, MapKinds.all());
+    const SHEET = GROUPS.flatMap((group) => group.sections);
+    // Everywhere first, a heading per map type, the rest last (Ken's FA4c tests, 10); Links under the Surface map's and the Underground maps'
+    assert.equal(GROUPS[0].title, "FILRODENSWMB.UI.ShortcutsEverywhere");
+    assert.equal(GROUPS.at(-1).title, FILRODENSWMB.UI.SHORTCUTS.OTHER);
+    assert.equal(GROUPS.filter((group) => group.sections.includes(MapTools.of("links").sheet)).length, 2);
     const listed = SHEET.flatMap((tool) => tool.tables.map((table) => table.context));
-    // "view" has no actions of its own (only movement, which "everywhere" lists)
-    assert.deepEqual(Object.keys(CONTEXTS).filter((context) => context !== "view" && !listed.includes(context)), []);
-    for (const context of Object.keys(KEYS)) assert.ok(context === "everywhere" || context in CONTEXTS, `${context} is a hint context`);
+    // "view" has no actions of its own (only movement, which "everywhere" lists); a Select mode's
+    // list with editing off ("…Off") is its Select list's first part, which the sheet lists
+    for (const context of Object.keys(CONTEXTS).filter((name) => name.endsWith("Off"))) {
+        const select = CONTEXTS[context.slice(0, -3)];
+        assert.deepEqual(CONTEXTS[context], select.slice(0, CONTEXTS[context].length), context);
+    }
+    assert.deepEqual(Object.keys(CONTEXTS).filter((context) => context !== "view" && !context.endsWith("Off") && !listed.includes(context)), []);
+    for (const context of listed) assert.ok(context === "everywhere" || context in CONTEXTS, `${context} is a hint context`);
+    // Escape is a key only for a draft or a stroke under way, never to let go or to close (FA4c §10, 5)
+    const keys = SHEET.flatMap((tool) => tool.tables.flatMap((table) => table.keys ?? []));
+    assert.ok(!keys.some((key) => /LetGo|Close/.test(key)), "no Escape to let go");
 
     const missing = [];
     const localize = (key) => {
         if (!(key in STRINGS)) missing.push(key);
         return key;
     };
-    const sheet = CanvasHints.sheet(localize);
-    assert.equal(sheet.length, SHEET.length);
-    assert.ok(sheet.every((tool) => tool.tables.every((table) => table.rows.length > 0)), "no table is empty");
+    const sheet = CanvasHints.sheet(localize, GROUPS);
+    assert.equal(sheet.flatMap((group) => group.tools).length, SHEET.length);
+    assert.ok(sheet.every((group) => group.tools.every((tool) => tool.tables.every((table) => table.rows.length > 0))), "no table is empty");
     assert.deepEqual(missing, []);
 });

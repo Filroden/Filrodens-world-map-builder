@@ -12,11 +12,12 @@ export default [
     {
         slug: "new-map-land-masks",
         start: MAP.masks,
-        caption: "Drawing land masks on the tutorial's Guided map: Land chosen on the bar, the masks' points on the map, and the Land masks list.",
+        caption: "Drawing land masks on the tutorial's Guided map: Draw and Land chosen on the bar, and the Land masks list.",
         action: [
             { do: "tool", tool: "scene" },
             { do: "click", target: { role: "button", name: "Start drawing" } },
-            { do: "mode", action: "setSceneMode", mode: "addMask" },
+            { do: "mode", action: "setMaskMode", mode: "draw" },
+            { do: "set", field: 'select[name="sceneMode"]', value: "addMask" },
             { do: "camera", view: "fit" },
         ],
         screenshot: { region: "studio" },

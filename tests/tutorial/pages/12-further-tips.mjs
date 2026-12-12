@@ -34,9 +34,10 @@ const pinRow = (name) => `.fwmb-list-item[data-type="pin"]:has(:text-is("${name}
 const INSPECTOR = "dialog.fwmb-inspector[open]";
 const VIEW = (filter) => `.fwmb-map-btn[data-action="toggleViewFilter"][data-filter="${filter}"]`;
 
-/** Draws one land mask: the bar's mode, its points, a right-click to finish. */
+/** Draws one land mask: Draw on the bar and what it makes, its points, a right-click to finish. */
 const mask = (mode, points, name) => [
-    { do: "mode", action: "setSceneMode", mode, label: mode === "addMask" ? "Land" : "Ocean" },
+    { do: "mode", action: "setMaskMode", mode: "draw", label: "Draw" },
+    { do: "set", field: 'select[name="sceneMode"]', value: mode, label: mode === "addMask" ? "Land" : "Ocean" },
     { do: "shape", points, finishAt: FINISH_AT, fitAfterFirst: true, label: `Click round the outline of ${name} (${points.length} points), then right-click to finish it.` },
 ];
 
@@ -190,7 +191,7 @@ export default {
         {
             id: "trace",
             title: "Trace it",
-            instruction: "Click **New map** on the rail. With **Land** chosen on the bar, click round the island's coast and right-click to finish; do the same for the small isle to the east. Choose **Ocean** and draw round the lake. The engine makes hills, rivers and coasts inside your outlines.",
+            instruction: "Click **New map** on the rail. With **Draw** and **Land** chosen on the bar, click round the island's coast and right-click to finish; do the same for the small isle to the east. Choose **Ocean** and draw round the lake. The engine makes hills, rivers and coasts inside your outlines.",
             action: [{ do: "tool", tool: "scene", label: "New map" }, ...mask("addMask", ISLAND, "the island"), ...mask("addMask", ISLE, "the isle"), ...mask("subtractMask", LAKE, "the lake"), { do: "settle" }],
             screenshot: { name: "traced", region: "studio" },
             caption: "The island, the isle and the lake traced as land masks.",

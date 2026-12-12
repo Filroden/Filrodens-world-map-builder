@@ -1,7 +1,6 @@
 /**
- * Pure maths behind the canvas's direct-manipulation gestures: moving a whole shape (a region or
- * land mask dragged by one of its nodes with Shift held) and stepping a held item's size with the
- * mouse wheel. Kept free of PIXI and Foundry so it can be checked outside Foundry, and so
+ * Pure maths behind the canvas's direct-manipulation gestures: moving a whole shape (a land mask
+ * in the Scene tool's Move, MaskTool, FA4c) and stepping a held item's size with the mouse wheel. Kept free of PIXI and Foundry so it can be checked outside Foundry, and so
  * StudioCanvas only has to deal with pointer events and drawing.
  */
 export class CanvasTransforms {
@@ -40,7 +39,7 @@ export class CanvasTransforms {
      * moving what it belongs to. A label not yet placed is drawn at the shape's centre, so it
      * follows the shape without being moved here.
      *
-     * @param {{points: Array<{x: number, y: number}>}} shape  A region or land mask.
+     * @param {{points: Array<{x: number, y: number}>}} shape  A land mask.
      * @param {{x: number, y: number}} start  Where the pointer pressed, in map coordinates.
      * @returns {object}  The drag record passed to moveShape.
      */

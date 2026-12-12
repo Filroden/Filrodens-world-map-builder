@@ -119,14 +119,18 @@ test("each map kind the World studio registers names every member its kind needs
         assert.ok(kind, `${type} is registered`);
         for (const member of ["title", "maps", "thumbnail", "card", "page"]) assert.equal(typeof kind[member], "function", `${type}'s ${member}`);
         if (!kind.layer) continue;
-        for (const member of ["ready", "save", "removed", "setup", "lede"]) assert.equal(typeof kind[member], "function", `${type}'s ${member}`);
-        for (const member of ["ask", "now"]) assert.equal(typeof kind.refresh[member], "function", `${type}'s refresh.${member}`);
+        for (const member of ["ready", "save", "removed", "setup", "lede", "made", "holds", "unsaved"]) assert.equal(typeof kind[member], "function", `${type}'s ${member}`);
+        // Refresh from surface… (FA4c, 5.2): what LayerRefresh reads of it
+        for (const member of ["find", "can", "keeps", "run", "after"]) assert.equal(typeof kind.refresh[member], "function", `${type}'s refresh.${member}`);
+        for (const member of ["line", "working", "undo"]) assert.match(kind.refresh[member], /^FILRODENSWMB\.UI\./, `${type}'s refresh.${member}`);
     }
     const base = { id: "bad", label: "l", mapTypes: ["surface", "geology"], stages: [{ id: "shape", label: "s" }], tools: [] };
     const geology = WORLD_DEFINITION.mapKindFor("geology");
     assert.doesNotThrow(() => defineStudio({ ...base, maps: { geology } }));
     assert.throws(() => defineStudio({ ...base, maps: { underground: geology } }), /map type/);
     assert.throws(() => defineStudio({ ...base, maps: { geology: { ...geology, thumbnail: undefined } } }), /no thumbnail/);
+    assert.throws(() => defineStudio({ ...base, maps: { geology: { ...geology, holds: undefined } } }), /no holds/);
+    assert.throws(() => defineStudio({ ...base, maps: { geology: { ...geology, refresh: { ...geology.refresh, undo: "" } } } }), /no undo key/);
     assert.throws(() => defineStudio({ ...base, maps: { geology: { ...geology, cut: { ...geology.cut, print: null } } } }), /no print/);
     assert.throws(() => defineStudio({ ...base, maps: { geology: { ...geology, transfer: { ...geology.transfer, key: "Geology/" } } } }), /transfer key/);
     assert.throws(() => defineStudio({ ...base, mapTypes: ["geology", "surface"], maps: { geology, surface: { ...geology, type: "surface" } } }), /transfer key/, "two kinds' folders the same");
@@ -161,4 +165,22 @@ test("the shell opens the first studio unless told otherwise, and refuses one it
     const world = { definition: WORLD_DEFINITION, create: () => ({}) };
     assert.equal(new Shell({ studios: [world, LocalStudio] }).definition.id, "world");
     assert.throws(() => new Shell({ studios: [world], studio: "local" }), /no studio/);
+});
+
+test("every tool with an editing state, and every tool whose Select picks, is a MapTools registration (FA4c 1.2)", async () => {
+    const { MapTools } = await import("../../src/studios/world/app/MapTools.js");
+    const registered = new Set(MapTools.ids());
+    const editing = WORLD_DEFINITION.tools.filter((tool) => tool.stateWord).map((tool) => tool.id);
+    assert.deepEqual(editing.filter((id) => !registered.has(id)), []);
+    for (const id of registered) assert.ok(WORLD_DEFINITION.tools.some((tool) => tool.id === id), `${id} is a tool the studio registers`);
+});
+
+test("a map type's own Next (FA4c 1.3): Links on an Underground map leads to Export; one to a tool that map type lacks is refused", () => {
+    const links = WORLD_DEFINITION.tools.find((tool) => tool.id === "links");
+    assert.equal(links.next.tool, "labels");
+    assert.equal(links.nexts.underground.tool, "export");
+    const base = { id: "nexts", label: "x", mapTypes: ["a", "b"], stages: [{ id: "s", label: "x" }] };
+    const tool = (id, extra = {}) => ({ id, stage: "s", mode: "create", icon: "i", label: "x", mapTypes: ["a"], ...extra });
+    assert.throws(() => defineStudio({ ...base, tools: [tool("one", { mapTypes: ["a", "b"], nexts: { b: { tool: "two" } } }), tool("two")] }), /does not offer/);
+    assert.throws(() => defineStudio({ ...base, tools: [tool("one", { nexts: { b: { tool: "two" } } }), tool("two", { mapTypes: ["b"] })] }), /not on/);
 });

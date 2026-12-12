@@ -1,11 +1,12 @@
 import { MAP_TYPES } from "../../../kernel/worlds/WorldRecord.js";
 import { Measure } from "../../../kernel/data/Measure.js";
 import { platform } from "../../../platform/index.js";
-import { JournalPage } from "../../../shell/JournalPage.js";
 import { bandDepth } from "../app/MapStack.js";
 import { MapPages } from "../app/MapPages.js";
 import { mapUnitOf } from "../data/MapScale.js";
-import { UndergroundStudio } from "../app/UndergroundStudio.js";
+import { UNDERGROUND_ICON, UndergroundStudio, bandWords } from "../app/UndergroundStudio.js";
+import { MapMarks } from "../app/MapMarks.js";
+import { WorldsPanel } from "../app/WorldsPanel.js";
 import { WorldLinks } from "../app/WorldLinks.js";
 import { CavernTool } from "./CavernTool.js";
 import { LayerFile } from "./LayerFile.js";
@@ -23,10 +24,13 @@ import { UndergroundCut } from "./UndergroundCut.js";
 export const UNDERGROUND_KIND = Object.freeze({
     type: MAP_TYPES.UNDERGROUND,
     layer: true,
-    icon: "landslide",
+    icon: UNDERGROUND_ICON,
 
     /** An Underground map's full name (its name, or its number), made or left out. */
     title: (_app, map) => map?.names?.full ?? UndergroundFile.names(map ?? {}, (key, values) => platform.i18n.format(key, values)).full,
+
+    /** What the maps of its type are called together: the shortcuts sheet's heading over their tools (a key). */
+    sheetTitle: "FILRODENSWMB.UI.ShortcutsUndergroundMaps",
 
     /** What its page says it is (see MapPages). */
     lede: () => platform.i18n.localize("FILRODENSWMB.JOURNAL.LedeUnderground"),
@@ -56,6 +60,9 @@ export const UNDERGROUND_KIND = Object.freeze({
     /** Those removed since the last save, by saved id, and the list cleared once saved (see UndergroundMaps.saved). */
     removed: (app) => app.underground?.removed ?? [],
     afterSave: (app) => app.underground?.saved(),
+
+    /** Whether any has changes not yet saved (UndergroundMaps.changed). */
+    unsaved: (app) => !!app.underground?.changed,
 
     history: Object.freeze({
         owner: (app) => app.undergroundShown ?? null,
@@ -103,12 +110,86 @@ export const UNDERGROUND_KIND = Object.freeze({
 
     thumbnail: (_app, map) => UndergroundStudio.thumbnail(map),
 
-    // Today's code, which FA4c makes one (9.3, 5.1, 5.2)
-    card: (app, entry) => (entry.leftOut ? UndergroundStudio.leftOutCard(app, entry.leftOut) : UndergroundStudio.card(app, entry.map)),
-    setup: (app) => UndergroundPanel.context(app),
+    /**
+     * Its card's own lines (FA4c, 9.3; the rest is every card's, see WorldOverview.card): its band
+     * and number, when it was made from the surface (or carried from its parent world), its marks,
+     * its band (the map stack's order) and Remove map… (off in view only); left out, the same but
+     * no Go to the map (FA2; Remove map… since FA4b).
+     */
+    card(app, entry) {
+        const { i18n } = platform;
+        const held = entry.leftOut ?? entry.map.file;
+        const remove = { off: app.viewOnly ? (app.viewOnlyHint?.() ?? null) : null };
+        const meta = i18n.format("FILRODENSWMB.UI.OverviewUndergroundMeta", { band: bandWords(app, held.band), number: held.number });
+        if (entry.leftOut) return { meta, marks: MapMarks.of({ leftOut: true }), band: held.band, remove };
+        const map = entry.map;
+        const madeAt = Date.parse(map.file.madeAt ?? "");
+        return {
+            go: "showLayer",
+            meta,
+            detail: map.carried ? i18n.localize("FILRODENSWMB.UI.OverviewUndergroundCarried") : Number.isFinite(madeAt) ? i18n.format("FILRODENSWMB.UI.OverviewUndergroundMade", { when: WorldsPanel.savedLabel(madeAt) }) : null,
+            marks: MapMarks.forMap(app, map.id),
+            band: map.band,
+            remove,
+        };
+    },
+
+    /** What it was made from (FA4c, 5.1): its seed, the Surface map on a date (or its parent's caverns), its band and the reader's own records. */
+    made(app, map) {
+        const { i18n } = platform;
+        const unit = mapUnitOf(app.uiState);
+        const own = map.summary?.own;
+        return MapPages.made(map.file, [
+            MapPages.row(i18n.localize("FILRODENSWMB.UI.UndergroundBand"), i18n.format("FILRODENSWMB.UI.UndergroundBandValue", { top: bandDepth(unit, map.file.band.top), bottom: bandDepth(unit, map.file.band.bottom), unit: unit.name })),
+            // The reader's own records (hand-made, edited or locked), which a remake keeps
+            MapPages.row(i18n.localize("FILRODENSWMB.UI.UndergroundEdits"), own && (own.caverns || own.tunnels) ? i18n.format("FILRODENSWMB.UI.UndergroundEditsValue", { caverns: Measure.count(own.caverns), tunnels: Measure.count(own.tunnels) }) : i18n.localize("FILRODENSWMB.UI.UndergroundEditsNone")),
+        ], map.carried ? i18n.localize("FILRODENSWMB.UI.UndergroundMadeFromParent") : null);
+    },
+
+    /** What it holds: its caverns by kind and its tunnels (both on its card), and its open floor. */
+    holds(_app, map) {
+        const { i18n } = platform;
+        const summary = map.summary;
+        if (!summary) return [];
+        const row = (key, value, card = false) => MapPages.row(i18n.localize(key), value, { card });
+        return [
+            row("FILRODENSWMB.UI.UndergroundCaverns", Measure.count(summary.kinds.cavern), true),
+            row("FILRODENSWMB.UI.UndergroundLakes", Measure.count(summary.kinds.lake)),
+            row("FILRODENSWMB.UI.UndergroundSeas", Measure.count(summary.kinds.sea)),
+            row("FILRODENSWMB.UI.UndergroundDrownedCount", Measure.count(summary.kinds.drowned)),
+            row("FILRODENSWMB.UI.UndergroundTunnels", i18n.format("FILRODENSWMB.UI.UndergroundTunnelsValue", { main: Measure.count(summary.tunnels.main), side: Measure.count(summary.tunnels.side) }), true),
+            row("FILRODENSWMB.UI.UndergroundFloodedTunnels", Measure.count(summary.tunnels.flooded)),
+            row("FILRODENSWMB.UI.UndergroundOpenFloor", i18n.format("FILRODENSWMB.UI.UndergroundOpenFloorValue", { share: Measure.share(summary.openShare) })),
+        ];
+    },
+
+    /** Map setup's own (see UndergroundPanel), its status the shared one (`made`, `holds`). */
+    setup(app) {
+        const own = UndergroundPanel.context(app);
+        if (own.making) return own;
+        const map = app.undergroundShown;
+        return { ...own, status: MapPages.setup(app, UNDERGROUND_KIND, map, { ok: !own.needs, line: own.carried, lineClass: "fwmb-underground-carried", okClass: "fwmb-underground-ok", report: own.report }) };
+    },
+    // Refresh from surface… (see LayerRefresh; board Sb4b): its generated links placed again, the
+    // top band's cave mouths read again (Sub B2b3), all one step with the map
     refresh: Object.freeze({
-        ask: (app, id) => UndergroundStudio.refresh(app, id),
-        now: (app, id) => UndergroundStudio.refreshNow(app, id),
+        find: (app, id) => app.underground?.find(id) ?? null,
+        can: (map) => !!map.stale,
+        line: "FILRODENSWMB.UI.UndergroundRefreshLine",
+        working: "FILRODENSWMB.UI.UndergroundRefreshing",
+        undo: "FILRODENSWMB.UI.UndergroundUndoRefresh",
+        keeps: (_app, map) => {
+            const own = map.summary?.own;
+            return own && (own.caverns || own.tunnels) ? [platform.i18n.format("FILRODENSWMB.UI.UndergroundEditsValue", { caverns: Measure.count(own.caverns), tunnels: Measure.count(own.tunnels) })] : [];
+        },
+        async run(app, map) {
+            const before = WorldLinks.all(app);
+            const done = await map.refresh();
+            if (!done) return null;
+            UndergroundStudio.placeLinks(app, [map.id], { reread: true });
+            return { before: done.before, links: WorldLinks.stepOf(app, before) };
+        },
+        after: (app) => app.undergroundChanged(),
     }),
 
     /**
@@ -118,23 +199,13 @@ export const UNDERGROUND_KIND = Object.freeze({
     page(app, map) {
         const summary = map?.summary;
         if (!summary) return null;
-        const { i18n } = platform;
-        const unit = mapUnitOf(app.uiState);
         const title = UNDERGROUND_KIND.title(app, map);
-        const band = i18n.format("FILRODENSWMB.UI.UndergroundBandValue", { top: bandDepth(unit, map.file.band.top), bottom: bandDepth(unit, map.file.band.bottom), unit: unit.name });
         return {
             name: title,
             title,
             lede: UNDERGROUND_KIND.lede(),
             sections: [
-                MapPages.made(map.file, [[i18n.localize("FILRODENSWMB.UI.UndergroundBand"), band]], i18n.localize("FILRODENSWMB.UI.UndergroundMadeFromParent")),
-                JournalPage.table(i18n.localize("FILRODENSWMB.JOURNAL.SectionHolds"), [
-                    [i18n.localize("FILRODENSWMB.UI.UndergroundCaverns"), Measure.count(summary.kinds.cavern)],
-                    [i18n.localize("FILRODENSWMB.UI.UndergroundLakes"), Measure.count(summary.kinds.lake)],
-                    [i18n.localize("FILRODENSWMB.UI.UndergroundSeas"), Measure.count(summary.kinds.sea)],
-                    [i18n.localize("FILRODENSWMB.UI.UndergroundDrownedCount"), Measure.count(summary.kinds.drowned)],
-                    [i18n.localize("FILRODENSWMB.UI.UndergroundTunnels"), i18n.format("FILRODENSWMB.UI.UndergroundTunnelsValue", { main: Measure.count(summary.tunnels.main), side: Measure.count(summary.tunnels.side) })],
-                ]),
+                ...MapPages.status(app, UNDERGROUND_KIND, map),
                 MapPages.links(app.linkLines?.(map.id) ?? []),
             ].filter(Boolean),
         };

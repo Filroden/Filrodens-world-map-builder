@@ -15,8 +15,11 @@ import { WorldLinks } from "./WorldLinks.js";
  * with the reserved Link style (see LinkStyles) and chosen into the inspector.
  *
  * Editing is started and stopped with the state block (**Placing**), as on every editing tool.
- * While placing, the bar's modes:
- * - **Select:** a click chooses a link (within PICK_PX on screen) and opens it in the inspector.
+ * **Select** works with editing off too, as pins' does (FA4c, decision 65): a click chooses a link
+ * (within PICK_PX on screen) and opens it in the inspector, a click on empty map lets go. Ctrl+click
+ * on a link removes it in every mode (FA4c §10, 6); Escape never lets go of it (§10, 5). While
+ * placing, the bar's modes:
+ * - **Select:** as above; Delete removes the chosen link.
  * - **Place:** a click on a cavern places a link of the bar's **Kind**: a cave mouth (the Surface
  *   map and the top band; on the Surface map, over a cavern of the top band) or a shaft to the map
  *   below or above (between neighbouring bands, inside a cavern of the map in view).
@@ -241,7 +244,7 @@ export class LinkTool {
         const state = LinkTool.#state(app);
         if (!state) return;
         state.chosen = id && WorldLinks.find(app, id) ? id : null;
-        if (state.chosen && open) void LinkEditor.open(app, state.chosen);
+        if (state.chosen && open) void LinkEditor.open(app, state.chosen, { keepFocus: true });
         else if (!state.chosen && Inspector.current(app)?.kind.id === LinkEditor.KIND.id) Inspector.close(app);
         LinkTool.refresh(app);
         app.view?.render(["editToolbar", "context"]);
@@ -375,7 +378,7 @@ export class LinkTool {
     /** The canvas's pointer tool while the Links tool is placing (see StudioCanvas.pointerToolProvider). */
     static tool(app) {
         app.linkPointerTool ??= {
-            down: (x, y) => this.#down(app, x, y),
+            down: (x, y, event) => this.#down(app, x, y, event),
             move: (x, y) => this.#move(app, x, y),
             up: (x, y) => this.#up(app, x, y),
             hover: (x, y) => this.#hover(app, x, y),
@@ -395,14 +398,14 @@ export class LinkTool {
     }
 
     /**
-     * Delete and Escape while placing: the chosen link deleted, or let go of.
+     * Delete while placing: the chosen link deleted. Escape never lets go of it (FA4c §10, 5).
      * @returns {boolean} Whether the key was the tool's.
      */
     static handleKey(app, event) {
         const state = LinkTool.#state(app);
-        if (!state?.chosen || !app.uiState.isEditMode) return false;
+        // Delete removes the chosen link in Place and Move; Select never removes (Ken's FA4c tests, A)
+        if (!state?.chosen || !app.uiState.isEditMode || LinkTool.mode(app) === "select") return false;
         if (event.key === "Delete" || event.key === "Backspace") return (LinkTool.remove(app, state.chosen), true);
-        if (event.key === "Escape") return (LinkTool.choose(app, null), true);
         return false;
     }
 
@@ -430,11 +433,25 @@ export class LinkTool {
         return Math.max(drawn, PICK_PX / LinkTool.#scale(app));
     }
 
-    static #down(app, x, y) {
+    static #down(app, x, y, event) {
         const state = LinkTool.#state(app);
-        if (!state || LinkTool.#readOnly(app)) return;
+        if (!state) return;
         const reach = LinkTool.#reach(app);
         const mode = this.mode(app);
+        const readOnly = LinkTool.#readOnly(app);
+        // Ctrl+click on a link removes it in Place and Move with editing on; in Select, or with
+        // editing off, it chooses as a click does (Select never removes: Ken's FA4c tests, A)
+        if ((event?.ctrlKey || event?.metaKey) && mode !== "select" && app.uiState.isEditMode) {
+            state.press = null;
+            const hit = LinkTool.linkAt(app, x, y, reach);
+            if (hit && !readOnly) LinkTool.remove(app, hit.id);
+            return;
+        }
+        // Editing off, or links that can't be changed here: Select chooses and lets go, nothing more
+        if (!app.uiState.isEditMode || readOnly) {
+            if (mode === "select") LinkTool.choose(app, LinkTool.linkAt(app, x, y, reach)?.id ?? null);
+            return;
+        }
         state.press = { x, y, moved: false };
         if (mode === "place") return;
         const hit = LinkTool.linkAt(app, x, y, reach);

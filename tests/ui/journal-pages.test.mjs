@@ -123,7 +123,9 @@ test("a layer map's page: the Geology map's made, its deposits, its rock and its
     const geology = { summary: { shares: { granite: 57.2, limestone: 0.4 }, kinds: { ore: 1500, gems: 2 }, deposits: 1502 }, file: { seed: "p0jbva", madeAt: "2026-12-01T10:00:00.000Z" } };
     const page = MapKinds.of("geology").page({}, geology);
     assert.deepEqual(page.sections.map((section) => section.title), ["SectionMade", "SectionHolds", "SectionRock", "SectionDeposits"]);
-    assert.deepEqual(page.sections[0].rows.map((row) => row.map((cell) => cell.text)), [["Seed", "p0jbva"], ["MadeFrom", `MadeFromWhen ${new Date("2026-12-01T10:00:00.000Z").toLocaleDateString("en")}`]]);
+    assert.deepEqual(page.sections[0].rows.map((row) => row.map((cell) => cell.text)), [["Seed", "p0jbva"], ["MadeFrom", `MadeFromWhen ${new Date("2026-12-01T10:00:00.000Z").toLocaleString("en", { dateStyle: "medium", timeStyle: "short" })}`], ["GeologyFaults", "GeologyFaultsCount 0"]]);
+    // Holds as its Map setup and its card read it (FA4c, 5.1): its kinds of rock and its deposits
+    assert.deepEqual(page.sections[1].rows.map((row) => row.map((cell) => cell.text)), [["GeologyRockKinds", "2"], ["GeologyDeposits", "1,502"]]);
     assert.deepEqual(page.sections[2].rows.map((row) => row[1].text), ["MeasureShare 57", "MeasureShareUnder"], "shares by Measure, under 1% said so");
     assert.deepEqual(page.sections[3].rows.map((row) => row[1].text), ["1,500", "2"]);
     assert.equal(MapKinds.of("geology").page({}, { summary: null }), null, "none before it is made: its page is kept");

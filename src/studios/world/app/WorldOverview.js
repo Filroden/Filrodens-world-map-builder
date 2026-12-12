@@ -7,6 +7,8 @@ import { WorldEditor, WorldsPanel } from "./WorldsPanel.js";
 import { SettlementMaps } from "./SettlementMaps.js";
 import { MapNotices } from "./MapNotices.js";
 import { UndergroundStudio } from "./UndergroundStudio.js";
+import { MapKinds } from "./MapKinds.js";
+import { MapPages } from "./MapPages.js";
 import { MapStack } from "./MapStack.js";
 
 /** The engines' short names, as World setup and Worlds name them. */
@@ -38,11 +40,8 @@ export class WorldOverview {
         await WorldsPanel.load(app);
         const node = world ? WorldsPanel.find(app, world.id) : null;
         const inspected = Inspector.inspected(app);
-        // Each map's card by its id in the world (Sub B2a1); the one in the inspector is chosen
-        const surface = WorldOverview.surface(app);
-        const surfaceCard = { ...surface, selected: WorldRecord.names(inspected.worldMap, { id: surface.id, type: "surface" }) };
-        const geology = WorldOverview.geology(app);
-        const geologyCard = geology ? { ...geology, selected: WorldRecord.names(inspected.worldMap, { id: geology.id, type: "geology" }) } : null;
+        // Each map's card by its id in the world (Sub B2a1), in order; the one in the inspector is chosen
+        const cards = WorldOverview.cards(app).map((card) => ({ ...card, selected: WorldOverview.#names(inspected.worldMap, card) }));
 
         const regional = (node?.children ?? []).map((child) => ({
             id: child.id,
@@ -54,15 +53,10 @@ export class WorldOverview {
             selected: inspected.world === child.id,
         }));
 
-        const undergroundCards = app.underground ? UndergroundStudio.cards(app, inspected.worldMap) : [];
         // The map stack beside the cards (Sub B2a2b1; board Sb10 A): a map chosen there selects its
         // card and inspector, as a card does; the card chosen takes the secondary accent
-        const stackOf = (card, type) => {
-            if (!card) return null;
-            const underground = type === "underground" ? app.underground.find(card.mapId) : null;
-            return { id: card.id, type, icon: card.icon, name: card.name, short: underground?.names.short ?? card.name, current: !!card.selected, marks: card.marks, band: underground?.band ?? card.band ?? null };
-        };
-        const stack = app.surfaceMade === false ? null : MapStack.context(app, [stackOf(surfaceCard, "surface"), stackOf(geologyCard, "geology"), ...undergroundCards.map((card) => stackOf(card, "underground"))].filter(Boolean), { select: true });
+        const stackOf = (card) => ({ id: card.id, type: card.type, icon: card.icon, name: card.name, short: card.short, current: !!card.selected, marks: card.marks, band: card.band });
+        const stack = app.surfaceMade === false ? null : MapStack.context(app, cards.map(stackOf), { select: true });
 
         const name = world?.name || i18n.localize("FILRODENSWMB.UI.UnnamedWorld");
         return {
@@ -73,7 +67,7 @@ export class WorldOverview {
             relatedHint: i18n.format("FILRODENSWMB.UI.OverviewCutFromHint", { name }),
             line: WorldOverview.line(app, dirtyGroups),
             // A world with no maps yet offers to make its Surface map (board N3)
-            maps: app.surfaceMade === false ? [] : [surfaceCard, geologyCard, ...undergroundCards].filter(Boolean),
+            maps: app.surfaceMade === false ? [] : cards,
             stack,
             // Add a map… (Sub B2a2; board Sb1): off, with why, where a map can't be added
             add: { off: UndergroundStudio.addState(app).off },
@@ -101,120 +95,75 @@ export class WorldOverview {
     }
 
     /**
-     * The open world's Surface map as its card and the inspector show it: its thumbnail (as it is
-     * now when it has changed since it was saved, or was never saved), whether it has been
-     * populated, its marks, and when it was saved with its revision.
+     * Every map of the open world as its card and the inspector show it (FA4c, 9.3), in order: the
+     * Surface map, the Geology map, then the Underground maps by depth, made or left out.
+     * @returns {object[]}
      */
-    static surface(app) {
-        const { i18n } = platform;
-        // Its card in the world record by its saved id, else (not saved yet, or a world record
-        // without ids) the world's one Surface map
-        const id = WorldRecord.openId("surface", app.currentSaveId ?? null);
-        const map = WorldOverview.#card(app, id, "surface");
-        // Its state read from its own document, whichever map is in view (FA2, 7.4), as the layer
-        // switcher reads it (MapMarks.forMap); its marks with the world's regional mark, as there
-        const read = () => MapMarks.state(app);
-        const state = typeof app.onSurface === "function" ? app.onSurface(read) : read();
-        const saved = Date.parse(map?.savedAt ?? "");
-        return {
-            id,
-            icon: "landscape",
-            go: "showMap",
-            name: i18n.localize("FILRODENSWMB.UI.LayerSurfaceFull"),
-            thumbnail: (!app.isDirty && map?.thumbnail) || WorldOverview.#drawnThumbnail(app) || map?.thumbnail || null,
-            meta: i18n.localize(!state.hasRun ? "FILRODENSWMB.UI.OverviewShaped" : state.runEdited ? "FILRODENSWMB.UI.OverviewRunEdited" : "FILRODENSWMB.UI.OverviewRun"),
-            saved: [
-                Number.isFinite(saved) ? WorldsPanel.savedLabel(saved) : i18n.localize("FILRODENSWMB.UI.OverviewNotSaved"),
-                map?.revision ? i18n.format("FILRODENSWMB.UI.WorldMapRevision", { revision: map.revision }) : null,
-            ].filter(Boolean).join(" · "),
-            // Its marks (MapMarks): what needs doing only
-            marks: MapMarks.named(MapMarks.of(state)),
-        };
+    static cards(app) {
+        return MapKinds.all().flatMap((kind) => kind.maps(app).map((entry) => WorldOverview.card(app, kind, entry)));
     }
 
     /**
-     * The open world's Geology map as its card and the inspector show it, once made: when it was
-     * made from the surface, its marks (Out of date), when it was saved with its revision, and, out
-     * of date, its notice block's Refresh from surface… (off in view only).
+     * One map's card (FA4c, 9.3; was built three ways): what every card shares (its id, name, icon,
+     * picture, Holds line, when it was saved with its revision, its marks) and its kind's own lines
+     * (`card`: what it is, Go to the map, its band, Remove map…). A map left out (FA2) has no Go to
+     * the map, its picture the one its card kept.
+     * @param {object} app
+     * @param {object} kind - Its registration (MapKinds).
+     * @param {{id: string, savedId: string|null, map?: object, leftOut?: object}} entry - As `kind.maps` gives it.
      */
-    static geology(app) {
-        const geology = app.geology;
-        if (geology?.leftOut) return WorldOverview.#leftOutGeology(app);
-        if (!geology?.exists) return null;
+    static card(app, kind, entry) {
         const { i18n } = platform;
-        const id = WorldRecord.openId("geology", geology.mapId ?? null);
-        const map = WorldOverview.#card(app, id, "geology");
-        const saved = Date.parse(map?.savedAt ?? "");
-        const madeAt = Date.parse(geology.file?.madeAt ?? "");
-        const summary = geology.summary;
+        const record = WorldOverview.#record(app, kind.type, entry.savedId);
+        const own = kind.card(app, entry, record);
+        const saved = Date.parse(record?.savedAt ?? "");
+        const map = entry.map ?? null;
+        const name = kind.title(app, map ?? entry.leftOut);
         return {
-            id,
-            icon: "strata",
-            go: "showGeology",
-            name: i18n.localize("FILRODENSWMB.UI.LayerGeologyFull"),
-            // Drawn from its rock (Sub B2a2; B2a1's finding: it had none)
-            thumbnail: UndergroundStudio.geologyThumbnail(app),
-            meta: Number.isFinite(madeAt) ? i18n.format("FILRODENSWMB.UI.OverviewGeologyMade", { when: WorldsPanel.savedLabel(madeAt) }) : i18n.localize("FILRODENSWMB.UI.OverviewGeologyMadeNow"),
-            detail: summary ? i18n.format("FILRODENSWMB.UI.OverviewGeologyHolds", { deposits: summary.deposits.toLocaleString(i18n.lang) }) : null,
-            saved: [
-                Number.isFinite(saved) ? WorldsPanel.savedLabel(saved) : i18n.localize("FILRODENSWMB.UI.OverviewNotSaved"),
-                map?.revision ? i18n.format("FILRODENSWMB.UI.WorldMapRevision", { revision: map.revision }) : null,
-            ].filter(Boolean).join(" · "),
-            marks: MapMarks.named(MapMarks.geology(app)),
+            id: entry.id,
+            mapId: entry.id,
+            savedId: entry.savedId ?? null,
+            type: kind.type,
+            icon: kind.icon,
+            name,
+            short: map?.names?.short ?? name,
+            go: entry.leftOut ? null : (own.go ?? null),
+            thumbnail: own.thumbnail !== undefined ? own.thumbnail : ((!entry.leftOut && kind.thumbnail(app, map)) || record?.thumbnail || null),
+            meta: own.meta ?? "",
+            detail: own.detail ?? null,
+            holds: map && kind.holds ? MapPages.cardLine(kind.holds(app, map)) : null,
+            saved: [Number.isFinite(saved) ? WorldsPanel.savedLabel(saved) : i18n.localize("FILRODENSWMB.UI.OverviewNotSaved"), record?.revision ? i18n.format("FILRODENSWMB.UI.WorldMapRevision", { revision: record.revision }) : null].filter(Boolean).join(" · "),
+            marks: MapMarks.named(own.marks ?? []),
+            band: own.band ?? null,
+            remove: own.remove ?? null,
+            leftOut: !!entry.leftOut,
         };
     }
 
-    /**
-     * The Geology map left out (FA2): its file saved by a newer version or one that can't be read,
-     * kept as it is; its card's notice block says why, with Make it again… (off in view only), and
-     * it has no Go to the map.
-     */
-    static #leftOutGeology(app) {
-        const { i18n } = platform;
-        const geology = app.geology;
-        const id = WorldRecord.openId("geology", geology.mapId ?? null);
-        const map = WorldOverview.#card(app, id, "geology");
-        const saved = Date.parse(map?.savedAt ?? "");
-        return {
-            id,
-            icon: "strata",
-            go: null,
-            name: i18n.localize("FILRODENSWMB.UI.LayerGeologyFull"),
-            thumbnail: map?.thumbnail ?? null,
-            meta: i18n.localize("FILRODENSWMB.UI.OverviewLeftOut"),
-            saved: [Number.isFinite(saved) ? WorldsPanel.savedLabel(saved) : null, map?.revision ? i18n.format("FILRODENSWMB.UI.WorldMapRevision", { revision: map.revision }) : null].filter(Boolean).join(" · "),
-            marks: MapMarks.named(MapMarks.geology(app)),
-            leftOut: true,
-        };
+    /** The card of the map a reference names (its id, or its type before its first save; see WorldRecord.names), or null. */
+    static cardOf(app, ref) {
+        for (const kind of MapKinds.all()) {
+            const entry = kind.maps(app).find((each) => WorldOverview.#names(ref, { id: each.id, savedId: each.savedId, type: kind.type }));
+            if (entry) return WorldOverview.card(app, kind, entry);
+        }
+        return null;
+    }
+
+    /** Whether a reference names a card's map (by its id, or a single map's type). */
+    static #names(ref, card) {
+        return !!ref && (ref === card.id || WorldRecord.names(ref, { id: card.savedId ?? null, type: card.type }));
     }
 
     /**
-     * One of the open world's maps' entry in its world record, by its id there (Sub B2a1), else
-     * the world's one map of its type (a map not saved yet has its type as its id; see
-     * WorldRecord.names); null when the record holds neither.
+     * A map's entry in its world record, by its saved id (Sub B2a1), else, where the world holds
+     * one map of its type (a world record without ids), that one; null when the record holds neither.
      */
-    static #card(app, id, type) {
+    static #record(app, type, savedId) {
         const maps = app.world?.maps ?? [];
-        return maps.find((each) => each.id && each.id === id) ?? maps.find((each) => each.type === type) ?? null;
-    }
-
-    /**
-     * The Surface map drawn as it is now, kept until the map changes again (its surfaceStamp):
-     * drawing it reads the whole map back from the GPU, so the overview does not draw it again on
-     * each render while only a settlement map changed (L-surface step 4b). Kept on the Surface
-     * map's document (Sub B2a1, RF's carried rule: no longer in a WeakMap keyed on the studio).
-     */
-    static #drawnThumbnail(app) {
-        const key = `${app.currentSaveId ?? ""}:${app.surfaceStamp ?? ""}`;
-        const document = app.worldMaps?.().find((map) => map.type === "surface")?.document ?? null;
-        const kept = document?.drawnThumbnail;
-        if (kept?.key === key && kept.url) return kept.url;
-        // While another map is drawn over the Surface map's terrain (the Geology map, an Underground
-        // map), the canvas can't draw the Surface map: its card keeps the one it has (Sub B2a2)
-        if (app.canvasEngine?.geologyShown || app.canvasEngine?.undergroundShown) return null;
-        const url = app.canvasEngine?.thumbnail?.() ?? null;
-        if (url && document) document.drawnThumbnail = { key, url };
-        return url;
+        const byId = savedId ? maps.find((each) => each.id === savedId) : null;
+        if (byId) return byId;
+        const ofType = maps.filter((each) => each.type === type);
+        return ofType.length === 1 ? ofType[0] : null;
     }
 
     /** A held regional world's "Cut from" note (see context). */
@@ -276,14 +225,7 @@ export const WorldMapCard = Object.freeze({
     // By the map's id in the world (Sub B2a1), or its type when chosen before its first save
     find: (app, ref) => {
         if (!app.inWorld) return null;
-        if (WorldRecord.names(ref.id, { id: app.currentSaveId ?? null, type: "surface" })) return WorldOverview.surface(app);
-        if (WorldRecord.names(ref.id, { id: app.geology?.mapId ?? null, type: "geology" })) return WorldOverview.geology(app);
-        // An Underground map, by its id (its unsaved one, from its number, before its first save)
-        const underground = app.underground?.find(ref.id);
-        if (underground?.exists) return UndergroundStudio.card(app, underground);
-        // One left out (FA2), by its saved id
-        const held = app.underground?.leftOutMap(ref.id);
-        return held ? UndergroundStudio.leftOutCard(app, held) : null;
+        return WorldOverview.cardOf(app, ref.id);
     },
     header: (app, map) => ({ title: map.name, subtitle: app.world?.name || platform.i18n.localize("FILRODENSWMB.UI.OverviewUnsaved"), swatch: null }),
     // Its notice block (FA4a, decision 69): its items as the overview's, every one of them, each with its act
@@ -295,13 +237,11 @@ export const WorldMapCard = Object.freeze({
     actions: {
         showMap: (app) => app.showMap(),
         showGeology: (app) => app.showGeology(),
-        refreshGeology: (app) => app.refreshGeology(),
         // A map left out (FA2): made again, asked first
         remakeGeology: (app) => app.remakeGeology(),
         remakeUnderground: (app, map) => UndergroundStudio.remakeLeftOut(app, map.mapId),
         // An Underground map's (Sub B2a2), by its id
         showLayer: (app, map) => app.showLayer(map.mapId),
-        refreshUnderground: (app, map) => UndergroundStudio.refresh(app, map.mapId),
         removeUnderground: (app, map) => UndergroundStudio.remove(app, map.mapId),
     },
 });

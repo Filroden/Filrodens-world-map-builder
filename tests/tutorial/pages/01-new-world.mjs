@@ -10,10 +10,11 @@ const inlandSea = rest.find((mask) => !mask.land);
 /** An empty spot above the map's top edge, inside its margin: right-clicking there finishes a shape. */
 const FINISH_AT = [1000, -100];
 
-/** Draws one land mask: the bar's mode, its points, a right-click to finish. */
+/** Draws one land mask: Draw on the bar and what it makes, its points, a right-click to finish. */
 function drawMask(mask, { fitAfterFirst = true } = {}) {
     return [
-        { do: "mode", action: "setSceneMode", mode: mask.land ? "addMask" : "subtractMask", label: mask.land ? "Land" : "Ocean" },
+        { do: "mode", action: "setMaskMode", mode: "draw", label: "Draw" },
+        { do: "set", field: 'select[name="sceneMode"]', value: mask.land ? "addMask" : "subtractMask", label: mask.land ? "Land" : "Ocean" },
         { do: "shape", points: mask.points, finishAt: FINISH_AT, fitAfterFirst, label: `Click round the outline of ${mask.name} (${mask.points.length} points), then right-click to finish it.` },
     ];
 }
@@ -86,7 +87,7 @@ The tutorial's map uses the **Guided** engine: you draw where the land goes and 
         {
             id: "discard",
             title: "Discard the open map",
-            instruction: "Click **Discard**. The new map is all ocean: on a Guided map nothing is land until you draw it. The bar above the map now shows **Land** chosen and the state reads **Drawing**, ready for your first land mask.",
+            instruction: "Click **Discard**. The new map is all ocean: on a Guided map nothing is land until you draw it. The bar above the map now shows **Draw** chosen, making **Land**, and the state reads **Drawing**, ready for your first land mask.",
             action: [
                 { do: "dialog", button: "Discard" },
                 {
@@ -103,11 +104,11 @@ The tutorial's map uses the **Guided** engine: you draw where the land goes and 
         {
             id: "continent",
             title: "Draw the continent",
-            instruction: `Draw the continent. With **Land** chosen on the bar, click on the map to place the points of its outline, going round the shape in the picture below. You can click a little outside the map's edge: the land then runs off the map. The new land mask opens in the inspector on the right as you place its first point; click **Reset view** in the map controls (bottom right) to see the whole map beside it. Right-click to finish the shape. The engine then makes the terrain inside it.`,
+            instruction: `Draw the continent. With **Draw** and **Land** chosen on the bar, click on the map to place the points of its outline, going round the shape in the picture below. You can click a little outside the map's edge: the land then runs off the map. Right-click (or press Enter) to finish the shape: it opens in the inspector on the right, and the engine makes the terrain inside it. Click **Reset view** in the map controls (bottom right) to see the whole map beside the inspector.`,
             action: drawMask(continent),
             screenshot: { name: "continent", region: "studio" },
             caption: "The continent's land mask, with the terrain the engine made inside it.",
-            note: "Your outline does not need to match. Drag a point to move it, Shift+Click the outline to add a point, and Ctrl+Click a point to delete it; Undo takes back the last point.",
+            note: "Your outline does not need to match. While drawing, Backspace takes back the last point. Once it is finished, choose **Select** on the bar and click the mask: drag a point to move it, Shift+Click the outline to add a point, and Ctrl+Click a point to delete it. **Move** and **Resize** move or scale a whole mask.",
             narration: "Now draw the continent. Click around its outline; you can go a little past the edge of the map. Right-click to finish, and the engine fills the shape with land.",
             pause: 4,
         },
@@ -132,7 +133,7 @@ The tutorial's map uses the **Guided** engine: you draw where the land goes and 
         {
             id: "inland-sea",
             title: "Cut the inland sea",
-            instruction: "Choose **Ocean** on the bar and draw the inland sea in the middle of the continent. An ocean mask cuts water out of the land beneath it.",
+            instruction: "Choose **Ocean** beside **Draw** on the bar and draw the inland sea in the middle of the continent. An ocean mask cuts water out of the land beneath it.",
             action: drawMask(inlandSea),
             screenshot: { name: "inland-sea", region: "studio" },
             caption: "The ocean mask cuts an inland sea out of the continent.",

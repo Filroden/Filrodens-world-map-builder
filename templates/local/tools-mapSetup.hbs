@@ -67,13 +67,7 @@
 {{#if local.choosing}}
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="settlementVersions" title="FILRODENSWMB.UI.FourVersions" badge=local.readyLine}}
     <p class="fwmb-hint">{{localize "FILRODENSWMB.UI.FourVersionsHint"}}</p>
-    <div class="fwmb-form-group">
-        <label class="fwmb-label" for="fwmb-settlement-seed">{{localize "FILRODENSWMB.UI.SettlementDefaultSeed"}}</label>
-        <div class="fwmb-form-fields">
-            <input type="text" id="fwmb-settlement-seed" name="settlementSeed" value="{{local.seed}}" maxlength="200" spellcheck="false" autocomplete="off" aria-describedby="fwmb-settlement-seed-hint" />
-        </div>
-    </div>
-    <p class="fwmb-hint" id="fwmb-settlement-seed-hint">{{localize "FILRODENSWMB.UI.SettlementDefaultSeedHint"}}</p>
+    {{> "modules/filrodens-world-map-builder/templates/shell/parts/seed-field.hbs" id="fwmb-settlement-seed" name="settlementSeed" value=local.seed label="FILRODENSWMB.UI.SettlementDefaultSeed" hint="FILRODENSWMB.UI.SettlementDefaultSeedHint"}}
     <button type="button" class="fwmb-btn fwmb-btn--wide" data-action="local" data-local="newAlternatives"><span class="fwmb-icon fwmb-icon--shuffle" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.ThreeNewAlternatives"}}</button>
 {{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
 {{/if}}

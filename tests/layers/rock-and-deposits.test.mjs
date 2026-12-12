@@ -79,12 +79,10 @@ const LINE = [
 test("a stroke painted live paints exactly what the same stroke replayed paints", async () => {
     const app = await made();
     const live = new Uint8Array(SIZE * SIZE);
-    const stroke = RockStrokes.start("granite", 6);
-    let cursor = null;
-    for (const point of LINE) {
-        stroke.points.push(point);
-        cursor = RockStrokes.stampTo(stroke, cursor, point.x, point.y, live, SIZE, SIZE).cursor;
-    }
+    // The stroke under way is a PaintSession, as on every layer map (FA4c 2.1)
+    const session = RockStrokes.start("granite", 6);
+    for (const point of LINE) session.extend(point.x, point.y, codeOf("granite"), live, SIZE, SIZE);
+    const stroke = session.stroke;
     const replayed = RockStrokes.paint([stroke], SIZE, SIZE);
     assert.deepEqual(live, replayed);
     assert.ok(replayed.some((code) => code === codeOf("granite")));

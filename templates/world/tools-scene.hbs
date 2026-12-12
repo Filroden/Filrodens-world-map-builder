@@ -27,15 +27,7 @@
     </div>
 
     {{#unless (eq terrainChoice.engine "flat")}}
-        <div class="fwmb-form-group">
-            <label for="fwmb-map-seed">{{localize "FILRODENSWMB.UI.MapSeed"}}</label>
-            <div class="fwmb-form-fields">
-                <input type="text" id="fwmb-map-seed" name="terrainSeed" maxlength="{{fwmbTextLimit 'name'}}" value="{{terrainChoice.seed}}" placeholder="{{localize 'FILRODENSWMB.UI.RandomSeed'}}" data-tooltip="{{localize 'FILRODENSWMB.UI.SeedHint'}}" />
-                <button type="button" class="fwmb-btn fwmb-btn--square" data-action="randomizeSeed" aria-label="{{localize 'FILRODENSWMB.UI.Randomize'}}" data-tooltip="{{localize 'FILRODENSWMB.UI.Randomize'}}">
-                    <i class="fwmb-icon fwmb-icon--shuffle"></i>
-                </button>
-            </div>
-        </div>
+        {{> "modules/filrodens-world-map-builder/templates/shell/parts/seed-field.hbs" id="fwmb-map-seed" name="terrainSeed" value=terrainChoice.seed random=true randomize="randomizeSeed"}}
     {{/unless}}
 
     {{#if (eq terrainChoice.engine "flat")}}

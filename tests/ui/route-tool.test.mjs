@@ -202,7 +202,20 @@ test("a sea route cannot start on land, and says so", async () => {
     assert.equal(notices[0], "FILRODENSWMB.UI.WarnRouteUnreachable");
 });
 
-test("Select picks the route under the pointer, leaving the bar's settings for the next route; Escape lets go of it", async () => {
+test("Draw: Ctrl+click clears the route being placed, as Escape does (FA4c §10, 5); with none it places nothing", async () => {
+    const { app, overlays } = await studio();
+    const tool = RouteTool.tool(app);
+    click(tool, 150, 50);
+    click(tool, 250, 150);
+    assert.ok(overlays.draft);
+    tool.down(300, 200, { ...press, ctrlKey: true });
+    tool.up(300, 200, { ...press, ctrlKey: true });
+    assert.equal(RouteTool.handleKey(app, { key: "Enter" }), false, "no route left to finish");
+    assert.equal(app.mapRoutes.length, 0);
+    assert.equal(RouteTool.handleKey(app, { key: "Escape" }), false, "nothing left for Escape");
+});
+
+test("Select picks the route under the pointer, leaving the bar's settings for the next route; Escape never lets go of it", async () => {
     const { app, overlays, at } = await studio();
     const tool = RouteTool.tool(app);
     const route = placeRoad(app, tool);
@@ -222,9 +235,9 @@ test("Select picks the route under the pointer, leaving the bar's settings for t
     tool.down(50, 280, press);
     assert.equal(app.activeRouteId, null, "a press on nothing lets go of the route");
     RouteTool.select(app, route);
-    assert.equal(RouteTool.handleKey(app, { key: "Escape" }), true);
-    assert.equal(app.activeRouteId, null);
-    assert.equal(overlays.handles, null);
+    // Escape only abandons a route being placed (FA4c §10, 5): a click away lets go
+    assert.equal(RouteTool.handleKey(app, { key: "Escape" }), false);
+    assert.equal(app.activeRouteId, route.id);
 });
 
 test("Edit drags a waypoint to a new cell with its legs found again, as one undo step; a press let go in place is none", async () => {

@@ -23,7 +23,7 @@ const read = (path) => readFileSync(join(ROOT, path), "utf8");
 const handlebars = Handlebars.create();
 registerHelpers(handlebars, i18n);
 const templates = createWebTemplates({ handlebars, prefix: "modules/filrodens-world-map-builder/templates/", fetchText: async (path) => read(join("templates", path)) });
-await templates.load(["shell/parts/section.hbs", "world/tools-scene.hbs"]);
+await templates.load(["shell/parts/section.hbs", "shell/parts/seed-field.hbs", "world/tools-scene.hbs"]);
 
 /** The engine list's options, value and label, as Map setup draws it for a map on this engine (S0 step 4c-2). */
 const engineOptions = async (generationEngine) => {

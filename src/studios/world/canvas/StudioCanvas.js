@@ -27,6 +27,7 @@ import { Measure } from "../../../kernel/data/Measure.js";
 import { mapUnitOf, scaleBarTick } from "../data/MapScale.js";
 import { GeologyLayer } from "./GeologyLayer.js";
 import { UndergroundLayer } from "./UndergroundLayer.js";
+import { PolygonEditOverlay } from "./PolygonEditOverlay.js";
 import { MapThumbnail, THUMBNAIL_SIDE } from "./MapThumbnail.js";
 
 /** The cursor over each part of the crop box (see #getCropHitZone); anywhere else shows the crosshair. */
@@ -41,7 +42,7 @@ const CROP_ZONE_CURSORS = Object.freeze({ center: "move", tl: "nwse-resize", br:
  * river nodes stay confined to the map itself, the same rule applied when these nodes are first
  * created (see MapStudio's click handlers).
  */
-const BUFFERED_NODE_TYPES = Object.freeze(["landMask", "fault"]);
+const BUFFERED_NODE_TYPES = Object.freeze(["fault"]);
 
 // Shortest time between two brush stamps sent to the app while the pointer moves with the button
 // held, however often the browser reports pointer moves
@@ -233,11 +234,8 @@ export class StudioCanvas {
 
         // --- Global Drag Handling ---
         this.activeDrag = null;
-        // What the pointer holds, for the canvas hint: null, "label", "decoration", "pin" or
-        // "mask" (see #heldItemKind)
+        // What the pointer holds, for the canvas hint: null, "label", "decoration" or "pin" (see #heldItemKind)
         this.heldItem = null;
-        // The highlight box around a shape being dragged with Shift (see #drawShapeDragBox)
-        this.shapeDragBox = null;
         this.interactiveTargets = [];
 
         // Instantiate the grid layer
@@ -664,13 +662,9 @@ export class StudioCanvas {
         const hit = this.#getHitTarget(coords.x, coords.y);
         const grabbedTarget = hit && !hit.selectOnly ? hit.target : null;
 
-        // Shift pressed on a node of a land mask picks up the whole shape (see
-        // #beginShapeDrag); Shift pressed anywhere else inserts a node on the nearest line or
-        // outline. Inserting a node on top of an existing node is never useful, so giving that
-        // press to the shape drag takes nothing away.
-        const isShapeGrab = e.shiftKey && !!hit?.shape;
-
-        if (this.isEditMode && e.shiftKey && !isShapeGrab && this.onInfraInsertNode) {
+        // Shift pressed inserts a node on the nearest line or outline (a land mask moved whole is
+        // the Scene tool's Move since FA4c, so Shift+drag no longer moves one)
+        if (this.isEditMode && e.shiftKey && this.onInfraInsertNode) {
             e.preventDefault();
             e.stopPropagation();
             this.activeDrag = null;
@@ -693,9 +687,8 @@ export class StudioCanvas {
             // and moving the item - once the pointer has travelled past the drag threshold (see
             // #beginDragOnce), so a plain click or double-click on an item changes nothing.
             this.activeDrag = { target: grabbedTarget, entityType: hit.entityType, originX: e.clientX, originY: e.clientY, started: false, shownRotation: hit.shownRotation };
-            if (isShapeGrab) this.#beginShapeDrag(hit.shape, coords);
             canvasElement.style.cursor = "grabbing";
-            this.#setHeldItem(StudioCanvas.#heldItemKind(hit, this.activeDrag));
+            this.#setHeldItem(StudioCanvas.#heldItemKind(hit));
             return;
         }
 
@@ -831,11 +824,6 @@ export class StudioCanvas {
         if (!this.activeDrag.started && !this.#hasExceededDragThreshold(e)) return;
         this.#beginDragOnce();
 
-        if (this.activeDrag.shapeDrag) {
-            this.#moveDraggedShape(coords);
-            return;
-        }
-
         const buffer = BUFFERED_NODE_TYPES.includes(this.activeDrag.entityType) ? FILRODENSWMB.UI.CANVAS_BUFFER : 0;
         this.activeDrag.target.x = Math.max(-buffer, Math.min(coords.x, this.mapWidth + buffer));
         this.activeDrag.target.y = Math.max(-buffer, Math.min(coords.y, this.mapHeight + buffer));
@@ -859,7 +847,7 @@ export class StudioCanvas {
         if (!this.isEditMode) return;
 
         const hit = this.#getHitTarget(coords.x, coords.y);
-        const cursor = hit ? StudioCanvas.#hoverCursor(hit, e.shiftKey) : this.brushCursorCss("crosshair");
+        const cursor = hit ? StudioCanvas.#hoverCursor(hit) : this.brushCursorCss("crosshair");
         if (canvasElement.style.cursor !== cursor) canvasElement.style.cursor = cursor;
     }
 
@@ -886,24 +874,21 @@ export class StudioCanvas {
     }
 
     /**
-     * The cursor over the canvas while editing and not dragging: "move" over a node that would
-     * drag its whole shape with Shift held (see #beginShapeDrag), "grab" over anything else that
-     * can be picked up, and the crosshair elsewhere.
+     * The cursor over the canvas while editing and not dragging: "grab" over anything that can
+     * be picked up, and the crosshair elsewhere.
      */
-    static #hoverCursor(hit, isShiftHeld) {
+    static #hoverCursor(hit) {
         if (!hit) return "crosshair";
         if (hit.selectOnly) return "pointer";
-        return isShiftHeld && hit.shape ? "move" : "grab";
+        return "grab";
     }
 
     /**
-     * What the pointer is holding, for the canvas hint (see CanvasHints): a land mask
-     * ("mask") dragged whole with Shift, or a label, decoration or pin, whose wheel gestures
-     * differ from the tool's own. Nodes and anything else give null, since the tool's hint
-     * already covers them.
+     * What the pointer is holding, for the canvas hint (see CanvasHints): a label, decoration or
+     * pin, whose wheel gestures differ from the tool's own. Nodes and anything else give null,
+     * since the tool's hint already covers them.
      */
-    static #heldItemKind(hit, activeDrag) {
-        if (activeDrag?.shapeDrag) return "mask";
+    static #heldItemKind(hit) {
         if (hit.isLabel) return "label";
         if (hit.isDecoration) return "decoration";
         if (hit.isIconPin) return "pin";
@@ -915,61 +900,6 @@ export class StudioCanvas {
         if (this.heldItem === kind) return;
         this.heldItem = kind;
         if (this.onHeldItemChange) this.onHeldItemChange(kind);
-    }
-
-    /**
-     * Starts moving a whole land mask: records where its points start (see
-     * CanvasTransforms.beginShapeDrag) and shows the highlight box around it straight away, so
-     * pressing with Shift shows what will move before anything does.
-     */
-    #beginShapeDrag(shape, coords) {
-        this.activeDrag.shapeDrag = CanvasTransforms.beginShapeDrag(shape, coords);
-        this.#drawShapeDragBox(this.activeDrag.shapeDrag.bounds);
-    }
-
-    /**
-     * Moves the shape being dragged with Shift so it follows the pointer. Shapes may reach into the
-     * buffer around the map, as their nodes can when dragged one at a time.
-     */
-    #moveDraggedShape(coords) {
-        const buffer = FILRODENSWMB.UI.CANVAS_BUFFER;
-        const limits = { minX: -buffer, minY: -buffer, maxX: this.mapWidth + buffer, maxY: this.mapHeight + buffer };
-        const drag = this.activeDrag.shapeDrag;
-        const offset = CanvasTransforms.moveShape(drag, coords, limits);
-
-        const { minX, minY, maxX, maxY } = drag.bounds;
-        this.#drawShapeDragBox({ minX: minX + offset.dx, minY: minY + offset.dy, maxX: maxX + offset.dx, maxY: maxY + offset.dy });
-
-        if (this.onInfraDrag) this.onInfraDrag();
-    }
-
-    /**
-     * Draws (or redraws) the highlight box around the shape being dragged with Shift. It is a
-     * direct child of the stage, above every layer, so redrawing the vector layers while the
-     * shape moves leaves it in place.
-     */
-    #drawShapeDragBox(bounds) {
-        if (!this.shapeDragBox || this.shapeDragBox.destroyed) {
-            this.shapeDragBox = new PIXI.Graphics();
-            this.shapeDragBox.alpha = FILRODENSWMB.UI.HIGHLIGHT.HELD_ALPHA;
-        }
-
-        const width = bounds.maxX - bounds.minX;
-        const height = bounds.maxY - bounds.minY;
-        this.shapeDragBox.clear();
-        this.#drawHighlightBox(this.shapeDragBox, width, height);
-        this.shapeDragBox.x = bounds.minX + width / 2;
-        this.shapeDragBox.y = bounds.minY + height / 2;
-
-        // Re-adding keeps it on top of anything added to the stage since it was first drawn
-        this.stage.addChild(this.shapeDragBox);
-    }
-
-    /** Lets go of the shape-drag box: it fades out the same way as the zoom-to-feature box. */
-    #releaseShapeDragBox() {
-        if (!this.shapeDragBox) return;
-        this.#fadeOutHighlight(this.shapeDragBox);
-        this.shapeDragBox = null;
     }
 
     /**
@@ -1143,11 +1073,10 @@ export class StudioCanvas {
         if (this.isEditMode && this.onBrushEnd) this.onBrushEnd();
     }
 
-    /** Lets go of the node or shape being dragged, telling the app (and what moved) only if it actually moved. */
+    /** Lets go of the node or item being dragged, telling the app (and what moved) only if it actually moved. */
     #endDrag(canvasElement) {
         const drag = this.activeDrag;
         this.activeDrag = null;
-        this.#releaseShapeDragBox();
         this.#setHeldItem(null);
         canvasElement.style.cursor = "crosshair";
         // The app is told what moved (its target and entity type), so it can mark it the reader's own
@@ -1927,7 +1856,29 @@ export class StudioCanvas {
         this.#drawVectorPath(this.routeGraphics, points, route.style, route.thickness);
     }
 
-    renderLandMasks(masks = [], isEditMode = false, activeMaskId = null, isVisible = true) {
+    /**
+     * The Scene tool's edit overlay for a Guided map's land masks (FA4c 3.4; see MaskTool and
+     * PolygonEditOverlay), over the masks; null clears it.
+     */
+    drawMaskEdit(edit) {
+        if (!this.#maskEdit) {
+            const graphics = new PIXI.Graphics();
+            this.layers.landMasks.addChild(graphics);
+            this.#maskEdit = new PolygonEditOverlay(PIXI, graphics);
+            this.#maskEdit.setScale(this.stage.scale.x);
+        }
+        this.#maskEdit.draw(edit);
+    }
+
+    /** The land masks' edit overlay (see drawMaskEdit), made when first drawn. */
+    #maskEdit = null;
+
+    /**
+     * The land masks of a Guided map, each a closed outline filled in its operation's colour, the
+     * chosen one (activeMaskId) brighter. Since FA4c they are edited by the Scene tool's pointer
+     * (MaskTool), which draws its own handles: `isEditMode` is kept for the call's shape only.
+     */
+    renderLandMasks(masks = [], _isEditMode = false, activeMaskId = null, isVisible = true) {
         if (!this.landMaskGraphics) {
             this.landMaskGraphics = new PIXI.Graphics();
             this.layers.landMasks.addChild(this.landMaskGraphics);
@@ -1936,8 +1887,6 @@ export class StudioCanvas {
         const g = this.landMaskGraphics;
         g.clear();
         g.removeChildren().forEach((c) => c.destroy({ children: true }));
-
-        this.interactiveTargets = this.interactiveTargets.filter((t) => t.entityType !== "landMask");
 
         if (!isVisible || !masks || masks.length === 0) return;
 
@@ -1953,8 +1902,8 @@ export class StudioCanvas {
             // hex values drive the swatch on the Land Masks list, so the two stay in step.
             const { ADD, SUBTRACT, COAST } = FILRODENSWMB.DISPLAY.LAND_MASK_COLORS;
             const baseColor = ColorMath.hexToPackedInt(isCoastOnly ? COAST : isSubtract ? SUBTRACT : ADD);
-            // Close the visual outline when the polygon has finished drawing
-            const isClosed = mask.points.length >= FILRODENSWMB.LIMITS.MIN_POLYGON_VERTICES && !isActive;
+            // A mask is always finished (one being drawn is MaskTool's draft, not yet a mask)
+            const isClosed = mask.points.length >= FILRODENSWMB.LIMITS.MIN_POLYGON_VERTICES;
 
             g.lineStyle(isCoastOnly ? 0 : 2, baseColor, isActive ? 0.9 : 0.4);
             g.beginFill(baseColor, isCoastOnly ? (isActive ? 0.15 : 0.05) : isActive ? 0.3 : 0.1);
@@ -1972,11 +1921,6 @@ export class StudioCanvas {
             if (isCoastOnly) {
                 g.lineStyle(2, baseColor, isActive ? 0.9 : 0.6);
                 this.#drawVectorPath(g, mask.points, "dashed", 3, isClosed);
-            }
-
-            // Render edit nodes and hit targets for ALL masks whenever edit mode is active
-            if (isEditMode) {
-                this.#renderEditNodes(mask.points, g, isActive, mask, "landMask");
             }
         }
     }
@@ -3354,11 +3298,6 @@ export class StudioCanvas {
         if (!points || points.length === 0) return;
 
         const hitRadius = 10 / (this.stage.scale.x || 1);
-        // Nodes of shapes that can be moved whole (Shift + drag) carry the shape itself, so the
-        // drag can reach every point and the label (see #beginShapeDrag). A shape still being
-        // drawn is not offered: its outline is not finished, and right-click would end it anyway.
-        const shape = FILRODENSWMB.UI.SHAPE_DRAG_TYPES.includes(entityType) && !isActive ? parentEntity : null;
-
         points.forEach((pt, index) => {
             const isLast = isActive && index === points.length - 1;
             this.#createEditNode(parentContainer, pt.x, pt.y, isLast, isActive);
@@ -3370,7 +3309,6 @@ export class StudioCanvas {
                 entityType: entityType,
                 entityId: parentEntity.id,
                 layerId: layerId,
-                shape,
             });
         });
     }
@@ -3470,6 +3408,7 @@ export class StudioCanvas {
         this.inspectOverlay.redraw(this.stage.scale.x);
         this.geologyLayer.setScale(this.stage.scale.x);
         this.undergroundLayer.setScale(this.stage.scale.x);
+        this.#maskEdit?.setScale(this.stage.scale.x);
         this.onCameraMove?.();
     }
 

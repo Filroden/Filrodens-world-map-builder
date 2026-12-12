@@ -1,0 +1,13 @@
+{{!--
+    Refresh from surface…'s confirmation on every layer map made from the Surface map (FA4c, 5.2;
+    see LayerRefresh): what is made again, what of the reader's is kept as it is (each kind's
+    lines; none, no list), and that it is one undo step on the map.
+--}}
+<p>{{line}}</p>
+{{#if keeps.length}}
+<p>{{localize "FILRODENSWMB.UI.RefreshLayerKept"}}</p>
+<ul class="fwmb-steps">
+    {{#each keeps}}<li>{{this}}</li>{{/each}}
+</ul>
+{{/if}}
+<p>{{localize "FILRODENSWMB.UI.RefreshLayerUndo"}}</p>

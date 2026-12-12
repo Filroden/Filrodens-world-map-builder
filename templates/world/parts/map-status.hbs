@@ -1,0 +1,31 @@
+{{!--
+    A layer map's status at the head of its Map setup (FA4c, 5.1): Up to date with the Surface map,
+    or the line that takes its place (an Underground map carried from its parent world); out of date
+    or made by older rules, the notice block at the panel's head says so (FA4a). Then what it was
+    made from and what it holds, the same rows as its journal page and its card's Holds line (see
+    MapPages.setup); under Made from, what the last remake kept (an Underground map's report).
+    Takes status (MapPages.setup).
+--}}
+{{#if status.line}}
+<p class="fwmb-hint fwmb-geology-making {{status.lineClass}}">{{status.line}}</p>
+{{else if status.ok}}
+<div class="fwmb-geology-ok fwmb-map-ok {{status.okClass}}" role="status"><span class="fwmb-icon fwmb-icon--check" aria-hidden="true"></span><span>{{localize "FILRODENSWMB.UI.MapUpToDate"}}</span></div>
+{{/if}}
+
+{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id=status.ids.made title="FILRODENSWMB.UI.MapMadeFrom"}}
+    <dl class="fwmb-geology-made">
+        {{#each status.made}}<dt>{{this.label}}</dt><dd{{#if this.mono}} class="fwmb-mono"{{/if}}>{{this.value}}</dd>{{/each}}
+    </dl>
+    {{#if status.report}}
+    <p class="fwmb-hint fwmb-underground-report">{{status.report.line}}</p>
+    {{#each status.report.ends}}
+    <p class="fwmb-hint fwmb-underground-ends">{{this.line}} <button type="button" class="fwmb-btn fwmb-btn--sm" data-action="showUndergroundTunnel" data-route-id="{{this.id}}">{{localize "FILRODENSWMB.UI.InspectShowOnMap"}}</button></p>
+    {{/each}}
+    {{/if}}
+{{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
+
+{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id=status.ids.holds title="FILRODENSWMB.UI.MapHolds"}}
+    <dl class="fwmb-geology-made">
+        {{#each status.holds}}<dt>{{this.label}}</dt><dd>{{this.value}}</dd>{{/each}}
+    </dl>
+{{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}

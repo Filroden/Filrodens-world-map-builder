@@ -2,6 +2,8 @@ import { FILRODENSWMB } from "../../../config.js";
 import { CanvasHints } from "../canvas/CanvasHints.js";
 import { LIBRARY_CREDITS, fontCredits } from "../../../kernel/data/credits.js";
 import { Inspector } from "./Inspector.js";
+import { MapKinds } from "./MapKinds.js";
+import { MapTools } from "./MapTools.js";
 import { platform } from "../../../platform/index.js";
 
 /**
@@ -81,8 +83,8 @@ export class HelpPanel {
         button?.setAttribute("aria-pressed", String(this.shows(app)));
     }
 
-    /** The template's context: the links, the shortcuts by tool and the credits. */
-    static context() {
+    /** The template's context: the links, the shortcuts by map (a fold each) and the credits. */
+    static context(app) {
         const { HELP } = FILRODENSWMB;
         const host = platform.module?.host ?? "foundry";
         return {
@@ -97,7 +99,7 @@ export class HelpPanel {
                 tutorial: HELP.TUTORIAL,
                 issue: HELP.ISSUE,
             },
-            shortcuts: CanvasHints.sheet((key) => platform.i18n.localize(key)).map((tool, index) => ({ ...tool, id: `helpShortcuts${index}` })),
+            shortcuts: CanvasHints.sheet((key) => platform.i18n.localize(key), MapTools.sheet(app.definition, MapKinds.all())).map((group, index) => ({ ...group, id: `helpShortcuts${index}` })),
             libraries: LIBRARY_CREDITS.map((credit) => ({ ...credit, link: credit.url ?? `${HELP.REPOSITORY}/tree/main/${credit.folder}` })),
             fonts: fontCredits(),
         };

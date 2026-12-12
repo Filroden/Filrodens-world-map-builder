@@ -17,9 +17,12 @@ import { UNDERGROUND_KIND } from "../layers/UndergroundKind.js";
  * - `maps(app)`: its maps in the open world, in order, each `{id, savedId, map}` once made or
  *   `{id, savedId, leftOut}` when its file can't be read (FA2);
  * - `thumbnail(app, map)`: its picture as a data URL (see MapThumbnail), or null;
- * - `card(app, map)`, `page(app, map)`: its overview card (today's; FA4c makes them one) and its
- *   journal page's content (`{name, title, lede, sections}`, see MapPages), null before it is made;
- *   a layer map also has `lede()`, its page's line saying what it is, for a page with no figures yet.
+ * - `icon`: its Material Symbols icon (its card, the map stack);
+ * - `card(app, entry, record)`: its overview card's own lines (`{go, meta, detail?, marks, band?,
+ *   remove?, thumbnail?}`), the rest every card's (WorldOverview.card, FA4c);
+ * - `page(app, map)`: its journal page's content (`{name, title, lede, sections}`, see MapPages),
+ *   null before it is made; a layer map also has `lede()`, its page's line saying what it is, for
+ *   a page with no figures yet.
  *
  * A layer map (`layer: true`) has besides:
  * - `file`: its file's reader and writer (`check`, `read`, `write`; its header on LayerFile);
@@ -37,8 +40,13 @@ import { UNDERGROUND_KIND } from "../layers/UndergroundKind.js";
  *   `toBackup(entries)` and `fromBackup(content)` (its backup file's shape), `attach(worldId,
  *   entries, {blobBytes, page})` (what arrives, each file checked; a carried one kept as it came;
  *   `page(title)` its journal page until its first save);
- * - `setup(app)`, `refresh`: Map setup's context and Refresh from surface's `ask` and `now`, as
- *   today (FA4c unifies them).
+ * - `made(app, map)`, `holds(app, map)`: its Made and Holds rows (MapPages.row), read by its
+ *   journal page, its Map setup's status and, the rows marked `card`, its card's Holds line;
+ * - `unsaved(app)`: whether it has changes only a save keeps (the studio's isDirty reads it);
+ * - `setup(app)`: Map setup's context, its status from `made` and `holds` (MapPages.setup);
+ * - `refresh`: what Refresh from surface… does for it (LayerRefresh): `find(app, id)`, `can(map)`,
+ *   `keeps(app, map)` (the dialogue's lines of what is kept), `run(app, map)` (`{before, links?}`,
+ *   its Undo step's snapshot), `after(app, map)`, and its `line`, `working` and `undo` keys.
  */
 export const MAP_KINDS = Object.freeze({ surface: SURFACE_KIND, geology: GEOLOGY_KIND, underground: UNDERGROUND_KIND });
 

@@ -21,7 +21,7 @@ const { TerrainBuffers } = await import("../../src/studios/world/app/TerrainBuff
 const { WorldRecord, SINGLE_TYPES } = await import("../../src/kernel/worlds/WorldRecord.js");
 const { MapMarks } = await import("../../src/studios/world/app/MapMarks.js");
 const { UpdateAll } = await import("../../src/studios/world/app/UpdateAll.js");
-const { WorldMapCard } = await import("../../src/studios/world/app/WorldOverview.js");
+const { WorldMapCard, WorldOverview } = await import("../../src/studios/world/app/WorldOverview.js");
 
 test("a map document starts empty, as the studio always did, with its own buffers", () => {
     const document = new MapDocument();
@@ -110,4 +110,23 @@ test("a world's maps listed by type and then as kept, each once by id; a type it
     assert.equal(WorldRecord.mapStale(world, "s"), false, "the Surface map is made from nothing");
     assert.equal(WorldRecord.mapStale(world, "none"), false);
     assert.equal(WorldRecord.geologyStale(world), true);
+});
+
+test("every map's card in one shape from its kind (FA4c, 9.3): its own lines, the rest shared; a map left out with no Go to the map", async () => {
+    const world = { name: "Aethoria", maps: [{ id: "s1", type: "surface", revision: 2 }, { id: "g1", type: "geology", thumbnail: "data:kept", revision: 1 }] };
+    const geology = { exists: true, stale: false, mapId: "g1", file: { seed: "p0jbva", madeAt: null }, record: { faults: [] }, summary: { shares: { granite: 60, limestone: 40 }, kinds: {}, deposits: 12 }, made: { raster: null } };
+    // Its picture as drawn last (UndergroundStudio.geologyThumbnail keeps it while its rock is unchanged)
+    geology.drawnThumbnail = { raster: null, types: (await import("../../src/studios/world/layers/GeologyTypes.js")).GeologyTypes.current, url: "data:drawn" };
+    const app = { inWorld: true, currentSaveId: "s1", world, uiState: {}, geology };
+    const cards = WorldOverview.cards(app);
+    const shape = ["id", "mapId", "savedId", "type", "icon", "name", "short", "go", "thumbnail", "meta", "detail", "holds", "saved", "marks", "band", "remove", "leftOut"];
+    for (const card of cards) assert.deepEqual(Object.keys(card), shape, `${card.type}: one shape`);
+    assert.deepEqual(cards.map((card) => [card.type, card.id, card.go, card.leftOut]), [["surface", "s1", "showMap", false], ["geology", "g1", "showGeology", false]]);
+    assert.equal(cards[1].thumbnail, "data:drawn", "its rock as drawn now, not the one its card kept");
+    assert.equal(cards[1].holds, "FILRODENSWMB.UI.MapHoldsItem · FILRODENSWMB.UI.MapHoldsItem", "its Holds line from the rows its card names");
+    // Left out (FA2): why, its kept picture, and no Go to the map or Holds
+    const left = WorldOverview.cards({ ...app, geology: { exists: false, mapId: "g1", leftOut: { reason: "newer" } } })[1];
+    assert.deepEqual([left.type, left.go, left.leftOut, left.meta, left.thumbnail, left.holds], ["geology", null, true, "FILRODENSWMB.UI.OverviewLeftOut", "data:kept", null]);
+    assert.equal(WorldMapCard.find(app, { id: "g1" })?.type, "geology", "the inspector finds it by its id");
+    assert.equal(WorldMapCard.find(app, { id: "geology" })?.id, "g1", "or by its type, chosen before its first save");
 });

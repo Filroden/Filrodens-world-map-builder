@@ -442,14 +442,8 @@ export const WORLD_CONFIG = {
         // sit close to it. The wheel's ROTATION_STEP is a whole number of STEPs, so wheel changes
         // land exactly on slider positions.
         ROTATION: { MIN: -180, MAX: 180, STEP: 1 },
-        // Entity types whose nodes move the whole shape when dragged with Shift held (see
-        // StudioCanvas#beginShapeDrag). Lines (routes, fault lines, rivers) are deliberately left
-        // out: they follow the terrain and each other, so moving one as a whole rarely lands it
-        // anywhere that makes sense, and dragging their nodes is the better tool.
-        SHAPE_DRAG_TYPES: ["region", "landMask"],
-        // The cyan box drawn around a feature: the undo/redo preview, the zoom-to-feature flash and
-        // the box around a shape being dragged with Shift all share this look (see
-        // StudioCanvas#drawHighlightBox). Widths and the corner radius are in screen pixels.
+        // The cyan box drawn around a feature: the undo/redo preview and the zoom-to-feature flash
+        // share this look (see StudioCanvas#drawHighlightBox). Widths and the corner radius are in screen pixels.
         HIGHLIGHT: {
             COLOR: 0x00e5ff,
             LINE_WIDTH: 4,
@@ -504,38 +498,44 @@ export const WORLD_CONFIG = {
                 routeSelect: ["SelectRoute"],
                 routeDraw: ["RouteAddWaypoint", "RouteTrace", "RouteFinish", "RouteUndoWaypoint", "RouteCancel"],
                 routeEdit: ["RouteMoveWaypoint", "RouteInsertWaypoint", "RouteRemoveWaypoint", "RouteSplit", "RouteJoin", "EditRoute"],
-                mask: ["AddPoint", "FinishMask", "MovePoint", "MoveMask", "InsertPoint", "DeletePoint", "EditMask"],
                 // Pins (Infrastructure in Pin mode) and labels, by mode (see PickTool)
                 pinSelect: ["SelectPin"],
                 pinPlace: ["PlacePin", "MovePin", "ResizePin", "DeletePin", "EditPin"],
                 labelSelect: ["SelectLabel"],
                 labelPlace: ["PlaceLabel", "MoveLabel", "RotateLabel", "ResizeLabel", "EditLabel"],
-                // Rivers and faults, land masks and decorations in their Select modes (see PickTool)
+                // Rivers and faults and decorations in their Select modes (see PickTool)
                 featureSelect: ["SelectFeature"],
-                maskSelect: ["SelectMask"],
+                // A Guided map's land masks, by mode, as the Caverns tool's (see MaskTool, FA4c 3.4)
+                maskSelect: ["SelectMask", "MovePoint", "InsertPoint", "DeletePoint"],
+                // Select with editing off only chooses: its points are editing's (Ken, FA4c's tests)
+                maskSelectOff: ["SelectMask"],
+                maskDraw: ["AddPoint", "FinishMask", "UndoMaskPoint", "DeletePoint", "CancelMask"],
+                maskMove: ["MoveMask", "RemoveMask", "DeleteMask"],
+                maskResize: ["ResizeMask", "RemoveMask", "DeleteMask"],
                 cartographySelect: ["SelectDecoration"],
                 // Rock and deposits on the Geology map, by mode (see GeologyRockTool)
-                geologySelect: ["SelectDeposit", "DeleteDeposit"],
+                geologySelect: ["SelectDeposit"],
                 geologyPaint: ["PaintRock", "PickRock"],
                 geologyErase: ["EraseRock"],
                 geologyPlace: ["PlaceDeposit", "DeleteDeposit"],
                 // The Caverns tool on an Underground map, by mode (see CavernTool)
                 cavernsSelect: ["SelectCavern", "MoveCavernPoint", "AddCavernPoint", "RemoveCavernPoint"],
-                cavernsDraw: ["DrawCavernPoint", "DrawCavernStroke", "FinishCavern", "UndoCavernPoint", "CancelCavern"],
-                cavernsMove: ["MoveCavern"],
-                cavernsResize: ["ResizeCavern"],
+                cavernsSelectOff: ["SelectCavern"],
+                cavernsDraw: ["DrawCavernPoint", "DrawCavernStroke", "FinishCavern", "UndoCavernPoint", "RemoveCavernPoint", "CancelCavern"],
+                cavernsMove: ["MoveCavern", "RemoveCavern", "DeleteCavern"],
+                cavernsResize: ["ResizeCavern", "RemoveCavern", "DeleteCavern"],
                 // The Biomes tool on an Underground map, by mode (see UndergroundBiomeTool)
-                undergroundBiomesPaint: ["PaintBiomes", "PickBiome"],
-                undergroundBiomesErase: ["EraseBiomes"],
+                // How painting works there, once in the panel's Painting section (FA4c 2.8)
+                undergroundBiomesPaint: ["PaintBiomes", "PickBiome", "BiomesWhere"],
+                undergroundBiomesErase: ["EraseBiomes", "EraseBiomesBack"],
                 // The Links tool on the Surface map and every Underground map, by mode (see LinkTool)
-                linksSelect: ["SelectLink", "DeleteLink"],
-                linksPlace: ["PlaceLink"],
-                linksMove: ["MoveLink"],
+                linksSelect: ["SelectLink"],
+                linksPlace: ["PlaceLink", "RemoveLink", "DeleteLink"],
+                linksMove: ["MoveLink", "RemoveLink", "DeleteLink"],
                 cartography: ["MoveDecoration", "RotateDecoration", "ResizeDecoration", "EditDecoration"],
                 heldLabel: ["RotateHeldLabel", "ResizeHeldLabel"],
                 heldDecoration: ["RotateHeldDecoration", "ResizeHeldDecoration"],
                 heldPin: ["ResizeHeldPin"],
-                heldMask: ["DropMask"],
             },
             // On a touch screen (no hovering pointer), the action a finger takes in place of the
             // mouse's: each hint named here shows its touch wording instead (see CanvasHints.getItems).
@@ -558,7 +558,6 @@ export const WORLD_CONFIG = {
                 RouteAddWaypoint: "RouteAddWaypointTouch",
                 RouteFinish: "RouteFinishTouch",
                 FinishMask: "FinishMaskTouch",
-                EditMask: "EditMaskTouch",
                 SelectPin: "SelectPinTouch",
                 PlacePin: "PlacePinTouch",
                 ResizePin: "ResizePinTouch",
@@ -576,139 +575,28 @@ export const WORLD_CONFIG = {
                 RotateHeldDecoration: "RotateHeldDecorationTouch",
                 ResizeHeldDecoration: "ResizeHeldDecorationTouch",
                 ResizeHeldPin: "ResizeHeldPinTouch",
-                DropMask: "DropMaskTouch",
                 SetTravelStart: "SetTravelStartTouch",
                 InspectHold: "InspectHoldTouch",
                 PlaceHomeland: "PlaceHomelandTouch",
                 PlaceEventPlace: "PlaceEventPlaceTouch",
             },
         },
-        // The keyboard shortcuts sheet (see CanvasHints.sheet and dialogs/shortcuts.hbs). KEYS lists,
-        // per hint context, the keyboard shortcuts that are not among its hints, as suffixes of
-        // `FILRODENSWMB.UI.Shortcut…` keys; "everywhere" holds those that work in every tool. SHEET
-        // is the sheet's order: one table per tool, a caption per mode, each naming the hint
-        // context whose actions it lists. Keep KEYS in step with the key handling in MapStudio
-        // (#handleStudioKeydown), RegionPainter.handleKey, InfluencePainter.handleKey, RouteTool.handleKey and PickTool.handleKey.
+        // The keyboard shortcuts sheet's sections that are no tool's (see MapTools.sheet,
+        // CanvasHints.sheet and dialogs/shortcuts.hbs): what works everywhere, at its head, and
+        // holding, the reference image and the 3D view after the tools. Each table names the hint
+        // context whose actions it lists, then its keys, as suffixes of `FILRODENSWMB.UI.Shortcut…`
+        // keys. A tool's own section is its registration's (MapTools, FA4c).
         SHORTCUTS: {
-            KEYS: {
-                everywhere: ["Undo", "Redo", "Sheet", "Escape"],
-                regionSelect: ["RegionLetGo"],
-                regionPaint: ["RegionStopStroke"],
-                regionErase: ["RegionStopStroke"],
-                influenceRaise: ["InfluenceStopStroke"],
-                influenceLower: ["InfluenceStopStroke"],
-                influenceErase: ["InfluenceStopStroke"],
-                routeSelect: ["RouteLetGo"],
-                pinSelect: ["PickClose"],
-                labelSelect: ["PickClose"],
-                featureSelect: ["PickClose"],
-                maskSelect: ["PickClose"],
-                cartographySelect: ["PickClose"],
-            },
-            SHEET: [
-                { title: "FILRODENSWMB.UI.ShortcutsEverywhere", tables: [{ caption: null, context: "everywhere" }] },
-                {
-                    title: "FILRODENSWMB.UI.ToolCreateMap",
-                    tables: [
-                        { caption: "FILRODENSWMB.UI.ShortcutsLandMaskSelect", context: "maskSelect" },
-                        { caption: "FILRODENSWMB.UI.ShortcutsLandMasks", context: "mask" },
-                    ],
-                },
-                { title: "FILRODENSWMB.UI.CutRegionalWorld", tables: [{ caption: null, context: "crop" }] },
-                { title: "FILRODENSWMB.UI.ToolTerrain", tables: [{ caption: null, context: "terrain" }] },
-                { title: "FILRODENSWMB.UI.ToolBiomes", tables: [{ caption: null, context: "biomes" }] },
-                {
-                    title: "FILRODENSWMB.UI.ToolFeatures",
-                    tables: [
-                        { caption: "FILRODENSWMB.UI.ShortcutsSelect", context: "featureSelect" },
-                        { caption: "FILRODENSWMB.UI.ShortcutsRiverSources", context: "spring" },
-                        { caption: "FILRODENSWMB.UI.ShortcutsLines", context: "line" },
-                    ],
-                },
-                {
-                    title: "FILRODENSWMB.UI.ToolInfluences",
-                    tables: [
-                        { caption: "FILRODENSWMB.UI.ShortcutsRaise", context: "influenceRaise" },
-                        { caption: "FILRODENSWMB.UI.ShortcutsLower", context: "influenceLower" },
-                        { caption: "FILRODENSWMB.UI.ShortcutsErase", context: "influenceErase" },
-                    ],
-                },
-                { title: "FILRODENSWMB.UI.ToolGenerate", tables: [{ caption: "FILRODENSWMB.UI.ShortcutsHomeland", context: "homeland" }, { caption: "FILRODENSWMB.UI.ShortcutsEventPlace", context: "eventPlace" }] },
-                {
-                    title: "FILRODENSWMB.UI.ToolRegions",
-                    tables: [
-                        { caption: "FILRODENSWMB.UI.ShortcutsSelect", context: "regionSelect" },
-                        { caption: "FILRODENSWMB.UI.ShortcutsPaint", context: "regionPaint" },
-                        { caption: "FILRODENSWMB.UI.ShortcutsErase", context: "regionErase" },
-                        { caption: "FILRODENSWMB.UI.ShortcutsFill", context: "regionFill" },
-                    ],
-                },
-                {
-                    title: "FILRODENSWMB.UI.ToolInfrastructure",
-                    tables: [
-                        { caption: "FILRODENSWMB.UI.ShortcutsPinSelect", context: "pinSelect" },
-                        { caption: "FILRODENSWMB.UI.ShortcutsPinPlace", context: "pinPlace" },
-                        { caption: "FILRODENSWMB.UI.ShortcutsRouteSelect", context: "routeSelect" },
-                        { caption: "FILRODENSWMB.UI.ShortcutsRouteDraw", context: "routeDraw" },
-                        { caption: "FILRODENSWMB.UI.ShortcutsRouteEdit", context: "routeEdit" },
-                    ],
-                },
-                {
-                    title: "FILRODENSWMB.UI.ToolLabels",
-                    tables: [
-                        { caption: "FILRODENSWMB.UI.ShortcutsSelect", context: "labelSelect" },
-                        { caption: "FILRODENSWMB.UI.ShortcutsPlace", context: "labelPlace" },
-                    ],
-                },
-                {
-                    title: "FILRODENSWMB.UI.ToolCartography",
-                    tables: [
-                        { caption: "FILRODENSWMB.UI.ShortcutsSelect", context: "cartographySelect" },
-                        { caption: "FILRODENSWMB.UI.ShortcutsMove", context: "cartography" },
-                    ],
-                },
-                {
-                    title: "FILRODENSWMB.UI.ToolCaverns",
-                    tables: [
-                        { caption: "FILRODENSWMB.UI.ShortcutsSelect", context: "cavernsSelect" },
-                        { caption: "FILRODENSWMB.UI.ShortcutsCavernDraw", context: "cavernsDraw" },
-                        { caption: "FILRODENSWMB.UI.ShortcutsMove", context: "cavernsMove" },
-                        { caption: "FILRODENSWMB.UI.ShortcutsResize", context: "cavernsResize" },
-                    ],
-                },
-                {
-                    title: "FILRODENSWMB.UI.ShortcutsUndergroundBiomes",
-                    tables: [
-                        { caption: "FILRODENSWMB.UI.ShortcutsPaint", context: "undergroundBiomesPaint" },
-                        { caption: "FILRODENSWMB.UI.ShortcutsErase", context: "undergroundBiomesErase" },
-                    ],
-                },
-                {
-                    title: "FILRODENSWMB.UI.LinksTool",
-                    tables: [
-                        { caption: "FILRODENSWMB.UI.ShortcutsSelect", context: "linksSelect" },
-                        { caption: "FILRODENSWMB.UI.ShortcutsPlace", context: "linksPlace" },
-                        { caption: "FILRODENSWMB.UI.ShortcutsMove", context: "linksMove" },
-                    ],
-                },
-                {
-                    title: "FILRODENSWMB.UI.ToolGeologyRock",
-                    tables: [
-                        { caption: "FILRODENSWMB.UI.ShortcutsSelect", context: "geologySelect" },
-                        { caption: "FILRODENSWMB.UI.ShortcutsPaint", context: "geologyPaint" },
-                        { caption: "FILRODENSWMB.UI.ShortcutsErase", context: "geologyErase" },
-                        { caption: "FILRODENSWMB.UI.ShortcutsPlace", context: "geologyPlace" },
-                    ],
-                },
-                { title: "FILRODENSWMB.UI.ToolInspect", tables: [{ caption: null, context: "inspect" }] },
-                { title: "FILRODENSWMB.UI.ToolTravel", tables: [{ caption: null, context: "travel" }] },
+            // The last group's heading (see MapTools.sheet: a heading per map between)
+            OTHER: "FILRODENSWMB.UI.ShortcutsOther",
+            EVERYWHERE: { title: "FILRODENSWMB.UI.ShortcutsEverywhere", tables: [{ caption: null, context: "everywhere", keys: ["Undo", "Redo", "Sheet", "Escape"] }] },
+            AFTER: [
                 {
                     title: "FILRODENSWMB.UI.ShortcutsHolding",
                     tables: [
                         { caption: "FILRODENSWMB.UI.ShortcutsHeldLabel", context: "heldLabel" },
                         { caption: "FILRODENSWMB.UI.ShortcutsHeldDecoration", context: "heldDecoration" },
                         { caption: "FILRODENSWMB.UI.ShortcutsHeldPin", context: "heldPin" },
-                        { caption: "FILRODENSWMB.UI.ShortcutsHeldMask", context: "heldMask" },
                     ],
                 },
                 { title: "FILRODENSWMB.UI.ToolReference", tables: [{ caption: null, context: "reference" }] },

@@ -1,23 +1,13 @@
 {{!--
-    The Geology map's Map setup (tool id "geologySetup"; see GeologyPanel): whether
-    it is up to date with the Surface map (when it is not, the notice at the panel's head says so, with Refresh from surface…, off in view
-    only, its tooltip saying why); what it was made from (when, the faults, the plates on an
-    Advanced map only, the rock seed); and what it holds, its rock by share of the land and its
-    deposits by kind, each with the swatch or symbol the map draws it with.
+    The Geology map's Map setup (tool id "geologySetup"; see GeologyPanel): its status, shared with
+    every layer map (map-status.hbs: up to date, what it was made from, what it holds); then its rock
+    by share of the land and its deposits by kind, each with the swatch or symbol the map draws it with.
 --}}
 {{#if geologySetup.making}}
 <p class="fwmb-hint fwmb-geology-making">{{geologySetup.line}}</p>
 {{else}}
-{{!-- Out of date or Older rules: the notice block at the panel's head says so, in every tool (FA4a) --}}
-{{#unless geologySetup.needs}}
-<div class="fwmb-geology-ok" role="status"><span class="fwmb-icon fwmb-icon--check" aria-hidden="true"></span><span>{{localize "FILRODENSWMB.UI.GeologyUpToDate"}}</span></div>
-{{/unless}}
-
-{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="geologyMadeFrom" title="FILRODENSWMB.UI.GeologyMadeFrom"}}
-    <dl class="fwmb-geology-made">
-        {{#each geologySetup.madeFrom}}<dt>{{this.label}}</dt><dd>{{this.value}}</dd>{{/each}}
-    </dl>
-{{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
+{{!-- Up to date (out of date or older rules, the notice block at the panel's head says so, FA4a), Made from and Holds --}}
+{{> "modules/filrodens-world-map-builder/templates/world/parts/map-status.hbs" status=geologySetup.status}}
 
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="geologyRock" title="FILRODENSWMB.UI.GeologyRock"}}
     <p class="fwmb-hint">{{localize "FILRODENSWMB.UI.GeologyRockHint"}}</p>

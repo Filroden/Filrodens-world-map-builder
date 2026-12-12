@@ -1,7 +1,7 @@
 import { Inspector } from "./Inspector.js";
 import { LabelEditor } from "./LabelEditor.js";
 import { PinEditor } from "./PinEditor.js";
-import { DecorationEditor, FaultEditor, LandMaskEditor, RiverEditor } from "./FeatureEditors.js";
+import { DecorationEditor, FaultEditor, RiverEditor } from "./FeatureEditors.js";
 import { nearestLine } from "./LineReach.js";
 
 /** The modes of the tools that place things (pins, labels), in toolbar order. */
@@ -30,6 +30,7 @@ const PICKERS = Object.freeze({
         applies: (app) => app.activeTool === "infrastructure" && app.uiState.activeInfraMode === "pin",
         selecting: (app) => app.uiState.pinToolMode !== "place",
         itemAt: (app, x, y) => wrap("pin", app.canvasEngine?.hitTest(x, y, "pin")),
+        // Ctrl+click opens it, as a click does: Select never removes; Place's Ctrl+click does (Ken's FA4c tests, A)
         open: (app, item) => PinEditor.open(app, item.id),
     },
     label: {
@@ -45,12 +46,6 @@ const PICKERS = Object.freeze({
         itemAt: (app, x, y) => nearestLine(app, x, y, [["river", app.manualRivers], ["fault", app.tectonicFaults, (fault) => fault.thickness ?? 0]]),
         open: (app, item) => (item.kind === "river" ? RiverEditor : FaultEditor).open(app, item.id),
     },
-    landMask: {
-        applies: (app) => app.activeTool === "scene" && app.uiState.generationEngine === "guided",
-        selecting: (app) => app.uiState.sceneMode === "select",
-        itemAt: (app, x, y) => maskAt(app, x, y),
-        open: (app, item) => LandMaskEditor.open(app, item.id),
-    },
     decoration: {
         applies: (app) => app.activeTool === "cartography",
         selecting: (app) => app.uiState.cartographyMode !== "move",
@@ -64,39 +59,17 @@ function wrap(kind, hit) {
     return hit ? { kind, id: hit.entityId, hit } : null;
 }
 
-/** The land mask whose outline is nearest a map point within reach, or else the last one drawn that holds it. */
-function maskAt(app, x, y) {
-    const masks = app.landMasks ?? [];
-    const closed = masks.map((mask) => ({ ...mask, points: [...(mask.points ?? []), ...(mask.points?.length ? [mask.points[0]] : [])] }));
-    const outline = nearestLine(app, x, y, [["landMask", closed]]);
-    if (outline) return outline;
-    for (let i = masks.length - 1; i >= 0; i--) {
-        if (contains(masks[i].points ?? [], x, y)) return { kind: "landMask", id: masks[i].id };
-    }
-    return null;
-}
-
-/** Whether a polygon holds a point (even-odd rule). */
-function contains(points, x, y) {
-    let inside = false;
-    for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
-        const a = points[i];
-        const b = points[j];
-        if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
-    }
-    return inside;
-}
-
 /**
  * The Select modes of the tools whose objects the inspector shows and which have no pointer tool
- * of their own: pins (Pin mode) and labels, with Place beside it; rivers and faults; land masks
- * (a Guided map's New map); and decorations (Cartography, with Move beside it). Regions and
- * routes have their own (RegionPainter, RouteTool).
+ * of their own: pins (Pin mode) and labels, with Place beside it; rivers and faults; and
+ * decorations (Cartography, with Move beside it). Regions, routes and a Guided map's land masks
+ * have their own (RegionPainter, RouteTool, MaskTool since FA4c).
  *
- * Select does not edit: a click on an object opens it in the inspector, a click away or Escape
- * closes it, and nothing is placed, drawn or moved. The map still takes the clicks while editing
- * is off (see MapStudio#canvasInteractive). Every tool is in Select while nothing is being edited
- * (see MapStudio#returnToSelect).
+ * Select does not edit: a click on an object opens it in the inspector, a click away closes it,
+ * and nothing is placed, drawn or moved; Ctrl+click on a pin removes it, as in Place (FA4c §10, 6).
+ * Escape never closes the inspector here (§10, 5). The map still takes the clicks while editing is
+ * off (see MapTools, `picksWhenOff`). Every tool is in Select while nothing is being edited (see
+ * MapStudio#returnToSelect).
  */
 export class PickTool {
     /** Per-studio pointer tool, made once (see tool). */
@@ -169,16 +142,6 @@ export class PickTool {
             });
         }
         return this.#tools.get(app);
-    }
-
-    /**
-     * Escape in a Select mode closes the inspector.
-     * @returns {boolean} Whether the key was used.
-     */
-    static handleKey(app, event) {
-        if (event.key !== "Escape" || !this.selecting(app) || !Inspector.current(app)) return false;
-        Inspector.close(app);
-        return true;
     }
 
     static #pick(app, x, y) {

@@ -170,7 +170,7 @@ export class RouteTool {
      * Keys while drawing a route: Enter finishes it; Backspace, or the undo shortcut, takes the
      * last press back (a click's waypoint, or every waypoint a stroke added), so undo works on
      * the route being drawn before it reaches the map's history; and Escape abandons it (or a
-     * drag, or lets go of the picked route).
+     * drag). The picked route stays picked: a click away lets go (FA4c §10, 5).
      * @returns {boolean} Whether the key was used.
      */
     static handleKey(app, event) {
@@ -178,14 +178,10 @@ export class RouteTool {
         if (event.key === "Enter" && state.draft) return this.finishDraft(app);
         const undo = (event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === "z";
         if ((event.key === "Backspace" || undo) && this.undoDraftStep(app)) return true;
-        if (event.key !== "Escape") return false;
-        if (state.draft || state.press || state.drag) {
-            this.cancel(app);
-            return true;
-        }
-        if (!app.activeRouteId) return false;
-        if (Inspector.current(app)?.kind.id === "route") Inspector.close(app);
-        this.select(app, null);
+        // Escape abandons a route being placed or a drag, as mid-drag; it never lets go of the
+        // route picked (Ken, FA4c §10, 5)
+        if (event.key !== "Escape" || !(state.draft || state.press || state.drag)) return false;
+        this.cancel(app);
         return true;
     }
 
@@ -264,9 +260,16 @@ export class RouteTool {
                 }
                 break;
             }
-            case "draw":
-                this.#state(app).press = { x, y, stroke: null };
+            case "draw": {
+                const state = this.#state(app);
+                // Ctrl+click clears the route being placed (FA4c §10, 5), as Escape does
+                if ((event?.ctrlKey || event?.metaKey) && state.draft) {
+                    this.cancel(app);
+                    break;
+                }
+                state.press = { x, y, stroke: null };
                 break;
+            }
             default:
                 this.#editPress(app, x, y, event);
         }

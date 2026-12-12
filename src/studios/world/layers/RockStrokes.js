@@ -1,4 +1,5 @@
 import { PAINT_BRUSH, PaintStrokes } from "../tools/PaintStrokes.js";
+import { PaintSession } from "../tools/PaintSession.js";
 import { CLASSES, ROCK } from "./Geology.js";
 import { BUILT_IN_BEHAVES, GeologyKeys } from "./GeologyKeys.js";
 
@@ -52,14 +53,13 @@ export function rockOfCode(code) {
 
 export class RockStrokes {
     /**
-     * A new stroke, with no points yet.
+     * A new stroke under way, with no points yet (its radius held as every layer map's, FA4c 2.1).
      * @param {string|null} rock - The rock painted, or null to erase.
      * @param {number} size - The brush radius in map pixels.
-     * @returns {{rock: string|null, size: number, points: {x: number, y: number}[]}}
+     * @returns {PaintSession}
      */
     static start(rock, size) {
-        const radius = Math.min(ROCK_BRUSH.MAX_SIZE, Math.max(ROCK_BRUSH.MIN_SIZE, Number(size) || ROCK_BRUSH.DEFAULT_SIZE));
-        return { rock: isPaintable(rock) ? rock : null, size: radius, points: [] };
+        return new PaintSession("rock", isPaintable(rock) ? rock : null, size);
     }
 
     /**

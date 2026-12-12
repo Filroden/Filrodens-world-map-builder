@@ -25,7 +25,11 @@
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="helpShortcuts" title="FILRODENSWMB.UI.HelpShortcuts" closed=true class="fwmb-section--nested"}}
 {{#each shortcuts}}
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id=this.id title=this.title closed=true class="fwmb-section--nested"}}
+{{!-- A fold per group (Everywhere, each map type, the rest), its tools' titles inside (Ken's FA4c tests, 10) --}}
 <div class="fwmb-shortcuts">
+    {{#each this.tools}}
+    <section class="fwmb-shortcuts-tool">
+    {{#if this.title}}<h4 class="fwmb-shortcuts-title">{{this.title}}</h4>{{/if}}
     {{#each this.tables}}
     <table class="fwmb-shortcuts-table">
         {{#if this.caption}}<caption>{{this.caption}}</caption>{{/if}}
@@ -35,6 +39,8 @@
             {{/each}}
         </tbody>
     </table>
+    {{/each}}
+    </section>
     {{/each}}
 </div>
 {{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}

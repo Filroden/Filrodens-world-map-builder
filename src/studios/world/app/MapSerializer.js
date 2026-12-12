@@ -85,7 +85,7 @@ export class MapSerializer {
         "regionPaintMode", "regionShowAll", "activeRegionQuickStyle", "labelFontFamily", "labelFontSize",
         "labelFillColor", "labelMaxChars", "labelJustify", "labelBold", "labelItalic", "activeLabelQuickStyle",
         "nextLabelText", "historyAge", "travel", "regionalTargetWidth", "regionalTargetHeight", "regionalInfill",
-        "regionalAlignGrid", "geologyMode", "geologyRock", "geologyDeposit", "cavernMode", "cavernDetail", "undergroundPaintMode", "undergroundBrushBiome", "linkMode", "linkKind", "linksShown"
+        "regionalAlignGrid", "geologyMode", "geologyRock", "geologyDeposit", "cavernMode", "cavernDetail", "maskMode", "sceneMode", "undergroundPaintMode", "undergroundBrushBiome", "linkMode", "linkKind", "linksShown"
     ]);
 
     /**

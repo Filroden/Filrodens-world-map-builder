@@ -59,9 +59,11 @@ const ALL = ["surface", "geology", "underground"];
  * A tool on the Surface map, in Create unless said. Its lede (S0 step 6) is the sentence under its
  * panel's title, `FILRODENSWMB.UI.Lede<Id>`; a tool with no panel of its own, or whose page draws
  * its own (the world's, see WorldEditors), passes `lede: null`. A tool on more than one map may
- * give another map's its own (`ledes`, by map type; Routes and pins on an Underground map, Sub B2b1).
+ * give another map's its own (`ledes`, by map type; Routes and pins on an Underground map, Sub B2b1),
+ * and so its Next (`nexts`, by map type, FA4c 1.3: Links on an Underground map, whose Labels is
+ * the Surface map's).
  */
-const tool = (id, stage, icon, label, { mode = "create", next = null, stateWord = null, lede = `FILRODENSWMB.UI.Lede${id.charAt(0).toUpperCase()}${id.slice(1)}`, ledes = null, mapTypes = SURFACE, sameAs = null } = {}) => ({ id, stage, mode, icon, label, mapTypes, next, stateWord, lede, ledes, sameAs });
+const tool = (id, stage, icon, label, { mode = "create", next = null, nexts = null, stateWord = null, lede = `FILRODENSWMB.UI.Lede${id.charAt(0).toUpperCase()}${id.slice(1)}`, ledes = null, mapTypes = SURFACE, sameAs = null } = {}) => ({ id, stage, mode, icon, label, mapTypes, next, nexts, stateWord, lede, ledes, sameAs });
 const next = (toolId, reason) => ({ tool: toolId, reason });
 
 export const WORLD_DEFINITION = defineStudio({
@@ -86,7 +88,7 @@ export const WORLD_DEFINITION = defineStudio({
     // word's strings). Cartography has no edit toggle (its decorations can always be moved), so its
     // word stands for the tool. Tools with none have no editing at all.
     tools: [
-        tool("scene", "shape", "grid-on", "FILRODENSWMB.UI.ToolCreateMap", { next: next("terrain", "FILRODENSWMB.UI.NextReasonScene"), stateWord: { addMask: "drawing", subtractMask: "drawing", coastMask: "drawing" } }),
+        tool("scene", "shape", "grid-on", "FILRODENSWMB.UI.ToolCreateMap", { next: next("terrain", "FILRODENSWMB.UI.NextReasonScene"), stateWord: { select: "drawing", draw: "drawing", move: "drawing", resize: "drawing" } }),
         tool("terrain", "shape", "landscape", "FILRODENSWMB.UI.ToolTerrain", { next: next("climate", "FILRODENSWMB.UI.NextReasonTerrain"), stateWord: "terraforming" }),
         // The climate the world record keeps, shown on its Surface map (S0 step 4c-2; Ken,
         // 2026-11-20): a world has one Surface map, so it is stored with the world
@@ -100,14 +102,14 @@ export const WORLD_DEFINITION = defineStudio({
         // Also on an Underground map (Sub B2b1): its tunnels, in Route mode only until its places (B3)
         tool("infrastructure", "populate", "location-city", "FILRODENSWMB.UI.ToolInfrastructure", { mapTypes: ["surface", "underground"], ledes: { underground: "FILRODENSWMB.UI.LedeInfrastructureUnderground" }, next: next("links", "FILRODENSWMB.UI.NextReasonInfrastructure"), stateWord: { pin: "placing", route: "drawing" } }),
         // The world's links between its maps (Sub B2b3; boards Sb6 and Sb6b): cave mouths and shafts
-        tool("links", "populate", "link-vertical", "FILRODENSWMB.UI.LinksTool", { mapTypes: ["surface", "underground"], lede: "FILRODENSWMB.UI.LinksToolHint", next: next("labels", "FILRODENSWMB.UI.NextReasonLinks"), stateWord: "placing" }),
+        tool("links", "populate", "link-vertical", "FILRODENSWMB.UI.LinksTool", { mapTypes: ["surface", "underground"], lede: "FILRODENSWMB.UI.LinksToolHint", next: next("labels", "FILRODENSWMB.UI.NextReasonLinks"), nexts: { underground: next("export", "FILRODENSWMB.UI.NextReasonLinksUnderground") }, stateWord: "placing" }),
         tool("labels", "populate", "insert-text", "FILRODENSWMB.UI.ToolLabels", { next: next("cartography", "FILRODENSWMB.UI.NextReasonLabels"), stateWord: "placing" }),
         tool("cartography", "finish", "explore", "FILRODENSWMB.UI.ToolCartography", { next: next("export", "FILRODENSWMB.UI.NextReasonCartography"), stateWord: "placing" }),
         tool("export", "finish", "png", "FILRODENSWMB.UI.ToolExport", { mapTypes: ALL }),
         // The Geology map's Map setup: what it is made from, Refresh from surface, what it holds
         tool("geologySetup", "shape", "grid-on", "FILRODENSWMB.UI.ToolCreateMap", { mapTypes: GEOLOGY, sameAs: "scene", next: next("geologyRock", "FILRODENSWMB.UI.NextReasonGeologySetup") }),
         // Rock and deposits: painting rock as strokes, and placing, changing and removing deposits (see GeologyRockTool)
-        tool("geologyRock", "shape", "landslide", "FILRODENSWMB.UI.ToolGeologyRock", { mapTypes: GEOLOGY, next: next("export", "FILRODENSWMB.UI.NextReasonGeologyRock"), stateWord: { paint: "painting", erase: "painting", place: "placing" } }),
+        tool("geologyRock", "shape", "landslide", "FILRODENSWMB.UI.ToolGeologyRock", { mapTypes: GEOLOGY, next: next("export", "FILRODENSWMB.UI.NextReasonGeologyRock"), stateWord: { select: "painting", paint: "painting", erase: "painting", place: "placing" } }),
         // An Underground map's Map setup (Sub B2a2): its band, its cavern settings, Refresh from
         // surface and Remove; its Export comes in B2a2b2b2
         tool("undergroundSetup", "shape", "grid-on", "FILRODENSWMB.UI.ToolCreateMap", { mapTypes: UNDERGROUND, sameAs: "scene", lede: "FILRODENSWMB.UI.LedeUndergroundSetup", next: next("undergroundCaverns", "FILRODENSWMB.UI.NextReasonUndergroundSetup") }),

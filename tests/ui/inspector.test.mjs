@@ -62,6 +62,7 @@ const { MapStateManager } = await import("../../src/studios/world/app/MapStateMa
 const { PinEditor } = await import("../../src/studios/world/app/PinEditor.js");
 const { LabelEditor } = await import("../../src/studios/world/app/LabelEditor.js");
 const { PickTool } = await import("../../src/studios/world/app/PickTool.js");
+const { MaskTool } = await import("../../src/studios/world/app/MaskTool.js");
 const { DecorationEditor, FaultEditor, LandMaskEditor, RiverEditor } = await import("../../src/studios/world/app/FeatureEditors.js");
 const { LayerSetEditor, LevelEditor } = await import("../../src/studios/world/app/LayerEditors.js");
 const { BiomeEditor } = await import("../../src/studios/world/app/BiomeEditor.js");
@@ -479,7 +480,7 @@ test("a double-click returns a slider to its default and applies it, before the 
 /** The canvas's items for PickTool: a pin and a label, each with its reach. */
 function pickable(app) {
     const items = [
-        { entityType: "pin", entityId: "keep", x: 150, y: 100, radius: 10 },
+        { entityType: "pin", entityId: "keep", x: 150, y: 100, radius: 10, target: app.mapPins?.find((pin) => pin.id === "keep") ?? { id: "keep", icon: "city" } },
         { entityType: "label", entityId: "sea", parentType: "custom", x: 50, y: 150, radius: 20 },
         { entityType: "label", entityId: "keep", parentType: "pin", x: 170, y: 80, radius: 10 },
     ];
@@ -504,7 +505,7 @@ test("pins and labels have Select (the default) and Place; Select picks without 
     assert.equal(PickTool.mode(app), "place", "editing starts in Place");
 });
 
-test("in Select, a click on a pin or label opens it, a click away or Escape closes it", async () => {
+test("in Select, a click on a pin or label opens it, a click away closes it; Escape never does; Ctrl+click never removes a pin there", async () => {
     const { app } = await studio();
     pickable(app);
     app.activeTool = "infrastructure";
@@ -525,9 +526,27 @@ test("in Select, a click on a pin or label opens it, a click away or Escape clos
     await settle();
     assert.deepEqual(Inspector.current(app)?.ref, { type: "pin", id: "keep", layerId: null }, "a pin's label opens as the pin's label");
     assert.ok(form(app).querySelector('[data-inspector-action="goToOwner"]'));
-    assert.equal(PickTool.handleKey(app, { key: "Escape" }), true);
-    assert.equal(Inspector.current(app), null);
-    assert.equal(PickTool.handleKey(app, { key: "Escape" }), false, "nothing left to close");
+    assert.equal(PickTool.handleKey, undefined, "Escape is no Select mode's key (FA4c §10, 5)");
+
+    // Ctrl+click on a pin in Select opens it as a click does: Select never removes (Ken's FA4c tests, A); Place's Ctrl+click does
+    app.activeTool = "infrastructure";
+    app.uiState.activeInfraMode = "pin";
+    const removed = [];
+    app.canvasEngine.onInfraDeleteNode = (target) => removed.push(target.id);
+    tool.down(152, 98);
+    await settle();
+    await settle();
+    assert.ok(Inspector.shows(app, "pin", "keep"));
+    Inspector.close(app);
+    tool.down(152, 98, { ctrlKey: true });
+    await settle();
+    await settle();
+    assert.deepEqual(removed, [], "never removed in Select");
+    assert.ok(Inspector.shows(app, "pin", "keep"), "Ctrl+click opens it, as a click does");
+    // Labels have no Ctrl+click of their own in Select
+    app.activeTool = "labels";
+    tool.down(170, 80, { ctrlKey: true });
+    assert.deepEqual(removed, []);
 });
 
 test("a river's name and width apply one step each; only a new width carves the terrain again", async () => {
@@ -756,7 +775,7 @@ test("a set and a level open as the active ones; their fields apply one step eac
     assert.equal(steps(app), 4);
 });
 
-test("Select on rivers and faults, land masks and decorations picks what is under the pointer", async () => {
+test("Select on rivers and faults and decorations picks what is under the pointer; a land mask, with the Scene tool's own Select", async () => {
     const { app } = await studio();
     pickable(app);
     app.canvasEngine.hitTest = (x, y, type) => (type === "decoration" && Math.hypot(x - 40, y - 40) < 20 ? { entityType: "decoration", entityId: "rose" } : null);
@@ -776,12 +795,16 @@ test("Select on rivers and faults, land masks and decorations picks what is unde
     await settle();
     assert.equal(Inspector.current(app), null, "a click away closes it");
 
+    // A Guided map's land masks are MaskTool's since FA4c: its Select chooses them, editing off too
     app.activeTool = "scene";
     app.uiState.generationEngine = "guided";
-    app.uiState.sceneMode = "select";
-    tool.down(340, 340);
+    app.uiState.maskMode = "select";
+    app._repaintVectors = () => {};
+    assert.equal(PickTool.tool(app), null, "land masks have a pointer of their own");
+    MaskTool.tool(app).down(340, 340, {});
     await settle();
     assert.ok(Inspector.shows(app, "landMask", "isle"), "a click inside a land mask picks it");
+    assert.equal(app.activeLandMaskId, "isle", "and chooses it");
 
     app.activeTool = "cartography";
     app.uiState.cartographyMode = "select";

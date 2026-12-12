@@ -76,6 +76,10 @@ import { AgeEventRows } from "./AgeEventRows.js";
 import { CultureMarkers } from "./CultureMarkers.js";
 import { RegionPainter } from "./RegionPainter.js";
 import { LayerHistory } from "../layers/LayerHistory.js";
+import { Seed } from "../../../kernel/util/Seed.js";
+import { MapTools } from "./MapTools.js";
+import { MaskTool } from "./MaskTool.js";
+import { LayerRefresh } from "../layers/LayerRefresh.js";
 import { MapKinds } from "./MapKinds.js";
 import { MapPages } from "./MapPages.js";
 import { GeologyReadout } from "../layers/GeologyReadout.js";
@@ -147,7 +151,6 @@ import { GeologyMap } from "../layers/GeologyMap.js";
 import { GeologyTypes } from "../layers/GeologyTypes.js";
 import { GeologyTypeEditor } from "./GeologyTypeEditor.js";
 import { UndergroundCut } from "../layers/UndergroundCut.js";
-import { GeologyPanel } from "../layers/GeologyPanel.js";
 import { WorldSettings } from "../data/WorldSettings.js";
 import { CropFingerprint } from "./CropFingerprint.js";
 import { Blobs } from "../../../kernel/data/Blobs.js";
@@ -368,7 +371,7 @@ export class MapStudio {
         showLayer(_e, t)                { this.showLayer(t.dataset.mapId); },
         // A tunnel Remake caverns left ending in rock, framed on the map (Sub B2b1)
         showUndergroundTunnel(_e, t)    { this.#showUndergroundTunnel(t.dataset.routeId); },
-        refreshGeology()                { this.refreshGeology(); },
+        refreshFromSurface(_e, t)       { this.refreshLayer(t.dataset.mapType, t.dataset.mapId ?? null); },
         // The notice block's acts (FA4a, decision 69): the same dialogue from the overview as from its tool
         remakeGeology()                 { this.remakeGeology(); },
         remakeUnderground(_e, t)        { UndergroundStudio.remakeLeftOut(this, t.dataset.mapId); },
@@ -377,7 +380,6 @@ export class MapStudio {
         // Sub B2a2: Add a map…, an Underground map's Remove…, Refresh from surface… and its Map setup
         addMap()                        { UndergroundStudio.add(this); },
         removeUnderground(_e, t)        { UndergroundStudio.remove(this, t.dataset.mapId ?? this.mapId); },
-        refreshUnderground(_e, t)       { UndergroundStudio.refresh(this, t.dataset.mapId ?? this.mapId); },
         randomizeUndergroundSeed(_e, t) { UndergroundStudio.randomizeSeed(this, t.dataset.mapId ?? this.mapId); },
         remakeCaverns(_e, t)            { UndergroundStudio.remake(this, t.dataset.mapId ?? this.mapId); },
         toggleGeologyPart(_e, t)        { this.#setGeologyView({ [t.dataset.part]: !this.geology.view[t.dataset.part] }); },
@@ -435,6 +437,7 @@ export class MapStudio {
         setInfrastructureIcon(_e, t)    { this.#choosePinIcon(t.dataset.icon); },
         togglePinDropdown(_e, t)        { this.#togglePinIcons(t); },
         setPickMode(_e, t)              { if (PickTool.setMode(this, t.dataset.mode)) this.#modeChosen(t.dataset.mode !== "select"); },
+        setMaskMode(_e, t)              { this.#modeChosen(MaskTool.setMode(this, t.dataset.mode)); },
         setSceneMode(e, t)              { this._onSetSceneMode(e, t); },
         setCartographyMode(_e, t)       { this.uiState.cartographyMode = t.dataset.mode === "move" ? "move" : "select"; this.#modeChosen(false); },
         threeDZoom(_e, t)               { this.scene3D?.zoomBy(t.dataset.zoom === "in" ? MapStudio.#THREE_D_ZOOM : 1 / MapStudio.#THREE_D_ZOOM); },
@@ -1010,7 +1013,8 @@ export class MapStudio {
         // A world open view only has nothing to save: what changes in it (an Explore tool's view,
         // what its opening works out again) is never written
         if (this.viewOnly) return false;
-        return this.#dirty || !!SettlementMaps.existing(this)?.isDirty || !!this.underground?.changed;
+        // A layer map's own change (an Underground map's, a Geology map refreshed: FA4c §10, 3) is its own, not the Surface map's
+        return this.#dirty || !!SettlementMaps.existing(this)?.isDirty || MapKinds.layers().some((kind) => !!kind.unsaved?.(this));
     }
 
     /** The world's unsaved state shown again (its title and Save world), after an Underground map changes. */
@@ -1698,12 +1702,11 @@ export class MapStudio {
     }
 
     /**
-     * What Map setup's editing does: a guided map's mask drawing (its scene mode); null for any
-     * other map, which has nothing to edit there (the crop is Cut regional world…'s, S0 step 5).
+     * What Map setup's editing does: a guided map's land masks, in any of MaskTool's modes; null
+     * for any other map, which has nothing to edit there (the crop is Cut regional world…'s, S0 step 5).
      */
     #sceneModeKey() {
-        if (this.uiState.generationEngine !== "guided") return null;
-        return ["addMask", "subtractMask", "coastMask"].includes(this.uiState.sceneMode) ? this.uiState.sceneMode : "addMask";
+        return MaskTool.applies(this) ? MaskTool.mode(this) : null;
     }
 
     /**
@@ -1758,9 +1761,10 @@ export class MapStudio {
             meta = meta ? i18n.format("FILRODENSWMB.UI.PanelMetaEngine", { meta, engine }) : engine;
         }
 
-        // A Next to a tool this map doesn't offer is left out (the Routes tool on an Underground map; Sub B2b1)
-        const offered = entry?.next ? (definition.tool(entry.next.tool)?.mapTypes ?? []).includes(this.mapType) : false;
-        const next = offered ? entry.next : null;
+        // A map type's own Next (FA4c, 1.3), else the tool's; one to a tool this map doesn't offer is left out
+        const wanted = entry?.nexts?.[this.mapType] ?? entry?.next ?? null;
+        const offered = wanted ? (definition.tool(wanted.tool)?.mapTypes ?? []).includes(this.mapType) : false;
+        const next = offered ? wanted : null;
         return {
             title: i18n.localize(entry?.label ?? ""),
             // What the tool does on this map, under its title (Appearance › Tool descriptions hides it)
@@ -1889,115 +1893,9 @@ export class MapStudio {
         };
     }
 
-    /** One of the bar's modes (see parts/bar-modes.hbs). */
-    static #barMode(action, attr, value, label, tooltip, icon, checked, extra = {}) {
-        return { action, attr, value, label, tooltip, icon, checked, ...extra };
-    }
-
-    /**
-     * The bar's mode groups for the active tool. Modes listed in STUDIO.FOLD_RANK for their group
-     * fold into More when the bar runs short (their rank: least used first).
-     */
+    /** The bar's mode groups for the active tool (its registration's, see MapTools). */
     #barModeGroups() {
-        const mode = MapStudio.#barMode;
-        const s = this.uiState;
-        const foldable = (group, value) => {
-            const index = (FILRODENSWMB.STUDIO.FOLD_RANK[group] ?? []).indexOf(value);
-            return index === -1 ? 0 : index + 1;
-        };
-        const group = (label, key, modes) => {
-            for (const entry of modes) entry.foldable = foldable(key, entry.value);
-            return { label, modes, hasFoldable: modes.some((entry) => entry.foldable) };
-        };
-        const ui = (suffix) => `FILRODENSWMB.UI.${suffix}`;
-
-        switch (this.activeTool) {
-            case "terrain": {
-                const tool = s.terrainBrushTool;
-                const brush = (value, label, tooltip, icon, iconClass) => mode("setBrushTool", "tool", value, ui(label), ui(tooltip), icon, tool === value, iconClass ? { iconClass } : {});
-                return [
-                    group(ui("ModesBrush"), "terrain", [
-                        brush("raise", "ModeRaise", "ToolRaise", "edit-arrow-up"),
-                        brush("lower", "ModeLower", "ToolLower", "edit-arrow-down"),
-                        brush("smooth", "ModeSmooth", "ToolSmooth", "landscape"),
-                        brush("roughen", "ModeRoughen", "ToolRoughen", "scatter-plot"),
-                        brush("slopeUp", "ModeSlopeUp", "ToolSlopeUp", "slope"),
-                        brush("level", "ModeLevel", "ToolLevel", "plateau"),
-                        brush("slopeDown", "ModeSlopeDown", "ToolSlopeDown", "slope", "fwmb-icon--reverse"),
-                    ]),
-                ];
-            }
-            case "biomes": {
-                const erasing = s.brushBiome === FILRODENSWMB.BIOME_IDS.ERASER;
-                return [
-                    group(ui("ModesBrush"), "biomes", [
-                        mode("setBrushTool", "tool", "paint", ui("ModePaint"), ui("ToolPaint"), "format-paint", !erasing),
-                        mode("setBrushBiome", "biome", String(FILRODENSWMB.BIOME_IDS.ERASER), ui("ModeErase"), ui("ToolEraseBiome"), "ink-eraser", erasing),
-                    ]),
-                ];
-            }
-            case "features": {
-                const current = s.activeFeatureMode;
-                const feature = (value, label, tooltip, icon) => mode("setFeatureMode", "mode", value, ui(label), ui(tooltip), icon, current === value);
-                return [group(ui("ModesFeatures"), "features", [feature("select", "ModeSelect", "FeatureModeSelect", "select"), feature("spring", "ModeSource", "ToolAddSpring", "water-drop"), feature("river", "ModeRiver", "ToolDrawRiver", "water"), feature("fault", "ModeFault", "ToolDrawFault", "timeline")])];
-            }
-            case "geologyRock":
-                return [group(ui("ModesGeologyRock"), "geologyRock", GeologyRockTool.toolbarModes(this).map((entry) => mode("setGeologyMode", "mode", entry.value, entry.label, entry.tooltip, entry.icon, entry.active)))];
-            case CavernTool.ID:
-                return [group(ui("ModesCaverns"), "caverns", CavernTool.toolbarModes(this).map((entry) => mode("setCavernMode", "mode", entry.value, entry.label, entry.tooltip, entry.icon, entry.active)))];
-            case UndergroundBiomeTool.ID:
-                return [group(ui("ModesBrush"), "undergroundBiomes", UndergroundBiomeTool.toolbarModes(this).map((entry) => mode("setUndergroundPaintMode", "mode", entry.value, entry.label, entry.tooltip, entry.icon, entry.active)))];
-            case LinkTool.ID:
-                return [group(ui("ModesLinks"), "links", LinkTool.toolbarModes(this).map((entry) => mode("setLinkMode", "mode", entry.value, entry.label, entry.tooltip, entry.icon, entry.active)))];
-            case "scene": {
-                if (s.generationEngine !== "guided") return [];
-                const current = s.sceneMode;
-                return [
-                    group(ui("ModesMask"), "scene", [
-                        mode("setSceneMode", "mode", "select", ui("ModeSelect"), ui("MaskModeSelect"), "select", current === "select"),
-                        mode("setSceneMode", "mode", "addMask", ui("ModeLand"), ui("DrawLandMaskHint"), "add", current === "addMask"),
-                        mode("setSceneMode", "mode", "subtractMask", ui("ModeOcean"), ui("DrawOceanMaskHint"), "remove", current === "subtractMask"),
-                        // Coast only masks exist only where masks have coast settings (see MaskSettings)
-                        ...(TerrainVersion.usesCurrentCoastline(s) ? [mode("setSceneMode", "mode", "coastMask", ui("ModeCoast"), ui("DrawCoastMaskHint"), "tune", current === "coastMask")] : []),
-                    ]),
-                ];
-            }
-            case "influences":
-                return [group(ui("ModesInfluence"), "influences", InfluencePainter.toolbarContext(this).modes.map((entry) => mode("setInfluenceMode", "mode", entry.value, ui(`Mode${entry.value.charAt(0).toUpperCase()}${entry.value.slice(1)}`), entry.label, entry.icon, entry.active)))];
-            case "regions":
-                return [group(ui("ModesRegion"), "regions", RegionPainter.toolbarContext(this).modes.map((entry) => mode("setRegionMode", "mode", entry.value, ui(`Mode${entry.value.charAt(0).toUpperCase()}${entry.value.slice(1)}`), entry.label, entry.icon, entry.active)))];
-            case "infrastructure": {
-                // An Underground map has tunnels only until its places come with its run (Sub B2b1)
-                const pins = this.mapType === MAP_TYPES.UNDERGROUND ? [] : [mode("setInfraMode", "mode", "pin", ui("ModePinShort"), ui("ModePin"), "place", s.activeInfraMode === "pin")];
-                const groups = [group(ui("ModesPlace"), "place", [...pins, mode("setInfraMode", "mode", "route", ui("ModeRouteShort"), ui("ModeRoute"), "timeline", s.activeInfraMode === "route")])];
-                if (this.#isRouteMode()) {
-                    const labels = { select: "ModeSelect", draw: "ModeDraw", edit: "ModeWaypoints" };
-                    groups.push(group(ui("ModesRoute"), "route", RouteTool.toolbarContext(this).modes.map((entry) => mode("setRouteMode", "mode", entry.value, ui(labels[entry.value]), entry.label, entry.icon, entry.active))));
-                } else {
-                    groups.push(this.#pickModeGroup(group, "pin", ui("ModesPin")));
-                }
-                return groups;
-            }
-            case "labels":
-                return [this.#pickModeGroup(group, "label", ui("ModesLabel"))];
-            case "cartography": {
-                const moving = s.cartographyMode === "move";
-                return [
-                    group(ui("ModesCartography"), "cartography", [
-                        mode("setCartographyMode", "mode", "select", ui("ModeSelect"), ui("DecorationModeSelect"), "select", !moving),
-                        mode("setCartographyMode", "mode", "move", ui("ModeMove"), ui("DecorationModeMove"), "open-with", moving),
-                    ]),
-                ];
-            }
-            default:
-                return [];
-        }
-    }
-
-    /** The Select and Place modes of a tool that places things (pins, labels; see PickTool). */
-    #pickModeGroup(group, key, label) {
-        const short = { select: "FILRODENSWMB.UI.ModeSelect", place: "FILRODENSWMB.UI.ModePlace" };
-        return group(label, key, PickTool.toolbarModes(this).map((entry) => MapStudio.#barMode("setPickMode", "mode", entry.value, short[entry.value], entry.label, entry.icon, entry.active)));
+        return MapTools.modeGroups(this);
     }
 
     /**
@@ -2059,7 +1957,7 @@ export class MapStudio {
     /** Opens the keyboard shortcuts sheet (see CanvasHints.sheet). */
     async #openShortcuts() {
         const { i18n } = platform;
-        const content = await platform.templates.render(`${TEMPLATE_ROOT}shell/dialogs/shortcuts.hbs`, { tools: CanvasHints.sheet((key) => i18n.localize(key)) });
+        const content = await platform.templates.render(`${TEMPLATE_ROOT}shell/dialogs/shortcuts.hbs`, { groups: CanvasHints.sheet((key) => i18n.localize(key), MapTools.sheet(this.definition, MapKinds.all())) });
         await platform.dialogs.choose({
             title: i18n.localize("FILRODENSWMB.UI.ShortcutsTitle"),
             content,
@@ -2154,11 +2052,8 @@ export class MapStudio {
         if (regionId === "editToolbar") context.bar = this.#barContext();
         // Fault line thickness's range on this map (see FaultThickness), holding the bar's value
         if (regionId === "editToolbar") context.faultThickness = FaultThickness.limits(this.mapWidth, this.uiState.faultThickness);
-        if (regionId === "editToolbar" && this.activeTool === GeologyRockTool.ID) context.geologyBar = GeologyRockTool.barContext(this);
-        if (regionId === "editToolbar" && this.activeTool === CavernTool.ID) context.cavernBar = CavernTool.barContext(this);
-        // The painting tools' shared brush fields (toolbar-shared-paint.hbs, Sub B2b4)
-        if (regionId === "editToolbar" && this.activeTool === UndergroundBiomeTool.ID) context.undergroundBiomesBar = UndergroundBiomeTool.barContext(this);
-        if (regionId === "editToolbar" && this.activeTool === LinkTool.ID) context.linkBar = LinkTool.barContext(this);
+        // The active tool's own bar fields, by its registration (MapTools, FA4c)
+        if (regionId === "editToolbar") Object.assign(context, MapTools.bar(this));
 
         if (regionId === "editToolbar") {
             const editableTools = FILRODENSWMB.UI.EDITABLE_TOOLS;
@@ -2368,8 +2263,8 @@ export class MapStudio {
             if (this.activeTool === "history") context.history = HistoryView.context(this);
             if (this.activeTool === "travel") context.travel = TravelView.context(this);
             if (this.activeTool === "inspect") context.inspect = InspectView.context(this);
-            if (this.activeTool === "geologySetup") context.geologySetup = GeologyPanel.context(this);
-        if (this.activeTool === UndergroundPanel.TOOL) context.undergroundSetup = UndergroundPanel.context(this);
+            if (this.activeTool === "geologySetup") context.geologySetup = MapKinds.of("geology").setup(this);
+        if (this.activeTool === UndergroundPanel.TOOL) context.undergroundSetup = MapKinds.of("underground").setup(this);
         if (this.activeTool === CavernTool.ID) context.undergroundCaverns = CavernTool.panel(this, UndergroundPanel.terrainRows(this));
         if (this.activeTool === UndergroundBiomeTool.ID) context.undergroundBiomes = UndergroundBiomeTool.panel(this);
         if (this.activeTool === LinkTool.ID) context.links = await LinkTool.panel(this);
@@ -2765,40 +2660,17 @@ export class MapStudio {
         const isInputFocused = activeElement && (activeElement.tagName === "INPUT" || activeElement.tagName === "TEXTAREA");
         if (isInputFocused) return;
 
-        // The Regions tool takes Escape: a stroke left hanging, or the region being edited
-        if (this.activeTool === "regions" && RegionPainter.handleKey(this, event)) {
+        // The active tool's keys, by its registration (MapTools, FA4c): Escape only for a draft or
+        // a stroke under way, never to let go of what is chosen or to leave the tool (Ken, FA4c §10, 5)
+        if (MapTools.keys(this, event)) {
+            // The key stops here: Escape abandoning a draft must not reach Foundry, which would
+            // open its menu (Ken's FA4c tests, 5 and 9)
             event.preventDefault();
+            event.stopPropagation();
             return;
         }
-        // The Influences tool takes Escape for a stroke left hanging
-        if (this.activeTool === "influences" && InfluencePainter.handleKey(this, event)) {
-            event.preventDefault();
-            return;
-        }
-        // The Routes tool takes Enter, Backspace and Escape while a route is placed or picked
-        // The Caverns tool takes Enter, Backspace, Escape and Delete while shaping (a cavern drawn, or the one chosen)
-        if (this.activeTool === CavernTool.ID && CavernTool.handleKey(this, event)) {
-            event.preventDefault();
-            return;
-        }
-        // The Links tool takes Delete and Escape while placing (the link chosen)
-        if (this.activeTool === LinkTool.ID && LinkTool.handleKey(this, event)) {
-            event.preventDefault();
-            return;
-        }
-        if (this.#isRouteMode() && RouteTool.handleKey(this, event)) {
-            event.preventDefault();
-            return;
-        }
-        // Escape leaves Cut regional world… for where it was opened from
-        if (event.key === "Escape" && this.activeTool === "worldCut") {
-            event.preventDefault();
-            this.#cancelCut();
-            return;
-        }
-        // A homeland or event place pick takes Escape, ending it; pins' and labels' Select mode takes it, closing the
-        // inspector on what it picked
-        if (CultureMarkers.handleKey(this, event) || AgeEventRows.handleKey(this, event) || PickTool.handleKey(this, event)) {
+        // A homeland or event place pick takes Escape, ending it
+        if (CultureMarkers.handleKey(this, event) || AgeEventRows.handleKey(this, event)) {
             event.preventDefault();
             return;
         }
@@ -3162,6 +3034,16 @@ export class MapStudio {
         // A biome chosen on an Underground map's Biomes bar is painted next, as on the Surface map's (Sub B2b4)
         if (name === "undergroundBrushBiome") {
             UndergroundBiomeTool.chosen(this);
+            this.view?.render(["editToolbar"]);
+        }
+        // What Draw makes, chosen on the Scene tool's bar, is drawn next (FA4c 3.4)
+        if (name === "sceneMode") {
+            MaskTool.kindChosen(this);
+            this.#modeChosen(true);
+        }
+        // So is a rock chosen on Rock and deposits' bar, which stays there in Erase (FA4c 2.7)
+        if (name === "geologyRock") {
+            GeologyRockTool.chosen(this);
             this.view?.render(["editToolbar"]);
         }
     }
@@ -3656,23 +3538,15 @@ export class MapStudio {
     #bindCanvasCallbacks() {
         if (!this.canvasEngine) return;
         MeshIntegration.bindHitTest(this);
-        // While the Regions tool is editing, the primary button paints (see RegionPainter); while
-        // the Infrastructure tool is in Route mode, it places and edits routes (see RouteTool)
-        this.canvasEngine.pointerToolProvider = () => {
-            if (this.activeTool === "regions") return RegionPainter.tool(this);
-            if (this.activeTool === "influences") return InfluencePainter.tool(this);
-            if (this.activeTool === GeologyRockTool.ID) return GeologyRockTool.tool(this);
-            if (this.activeTool === CavernTool.ID) return CavernTool.tool(this);
-            if (this.activeTool === UndergroundBiomeTool.ID && this.uiState.isEditMode) return UndergroundBiomeTool.tool(this);
-            if (this.activeTool === LinkTool.ID) return LinkTool.tool(this);
-            if (this.#isRouteMode()) return RouteTool.tool(this);
-            return PickTool.tool(this);
-        };
+        // The active tool's pointer on the map, by its registration (MapTools, FA4c)
+        this.canvasEngine.pointerToolProvider = () => MapTools.pointer(this);
         this.canvasEngine.onCanvasHover = (x, y) => {
-            const isBrushActive = this.activeTool === "terrain" || this.activeTool === "biomes";
-            const showCursor = this.canvasEngine.isEditMode && isBrushActive && !this.canvasEngine.isDragging;
-
-            this.canvasEngine.updateBrushCursor(x, y, this.uiState.brushSize, showCursor);
+            // The Surface map's brushes' ring; a tool with a pointer of its own draws its own ring
+            // (PaintPointer, FA4c 2.9), which this would hide a frame after each move mid-stroke
+            if (!MapTools.pointer(this)) {
+                const showCursor = this.canvasEngine.isEditMode && MapTools.brush(this) && !this.canvasEngine.isDragging;
+                this.canvasEngine.updateBrushCursor(x, y, this.uiState.brushSize, showCursor);
+            }
 
             const readout = this.root.querySelector(".fwmb-canvas-readout");
             if (!readout) return;
@@ -3887,6 +3761,8 @@ export class MapStudio {
             is3DView: !!this.scene3D,
             // Cartography and the Select modes take clicks without editing (see #canvasInteractive)
             isEditMode: this.#canvasInteractive(),
+            // Whether editing is on itself: a Select mode with it off only chooses
+            editing: !!this.uiState.isEditMode,
             activeTool: this.activeTool,
             isCropMode: !!this.canvasEngine?.isCropMode,
             isReferenceMode: !!this.canvasEngine?.isReferenceMode,
@@ -3897,7 +3773,7 @@ export class MapStudio {
             routeMode: RouteTool.mode(this),
             pickMode: PickTool.mode(this),
             selecting: PickTool.selecting(this),
-            isMaskDrawing: this.#isMaskDrawingMode(),
+            maskMode: MaskTool.applies(this) ? MaskTool.mode(this) : null,
             heldItem: this.canvasEngine?.heldItem ?? null,
             pickingHomeland: CultureMarkers.picking(this),
             pickingEventPlace: AgeEventRows.picking(this),
@@ -3975,7 +3851,8 @@ export class MapStudio {
     #handleRightClick() {
         // A route being placed is finished by a right-click, as a line is
         if (RouteTool.finishDraft(this)) return true;
-        // A cavern being drawn point by point likewise
+        // A land mask or a cavern being drawn point by point likewise
+        if (this.activeTool === MaskTool.ID && MaskTool.hasDraft(this)) return MaskTool.finishDraft(this), true;
         if (this.activeTool === CavernTool.ID && CavernTool.hasDraft(this)) {
             void CavernTool.finishDraft(this);
             return true;
@@ -3990,11 +3867,6 @@ export class MapStudio {
                 cleared = true;
                 if (config.triggersTerrain) requiresTerrainUpdate = true;
             }
-        }
-
-        if (this.activeLandMaskId) {
-            cleared = true;
-            if (this._finishActiveLandMask()) requiresTerrainUpdate = true;
         }
 
         if (cleared) {
@@ -4018,11 +3890,9 @@ export class MapStudio {
         if (this.activeTool === "labels") layer = "labels";
         if (this.activeTool === "cartography") layer = "cartography";
 
-        // 1. Immediately intercept vector-mode tools to bypass all raster brush logic
-        if (layer === "scene") {
-            this.#handleSceneClick(x, y);
-            return;
-        }
+        // 1. Immediately intercept vector-mode tools to bypass all raster brush logic (a Guided
+        // map's land masks are MaskTool's pointer, FA4c)
+        if (layer === "scene") return;
 
         if (layer === "features") {
             this.#handleFeatureClick(x, y);
@@ -4160,6 +4030,7 @@ export class MapStudio {
             const isGuided = this.uiState.generationEngine === "guided";
             this.canvasEngine.renderLandMasks(this.landMasks, isEdit, this.activeLandMaskId, isGuided);
         }
+        MaskTool.refresh(this);
 
         if (this.activeTool === "cartography" && this.canvasEngine.renderCartography) {
             this.canvasEngine.renderCartography(this.uiState, this.mapWidth, this.mapHeight, isEdit, this.mapDecorations);
@@ -4269,28 +4140,12 @@ export class MapStudio {
             }
         }
 
-        // Check Land Masks
-        if (this.activeTool === "scene") {
-            const mockLayer = [{ id: "mask_layer", regions: this.landMasks }];
-            const maskSegment = SpatialMath.getClosestRegionSegment(mockLayer, this.activeLandMaskId, x, y, this.currentSnapThreshold);
-
-            if (maskSegment && (!bestMatch || maskSegment.dist < bestMatch.dist)) {
-                bestMatch = {
-                    vector: maskSegment.region,
-                    insertIndex: maskSegment.insertIndex,
-                    projX: maskSegment.projX,
-                    projY: maskSegment.projY,
-                    dist: maskSegment.dist,
-                    triggersTerrain: true,
-                };
-            }
-        }
-
         return bestMatch;
     }
 
     #handleInfraDeleteNode(target) {
-        if (!["infrastructure", "features", "scene"].includes(this.activeTool)) return;
+        // A Guided map's land masks are MaskTool's (FA4c)
+        if (!["infrastructure", "features"].includes(this.activeTool)) return;
         if (target.icon && this.activeTool !== "infrastructure") return;
         if (this.#removeProceduralSpring(target)) return;
 
@@ -4357,113 +4212,40 @@ export class MapStudio {
             }
         }
 
-        // 3. Check Land Masks
-        if (this.activeTool === "scene") {
-            const mIndex = this.landMasks.findIndex((m) => m.points.includes(target));
-            if (mIndex > -1) {
-                const mask = this.landMasks[mIndex];
-                return {
-                    array: mask.points,
-                    index: mask.points.indexOf(target),
-                    triggersTerrain: true,
-                    cleanup: () => {
-                        // Orphan cleanup: destroy mask if it can no longer enclose an area (unless actively drawing)
-                        if (mask.points.length < FILRODENSWMB.LIMITS.MIN_POLYGON_VERTICES && this.activeLandMaskId !== mask.id) {
-                            this.landMasks.splice(mIndex, 1);
-                        }
-                    },
-                };
-            }
-        }
-
         return null;
     }
 
     /**
-     * Removes a polygon that was abandoned before it had enough nodes to enclose an area.
+     * Ends the land mask being drawn, if any (MaskTool's draft, FA4c): finished as a mask where it
+     * has enough points, which shapes the land itself, else dropped. Not private because the Land
+     * Masks inspector (LandMaskEditor) and the list dialogues finish a mask being drawn before
+     * opening.
      *
-     * Such a shape can never be turned into a real polygon from the canvas - the only nodes it
-     * offers to insert between are its own - so leaving it behind would just strand an unusable
-     * entry in its list until the user deleted it by hand.
-     *
-     * Undo/redo history is deliberately left completely untouched: discarding neither records a
-     * step of its own nor removes the polygon's earlier node-by-node steps. A polygon can end up
-     * with too few nodes by being undone back from a complete shape; if finishing it then wiped
-     * history, or recorded a new step (which clears the redo stack), the complete shape could no
-     * longer be recovered with Redo. The cost of leaving history alone is that Undo can bring back
-     * a one- or two-node fragment, which the user can delete node by node or from its list.
-     *
-     * @param {Array} polygons - The array the polygon lives in (this.landMasks).
-     * @param {object} polygon - The incomplete polygon to remove.
-     */
-    #discardIncompletePolygon(polygons, polygon) {
-        polygons.splice(polygons.indexOf(polygon), 1);
-
-        this._repaintVectors();
-        this.view?.render(["context"]);
-    }
-
-    /**
-     * Ends the land mask currently being drawn (if any), discarding it if it never became a shape,
-     * and reports whether the terrain now needs regenerating.
-     *
-     * Terrain is regenerated when a shape is finished rather than on every node, so this is the
-     * moment a completed mask has to be applied. A mask with fewer than
-     * FILRODENSWMB.LIMITS.MIN_POLYGON_VERTICES nodes encloses no area and is ignored by the guided
-     * generator, so discarding it changes nothing and must not trigger a regeneration.
-     *
-     * Not private because the Land Masks edit dialogue (MapDialogManager) also has to finish an
-     * in-progress mask before opening.
-     *
-     * @returns {boolean} True if the finished mask contributes to terrain and a regeneration is needed.
+     * @returns {boolean} Always false: a finished mask asks for its terrain itself.
      */
     _finishActiveLandMask() {
-        const mask = this.landMasks.find((m) => m.id === this.activeLandMaskId);
-        const isComplete = (mask?.points.length ?? 0) >= FILRODENSWMB.LIMITS.MIN_POLYGON_VERTICES;
-
-        this.activeLandMaskId = null;
-        if (mask && !isComplete) this.#discardIncompletePolygon(this.landMasks, mask);
-
-        return isComplete;
+        if (MaskTool.hasDraft(this)) MaskTool.finishDraft(this);
+        return false;
     }
 
-    #handleSceneClick(x, y) {
-        // Guard clause: Only process clicks if we are actively drawing a land/ocean masks
-        if (!this.#isMaskDrawingMode()) return;
-
-        // Reject clicks outside the visual 200px buffer
-        const buffer = FILRODENSWMB.UI.CANVAS_BUFFER;
-        if (x < -buffer || x > this.mapWidth + buffer || y < -buffer || y > this.mapHeight + buffer) {
-            return;
-        }
-
-        // Snapshot before mutating so every node - including the one that starts a new mask - is
-        // its own undo step, exactly as it is for regions, routes and fault lines. Without this,
-        // undo skips straight past the nodes to whichever earlier action last recorded a snapshot.
-        MapStateManager.pushVectorState(this);
-
-        // If no mask is currently active, initialise a new one
-        if (!this.activeLandMaskId) {
-            const newMask = this.#createLandMask(this.#selectedMaskOperation(), []);
-            this.landMasks.push(newMask);
-            this.activeLandMaskId = newMask.id;
-            // A new object opens in the inspector, focus staying on the map
-            LandMaskEditor.open(this, newMask.id, { created: true });
-        }
-
-        // Locate the active mask and append the new vertex
-        const mask = this.landMasks.find((m) => m.id === this.activeLandMaskId);
-        if (mask) {
-            mask.points.push({ x, y });
-            this.markDirty();
-            this._repaintVectors();
-            this.view?.render(["context"]);
-        }
+    /** The land masks changed (MaskTool): drawn again, and the land shaped again when they shape it. */
+    landMasksChanged(needsTerrain) {
+        this.#refreshAfterLandMaskChange(needsTerrain);
     }
 
-    /** The land mask operation the bar's Land, Ocean or Coast only mode selects. */
+    /** A new land mask, not yet on the map (MaskTool; see #createLandMask). */
+    newLandMask(operation, points) {
+        return this.#createLandMask(operation, points);
+    }
+
+    /** What Draw makes, as a mask's operation (MaskTool). */
+    maskOperation() {
+        return this.#selectedMaskOperation();
+    }
+
+    /** The land mask operation Draw's Land, Ocean or Coast only makes (MaskTool.kind). */
     #selectedMaskOperation() {
-        return { subtractMask: "subtract", coastMask: MaskSettings.COAST_ONLY }[this.uiState.sceneMode] ?? "add";
+        return { subtractMask: "subtract", coastMask: MaskSettings.COAST_ONLY }[MaskTool.kind(this)] ?? "add";
     }
 
     /**
@@ -4496,7 +4278,7 @@ export class MapStudio {
     _onGenerateRandomLandMask(_event, _target) {
         if (!this.#isMaskDrawingMode()) return;
 
-        const finishedMaskNeedsTerrain = this.activeLandMaskId ? this._finishActiveLandMask() : false;
+        const finishedMaskNeedsTerrain = this._finishActiveLandMask();
         const operation = this.#selectedMaskOperation();
         const points = LandMaskGenerator.generatePolygon({
             mapWidth: this.mapWidth,
@@ -4530,7 +4312,7 @@ export class MapStudio {
      */
     _onGenerateRandomLandMap(_event, _target) {
         if (!this.#isMaskDrawingMode()) return;
-        if (this.activeLandMaskId) this._finishActiveLandMask();
+        this._finishActiveLandMask();
 
         const masks = RandomLandMap.generate({ mapWidth: this.mapWidth, mapHeight: this.mapHeight });
 
@@ -4541,9 +4323,9 @@ export class MapStudio {
         this.#refreshAfterLandMaskChange(true);
     }
 
-    /** Whether a mask drawing mode (Land, Ocean or Coast only) is selected, rather than Select or Crop. */
+    /** Whether the map's land masks are drawn by hand: a Guided map (see MaskTool). */
     #isMaskDrawingMode() {
-        return ["addMask", "subtractMask", "coastMask"].includes(this.uiState.sceneMode);
+        return MaskTool.applies(this);
     }
 
     /**
@@ -5239,6 +5021,7 @@ export class MapStudio {
 
             this.canvasEngine.renderLandMasks(this.landMasks, isEditModeActive && !picking, this.activeLandMaskId, isGuidedScene);
         }
+        MaskTool.refresh(this);
 
         // 8. The Labels and Regions menus follow the map's styles and levels
         this.#syncContentRows();
@@ -5844,7 +5627,7 @@ export class MapStudio {
         if (this.currentSaveName) return platform.i18n.format("FILRODENSWMB.UI.SaveAsCopyName", { name: this.currentSaveName });
 
         const { currentSeed } = MapStateManager.getMapParameters(this);
-        const hash = currentSeed || this.#generateRandomSeed();
+        const hash = currentSeed || Seed.random();
         return `Terrain Map (${hash})`;
     }
 
@@ -6765,7 +6548,7 @@ export class MapStudio {
      */
     async #makeSurfaceMap({ engine, seed = "", flatTexture = false, again = true }) {
         const newEngine = engine || FILRODENSWMB.DEFAULTS.ENGINE;
-        const newSeed = String(seed ?? "").trim() || this.#generateRandomSeed();
+        const newSeed = String(seed ?? "").trim() || Seed.random();
         // Made in the world's frame (mapWidth, mapHeight): a world with no maps yet sets it in World setup
         const keptMasks = again && newEngine === "guided" && this.uiState.generationEngine === "guided" ? this.landMasks : [];
         // The world's settings, and the climate shown on the map, are kept as they are
@@ -6787,6 +6570,7 @@ export class MapStudio {
         this.activeTool = "scene";
         if (newEngine === "guided" && !keptMasks.length) {
             this.uiState.sceneMode = "addMask";
+            this.uiState.maskMode = "draw";
             this.uiState.isEditMode = true;
         } else {
             this.uiState.isEditMode = false;
@@ -7197,19 +6981,18 @@ export class MapStudio {
     }
 
     /**
-     * Refresh from surface… (Map setup on the Geology map, and the overview's inspector): asks first,
-     * saying what is kept, then makes the Geology map again from the surface as it is now. One undo step.
+     * Refresh from surface… on a layer map (Map setup's notice, the overview and the inspector; FA4c,
+     * 5.2): asks first, saying what is kept, then makes the map again from the surface (LayerRefresh).
+     * @param {string} type - The map's type.
+     * @param {string|null} [id] - Its id, where its type has several.
      */
-    async refreshGeology() {
-        if (this.viewOnly || !this.geology.refreshable || this.geology.busy) return;
-        const ok = await platform.dialogs.confirm({
-            title: platform.i18n.localize("FILRODENSWMB.UI.GeologyRefreshTitle"),
-            content: await platform.templates.render(`${TEMPLATE_ROOT}world/dialogs/refresh-geology.hbs`, {}),
-            confirmLabel: platform.i18n.localize("FILRODENSWMB.UI.GeologyRefresh"),
-            confirmIcon: "fwmb-icon fwmb-icon--sync",
-            destructive: false,
-        });
-        if (ok) await this.refreshGeologyNow();
+    refreshLayer(type, id = null) {
+        return LayerRefresh.ask(this, MapKinds.of(type), id);
+    }
+
+    /** Refreshes a layer map without asking (Update all, whose dialogue named it; see LayerRefresh.now). */
+    refreshLayerNow(type, id = null) {
+        return LayerRefresh.now(this, MapKinds.of(type), id);
     }
 
     /**
@@ -7242,27 +7025,6 @@ export class MapStudio {
     }
 
     /**
-     * Makes the Geology map again from the surface as it is now, without asking (Update all,
-     * whose dialogue named it, and Refresh from surface once confirmed). One undo step.
-     * @returns {Promise<boolean>} Whether it was refreshed.
-     */
-    async refreshGeologyNow() {
-        if (this.viewOnly || !this.geology.refreshable || this.geology.busy) return false;
-        await this.#startProcessing(platform.i18n.localize("FILRODENSWMB.UI.GeologyRefreshing"));
-        try {
-            const done = await this.geology.refresh();
-            if (!done) return false;
-            LayerHistory.push(this.geology, { type: "refresh", snapshot: done.before, label: { key: "FILRODENSWMB.UI.GeologyUndoRefresh", values: {} } });
-            this.markDirty();
-            this.geologyChanged();
-            this.#updateHistoryButtons();
-            return true;
-        } finally {
-            this.#endProcessing();
-        }
-    }
-
-    /**
      * Before a settlement map's Generate again (FA3, 8.2; Ken's §8): Generate's guard, as on the
      * Surface map. When the Surface map's run it is made from is out of date, asks whether to run
      * it first (or not, by the kept answer), and runs it. Resolves false when cancelled.
@@ -7274,11 +7036,6 @@ export class MapStudio {
         if (first === null) return false;
         if (first.length) await UpdateAll.runMaps(this, first, { follow: false });
         return true;
-    }
-
-    /** Refreshes an Underground map without asking (Update all; see UndergroundStudio.refreshNow). */
-    refreshUndergroundNow(id) {
-        return UndergroundStudio.refreshNow(this, id);
     }
 
     /** The information bar reads the map type in view (see map.hbs's data-reading). */
@@ -7831,8 +7588,10 @@ export class MapStudio {
         LinkTool.cancel(this);
         RouteTool.cancel(this);
         RouteTool.updateOverlays(this);
-
-        return this._finishActiveLandMask();
+        // A land mask being drawn is finished (or dropped), as a right-click would
+        this._finishActiveLandMask();
+        MaskTool.cancel(this);
+        return false;
     }
 
     /**
@@ -9586,20 +9345,8 @@ export class MapStudio {
 
     async _onRandomizeSeed(_event, _target) {
         // A seed for the map Map setup makes next, not the open map's (see #terrainChoice)
-        this.#terrainChoice = { ...(this.#terrainChoice ?? this.#currentTerrainChoice()), seed: this.#generateRandomSeed() };
+        this.#terrainChoice = { ...(this.#terrainChoice ?? this.#currentTerrainChoice()), seed: Seed.random() };
         this.view?.render(["context"]);
-    }
-
-    /**
-     * Generates a random 6-character alphanumeric seed (uppercased). This is the one place this
-     * logic lives, so anywhere a blank or randomised map seed is needed (this button, an auto-generated
-     * default map name, a blank seed left on the Create/Convert Map dialogue) goes through the same
-     * approach rather than each call site inventing its own.
-     */
-    #generateRandomSeed() {
-        // Math.random() is enough here: a seed only needs to differ from map to map, and nothing
-        // depends on it being unpredictable
-        return Math.random().toString(36).substring(2, 8).toUpperCase(); // NOSONAR
     }
 
     async _onRedoBrush(_event, _target) {
@@ -9725,25 +9472,14 @@ export class MapStudio {
     }
 
     /**
-     * Handles switching between Add Land and Remove Land while editing guided-mode land masks.
-     * Genuinely switching mode should finish whatever mask is currently being drawn first - the
-     * same way _onSetFeatureMode ends the active fault and _onSetInfraMode ends the active route
-     * when their own mode toggles change - otherwise clicks after switching kept extending the
-     * mask already in progress under its original Add/Remove type instead of starting a new one.
-     * Mirrors exactly what #handleRightClick already does to finish a land mask, since switching
-     * mode is meant to have the same "I'm done with this shape" effect a right-click would.
+     * What Draw makes (Land, Ocean or Coast only), chosen by its value: Draw draws it next, editing
+     * on (FA4c 3.4; the bar's choice is a select, `sceneMode`, read by MaskTool). Kept as an action
+     * for anything that still names a kind by it.
      */
-    _onSetSceneMode(event, target) {
+    _onSetSceneMode(_event, target) {
         this.uiState.sceneMode = target.dataset.mode;
-
-        if (this.activeLandMaskId) {
-            const needsTerrain = this._finishActiveLandMask();
-            this._repaintVectors();
-            if (needsTerrain) this.requestTerrainUpdate();
-        }
-
-        // Select only picks land masks, so it does not edit
-        this.#modeChosen(target.dataset.mode !== "select");
+        MaskTool.kindChosen(this);
+        this.#modeChosen(true);
     }
 
     /**
@@ -9850,14 +9586,15 @@ export class MapStudio {
             // Editing starts in an editing mode: a tool left in its Select mode paints or draws
             if (this.activeTool === "regions" && RegionPainter.mode(this) === "select") this.uiState.regionPaintMode = "paint";
             if (this.activeTool === GeologyRockTool.ID && GeologyRockTool.mode(this) === "select") this.uiState.geologyMode = "paint";
+            if (this.activeTool === MaskTool.ID && MaskTool.mode(this) === "select") this.uiState.maskMode = "draw";
             if (this.#isRouteMode() && RouteTool.mode(this) === "select") this.uiState.routeToolMode = "draw";
             if (PickTool.selecting(this)) PickTool.settleForEditing(this);
 
             RegionPanel.settleActive(this);
         } else {
+            // Caverns and Links back in Select, which chooses with editing off (FA4c, decision 65): a
+            // cavern chosen while shaping stays chosen
             this.#returnToSelect();
-            // A cavern chosen while shaping is let go of with it: out of shaping nothing can choose another (Ken, 2026-12-07)
-            if (this.activeTool === CavernTool.ID) CavernTool.choose(this, null);
 
             // Leaving edit mode ends the pause: the Apply button goes with the editing, so
             // deferred changes are generated now (covering a mask completed below) and the next
@@ -9906,9 +9643,11 @@ export class MapStudio {
         this.uiState.pinToolMode = "select";
         this.uiState.labelToolMode = "select";
         this.uiState.activeFeatureMode = "select";
-        this.uiState.sceneMode = "select";
+        this.uiState.maskMode = "select";
         this.uiState.cartographyMode = "select";
         this.uiState.geologyMode = "select";
+        this.uiState.cavernMode = "select";
+        this.uiState.linkMode = "select";
     }
 
     /**
@@ -9922,14 +9661,8 @@ export class MapStudio {
         // A settlement map hides the Surface map's canvas (it has its own)
         if (this.inSettlement) return false;
         if (this.uiState.isEditMode) return true;
-        // Cut regional world…'s crop takes the map's drags
-        if (this.activeTool === "worldCut") return true;
-        if (this.activeTool === "cartography") return true;
-        // Rock and deposits' Select mode picks deposits without editing
-        if (this.activeTool === GeologyRockTool.ID) return true;
-        if (this.activeTool === "regions") return RegionPainter.mode(this) === "select";
-        if (this.#isRouteMode()) return RouteTool.mode(this) === "select";
-        return PickTool.selecting(this);
+        // A tool's Select mode picks with editing off (its registration says; see MapTools)
+        return MapTools.picksWhenOff(this);
     }
 
     /** Brings the canvas's pointer handling (and the regional crop) in line with the tool and mode. */

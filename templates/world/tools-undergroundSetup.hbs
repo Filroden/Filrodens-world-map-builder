@@ -3,20 +3,15 @@
     Sb4b): whether it is up to date with the Surface map, with Refresh from surface… when it is not
     (off in view only, its tooltip saying why), or that its caverns are its parent's (a regional
     world); its name and Map seed, its band on the depth gauge (its hint under it) and its cavern settings,
-    each setting with a hint saying what it changes on its info icon (its Terrain card, Cavern fracture, Water level and Lakes, is the Caverns tool's since Sub B2b2); a new name kept at once, the rest waiting for Remake caverns…; what
-    it was made from and what it holds;
-    and Remove this map….
+    each setting with a hint saying what it changes on its info icon (its Terrain card, Cavern fracture, Water level and Lakes, is the Caverns tool's since Sub B2b2); a new name kept at once, the rest waiting for Remake caverns…;
+    and Remove this map…. Its status (what it was made from and what it holds) heads it, as every
+    layer map's (map-status.hbs, FA4c).
 --}}
 {{#if undergroundSetup.making}}
 <p class="fwmb-hint fwmb-geology-making">{{undergroundSetup.line}}</p>
 {{else}}
-{{#if undergroundSetup.carried}}
-<p class="fwmb-hint fwmb-geology-making fwmb-underground-carried">{{undergroundSetup.carried}}</p>
-{{!-- Out of date: the notice block at the panel's head says so, in every tool (FA4a) --}}
-{{else if undergroundSetup.needs}}
-{{else}}
-<div class="fwmb-geology-ok fwmb-underground-ok" role="status"><span class="fwmb-icon fwmb-icon--check" aria-hidden="true"></span><span>{{localize "FILRODENSWMB.UI.UndergroundUpToDate"}}</span></div>
-{{/if}}
+{{!-- Up to date, or carried from its parent; out of date, the notice block at the panel's head says so (FA4a) --}}
+{{> "modules/filrodens-world-map-builder/templates/world/parts/map-status.hbs" status=undergroundSetup.status}}
 
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="undergroundMap" title="FILRODENSWMB.UI.UndergroundSection" badge="FILRODENSWMB.UI.UndergroundSectionBadge"}}
     <div class="fwmb-form-group">
@@ -25,17 +20,9 @@
             <input type="text" id="fwmb-underground-name" data-underground-field="name" value="{{undergroundSetup.name}}" placeholder="{{undergroundSetup.placeholder}}" maxlength="60"{{#if undergroundSetup.readOnly}} disabled{{/if}} />
         </div>
     </div>
-    {{!-- Map seed under the name, with Randomize, as the Surface map's (made by Remake caverns…); neither
-         with a hint, as on the other setups (Ken, 2026-12-03) --}}
-    <div class="fwmb-form-group">
-        <label for="fwmb-underground-seed">{{localize "FILRODENSWMB.UI.MapSeed"}}</label>
-        <div class="fwmb-form-fields">
-            <input type="text" id="fwmb-underground-seed" data-underground-field="seed" value="{{undergroundSetup.seed}}" maxlength="200"{{#if undergroundSetup.readOnly}} disabled{{/if}} />
-            <button type="button" class="fwmb-btn fwmb-btn--square"{{#if undergroundSetup.readOnly}} aria-disabled="true"{{else}} data-action="randomizeUndergroundSeed" data-map-id="{{undergroundSetup.id}}"{{/if}} aria-label="{{localize 'FILRODENSWMB.UI.Randomize'}}" data-tooltip="{{localize 'FILRODENSWMB.UI.Randomize'}}">
-                <i class="fwmb-icon fwmb-icon--shuffle"></i>
-            </button>
-        </div>
-    </div>
+    {{!-- Map seed under the name, with Randomize, as the Surface map's (made by Remake caverns…); no
+         hint line, as on the other setups (Ken, 2026-12-03), but a tooltip as the Surface map's has (Ken's FA4c tests, 3) --}}
+    {{> "modules/filrodens-world-map-builder/templates/shell/parts/seed-field.hbs" id="fwmb-underground-seed" name="underground.seed" value=undergroundSetup.seed tooltip="FILRODENSWMB.UI.UndergroundSeedHint" randomize="randomizeUndergroundSeed" mapId=undergroundSetup.id disabled=undergroundSetup.readOnly}}
 
     {{!-- The band on the depth gauge (Sub B2a2b1; board Sb9 C): no Top and Bottom fields, the hint
           under it; its own band free for itself, a slot chosen or a grip moved written to the
@@ -62,25 +49,6 @@
     </button>
     {{/unless}}
 
-{{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
-
-{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="undergroundMadeFrom" title="FILRODENSWMB.UI.UndergroundMadeFrom"}}
-    <dl class="fwmb-geology-made">
-        {{#each undergroundSetup.madeFrom}}<dt>{{this.label}}</dt><dd>{{this.value}}</dd>{{/each}}
-    </dl>
-    {{!-- What the last Remake caverns or Refresh from surface kept of the reader's, and the tunnels it left ending in rock (Sub B2b1) --}}
-    {{#if undergroundSetup.report}}
-    <p class="fwmb-hint fwmb-underground-report">{{undergroundSetup.report.line}}</p>
-    {{#each undergroundSetup.report.ends}}
-    <p class="fwmb-hint fwmb-underground-ends">{{this.line}} <button type="button" class="fwmb-btn fwmb-btn--sm" data-action="showUndergroundTunnel" data-route-id="{{this.id}}">{{localize "FILRODENSWMB.UI.InspectShowOnMap"}}</button></p>
-    {{/each}}
-    {{/if}}
-{{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
-
-{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="undergroundHolds" title="FILRODENSWMB.UI.UndergroundHolds"}}
-    <dl class="fwmb-geology-made">
-        {{#each undergroundSetup.holds}}<dt>{{this.label}}</dt><dd>{{this.value}}</dd>{{/each}}
-    </dl>
 {{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
 
 {{#unless undergroundSetup.carried}}

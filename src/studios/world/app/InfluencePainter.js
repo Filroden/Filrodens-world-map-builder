@@ -3,9 +3,7 @@ import { INFLUENCE_MODES, InfluenceStroke } from "../mesh/Influences.js";
 import { InfluenceView } from "./InfluenceView.js";
 import { ThematicView } from "./ThematicView.js";
 import { VectorHistory } from "./VectorHistory.js";
-
-/** The canvas cursor while the pointer is over the map. */
-const CURSOR = "crosshair";
+import { PaintPointer } from "../tools/PaintPointer.js";
 
 /** The toolbar tooltip of each mode. */
 const MODE_LABELS = Object.freeze({
@@ -78,17 +76,20 @@ export class InfluencePainter {
         return inRange(app.uiState.influenceFeather, BRUSH.FEATHER);
     }
 
-    /** The canvas's pointer tool for a studio (see StudioCanvas.pointerToolProvider): one object per studio. */
+    /**
+     * The canvas's pointer tool for a studio (see StudioCanvas.pointerToolProvider): one object per
+     * studio, the painting tools' shared pointer (PaintPointer, FA4c 2.2). Shift held at the press
+     * inverts the stroke.
+     */
     static tool(app) {
         const state = this.#state(app);
-        state.tool ??= {
-            down: (x, y, event) => this.#down(app, x, y, event),
-            move: (x, y) => this.#move(app, x, y),
-            up: () => this.#up(app),
-            hover: (x, y) => this.#hover(app, x, y),
-            doubleClick: () => {},
-            leave: () => app.canvasEngine?.updateBrushCursor(null, null, 0, false),
-        };
+        state.tool ??= PaintPointer.make(app, {
+            size: (app) => this.#radius(app),
+            stroking: (app) => !!this.#state(app).stroke,
+            begin: (app, x, y, event) => this.#begin(app, x, y, event),
+            extend: (app, x, y) => this.#paintTo(app, x, y),
+            end: (app) => this.#commit(app, this.#state(app)),
+        });
         return state.tool;
     }
 
@@ -113,38 +114,24 @@ export class InfluencePainter {
 
     // ------------------------------------------------------------------ pointer input
 
-    static #down(app, x, y, event) {
+    /** A stroke begun at the press, of the chosen kind; whether it began. */
+    static #begin(app, x, y, event) {
         const state = this.#state(app);
         const stroke = this.#startStroke(app, !!event?.shiftKey);
-        if (!stroke) return;
+        if (!stroke) return false;
         state.stroke = stroke;
         state.kind = InfluenceView.kind(app);
-        state.last = { x, y };
-        stroke.brush(x, y, x, y, this.#radius(app));
-        this.#scheduleDraw(app, state);
+        state.last = null;
+        return true;
     }
 
-    static #move(app, x, y) {
+    /** The stroke taken on to a point (its first stamp at the press), drawn once a frame. */
+    static #paintTo(app, x, y) {
         const state = this.#state(app);
-        this.#hover(app, x, y);
-        if (!state.stroke || !state.last) return;
-        state.stroke.brush(state.last.x, state.last.y, x, y, this.#radius(app));
+        const from = state.last ?? { x, y };
+        state.stroke.brush(from.x, from.y, x, y, this.#radius(app));
         state.last = { x, y };
         this.#scheduleDraw(app, state);
-    }
-
-    static #up(app) {
-        const state = this.#state(app);
-        if (state.stroke) this.#commit(app, state);
-    }
-
-    static #hover(app, x, y) {
-        const engine = app.canvasEngine;
-        if (!engine) return;
-        engine.updateBrushCursor(x, y, this.#radius(app), true);
-        const canvas = engine.app?.canvas ?? engine.app?.view;
-        const cursor = engine.brushCursorCss(CURSOR);
-        if (canvas && canvas.style.cursor !== cursor) canvas.style.cursor = cursor;
     }
 
     // ------------------------------------------------------------------ strokes

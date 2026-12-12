@@ -12,7 +12,8 @@ import { STUDIO_SHEET, stylesheet } from "../support/stylesheets.mjs";
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const STRINGS = JSON.parse(readFileSync(join(ROOT, "languages/en.json"), "utf8"));
 const CSS = stylesheet(STUDIO_SHEET);
-const STUDIO_SOURCE = readFileSync(join(ROOT, "src/studios/world/app/MapStudio.js"), "utf8");
+// The bar's mode groups are the tools' registrations' (MapTools, FA4c)
+const STUDIO_SOURCE = readFileSync(join(ROOT, "src/studios/world/app/MapTools.js"), "utf8");
 const PICK_TOOL_SOURCE = readFileSync(join(ROOT, "src/studios/world/app/PickTool.js"), "utf8");
 
 const { FILRODENSWMB } = await import("../../src/config.js");
@@ -156,7 +157,7 @@ test("every icon the templates and the bar name has a mask, and every mask's fil
         for (const [, icon] of text.matchAll(/fwmb-icon--([a-z0-9_-]+)/g)) named.add(icon);
     }
     // The bar's mode icons, from the studio's mode groups
-    const groups = STUDIO_SOURCE.slice(STUDIO_SOURCE.indexOf("#barModeGroups() {"), STUDIO_SOURCE.indexOf("#barContext() {"));
+    const groups = STUDIO_SOURCE.slice(STUDIO_SOURCE.indexOf("export const MAP_TOOLS"), STUDIO_SOURCE.indexOf("export class MapTools"));
     for (const [, icon] of groups.matchAll(/(?:(?<!group\()ui\("[A-Za-z]+"\)|cropTip), "([a-z0-9_-]+)"/g)) named.add(icon);
     for (const [, icon] of groups.matchAll(/(?:brush|feature)\("\w+", "\w+", "\w+", "([a-z0-9_-]+)"/g)) named.add(icon);
     // The Select and Place modes of pins and labels, from PickTool

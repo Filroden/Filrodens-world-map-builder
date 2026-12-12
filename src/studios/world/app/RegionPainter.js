@@ -109,19 +109,15 @@ export class RegionPainter {
     }
 
     /**
-     * Escape ends a stroke whose release never arrived, or else lets go of the region being edited.
+     * Escape ends a stroke whose release never arrived; the region being edited stays.
      * @returns {boolean} Whether the key was used.
      */
     static handleKey(app, event) {
+        // Escape ends a stroke under way, as mid-drag; it never lets go of the active region (Ken, FA4c §10, 5)
         if (event.key !== "Escape") return false;
         const state = this.#state(app);
-        if (state.stroke) {
-            this.cancel(app);
-            return true;
-        }
-        if (!app.activeRegionId) return false;
-        if (Inspector.current(app)?.kind.id === "region") Inspector.close(app);
-        RegionPanel.selectRegionById(app, null, null);
+        if (!state.stroke) return false;
+        this.cancel(app);
         return true;
     }
 

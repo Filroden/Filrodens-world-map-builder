@@ -6,7 +6,9 @@ import { ROCK } from "./Geology.js";
 import { DEPOSIT_VISIBILITIES } from "./GeologyFile.js";
 import { LayerHistory } from "./LayerHistory.js";
 import { GeologyTypes, depositSymbolPx } from "./GeologyTypes.js";
-import { PAINTABLE, ROCK_BRUSH, RockStrokes, rockOfCode } from "./RockStrokes.js";
+import { PAINTABLE, RockStrokes, rockOfCode } from "./RockStrokes.js";
+import { PaintPointer } from "../tools/PaintPointer.js";
+import { PaintStrokes } from "../tools/PaintStrokes.js";
 import { PaintedAreas } from "../app/PaintedAreas.js";
 
 /**
@@ -66,7 +68,17 @@ export class GeologyRockTool {
         return app.uiState.geologyMode !== "select";
     }
 
-    /** The bar's modes, for the bar's mode group (see MapStudio#barModeGroups). */
+    /** Whether the mode paints with the brush (Paint or Erase). */
+    static painting(app) {
+        return BRUSH_MODES.has(this.mode(app));
+    }
+
+    /** A rock chosen on the bar is painted next: Erase gives way to Paint (FA4c 2.7, as the other maps' bars). */
+    static chosen(app) {
+        if (this.mode(app) === "erase") app.uiState.geologyMode = "paint";
+    }
+
+    /** The bar's modes, for the bar's mode group (see MapTools). */
     static toolbarModes(app) {
         const current = this.mode(app);
         return MODES.map((mode) => ({ ...mode, active: mode.value === current }));
@@ -94,7 +106,16 @@ export class GeologyRockTool {
             placing: mode === "place",
             paint: {
                 brush: BRUSH_MODES.has(mode),
-                select: mode === "paint" ? { name: "geologyRock", label: localize("FILRODENSWMB.UI.GeologyBarRock"), options: rocks.map((entry) => ({ value: entry.id, text: entry.name, selected: entry.selected })) } : null,
+                // The rock painted stays on the bar in Erase, showing what erasing does, as the
+                // Surface map's biome does (FA4c 2.7); a choice there goes back to Paint
+                select: BRUSH_MODES.has(mode)
+                    ? {
+                          name: "geologyRock",
+                          label: localize("FILRODENSWMB.UI.GeologyBarRock"),
+                          placeholder: { value: "", text: localize("FILRODENSWMB.UI.GeologyBarEraseRock"), selected: mode === "erase" },
+                          options: rocks.map((entry) => ({ value: entry.id, text: entry.name, selected: mode === "paint" && entry.selected })),
+                      }
+                    : null,
             },
             rocks,
             kinds: GeologyTypes.current.deposits.map((type) => ({ id: type.key, name: type.name, symbol: type.symbol, selected: type.key === kind })),
@@ -225,58 +246,58 @@ export class GeologyRockTool {
 
     /**
      * The canvas's pointer tool while Rock and deposits is open (see StudioCanvas.pointerToolProvider):
-     * one object per studio, whose methods read the mode on every event.
+     * one object per studio, the painting tools' shared pointer (PaintPointer, FA4c 2.2), whose
+     * methods read the mode on every event. Select and Place take the press as their own.
      */
     static tool(app) {
         const geology = app.geology;
-        geology.pointerTool ??= {
-            down: (x, y, event) => this.#down(app, x, y, event),
-            move: (x, y, event) => this.#move(app, x, y, event),
-            up: () => this.#up(app),
-            hover: (x, y) => this.#hover(app, x, y),
-            doubleClick: () => {},
-            leave: () => app.canvasEngine?.updateBrushCursor(null, null, 0, false),
-        };
+        geology.pointerTool ??= PaintPointer.make(app, {
+            size: (app) => this.#size(app),
+            brushing: (app) => BRUSH_MODES.has(this.mode(app)),
+            stroking: (app) => app.geology.stroking,
+            press: (app, x, y, event) => this.#press(app, x, y, event),
+            picks: (app) => this.mode(app) === "paint",
+            pick: (app, x, y) => this.#pick(app, x, y),
+            begin: (app) => this.#begin(app),
+            extend: (app, x, y) => this.#paintTo(app, x, y),
+            end: (app) => this.#up(app),
+            cursor: (app, x, y) => (this.depositAt(app, x, y) ? "pointer" : this.mode(app) === "place" ? "crosshair" : "default"),
+        });
         return geology.pointerTool;
     }
 
     /** Ends a stroke whose release never arrived (the tool or mode changed), keeping what it painted. */
     static cancel(app) {
-        if (app.geology.stroke) this.#up(app);
+        if (app.geology.stroking) this.#up(app);
     }
 
-    static #down(app, x, y, event) {
-        if (app.viewOnly || !app.geology.exists) return;
+    /** Select's and Place's press, and Ctrl+click on a deposit; nothing at all view only. Whether it took the press. */
+    static #press(app, x, y, event) {
+        if (app.viewOnly || !app.geology.exists) return true;
         const mode = this.mode(app);
-        if ((event?.ctrlKey || event?.metaKey) && mode !== "paint" && mode !== "erase") {
+        // Painting, erasing and placing are editing's: Select alone works with editing off
+        if (mode !== "select" && !app.uiState.isEditMode) return true;
+        if (BRUSH_MODES.has(mode)) return false;
+        // Ctrl+click removes a deposit in Place only: Select never removes, Ctrl+click choosing
+        // there as a click does (Ken's FA4c tests, A; it removed in Select before)
+        if ((event?.ctrlKey || event?.metaKey) && mode === "place") {
             const deposit = this.depositAt(app, x, y);
             if (deposit) this.remove(app, deposit.id);
-            return;
-        }
-        if (mode === "select") {
+        } else if (mode === "select") {
             const deposit = this.depositAt(app, x, y);
             if (deposit) void this.choose(app, deposit.id);
             else if (Inspector.current(app)?.kind.id === DepositEditor.KIND.id) Inspector.close(app);
-            return;
-        }
-        if (mode === "place") {
-            this.place(app, x, y);
-            return;
-        }
-        if (mode === "paint" && event?.altKey) {
-            this.#pick(app, x, y);
-            return;
-        }
-        app.geology.beginStroke(mode === "erase" ? null : this.rock(app), this.#size(app));
+        } else if (mode === "place") this.place(app, x, y);
+        return true;
+    }
+
+    /** A stroke begun: painting the bar's rock, or erasing. */
+    static #begin(app) {
+        app.geology.beginStroke(this.mode(app) === "erase" ? null : this.rock(app), this.#size(app));
         // The rock shown may have just got its own array (see beginStroke): the canvas takes it,
         // so the stroke's stamps are drawn as they are painted
         app.geologyEdited({ panel: false, inspector: false, history: false, dirty: false });
-        this.#paintTo(app, x, y);
-    }
-
-    static #move(app, x, y) {
-        this.#hover(app, x, y);
-        if (app.geology.stroke) this.#paintTo(app, x, y);
+        return app.geology.stroking;
     }
 
     static #up(app) {
@@ -286,16 +307,6 @@ export class GeologyRockTool {
         const label = done.stroke.rock ? { key: "FILRODENSWMB.UI.GeologyUndoPaint", values: { rock: DepositText.rockName(done.stroke.rock) } } : { key: "FILRODENSWMB.UI.GeologyUndoErase", values: {} };
         LayerHistory.push(geology, { type: "strokes", before: done.before, after: done.after, label, bounds: RockStrokes.bounds(done.stroke) });
         app.geologyEdited();
-    }
-
-    static #hover(app, x, y) {
-        const engine = app.canvasEngine;
-        if (!engine) return;
-        const brush = BRUSH_MODES.has(this.mode(app));
-        engine.updateBrushCursor(x, y, this.#size(app), brush);
-        const canvas = engine.app?.canvas ?? engine.app?.view;
-        const cursor = brush ? engine.brushCursorCss("none") : this.depositAt(app, x, y) ? "pointer" : this.mode(app) === "place" ? "crosshair" : "default";
-        if (canvas && canvas.style.cursor !== cursor) canvas.style.cursor = cursor;
     }
 
     /** Paints the stroke under way on to a point, and draws the part it changed. */
@@ -314,8 +325,7 @@ export class GeologyRockTool {
 
     /** The brush's radius (the bar's Size, shared with the Surface map's brushes). */
     static #size(app) {
-        const size = Number(app.uiState.brushSize);
-        return Number.isFinite(size) ? Math.min(ROCK_BRUSH.MAX_SIZE, Math.max(ROCK_BRUSH.MIN_SIZE, size)) : ROCK_BRUSH.DEFAULT_SIZE;
+        return PaintStrokes.size(app.uiState.brushSize);
     }
 }
 

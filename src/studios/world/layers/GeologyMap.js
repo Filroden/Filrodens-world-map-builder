@@ -12,7 +12,8 @@ import { RunRevisions } from "../app/RunRevisions.js";
 import { GeologyFile } from "./GeologyFile.js";
 import { GeologyTypes } from "./GeologyTypes.js";
 import { LayerJobs } from "./LayerJobs.js";
-import { RockStrokes } from "./RockStrokes.js";
+import { RockStrokes, codeOf as rockCode } from "./RockStrokes.js";
+import { LayerLoad } from "./LayerLoad.js";
 
 /** How long the terrain must stay settled before the surface's digest is taken again (ms). */
 const SETTLE_MS = 400;
@@ -73,10 +74,8 @@ export class GeologyMap {
     /** The digest job running, its promise; and the newest asked for since (see #takeDigest). */
     #digesting = null;
     #digestAgain = false;
-    /** What the map's opening is still loading, its promise. */
-    #loading = null;
-    /** Bumped by reset, so a job finishing for a world since closed is dropped. */
-    #generation = 0;
+    /** Its opening's load and generation (see LayerLoad). */
+    #loads = new LayerLoad();
 
     /** Forgets everything: no world, or another world, is open. */
     reset() {
@@ -84,8 +83,7 @@ export class GeologyMap {
         this.#settleTimer = null;
         this.#surfaceChanged = false;
         this.#digestAgain = false;
-        this.#generation++;
-        this.#loading = null;
+        this.#loads.reset();
         /** The saved map's id, or null before its first save. */
         this.mapId = null;
         /** Its file (see GeologyFile), or null while it is not made. */
@@ -108,8 +106,7 @@ export class GeologyMap {
         this.redo = [];
         /** The painted rock (see RockStrokes.paint), made when the map is made or first painted. */
         this.paint = null;
-        /** The stroke being painted, or null. */
-        this.stroke = null;
+        this.#session = null;
         /** The digest unpacked, for reading the deposits again after a stroke (made when first needed). */
         this.#digest = null;
         this.#carried = null;
@@ -167,18 +164,14 @@ export class GeologyMap {
      */
     open(world) {
         this.reset();
-        const generation = this.#generation;
-        this.#loading = this.#load(world, generation).finally(() => {
-            if (generation === this.#generation) this.#loading = null;
-        });
-        return this.#loading;
+        return this.#loads.start((generation) => this.#load(world, generation));
     }
 
     async #load(world, generation) {
         const mapId = Worlds.mapOf(world, MAP_TYPES.GEOLOGY);
         if (!mapId) return;
         const checked = GeologyFile.check(await platform.store.loadMapData(mapId));
-        if (generation !== this.#generation) return;
+        if (this.#loads.gone(generation)) return;
         // A file this version can't read (FA2, 13.1 and 13.7): left out, kept in the store as it is,
         // never made again or saved over until the user chooses to (see remake), as an Underground
         // map's is (UndergroundMaps)
@@ -199,7 +192,7 @@ export class GeologyMap {
         }
         const bytes = await platform.store.loadMapBlob(mapId, file.madeFrom);
         const record = bytes ? await Blobs.unpack(bytes, file.madeFrom) : null;
-        if (generation !== this.#generation) return;
+        if (this.#loads.gone(generation)) return;
         // Its digest gone or damaged (13.1): made again from the surface now, the user's painted rock
         // and deposit edits kept over it, as a regional world's first opening keeps its parent's;
         // nothing is lost, so it is done without asking, and told
@@ -211,7 +204,7 @@ export class GeologyMap {
             return;
         }
         const made = await this.#make(record, file.seed, file);
-        if (generation !== this.#generation || !made) return;
+        if (this.#loads.gone(generation) || !made) return;
         Object.assign(this, { mapId, file, record, madeFrom: file.madeFrom, made, changed: false });
     }
 
@@ -247,7 +240,7 @@ export class GeologyMap {
             this.#surfaceChanged = false;
             this.#takeDigest();
         }
-        await this.#loading;
+        await this.#loads.done;
         while (this.#digesting) await this.#digesting;
     }
 
@@ -298,12 +291,16 @@ export class GeologyMap {
         if (!this.exists) return;
         this.paint ??= new Uint8Array(this.made.generated.length);
         if (this.made.raster === this.made.generated) this.made = { ...this.made, raster: new Uint8Array(this.made.generated) };
-        this.stroke = RockStrokes.start(rock, size);
-        this.#cursor = null;
+        this.#session = RockStrokes.start(rock, size);
     }
 
-    /** The stroke under way's last stamp (see RockStrokes.stampTo). */
-    #cursor = null;
+    /** The stroke under way (see PaintSession), or null. */
+    #session = null;
+
+    /** Whether a stroke is under way. */
+    get stroking() {
+        return !!this.#session;
+    }
 
     /**
      * Paints the stroke under way on to (x, y), as the brush moves: stamps from its last stamp, as
@@ -311,12 +308,10 @@ export class GeologyMap {
      * @returns {object|null} The pixels changed (to draw again), or null.
      */
     extendStroke(x, y) {
-        const stroke = this.stroke;
-        if (!stroke || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+        const session = this.#session;
+        if (!session) return null;
         const { width, height } = this.#size();
-        stroke.points.push({ x, y });
-        const { bounds, cursor } = RockStrokes.stampTo(stroke, this.#cursor, x, y, this.paint, width, height);
-        this.#cursor = cursor;
+        const bounds = session.extend(x, y, rockCode(session.stroke.rock), this.paint, width, height);
         if (bounds) RockStrokes.compose(this.made.generated, this.paint, this.made.raster, width, bounds, GeologyTypes.current.behaves);
         return bounds;
     }
@@ -327,9 +322,10 @@ export class GeologyMap {
      * @returns {{before: object[], after: object[], stroke: object}|null} The strokes before and after (for Undo), or null when it painted nothing.
      */
     endStroke() {
-        const stroke = this.stroke;
-        this.stroke = null;
-        if (!stroke?.points.length) return null;
+        const session = this.#session;
+        this.#session = null;
+        if (!session?.painted) return null;
+        const stroke = session.stroke;
         const before = this.file.strokes ?? [];
         const after = [...before, { rock: stroke.rock, size: stroke.size, points: stroke.points }];
         this.setStrokes(after);
@@ -427,9 +423,9 @@ export class GeologyMap {
         if (!this.exists) return [];
         const held = this.#painted;
         const { behaves } = GeologyTypes.current;
-        if (!this.stroke && held?.paint === this.paint && held.generated === this.made.generated && held.behaves === behaves) return held.areas;
+        if (!this.stroking && held?.paint === this.paint && held.generated === this.made.generated && held.behaves === behaves) return held.areas;
         const areas = RockStrokes.painted(this.paint, this.made.generated, this.#size().width, behaves);
-        this.#painted = this.stroke ? null : { paint: this.paint, generated: this.made.generated, behaves, areas };
+        this.#painted = this.stroking ? null : { paint: this.paint, generated: this.made.generated, behaves, areas };
         return areas;
     }
 
@@ -563,10 +559,10 @@ export class GeologyMap {
             this.#digestAgain = true;
             return;
         }
-        const generation = this.#generation;
+        const generation = this.#loads.generation;
         this.#digesting = this.#digestOnce(generation).finally(() => {
             this.#digesting = null;
-            if (this.#digestAgain && generation === this.#generation) {
+            if (this.#digestAgain && !this.#loads.gone(generation)) {
                 this.#digestAgain = false;
                 this.#takeDigest();
             }
@@ -576,15 +572,15 @@ export class GeologyMap {
 
     async #digestOnce(generation) {
         const app = this.#app;
-        await this.#loading;
-        if (generation !== this.#generation || !app.surfaceMade || !app.currentElevationData) return;
+        await this.#loads.done;
+        if (this.#loads.gone(generation) || !app.surfaceMade || !app.currentElevationData) return;
         if (this.worldDatum === null) this.datum = app.uiState.seaLevel;
         const input = this.#digestInput();
         const result = await GenerationWorkers.runOne("digest", input, { alone: () => LayerJobs.digest(this.#digestInput()) }).catch((error) => {
             console.warn("FWMB | The surface digest could not be taken:", error);
             return null;
         });
-        if (!result || generation !== this.#generation) return;
+        if (!result || this.#loads.gone(generation)) return;
         const wasStale = this.stale;
         this.surface = result;
         // A world with no Geology map yet gets one, made from this digest, kept with the next save;
@@ -628,7 +624,7 @@ export class GeologyMap {
         this.busy = true;
         try {
             const made = await this.#make(this.surface.record, seed, carried);
-            if (!made || generation !== this.#generation) return;
+            if (!made || this.#loads.gone(generation)) return;
             const fresh = GeologyFile.create({ madeFrom: this.surface.hash, seed, madeAt: new Date().toISOString() });
             const file = carried ? { ...fresh, strokes: carried.strokes, deposits: carried.deposits } : fresh;
             this.#carried = null;
@@ -652,14 +648,14 @@ export class GeologyMap {
     async remake() {
         if (!this.leftOut) return false;
         await this.ready();
-        const generation = this.#generation;
+        const generation = this.#loads.generation;
         const leftOut = this.leftOut;
         if (!this.surface) return false;
         this.leftOut = null;
         this.#carried = null;
         this.rebuilt = false;
         await this.#makeFirst(generation);
-        if (generation !== this.#generation) return false;
+        if (this.#loads.gone(generation)) return false;
         if (!this.exists) {
             this.leftOut = leftOut;
             return false;

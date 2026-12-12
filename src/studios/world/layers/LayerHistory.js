@@ -31,6 +31,24 @@ export class LayerHistory {
         if (map.history.length > max) map.history.splice(0, map.history.length - max);
     }
 
+    /**
+     * Records one of a map's own steps (Refresh from surface, Remake caverns, a rename) and, where
+     * its kind orders its steps by its document's ledger (an Underground map's, with its tunnels'
+     * and links'; see MapKinds, `history.ledger`), in that ledger too, so Undo steps back through
+     * both in the order they were made.
+     * @param {object} map
+     * @param {object} step - As `push` takes it.
+     * @param {string|null} ledger - The ledger key, or null where the map keeps its own order.
+     */
+    static record(map, step, ledger) {
+        LayerHistory.push(map, step);
+        const document = ledger ? map.document : null;
+        if (!document) return;
+        document.globalHistoryLedger.push(ledger);
+        document.globalRedoLedger = [];
+        if (document.globalHistoryLedger.length > FILRODENSWMB.LIMITS.HISTORY_MAX) document.globalHistoryLedger.shift();
+    }
+
     /** Whether there is a step to undo (or to redo). */
     static can(map, isUndo) {
         return (isUndo ? map.history : map.redo).length > 0;

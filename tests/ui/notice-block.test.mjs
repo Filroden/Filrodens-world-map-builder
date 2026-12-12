@@ -73,8 +73,8 @@ test("one item a map, its chips needs doing first; Needs doing counted, Could be
 
 test("each act drawn by where it shows: a Go plain, the overview's plain, a panel's one act primary, an act that discards work never primary (Ken, FA4a §10, 9)", () => {
     const at = (place) => Object.fromEntries(MapNotices.items(app, { scope: "world", at: place, entries: entries() }).needs.maps.map((item) => [item.id, [item.act.action, item.act.style]]));
-    assert.deepEqual(at("overview"), { g1: ["refreshGeology", null], s1: ["goToMapTool", "go"], u1: ["remakeUnderground", "danger-quiet"] });
-    assert.deepEqual(at("panel"), { g1: ["refreshGeology", "primary"], s1: ["goToMapTool", "go"], u1: ["remakeUnderground", "danger-quiet"] });
+    assert.deepEqual(at("overview"), { g1: ["refreshFromSurface", null], s1: ["goToMapTool", "go"], u1: ["remakeUnderground", "danger-quiet"] });
+    assert.deepEqual(at("panel"), { g1: ["refreshFromSurface", "primary"], s1: ["goToMapTool", "go"], u1: ["remakeUnderground", "danger-quiet"] });
     const settlements = MapNotices.items(app, { scope: "world", entries: entries() }).needs.settlements.items;
     assert.deepEqual(settlements.map((item) => [item.act.action, item.act.style]), [["regenerateSettlementMap", null], ["deleteSettlementMap", "danger-quiet"]]);
     // On the settlement map itself, its own actions (the Local studio's), Generate again primary there
