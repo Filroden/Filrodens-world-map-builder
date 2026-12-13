@@ -53,6 +53,7 @@ export class RouteEditor {
     /** The route's kind of inspector. */
     static KIND = Inspector.register(Object.freeze({
         id: "route",
+        icon: "timeline",
         template: "modules/filrodens-world-map-builder/templates/world/parts/inspector-route.hbs",
         find: (app, ref) => RouteEditor.#find(app, ref),
         opened: (app, route) => RouteTool.select(app, route),

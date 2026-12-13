@@ -34,7 +34,7 @@
             <input type="number" class="fwmb-input-share" name="{{this.shareField}}" min="0" max="100" step="1" value="{{this.share}}" aria-label="{{localize 'FILRODENSWMB.UI.RegionCultureShare' name=this.name}}" {{#if @root.cultures.held}}disabled{{/if}} />
             <span class="fwmb-unit">%</span>
             {{/if}}
-            {{#unless @root.cultures.held}}<button type="button" class="fwmb-btn fwmb-btn--square fwmb-btn--danger-quiet" data-inspector-action="removeCulture" data-culture="{{this.id}}" aria-label="{{localize 'FILRODENSWMB.UI.RegionCultureRemove'}}" data-tooltip="{{localize 'FILRODENSWMB.UI.RegionCultureRemove'}}"><i class="fwmb-icon fwmb-icon--delete" aria-hidden="true"></i></button>{{/unless}}
+            {{#unless @root.cultures.held}}<button type="button" class="fwmb-btn fwmb-btn--square fwmb-btn--row-delete" data-inspector-action="removeCulture" data-culture="{{this.id}}" aria-label="{{localize 'FILRODENSWMB.UI.RegionCultureRemove'}}" data-tooltip="{{localize 'FILRODENSWMB.UI.RegionCultureRemove'}}"><i class="fwmb-icon fwmb-icon--delete" aria-hidden="true"></i></button>{{/unless}}
         </div>
         {{/each}}
         {{#if cultures.unassigned}}

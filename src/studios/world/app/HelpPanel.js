@@ -26,6 +26,7 @@ export class HelpPanel {
     /** Help's place in the inspector. */
     static KIND = Object.freeze({
         id: "help",
+        icon: "help",
         template: "modules/filrodens-world-map-builder/templates/world/parts/inspector-help.hbs",
         find: () => HelpPanel.#HELP,
         header: () => ({ title: platform.i18n.localize("FILRODENSWMB.UI.Help"), subtitle: platform.i18n.format("FILRODENSWMB.UI.HelpVersion", { version: platform.module?.version ?? "" }), swatch: null }),

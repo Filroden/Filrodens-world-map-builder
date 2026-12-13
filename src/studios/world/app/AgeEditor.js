@@ -146,6 +146,7 @@ export class AgeEditor {
 
     static KIND = Object.freeze({
         id: "age",
+        icon: "history",
         template: TEMPLATE,
         find: (app, ref) => AgeEditor.find(app, ref.id),
         header: (app, age) => {

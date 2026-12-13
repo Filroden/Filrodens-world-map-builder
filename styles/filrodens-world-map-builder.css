@@ -715,6 +715,29 @@
     border-color: var(--fwmb-fill-negative);
     color: var(--fwmb-text-inverse);
 }
+/* A row's delete (FA5a, Ken 2026-12-13): a Subtle square icon in the row's muted icon colour that
+   takes the danger colour on hover and focus; the solid danger button above is kept for the one
+   destructive act at a surface's foot */
+.fwmb .fwmb-btn.fwmb-btn--row-delete {
+    background: transparent;
+    border-color: transparent;
+    color: var(--fwmb-text-muted);
+}
+.fwmb .fwmb-btn.fwmb-btn--row-delete:is(:hover, :focus-visible),
+.fwmb .fwmb-list-item .fwmb-btn.fwmb-btn--row-delete:is(:hover, :focus-visible) {
+    background: var(--fwmb-bg-hover);
+    border-color: transparent;
+    color: var(--fwmb-color-danger);
+}
+.fwmb .fwmb-btn.fwmb-btn--row-delete:disabled {
+    background: transparent;
+    color: var(--fwmb-text-muted);
+}
+/* An action a row doesn't have keeps its place, so icons line up down the list (FA5a, 2.14) */
+.fwmb-actions > .fwmb-slot {
+    flex: none;
+    width: var(--fwmb-control-height);
+}
 /* Go (v5): the link back to another tool or editor, in the secondary accent */
 .fwmb-btn--go {
     border-color: var(--fwmb-accent-secondary);
@@ -770,6 +793,7 @@
 .fwmb-input--number {
     min-width: 4.5rem;
     justify-content: flex-end;
+    text-align: end;
     font: 500 0.8125rem/1rem var(--fwmb-font-readout);
     font-variant-numeric: tabular-nums;
 }
@@ -892,9 +916,11 @@
     text-transform: none;
     white-space: nowrap;
 }
+/* Secondary text, which keeps 4.5:1 on the hover fill in every theme (muted was 4.38:1 in gold
+   light; FA3's carried pair, FA5a) */
 .fwmb-badge--instant {
     background: var(--fwmb-bg-hover);
-    color: var(--fwmb-text-muted);
+    color: var(--fwmb-text-secondary);
 }
 .fwmb-badge--style {
     background: var(--fwmb-fill-secondary);
@@ -1250,8 +1276,9 @@
     font-size: 0.75rem;
     line-height: 1rem;
 }
+/* A chosen option's label stays primary text, as a selected row's does (FA5a, 2.2) */
 .fwmb-history-age[aria-checked="true"] .fwmb-history-age-name {
-    color: var(--fwmb-accent-main);
+    color: var(--fwmb-text-primary);
     font-weight: 600;
 }
 .fwmb-history-realm {
@@ -1669,11 +1696,27 @@
     border: 0;
     background: none;
 }
-/* A folding section in the inspector (Label, Generated) is a card like the groups, on the same surface */
+/* A folding section in the inspector (Label, Generated, Coast) is a card like the groups, on the
+   same surface, its title in the groups' tinted strip while open (FA5a, 2.19) */
 .fwmb-overlay-docked .fwmb-group > details.fwmb-section,
 .fwmb-overlay-docked .fwmb-overlay-body > details.fwmb-section {
     margin: 0;
     background: var(--fwmb-bg-panel);
+}
+.fwmb-overlay-docked .fwmb-overlay-body > details.fwmb-section > summary {
+    background: var(--fwmb-bg-raised);
+    border-radius: 10px;
+}
+.fwmb-overlay-docked .fwmb-overlay-body > details.fwmb-section[open] > summary {
+    border-bottom: 1px solid var(--fwmb-border-subtle);
+    border-radius: 10px 10px 0 0;
+}
+/* A group inside a section's card is that card's body, never a second card (FA5a, 4.5) */
+.fwmb-overlay-docked details.fwmb-section .fwmb-group {
+    padding: 0.625rem 0.75rem 0.75rem;
+    border: 0;
+    border-radius: 0;
+    background: none;
 }
 /* The texts an export refuses on (MapDialogManager.showOverLimit): one per line, scrolling when long */
 /* The terrain update's lists of what changes: their indent the module's own, so Foundry's never
@@ -1901,6 +1944,8 @@
     border-radius: 2px;
     background: var(--swatch);
     flex: none;
+    /* Ringed, as every user colour is, so a key close to the ink keeps its edge (FA5a, 5.11) */
+    box-shadow: 0 0 0 1px var(--fwmb-overlay-border);
 }
 .fwmb-map-btn {
     width: 1.75rem;
@@ -2050,6 +2095,9 @@
 .fwmb .fwmb-generate-results dd {
     text-align: end;
     overflow-wrap: break-word;
+    /* A figure in Barlow, as the totals are (FA5a, 3.2, 5.13) */
+    font-family: var(--fwmb-font-readout);
+    font-variant-numeric: tabular-nums;
 }
 /* A culture's row (Results' shares, History's brief): its swatch beside its name, which a dt
    standing as a block would draw as a sliver of outline touching the name */
@@ -2681,9 +2729,13 @@
 }
 /* No chevron at a row's end (Ken, 2026-11-19): a row is the action itself, not a way into a menu.
    A label ending in "…" asks something first; one without acts at once and says what it did. */
+/* A surface's one danger act, apart at its foot, after a subtle rule: the same look as the
+   inspector's Delete on its own line (FA5a, 3.9, Ken's call 6) */
 .fwmb-foot-danger {
     display: flex;
     justify-content: flex-end;
+    padding-block-start: 0.5rem;
+    border-block-start: 1px solid var(--fwmb-border-subtle);
 }
 
 /* v5: the dense rail, its first fold (data-fwmb-short, see StudioLayout; S0 step 6, when Explore
@@ -2742,13 +2794,19 @@
     font: 500 0.6875rem/1 var(--fwmb-font-readout);
     color: var(--fwmb-overlay-accent);
 }
-.fwmb-map-menu.fwmb-is-partial::after {
+/* Each menu button keeps room for its partial dot, so the controls never move when it appears
+   (FA5a, 4.13); the dot shows while some of its choices are off */
+.fwmb-map-menu::after {
     content: "";
+    flex: none;
     width: 0.375rem;
     height: 0.375rem;
     border-radius: 50%;
-    background: var(--fwmb-overlay-accent);
+    background: transparent;
     margin-inline-start: 0.125rem;
+}
+.fwmb-map-menu.fwmb-is-partial::after {
+    background: var(--fwmb-overlay-accent);
 }
 
 /* v5: marks on the canvas. A link's mark: the link icon in a ring; the chosen one lit in the
@@ -3641,14 +3699,25 @@
     border: 0;
     min-width: 0;
 }
-/* A tool panel's own rows (a Go to, a button row such as Preview rule coverage) keep the sections' margins */
-.fwmb .fwmb-context-panel > .fwmb-panel-scroll > :is(.fwmb-goto, .fwmb-btn-row) {
-    margin: 0.5rem;
+/* One inline padding for a panel's body (FA5a, the carried row, 1.15, 2.15): the body owns it and
+   its children (sections, notices, Go blocks, button rows, hints) carry no inline margins of their
+   own, so everything in it starts on one edge; the Next foot runs the body's full width */
+.fwmb .fwmb-context-panel > .fwmb-panel-scroll:not(.fwmb-page-body) {
+    padding-inline: 0.5rem;
 }
-/* A hint set straight in a tool's panel, between its sections (Influences' intro, Links' none yet):
-   set in from the panel's edges, its text in line with the lede's (FA3, Ken's testing) */
+.fwmb .fwmb-context-panel > .fwmb-panel-scroll:not(.fwmb-page-body) > :is(*, .fwmb-region-panel > *) {
+    margin-inline: 0;
+}
+.fwmb .fwmb-context-panel > .fwmb-panel-scroll:not(.fwmb-page-body) > .fwmb-next {
+    margin-inline: -0.5rem;
+}
+/* A tool panel's own rows (a Go to, a button row such as Preview rule coverage) keep the sections' spacing */
+.fwmb .fwmb-context-panel > .fwmb-panel-scroll > :is(.fwmb-goto, .fwmb-btn-row) {
+    margin-block: 0.5rem;
+}
+/* A hint set straight in a tool's panel, between its sections (Influences' intro, Links' none yet) */
 .fwmb .fwmb-context-panel > .fwmb-panel-scroll > .fwmb-hint {
-    margin-inline: 0.75rem;
+    margin-block: 0.25rem;
 }
 
 /* v5: state marks, one set everywhere (layer switcher, Worlds, the overview, Run, menus). Icon and
@@ -3974,7 +4043,8 @@
 .fwmb-notice-head > .fwmb-icon {
     color: var(--fwmb-text-muted);
 }
-.fwmb-notice-group--needs > .fwmb-notice-head > .fwmb-icon {
+.fwmb-notice-group--needs > .fwmb-notice-head > .fwmb-icon,
+.fwmb-notice-head--needs > .fwmb-icon {
     color: var(--fwmb-color-warning);
 }
 .fwmb-notice-head .fwmb-btn {
@@ -4054,10 +4124,14 @@
     height: 0.875rem;
     color: var(--fwmb-text-muted);
 }
-.fwmb-notice-why {
+/* The reason: smaller secondary text, wherever the item is drawn (a dialogue's body text included;
+   FA5a, 1.24), at a reading width (1.16) */
+.fwmb .fwmb-notice-why {
     grid-column: 2;
     margin: 0;
+    max-width: 70ch;
     color: var(--fwmb-text-secondary);
+    font: 400 0.75rem/1rem var(--fwmb-font-ui);
 }
 .fwmb-notice-act {
     grid-column: 3;
@@ -4070,10 +4144,11 @@
     .fwmb-notice-item {
         grid-template-columns: 1rem minmax(0, 1fr);
     }
+    /* The act stays at the end, as every Go and every act does (FA5a, 3.18, 6.5) */
     .fwmb-notice-act {
         grid-column: 2;
         grid-row: auto;
-        justify-self: start;
+        justify-self: end;
         margin-top: 0.25rem;
     }
 }
@@ -4258,6 +4333,8 @@ label.fwmb-notice-item {
     height: 6.5rem;
     background: var(--fwmb-canvas-surround);
     position: relative;
+    /* An edge, as user colours have, so a dark Underground picture shows on a dark card (FA5a, 1.4) */
+    box-shadow: inset 0 0 0 1px var(--fwmb-border-strong);
 }
 .fwmb-card-thumb img {
     width: 100%;
@@ -4849,6 +4926,7 @@ label.fwmb-notice-item {
     width: 3.75rem;
     min-width: 0;
     justify-content: flex-end;
+    text-align: end;
     padding: 0 0.375rem;
     font: 500 0.8125rem/1 var(--fwmb-font-readout);
     font-variant-numeric: tabular-nums;
@@ -6243,8 +6321,14 @@ button.fwmb-format {
     border: 0;
     min-width: 0;
 }
-.fwmb .fwmb-page-form {
+/* A page's form and its text take a largest width, so a label and its field stay near each other
+   and a line stays readable on a wide screen (FA5a, 1.16, Ken's call 12) */
+.fwmb .fwmb-page-body .fwmb-page-form {
     max-width: 40rem;
+}
+.fwmb .fwmb-page-body p,
+.fwmb .fwmb-page-lede {
+    max-width: 70ch;
 }
 .fwmb .fwmb-page-stack {
     display: flex;
@@ -6613,9 +6697,10 @@ button.fwmb-format {
     box-shadow: none;
 }
 
+/* Numbers end-aligned in Barlow with tabular figures, so a column of them lines up (FA5a, 4.1) */
 .fwmb input[type="number"],
 .fwmb input[type="time"] {
-    text-align: center;
+    text-align: end;
     font-family: var(--fwmb-font-readout);
     font-weight: 500;
     font-variant-numeric: tabular-nums;
@@ -6623,6 +6708,12 @@ button.fwmb-format {
 
 .fwmb input[type="number"] {
     width: 8ch;
+}
+
+/* One control height (FA5a, 2.6): a one-line field or select is as tall as the buttons beside it */
+.fwmb :is(input[type="text"], input[type="search"], input[type="number"], input[type="time"], select) {
+    height: var(--fwmb-control-height);
+    box-sizing: border-box;
 }
 
 .fwmb :is(input[type="text"], input[type="search"], input[type="number"], input[type="time"], select, textarea):hover {
@@ -7665,9 +7756,11 @@ button.fwmb-format {
 }
 
 /* Show's submenus: beside the menu on its start side (the controls sit at the canvas's end), the
-   bottoms lined up; --fwmb-submenu-offset is the menu's width (MapStudio#openShowPart) */
+   top level with its row; --fwmb-submenu-offset is the menu's width and --fwmb-submenu-lift how
+   far its foot sits above the menu's (MapStudio#openShowPart; FA5a, 3.13) */
 .fwmb-layer-submenu {
     inset-inline-end: var(--fwmb-submenu-offset, 12rem);
+    inset-block-end: calc(100% + 0.5rem + var(--fwmb-submenu-lift, 0px));
 }
 
 /* No room beside the menu (MapStudio#openShowPart): the submenu takes the menu's place, its Back
@@ -7681,6 +7774,7 @@ button.fwmb-format {
 }
 .fwmb-layer-group[data-submenu-over] > .fwmb-layer-submenu {
     inset-inline-end: 0;
+    inset-block-end: calc(100% + 0.5rem);
 }
 .fwmb .fwmb-layer-group[data-submenu-over] > .fwmb-layer-submenu button.fwmb-submenu-back {
     display: flex;
@@ -7786,12 +7880,27 @@ button.fwmb-format {
     margin: 0.25rem 0;
     background: var(--fwmb-overlay-border);
 }
-/* A heading over a menu's group of choices (the Detail menu's Symbol size) */
+/* A heading over a menu's group of choices (the Detail menu's Symbol size, Show's Other maps
+   beneath this one): the menu-head style, in the overlays' muted colour (FA5a, 3.14); a head that
+   names a user's map keeps its case, which capitals would change */
 .fwmb-layer-menu-label {
     flex: none;
-    padding: 0.125rem 0.5rem;
-    font-size: 0.75rem;
+    padding: 0.375rem 0.5rem 0.25rem;
+    font: 700 0.6875rem/1rem var(--fwmb-font-ui);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
     color: var(--fwmb-overlay-muted);
+}
+.fwmb-layer-menu-label[data-layer-title] {
+    letter-spacing: 0;
+    text-transform: none;
+}
+/* A note in a menu stays a sentence */
+.fwmb-layer-menu-label.fwmb-layer-menu-note {
+    padding: 0.125rem 0.5rem;
+    font: 400 0.75rem/1rem var(--fwmb-font-ui);
+    letter-spacing: 0;
+    text-transform: none;
 }
 .fwmb-layer-menu-label.fwmb-hidden {
     display: none;
@@ -7836,16 +7945,18 @@ button.fwmb-format {
     justify-content: center;
 }
 
+/* The map menus sit on the overlays' one ink: their ticks and radios take the overlays' accent in
+   both modes, so a menu looks the same in light and dark (FA5a, 5.15) */
 .fwmb-layer-menu :is([aria-checked="true"], [data-state="on"]) .fwmb-layer-check {
-    background: var(--fwmb-fill-accent);
-    border-color: var(--fwmb-fill-accent-edge);
+    background: var(--fwmb-overlay-accent);
+    border-color: var(--fwmb-overlay-accent);
 }
 
 .fwmb-layer-menu :is([aria-checked="true"], [data-state="on"]) .fwmb-layer-check::after {
     content: "";
     inline-size: 0.25rem;
     block-size: 0.5rem;
-    border: solid var(--fwmb-text-on-accent);
+    border: solid var(--fwmb-overlay-bg);
     border-width: 0 2px 2px 0;
     transform: translateY(-0.06rem) rotate(45deg);
 }
@@ -7859,11 +7970,13 @@ button.fwmb-format {
     block-size: 0.375rem;
     border: none;
     border-radius: 50%;
-    background: var(--fwmb-text-on-accent);
+    background: var(--fwmb-overlay-bg);
     transform: none;
 }
 
+/* Partly on: the accent fill with a dash in place of the tick, so it never reads as off (FA5a, 3.12) */
 .fwmb-layer-menu :is([aria-checked="mixed"], [data-state="partial"]) .fwmb-layer-check {
+    background: var(--fwmb-overlay-accent);
     border-color: var(--fwmb-overlay-accent);
 }
 
@@ -7871,7 +7984,7 @@ button.fwmb-format {
     content: "";
     inline-size: 0.5rem;
     block-size: 0.125rem;
-    background: var(--fwmb-overlay-accent);
+    background: var(--fwmb-overlay-bg);
 }
 
 /* --- RANGE SLIDERS ---
@@ -8330,12 +8443,18 @@ button.fwmb-format {
 .fwmb .fwmb-edit-toolbar .fwmb-bar-range:has(> .fwmb-unit) {
     grid-template-columns: auto 6rem auto auto;
 }
+/* A value sits by its own track, its unit straight after it, with room before the next control
+   (FA5a, 2.7) */
 .fwmb .fwmb-bar-range > .fwmb-unit {
+    min-width: 1.5rem;
     margin-inline-start: -0.25rem;
 }
 .fwmb .fwmb-bar-range:has(> .fwmb-unit) output {
-    min-width: 1.75rem;
-    text-align: end;
+    min-width: 1rem;
+    text-align: start;
+}
+.fwmb .fwmb-edit-toolbar .fwmb-bar-range {
+    margin-inline-end: 0.25rem;
 }
 
 .fwmb .fwmb-bar-range .fwmb-bar-range-label {
@@ -8708,11 +8827,13 @@ input.fwmb-swatch {
     border-radius: var(--fwmb-radius-small);
 }
 
+/* A pin's colour in its row: the square swatch every list uses, ringed in the strong border, so a
+   white pin keeps an edge and never reads as a radio button (FA5a, 2.13, 3.6) */
 .fwmb-pin {
-    width: var(--fwmb-size-12);
-    height: var(--fwmb-size-12);
-    border-radius: 50%;
-    border: 1px solid var(--fwmb-border-main);
+    width: 0.875rem;
+    height: 0.875rem;
+    border-radius: 2px;
+    border: 1px solid var(--fwmb-border-strong);
     flex-shrink: 0;
 }
 
@@ -9537,6 +9658,12 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
     line-height: normal;
 }
 
+/* The label style (.fwmb-label) is regular secondary text in a dialogue too, as beside every other
+   field: the export's File name reads as Image format and quality above it does (FA5a, 3.17) */
+.fwmb .fwmb-overlay-body .fwmb-form-group > label.fwmb-label {
+    font-weight: 400;
+}
+
 .fwmb .fwmb-overlay-body .fwmb-form-group--stacked > .fwmb-form-fields > :is(input:not([type="checkbox"]), select, textarea) {
     width: 100%;
     min-width: 0;
@@ -9728,7 +9855,17 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
     gap: 0.25rem;
 }
 
+/* The one danger act apart on its own line at the end, never sharing the actions' line (FA5a, 3.9) */
+.fwmb .fwmb-inspector-actions:has(> .fwmb-inspector-delete)::after {
+    content: "";
+    order: 98;
+    flex-basis: 100%;
+    height: 0;
+    margin-block-start: 0.25rem;
+    border-block-start: 1px solid var(--fwmb-border-subtle);
+}
 .fwmb .fwmb-inspector-actions .fwmb-inspector-delete {
+    order: 99;
     margin-inline-start: auto;
 }
 

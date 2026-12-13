@@ -332,6 +332,7 @@ const DEPOSIT_TEMPLATE = "modules/filrodens-world-map-builder/templates/world/pa
 const ROCK_TYPE = Inspector.register(
     Object.freeze({
         id: "rockType",
+        icon: "strata",
         template: ROCK_TEMPLATE,
         find: (_app, { key }) => {
             const rock = GeologyTypes.current.rock(key);
@@ -348,6 +349,7 @@ const ROCK_TYPE = Inspector.register(
 const BUILT_IN_ROCK = Inspector.register(
     Object.freeze({
         id: "builtInRockType",
+        icon: "strata",
         template: ROCK_TEMPLATE,
         find: (_app, { key }) => {
             const rock = GeologyTypes.current.rock(key);
@@ -364,6 +366,7 @@ const BUILT_IN_ROCK = Inspector.register(
 const DEPOSIT_TYPE = Inspector.register(
     Object.freeze({
         id: "depositType",
+        icon: "scatter-plot",
         template: DEPOSIT_TEMPLATE,
         find: (_app, { key }) => {
             const deposit = GeologyTypes.current.deposit(key);
@@ -380,6 +383,7 @@ const DEPOSIT_TYPE = Inspector.register(
 const BUILT_IN_DEPOSIT = Inspector.register(
     Object.freeze({
         id: "builtInDepositType",
+        icon: "scatter-plot",
         template: DEPOSIT_TEMPLATE,
         find: (_app, { key }) => {
             const deposit = GeologyTypes.current.deposit(key);

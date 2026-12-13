@@ -46,6 +46,7 @@ export class PinEditor {
     /** The pin's kind of inspector. */
     static KIND = Object.freeze({
         id: "pin",
+        icon: "place",
         template: "modules/filrodens-world-map-builder/templates/world/parts/inspector-pin.hbs",
         find: (app, ref) => PinEditor.#find(app, ref),
         header: (_app, pin) => ({ title: pin.name, subtitle: platform.i18n.localize("FILRODENSWMB.UI.InspectorSubtitlePin"), swatch: pin.color ?? null, mark: PinEditor.#mark(pin) }),
@@ -90,7 +91,8 @@ export class PinEditor {
             pinStyles: InspectorFields.styleChoices(PinStyles.list(app), pinStyle?.id ?? null),
             pinStyleName: pinStyle?.name ?? null,
             icons,
-            icon: icons.find((entry) => entry.selected) ?? { key: pin.icon, label: pin.icon, isCustom: false },
+            // A pin with no icon (a river's source, drawn on no map) says so, never a blank square (FA5a, 3.10)
+            icon: icons.find((entry) => entry.selected) ?? (pin.icon ? { key: pin.icon, label: pin.icon, isCustom: false } : { key: null, label: platform.i18n.localize("FILRODENSWMB.UI.PinNoIcon"), isCustom: false }),
             label,
             labelChoices: InspectorFields.labelChoices(app, label),
             labelStyleName: InspectorFields.styleName(app.uiState.customLabelStyles, label.quickStyle),

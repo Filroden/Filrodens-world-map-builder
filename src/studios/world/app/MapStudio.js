@@ -1613,7 +1613,8 @@ export class MapStudio {
             current,
             world,
             stack,
-            stackTitle: i18n.format("FILRODENSWMB.UI.StackTitle", { world: name }),
+            // Never the world's name, which the menu head's capitals would change (FA5a, 4.17)
+            stackTitle: i18n.localize("FILRODENSWMB.UI.StackTitle"),
             stackLabel: i18n.localize("FILRODENSWMB.UI.StackButtonHint"),
             // Nothing to switch to with no world open, nor while one is being made
             stackOff: noWorld || creating ? i18n.localize(noWorld ? "FILRODENSWMB.UI.NoWorldOpenHint" : "FILRODENSWMB.UI.CreatingWorldHint") : null,
@@ -1792,7 +1793,9 @@ export class MapStudio {
             worldTag: WorldEditors.isEditor(tool),
             page: WorldEditors.isEditor(tool) && !this.#worldPicking(),
             picking: WorldEditors.isEditor(tool) && this.#worldPicking(),
-            meta,
+            // One panel head (FA5a, 5.14, Ken 2026-12-13): on an Explore panel the tag stands in the
+            // stage's place, so "Explore" is said once
+            meta: entry?.mode === "explore" ? "" : meta,
             // Worlds is off every rail and closes from its own header; the world's tools are left by
             // choosing a map in the layer switcher
             closes: WorldEditors.isAside(tool) ? "closeWorlds" : null,
@@ -2331,6 +2334,14 @@ export class MapStudio {
             if (this.activeTool === "inspect") context.inspect = InspectView.context(this);
             if (this.activeTool === "geologySetup") context.geologySetup = MapKinds.of("geology").setup(this);
         if (this.activeTool === UndergroundPanel.TOOL) context.undergroundSetup = MapKinds.of("underground").setup(this);
+        // A layer map's own state first, then how many other maps need doing (FA5a, Ken's call 13):
+        // where the head's block says only the other maps, it is drawn after the map's status
+        const setup = context.geologySetup ?? context.undergroundSetup;
+        const head = context.panel?.notices;
+        if (setup?.status && head && !head.needs && !head.could && head.others) {
+            setup.status.others = head;
+            context.panel.notices = null;
+        }
         if (this.activeTool === CavernTool.ID) context.undergroundCaverns = CavernTool.panel(this, UndergroundPanel.terrainRows(this));
         if (this.activeTool === UndergroundBiomeTool.ID) context.undergroundBiomes = UndergroundBiomeTool.panel(this);
         if (this.activeTool === LinkTool.ID) context.links = await LinkTool.panel(this);
@@ -4702,8 +4713,9 @@ export class MapStudio {
 
     /**
      * Opens one of Show's submenus beside the menu, from its row (a click, Enter or the arrow key
-     * toward it, or a fine pointer passing over the row), closing any other. Bottom-aligned with the
-     * menu, on its start side (the controls sit at the canvas's end).
+     * toward it, or a fine pointer passing over the row), closing any other. On the menu's start
+     * side (the controls sit at the canvas's end), its top level with its row, moved down only as
+     * far as it needs to keep its foot no lower than the menu's (FA5a, 3.13).
      */
     #openShowPart(row, { focus = false, hover = false } = {}) {
         const container = row?.closest(".fwmb-layer-group");
@@ -4728,6 +4740,8 @@ export class MapStudio {
             this.#closeSubmenu();
             panel.classList.remove("fwmb-hidden");
             container.style.setProperty("--fwmb-submenu-offset", `${menu.offsetWidth + 4}px`);
+            const below = box.bottom - row.getBoundingClientRect().top;
+            container.style.setProperty("--fwmb-submenu-lift", over ? "0px" : `${Math.max(0, below - panel.offsetHeight)}px`);
             container.toggleAttribute("data-submenu-over", over);
             row.setAttribute("aria-expanded", "true");
             row.classList.add("fwmb-menu-item--open");

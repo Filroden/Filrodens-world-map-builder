@@ -90,6 +90,7 @@ export class UndergroundBiomeEditor {
 
     static KIND = Object.freeze({
         id: "undergroundBiome",
+        icon: "cave",
         template: TEMPLATE,
         find: (app, { id }) => UndergroundBiomeEditor.find(app, id),
         header: (_app, biome) => ({ title: biome.name, subtitle: platform.i18n.localize("FILRODENSWMB.UI.InspectorSubtitleUndergroundBiome"), swatch: ColorMath.rgbToHex(biome.color) }),
@@ -110,6 +111,7 @@ export class UndergroundBiomeEditor {
 
     static BUILT_IN = Object.freeze({
         id: "builtInUndergroundBiome",
+        icon: "cave",
         template: TEMPLATE,
         find: (app, { key }) => UndergroundBiomeEditor.builtIn(app, key),
         header: (_app, biome) => ({ title: biome.name, subtitle: platform.i18n.localize("FILRODENSWMB.UI.InspectorSubtitleBuiltInUndergroundBiome"), swatch: biome.hex }),

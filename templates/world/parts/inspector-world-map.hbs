@@ -18,9 +18,10 @@
         <button type="button" class="fwmb-btn fwmb-btn--primary fwmb-btn--wide" data-inspector-action="{{map.go}}"><span class="fwmb-icon fwmb-icon--{{map.icon}}" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.WorldGoToMap"}}</button>
     </div>
     {{/if}}
-    {{#if map.remove}}
-    <div class="fwmb-btn-row">
-        <button type="button" class="fwmb-btn fwmb-btn--wide"{{#if map.remove.off}} aria-disabled="true" data-tooltip="{{map.remove.off}}"{{else}} data-inspector-action="removeUnderground"{{/if}}><span class="fwmb-icon fwmb-icon--delete" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.RemoveMap"}}</button>
-    </div>
-    {{/if}}
 </div>
+{{!-- Remove map…: the one danger act, apart at the foot (FA5a, Ken's call 6) --}}
+{{#if map.remove}}
+<div class="fwmb-foot-danger">
+        <button type="button" class="fwmb-btn fwmb-btn--danger-quiet"{{#if map.remove.off}} aria-disabled="true" data-tooltip="{{map.remove.off}}"{{else}} data-inspector-action="removeUnderground"{{/if}}><span class="fwmb-icon fwmb-icon--delete" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.RemoveMap"}}</button>
+</div>
+{{/if}}

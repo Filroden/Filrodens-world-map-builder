@@ -79,9 +79,10 @@ export class StyleEditors {
     }
 
     /** The kind of each style type, by its inspector kind's id. */
-    static #kind(type, { id, subtitleKey, swatch, context, read, actions = {} }) {
+    static #kind(type, { id, icon, subtitleKey, swatch, context, read, actions = {} }) {
         return Object.freeze({
             id,
+            icon,
             type,
             template: `${TEMPLATES}inspector-${id}.hbs`,
             find: (app, ref) => StyleEditors.find(app, type, ref.id),
@@ -150,6 +151,7 @@ export class StyleEditors {
 
     static ROUTE = StyleEditors.#kind("Route", {
         id: "route-style",
+        icon: "timeline",
         subtitleKey: "FILRODENSWMB.UI.StyleKindRoute",
         swatch: (style) => style.color ?? null,
         context: (_app, style) => ({
@@ -173,6 +175,7 @@ export class StyleEditors {
 
     static REGION = StyleEditors.#kind("Region", {
         id: "region-style",
+        icon: "pentagon",
         subtitleKey: "FILRODENSWMB.UI.StyleKindRegion",
         swatch: (style) => (style.fillColor && style.fillColor !== "transparent" ? style.fillColor : null),
         context: (_app, style) => ({
@@ -193,6 +196,7 @@ export class StyleEditors {
 
     static LABEL = StyleEditors.#kind("Label", {
         id: "label-style",
+        icon: "insert-text",
         subtitleKey: "FILRODENSWMB.UI.StyleKindLabel",
         swatch: (style) => style.fillColor ?? null,
         context: (_app, style) => ({
@@ -216,6 +220,7 @@ export class StyleEditors {
 
     static PIN = StyleEditors.#kind("Pin", {
         id: "pin-style",
+        icon: "place",
         subtitleKey: "FILRODENSWMB.UI.StyleKindPin",
         swatch: (style) => style.color ?? null,
         context: (app, style) => {

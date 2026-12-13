@@ -221,6 +221,7 @@ export class WorldOverview {
  */
 export const WorldMapCard = Object.freeze({
     id: "worldMap",
+    icon: (_app, map) => map.icon,
     template: "modules/filrodens-world-map-builder/templates/world/parts/inspector-world-map.hbs",
     // By the map's id in the world (Sub B2a1), or its type when chosen before its first save
     find: (app, ref) => {

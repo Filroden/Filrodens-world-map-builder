@@ -404,6 +404,7 @@ export class CultureEditor {
 
     static KIND = Object.freeze({
         id: "culture",
+        icon: "groups",
         template: TEMPLATE,
         find: (app, ref) => CultureEditor.find(app, ref.id),
         header: (_app, culture) => ({ title: culture.name, subtitle: platform.i18n.localize("FILRODENSWMB.UI.CultureKind"), swatch: culture.color ?? null }),

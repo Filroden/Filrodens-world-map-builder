@@ -40,6 +40,7 @@ export class LayerSetEditor {
 
     static KIND = Object.freeze({
         id: "set",
+        icon: "layers",
         template: `${TEMPLATES}inspector-set.hbs`,
         find: (app, { id }) => (app.layerSets ?? []).find((set) => set.id === id) ?? null,
         opened: (app, set) => RegionPanel.selectSetById(app, set.id),
@@ -97,6 +98,7 @@ export class LevelEditor {
 
     static KIND = Object.freeze({
         id: "level",
+        icon: "layers",
         template: `${TEMPLATES}inspector-level.hbs`,
         find: (app, ref) => LevelEditor.#find(app, ref)?.level ?? null,
         opened: (app, level) => RegionPanel.selectLevelById(app, level.id),

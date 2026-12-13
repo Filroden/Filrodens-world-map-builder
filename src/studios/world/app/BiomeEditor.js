@@ -130,6 +130,7 @@ export class BiomeEditor {
 
     static KIND = Object.freeze({
         id: "biome",
+        icon: "forest",
         template: TEMPLATE,
         find: (app, { id }) => BiomeEditor.find(app, id),
         header: (_app, biome) => ({ title: biome.name, subtitle: platform.i18n.localize("FILRODENSWMB.UI.InspectorSubtitleBiome"), swatch: ColorMath.rgbToHex(biome.color) }),
@@ -168,6 +169,7 @@ export class BiomeEditor {
 
     static BUILT_IN = Object.freeze({
         id: "builtInBiome",
+        icon: "forest",
         template: TEMPLATE_BUILT_IN,
         find: (app, { key }) => BiomeEditor.builtIn(app, key),
         header: (_app, biome) => ({ title: biome.name, subtitle: platform.i18n.localize("FILRODENSWMB.UI.InspectorSubtitleBuiltInBiome"), swatch: biome.hex }),

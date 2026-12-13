@@ -526,7 +526,8 @@ export class SettlementMaps {
         if (regionId === "editToolbar") {
             context.toolbarPartial = "modules/filrodens-world-map-builder/templates/local/toolbar-settlement.hbs";
             context.settlementLine = controller.toolbarContext();
-            if (context.bar) context.bar.state = null;
+            // The state readout at the bar's end, as on every map (FA5a, 6.2): Viewing while open
+            if (context.bar) context.bar.state = context.settlementLine.state ?? null;
         }
     }
 

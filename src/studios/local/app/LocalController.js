@@ -655,7 +655,8 @@ export class LocalController {
                 // Its states (decision 69): the world's notice block for this map, through the host
                 notices: this.#notices(),
                 tag: entry?.mode === "explore" ? i18n.localize("FILRODENSWMB.UI.ExploreReadOnly") : null,
-                meta,
+                // One panel head (FA5a, 5.14): the tag in the stage's place on an Explore panel
+                meta: entry?.mode === "explore" ? "" : meta,
                 state: null,
                 next: null,
             },
@@ -752,7 +753,11 @@ export class LocalController {
         };
     }
 
-    /** The line over the canvas (the edit toolbar's place): what is shown, its size and detail. */
+    /**
+     * The line over the canvas (the edit toolbar's place): what is shown and its size, then the
+     * thematic view and the detail drawn, both (FA5a, Ken's call 20); the bar's state word
+     * (Viewing) is the shared readout at the bar's end, as on every map (6.2; see SettlementMaps).
+     */
     toolbarContext() {
         const { i18n } = platform;
         if (this.mode === "choosing" && !this.#alone) {
@@ -773,7 +778,8 @@ export class LocalController {
         const viewName = this.#view ? i18n.format("FILRODENSWMB.UI.HouseholdsViewShown", { view: i18n.localize(`FILRODENSWMB.UI.SettlementView.${this.#view}`) }) : null;
         return {
             lead: pointing ? i18n.localize("FILRODENSWMB.UI.HouseholdsPoint") : this.#framing === "town" ? i18n.format("FILRODENSWMB.UI.SettlementViewingTown", { size: shown }) : i18n.format("FILRODENSWMB.UI.SettlementViewing", { size: shown }),
-            hint: viewName ?? i18n.format("FILRODENSWMB.UI.SettlementDetail", { distance: Measure.small(unit, detail / 1000) }),
+            hint: [viewName, i18n.format("FILRODENSWMB.UI.SettlementDetail", { distance: Measure.small(unit, detail / 1000) })].filter(Boolean).join(" · "),
+            state: this.mode === "choosing" ? null : { word: i18n.localize("FILRODENSWMB.UI.StateViewing") },
             back: this.#alone ? i18n.localize("FILRODENSWMB.UI.BackToVersions") : null,
         };
     }

@@ -546,6 +546,7 @@ export class CavernEditor {
     static KIND = Inspector.register(
         Object.freeze({
             id: "cavern",
+            icon: "cave",
             template: "modules/filrodens-world-map-builder/templates/world/parts/inspector-cavern.hbs",
             find: (app, { id }) => app.undergroundShown?.cavern(id) ?? null,
             header: (app, record) => ({ title: CavernTool.nameOf(record), subtitle: CavernEditor.#kindLine(app, record) }),

@@ -572,6 +572,7 @@ export class LinkEditor {
     static KIND = Inspector.register(
         Object.freeze({
             id: "link",
+            icon: "link-vertical",
             template: "modules/filrodens-world-map-builder/templates/world/parts/inspector-link.hbs",
             find: (app, { id }) => (WorldLinks.here(app) ? WorldLinks.find(app, id) : null),
             header: (app, link) => ({ title: WorldLinks.nameOf(link), subtitle: LinkTool.kindName(link) }),

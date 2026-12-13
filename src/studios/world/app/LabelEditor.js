@@ -64,6 +64,7 @@ export class LabelEditor {
     /** The label's kind of inspector. */
     static KIND = Object.freeze({
         id: "label",
+        icon: "insert-text",
         template: "modules/filrodens-world-map-builder/templates/world/parts/inspector-label.hbs",
         find: (app, ref) => LabelEditor.#find(app, ref),
         header: (app, object, ref) => ({

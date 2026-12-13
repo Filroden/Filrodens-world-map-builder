@@ -349,6 +349,7 @@ export class DepositEditor {
     static KIND = Inspector.register(
         Object.freeze({
             id: "deposit",
+            icon: "scatter-plot",
             template: "modules/filrodens-world-map-builder/templates/world/parts/inspector-deposit.hbs",
             find: (app, { id }) => app.geology?.deposit(id) ?? null,
             header: (_app, deposit) => ({

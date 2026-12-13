@@ -360,6 +360,8 @@ export const WorldEditor = Object.freeze({
     },
 
     id: "world",
+
+    icon: "public",
     template: "modules/filrodens-world-map-builder/templates/world/parts/inspector-world.hbs",
     find: (app, ref) => WorldsPanel.find(app, ref.id),
     header: (_app, world) => ({

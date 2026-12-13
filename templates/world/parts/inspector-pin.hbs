@@ -45,7 +45,7 @@
         <div class="fwmb-form-fields">
             <details class="fwmb-icon-picker">
                 <summary class="fwmb-btn" aria-label="{{localize 'FILRODENSWMB.UI.InspectorChooseIcon'}}" data-tooltip-text="{{icon.label}}">
-                    <i class="fwmb-icon {{#unless icon.isCustom}}fwmb-icon--{{icon.key}}{{/unless}}" {{#if icon.isCustom}}style="--fwmb-mask: url('{{icon.path}}');"{{/if}} aria-hidden="true"></i>
+                    {{#if icon.key}}<i class="fwmb-icon {{#unless icon.isCustom}}fwmb-icon--{{icon.key}}{{/unless}}" {{#if icon.isCustom}}style="--fwmb-mask: url('{{icon.path}}');"{{/if}} aria-hidden="true"></i>{{/if}}
                     <span>{{icon.label}}</span>
                     <i class="fwmb-icon fwmb-icon--arrow-drop-down" aria-hidden="true"></i>
                 </summary>

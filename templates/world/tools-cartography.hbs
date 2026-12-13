@@ -71,7 +71,7 @@
     <div class="fwmb-form-group">
         <label>{{localize "FILRODENSWMB.UI.LineColor"}}</label>
         <div class="fwmb-form-fields">
-            <input type="color" class="fwmb-swatch fwmb-wide" name="cartographyBorderColor" value="{{cartography.cartographyBorderColor}}" aria-label="{{localize 'FILRODENSWMB.UI.LineColor'}}" />
+            <input type="color" class="fwmb-swatch" name="cartographyBorderColor" value="{{cartography.cartographyBorderColor}}" aria-label="{{localize 'FILRODENSWMB.UI.LineColor'}}" />
         </div>
     </div>
 {{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
@@ -105,7 +105,7 @@
                 <button type="button" class="fwmb-btn fwmb-btn--subtle fwmb-btn--square" data-action="zoomToFeature" aria-label="{{localize 'FILRODENSWMB.UI.ZoomTo'}}" data-tooltip="{{localize 'FILRODENSWMB.UI.ZoomTo'}}">
                     <i class="fwmb-icon fwmb-icon--center-focus"></i>
                 </button>
-                <button type="button" class="fwmb-btn fwmb-btn--square fwmb-btn--danger-quiet" data-action="deleteDecoration" aria-label="{{localize 'FILRODENSWMB.UI.Delete'}}" data-tooltip="{{localize 'FILRODENSWMB.UI.Delete'}}">
+                <button type="button" class="fwmb-btn fwmb-btn--square fwmb-btn--row-delete" data-action="deleteDecoration" aria-label="{{localize 'FILRODENSWMB.UI.Delete'}}" data-tooltip="{{localize 'FILRODENSWMB.UI.Delete'}}">
                     <i class="fwmb-icon fwmb-icon--delete"></i>
                 </button>
             </span>

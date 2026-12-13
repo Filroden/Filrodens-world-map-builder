@@ -41,7 +41,7 @@
                 <span class="fwmb-age-event-title">{{this.title}}</span>
                 <span class="fwmb-age-event-summary">{{this.summary}}</span>
             </span>
-            {{#unless @root.readOnly}}<button type="button" class="fwmb-btn fwmb-btn--square fwmb-btn--danger-quiet" data-inspector-action="removeEvent" data-index="{{this.index}}" aria-label="{{localize 'FILRODENSWMB.UI.GenerateEventRemove'}}" data-tooltip="{{localize 'FILRODENSWMB.UI.GenerateEventRemove'}}"><i class="fwmb-icon fwmb-icon--delete"></i></button>{{/unless}}
+            {{#unless @root.readOnly}}<button type="button" class="fwmb-btn fwmb-btn--square fwmb-btn--row-delete" data-inspector-action="removeEvent" data-index="{{this.index}}" aria-label="{{localize 'FILRODENSWMB.UI.GenerateEventRemove'}}" data-tooltip="{{localize 'FILRODENSWMB.UI.GenerateEventRemove'}}"><i class="fwmb-icon fwmb-icon--delete"></i></button>{{/unless}}
         </summary>
         <div class="fwmb-form-group">
             <label class="fwmb-label" for="fwmb-inspector-age-event-{{this.index}}">{{localize "FILRODENSWMB.UI.GenerateEventKind"}}</label>

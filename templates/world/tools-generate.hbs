@@ -17,7 +17,7 @@
 </div>
 {{/unless}}
 
-{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="generateRun" title="FILRODENSWMB.UI.SectionGenerateRun" badge=generate.runBadge marks=generate.runMarks}}
+{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="generateRun" title="FILRODENSWMB.UI.SectionGenerateRun" badge=generate.runBadge}}
     {{#if generate.held}}
     <p class="fwmb-hint fwmb-generate-notice">{{localize "FILRODENSWMB.UI.GenerateHeldNotice"}}</p>
     {{else}}
@@ -88,7 +88,7 @@
             <li class="fwmb-homeland-row">
                 <span class="fwmb-flex-1">{{this.label}}</span>
                 {{#unless @root.generate.homelands.readOnly}}
-                <button type="button" class="fwmb-btn fwmb-btn--square fwmb-btn--danger-quiet" data-action="removeHomeland" data-culture-id="{{../id}}" data-index="{{this.index}}" aria-label="{{localize 'FILRODENSWMB.UI.CultureHomelandRemove'}} {{this.label}}" data-tooltip="{{localize 'FILRODENSWMB.UI.CultureHomelandRemove'}}"><i class="fwmb-icon fwmb-icon--delete"></i></button>
+                <button type="button" class="fwmb-btn fwmb-btn--square fwmb-btn--row-delete" data-action="removeHomeland" data-culture-id="{{../id}}" data-index="{{this.index}}" aria-label="{{localize 'FILRODENSWMB.UI.CultureHomelandRemove'}} {{this.label}}" data-tooltip="{{localize 'FILRODENSWMB.UI.CultureHomelandRemove'}}"><i class="fwmb-icon fwmb-icon--delete"></i></button>
                 {{/unless}}
             </li>
             {{/each}}

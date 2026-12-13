@@ -15,7 +15,6 @@ import { Generation } from "./Generation.js";
 import { Inspector } from "./Inspector.js";
 import { Regeneration, isKept } from "./Regeneration.js";
 import { RunInputs } from "./RunInputs.js";
-import { MapMarks } from "./MapMarks.js";
 
 /** Why a run could not build on a settlement pin as its style asked (see Pipeline.markSeatPlaces), in the order the notices list them. */
 const SEAT_REASONS = Object.freeze(["water", "islet", "dry", "notCapital", "noPlace", "noRock"]);
@@ -94,17 +93,18 @@ export class GeneratePanel {
         const held = Generation.heldByParent(app);
         return {
             held,
-            seed: settings.seed,
+            // The seed the run uses reads as a value (FA5a, Ken's call 16): its own, or the map's
+            // when it has none, which it follows; the placeholder only once the field is emptied
+            seed: settings.seed || String(app.uiState.mapSeed ?? ""),
             mapSeed: String(app.uiState.mapSeed ?? ""),
             nameBases: this.nameBaseChoices(settings.nameBase),
             estimate: this.#estimate(app),
             stale,
             older,
-            // The Generation section's heading: fill in only on a map holding its parent's run; else
-            // the run's marks (MapMarks, as the layer switcher and the overview show them), every
-            // one it carries (FA3: Out of date and Older generator both, needs doing first)
+            // The Generation section's heading: fill in only on a map holding its parent's run. It
+            // carries no marks: the Run section's notice block just below says the run's state, with
+            // its reason (FA5a, 2.10)
             runBadge: held ? "FILRODENSWMB.UI.GenerateHeldBadge" : null,
-            runMarks: held ? [] : MapMarks.named(MapMarks.of({ hasRun, runEdited: stale, older })),
             notices: this.#notices(app),
             // The Run section's notice block (FA4a, decision 69): this map's items (Generate is their
             // act), then each map the run reads that is out of date (U-surface, board M2; FA3, 8.2)
@@ -590,6 +590,8 @@ export class GeneratePanel {
         let value = target.value;
         if (target.type === "checkbox") value = target.checked;
         else if (target.type === "range" || target.type === "number") value = Number(target.value);
+        // The map's seed shown in the run's field is kept as none, so the run goes on following it
+        if (name === `${FIELD_PREFIX}seed` && value === String(app.uiState.mapSeed ?? "")) value = "";
         setPath(settings, path, value);
         app.uiState.generatorSettings = panelSettings(settings);
         app.markDirty();

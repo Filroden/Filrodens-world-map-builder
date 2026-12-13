@@ -8,7 +8,8 @@
     unticked; Not done here: those it can't act on (Can't be opened, Pin gone) and the older terrain on
     offer, each saying where it is done; the maps already up to date; the held regional worlds left
     out; and, at the footer's start, Save world when it finishes. The run button names how many maps
-    it would update, and is off while there are none.
+    it would update, and is off while there are none. Each group's heading is the notice block's
+    head, with its icon (FA5a, 1.24).
 --}}
 <p class="fwmb-hint">{{localize "FILRODENSWMB.UI.UpdateAllLede"}}</p>
 {{#if nothing}}
@@ -17,7 +18,7 @@
 {{#if nothingNeeded}}
 <p>{{localize "FILRODENSWMB.UI.UpdateAllNothingNeeded"}}</p>
 {{else}}
-<div class="fwmb-subhead">{{localize "FILRODENSWMB.UI.UpdateAllInOrder"}}</div>
+<div class="fwmb-notice-head fwmb-notice-head--needs"><span class="fwmb-icon fwmb-icon--warning-mark" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.UpdateAllInOrder"}}</div>
 <div class="fwmb-update-all-run">
     {{#each run}}{{> "modules/filrodens-world-map-builder/templates/shell/parts/notice-item.hbs" item=this.item line=this.line step=this.step noAct=true}}{{/each}}
     {{#if runSettlements}}
@@ -28,15 +29,15 @@
 {{/if}}
 {{/if}}
 {{#if older.length}}
-<div class="fwmb-subhead">{{localize "FILRODENSWMB.UI.UpdateAllOlderTitle"}}</div>
+<div class="fwmb-notice-head fwmb-notice-head--needs"><span class="fwmb-icon fwmb-icon--history" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.UpdateAllOlderTitle"}}</div>
 <div class="fwmb-update-all-older">{{#each older}}{{> "modules/filrodens-world-map-builder/templates/shell/parts/notice-item.hbs" item=this.item line=this.line tick=this.tick noAct=true}}{{/each}}</div>
 {{/if}}
 {{#if could.length}}
-<div class="fwmb-subhead">{{localize "FILRODENSWMB.UI.UpdateAllCould"}}</div>
+<div class="fwmb-notice-head"><span class="fwmb-icon fwmb-icon--info" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.UpdateAllCould"}}</div>
 <div class="fwmb-update-all-could">{{#each could}}{{> "modules/filrodens-world-map-builder/templates/shell/parts/notice-item.hbs" item=this.item line=this.line tick=this.tick noAct=true}}{{/each}}</div>
 {{/if}}
 {{#if apart.length}}
-<div class="fwmb-subhead">{{localize "FILRODENSWMB.UI.UpdateAllApart"}}</div>
+<div class="fwmb-notice-head"><span class="fwmb-icon fwmb-icon--cancel" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.UpdateAllApart"}}</div>
 <div class="fwmb-update-all-apart">{{#each apart}}{{> "modules/filrodens-world-map-builder/templates/shell/parts/notice-item.hbs" item=this.item line=this.line blank=true noAct=true}}{{/each}}</div>
 {{/if}}
 {{#if current}}<p class="fwmb-hint">{{current}}</p>{{/if}}

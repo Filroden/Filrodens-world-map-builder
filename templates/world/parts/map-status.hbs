@@ -4,6 +4,8 @@
     or made by older rules, the notice block at the panel's head says so (FA4a). Then what it was
     made from and what it holds, the same rows as its journal page and its card's Holds line (see
     MapPages.setup); under Made from, what the last remake kept (an Underground map's report).
+    Where the panel's head would say only how many other maps need doing, that line follows the
+    map's own state here (`status.others`, the head's block; FA5a, Ken's call 13).
     Takes status (MapPages.setup).
 --}}
 {{#if status.line}}
@@ -11,6 +13,7 @@
 {{else if status.ok}}
 <div class="fwmb-geology-ok fwmb-map-ok {{status.okClass}}" role="status"><span class="fwmb-icon fwmb-icon--check" aria-hidden="true"></span><span>{{localize "FILRODENSWMB.UI.MapUpToDate"}}</span></div>
 {{/if}}
+{{#if status.others}}{{> "modules/filrodens-world-map-builder/templates/shell/parts/notice-block.hbs" block=status.others place="fwmb-map-status-others"}}{{/if}}
 
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id=status.ids.made title="FILRODENSWMB.UI.MapMadeFrom"}}
     <dl class="fwmb-geology-made">

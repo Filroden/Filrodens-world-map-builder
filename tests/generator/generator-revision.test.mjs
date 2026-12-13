@@ -119,15 +119,12 @@ test("the Generate panel shows one notice while the map keeps an older generator
     delete app.uiState.generatorRevision;
     context = GeneratePanel.context(app);
     assert.equal(context.older, true, "with or without a run: Travel follows the map's rules too");
-    assert.deepEqual(context.runMarks, [], "with no run the heading carries no mark (MapMarks); the notice says it");
+    assert.equal("runMarks" in context, false, "the heading carries no marks: the Run section's block says the state (FA5a, 2.10)");
 
     app.modelRun = { run: "old", stats: {} };
-    context = GeneratePanel.context(app);
-    assert.deepEqual(context.runMarks.map((mark) => mark.kind), ["older"], "with a run: the Older generator mark");
-
     app.uiState.generatorStale = true;
     context = GeneratePanel.context(app);
-    assert.deepEqual(context.runMarks.map((mark) => mark.kind), ["stale", "older"], "out of date and older both shown, needs doing in order (FA3)");
+    assert.equal("runMarks" in context, false, "nor with a run, out of date and older");
     assert.equal(context.runBadge, null);
     assert.equal(context.older, true, "the notice still shows beside it");
 });

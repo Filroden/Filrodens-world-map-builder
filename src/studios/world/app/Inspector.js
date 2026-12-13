@@ -32,6 +32,9 @@ import { platform } from "../../../platform/index.js";
  * - `find(app, ref)`: the object, or null once it has gone (deleted, or undone away).
  * - `context(app, object, ref)`: the template's context.
  * - `header(app, object, ref)`: `{ title, subtitle, swatch, mark }` for the header (mark: a state mark, or none).
+ * - `icon`: the kind's icon name (or `(app, object, ref) => name`), drawn before the title in the
+ *   secondary accent, tying the inspector to the selection on the map (FA5a, Ken 2026-12-13); a
+ *   kind with an icon shows no swatch in its header, its colour being in the body's Colour row.
  * - `opened(app, object, ref)`: optional; makes the object the one being worked on.
  * - `apply(app, object, ref, form, field)`: reads the form and applies what changed as one undo
  *   step, returning whether anything did. `field` is the name of the field committed.
@@ -51,6 +54,20 @@ export class Inspector {
 
     /** The latest open() under way in each studio; an earlier one still being drawn gives way. */
     static #opening = new WeakMap();
+
+    /**
+     * A kind's icon for an object (see the kind's `icon`), or null.
+     *
+     * @param {object} app
+     * @param {object} kind
+     * @param {object} object
+     * @param {object} ref
+     * @returns {string|null}
+     */
+    static iconOf(app, kind, object, ref) {
+        const icon = typeof kind.icon === "function" ? kind.icon(app, object, ref) : kind.icon;
+        return icon || null;
+    }
 
     /** The kinds of inspector by id (see register), so a tool can open one without importing its editor. */
     static #kinds = new Map();
@@ -107,11 +124,13 @@ export class Inspector {
         if (this.#opening.get(app) !== token || !app.root) return false;
         this.#opening.delete(app);
         const header = kind.header(app, object, ref);
+        const icon = Inspector.iconOf(app, kind, object, ref);
         const overlay = Overlay.show({
             host: app.root,
             placement: "docked",
             title: header.title,
-            header: { swatch: header.swatch ?? null, subtitle: header.subtitle ?? null, mark: header.mark ?? null },
+            icon: icon ? `fwmb-icon fwmb-icon--${icon}` : null,
+            header: { swatch: icon ? null : (header.swatch ?? null), subtitle: header.subtitle ?? null, mark: header.mark ?? null },
             content,
             classes: ["fwmb", "fwmb-inspector", `fwmb-inspector--${kind.id}`],
             closeLabel: platform.i18n.localize("FILRODENSWMB.UI.Close"),
@@ -207,7 +226,8 @@ export class Inspector {
         // So is a checkbox, as the object now says: one the reader has used ignores later changes
         // to its checked attribute, as an option does
         for (const box of state.overlay.body.querySelectorAll('input[type="checkbox"]')) box.checked = box.hasAttribute("checked");
-        state.overlay.setHeader(state.kind.header(app, object, state.ref));
+        const header = state.kind.header(app, object, state.ref);
+        state.overlay.setHeader(Inspector.iconOf(app, state.kind, object, state.ref) ? { ...header, swatch: null } : header);
         this.#rememberDefaults(state);
         // The morph takes away the sliders' filled tracks and the bands' handles' places (styles
         // the template does not write)

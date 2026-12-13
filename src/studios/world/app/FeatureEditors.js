@@ -18,6 +18,8 @@ import { DrawnDecoration } from "../../../kernel/decorations/DrawnDecoration.js"
 import { CartoucheFields } from "./CartoucheFields.js";
 import { CompassFields } from "./CompassFields.js";
 import { nameInset } from "../canvas/MapBorder.js";
+import { Measure } from "../../../kernel/data/Measure.js";
+import { stepPlaces } from "../../../kernel/data/MapUnit.js";
 
 const TEMPLATES = "modules/filrodens-world-map-builder/templates/world/parts/";
 
@@ -111,6 +113,7 @@ export class RiverEditor {
 
     static KIND = Object.freeze({
         id: "river",
+        icon: "water",
         template: `${TEMPLATES}inspector-river.hbs`,
         find: (app, { id }) => app.manualRivers?.find((river) => river.id === id) ?? null,
         header: (_app, river) => ({ title: river.name, subtitle: platform.i18n.localize("FILRODENSWMB.UI.InspectorSubtitleRiver") }),
@@ -154,6 +157,7 @@ export class FaultEditor {
 
     static KIND = Object.freeze({
         id: "fault",
+        icon: "landslide",
         template: `${TEMPLATES}inspector-fault.hbs`,
         find: (app, { id }) => app.tectonicFaults?.find((fault) => fault.id === id) ?? null,
         header: (app, fault) => ({
@@ -303,6 +307,7 @@ export class DecorationEditor {
 
     static KIND = Object.freeze({
         id: "decoration",
+        icon: "image",
         template: `${TEMPLATES}inspector-decoration.hbs`,
         find: (app, { id }) => app.mapDecorations?.find((decoration) => decoration.id === id) ?? null,
         header: (_app, decoration) => ({ title: decoration.name, subtitle: platform.i18n.localize("FILRODENSWMB.UI.InspectorSubtitleDecoration") }),
@@ -406,7 +411,7 @@ export class LandMaskEditor {
             const mapValue = app.uiState[setting.field] ?? setting.fallback();
             const value = own ? mask[setting.field] : mapValue;
             const curve = setting.curve();
-            return { name: setting.input, label: setting.label, hint: setting.hint, step: setting.step, own, value, mapValue: Number(mapValue).toFixed(2), curve: curve ?? undefined, position: curve ? RangeCurve.positionOf(value, curve) : undefined };
+            return { name: setting.input, label: setting.label, hint: setting.hint, step: setting.step, own, value, mapValue: Measure.number(Number(mapValue), stepPlaces(setting.step)), curve: curve ?? undefined, position: curve ? RangeCurve.positionOf(value, curve) : undefined };
         });
         const count = settings.filter((setting) => setting.own).length;
         // A Land mask covers what lies beneath with the map's value where a setting is unticked; a
@@ -416,6 +421,7 @@ export class LandMaskEditor {
 
     static KIND = Object.freeze({
         id: "landMask",
+        icon: "landscape",
         template: `${TEMPLATES}inspector-land-mask.hbs`,
         find: (app, { id }) => app.landMasks?.find((mask) => mask.id === id) ?? null,
         header: (_app, mask) => ({

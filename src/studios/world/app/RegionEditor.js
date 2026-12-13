@@ -50,6 +50,7 @@ export class RegionEditor {
     /** The region's kind of inspector. */
     static KIND = Object.freeze({
         id: "region",
+        icon: "pentagon",
         template: "modules/filrodens-world-map-builder/templates/world/parts/inspector-region.hbs",
         find: (app, ref) => RegionEditor.#find(app, ref),
         opened: (app, _region, ref) => RegionPanel.selectRegionById(app, ref.levelId, ref.id),
