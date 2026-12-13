@@ -12,6 +12,8 @@ import { PinStyles } from "../app/PinStyles.js";
 import { UserFigures } from "../app/UserFigures.js";
 import { SettlementSource } from "../settlement/SettlementSource.js";
 import { LINKS_INSPECT } from "./LinkKinds.js";
+import { InspectEdits } from "./InspectEdits.js";
+import { InspectReads } from "./InspectReads.js";
 
 /**
  * What Inspect reads on the Surface map (EX1), registered with the shell in the World studio's
@@ -128,7 +130,7 @@ const PINS = Object.freeze({
             description: pin.description || null,
             within: regionsAt(app, pin.x, pin.y).map(regionLink),
             settlementPin: SettlementSource.isSettlement(app, pin) ? pin : null,
-            edit: { kind: "pin", id: pin.id },
+            edit: InspectEdits.pin(pin.id),
         };
     },
     outline(app, { pin }) {
@@ -231,7 +233,7 @@ function routeLine(app, route, ends) {
         name: route.name || null,
         detail: [GeneratedDetails.routeKindName(route), GeneratedDetails.routeClassName(route), GeneratedDetails.lengthOf(app, route), endsText(ends)].filter(Boolean).join(" · "),
         gmOnly: route.visibility === "gm",
-        edit: { kind: "route", id: route.id },
+        edit: InspectEdits.route(route.id),
     };
 }
 
@@ -272,7 +274,7 @@ const ROUTES = Object.freeze({
             rows: GeneratedDetails.forRoute(app, route, { journal: true }),
             leads: endsText(ends(route)),
             description: route.description || null,
-            edit: { kind: "route", id: route.id },
+            edit: InspectEdits.route(route.id),
         };
     },
     outline(app, item) {
@@ -313,7 +315,7 @@ const RIVERS = Object.freeze({
         return {
             rows: length ? [{ label: localize("FILRODENSWMB.UI.GeneratedLength"), value: length }] : [],
             description: river.description || null,
-            edit: { kind: "river", id: river.id },
+            edit: InspectEdits.river(river.id),
         };
     },
     outline(_app, { river }) {
@@ -368,7 +370,7 @@ const FEATURES = Object.freeze({
             rows: [{ label: localize("FILRODENSWMB.UI.GeneratedRouteKind"), value: featureKindName(label.feature.kind) }],
             note: i18n().format("FILRODENSWMB.UI.InspectNamedBy", { tool: localize("FILRODENSWMB.UI.FeatureNamesRun") }),
             description: null,
-            edit: { kind: "label", id: label.id },
+            edit: InspectEdits.label(label.id),
         };
     },
     outline(_app, { label }) {
@@ -457,7 +459,7 @@ const REGIONS = Object.freeze({
             rows,
             description: region.description || null,
             within: parentsOf(set, depth, region),
-            edit: { kind: "region", id: region.id, levelId: level.id },
+            edit: InspectEdits.region(level.id, region.id),
         };
     },
     outline(app, { region, level }) {
@@ -505,4 +507,6 @@ const GROUND = Object.freeze({
 export const SURFACE_INSPECT = Object.freeze({
     kinds: [PINS, ROUTES, RIVERS, FEATURES, REGIONS, LINKS_INSPECT],
     ground: GROUND,
+    // What it reads with nothing held (FA4d, 10.3): the Visibility filters and the detail level
+    reads: (app) => [InspectReads.visibility(app), InspectReads.detail(app)].filter(Boolean),
 });

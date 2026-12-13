@@ -3,6 +3,7 @@ import { lineReach } from "../app/LineReach.js";
 import { LinkStyles } from "../app/LinkStyles.js";
 import { LinkTool } from "../app/LinkTool.js";
 import { WorldLinks } from "../app/WorldLinks.js";
+import { InspectEdits } from "./InspectEdits.js";
 
 /**
  * What Inspect reads of the world's links (Sub B2b3; board Sb6b), on the Surface map and every
@@ -55,7 +56,7 @@ export const LINKS_INSPECT = Object.freeze({
             description: null,
             linkEnd: link.id,
             linkIcon: LinkStyles.iconOf(link, here),
-            edit: { kind: "link", id: link.id },
+            edit: InspectEdits.link(link.id),
         };
     },
     outline(app, { at }) {

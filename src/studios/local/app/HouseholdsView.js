@@ -18,6 +18,7 @@
  */
 import { FILRODENSWMB } from "../../../config.js";
 import { platform } from "../../../platform/index.js";
+import { CanvasLegend } from "../../../shell/CanvasLegend.js";
 import { HouseIndex } from "./HouseIndex.js";
 import { cardOf, legendOf, readoutOf } from "./Households.js";
 
@@ -308,52 +309,34 @@ export class HouseholdsView {
 
     // ------------------------------------------------------------------ the views' legend
 
-    /** Shows a household view's legend over the canvas (none: no legend). */
+    /**
+     * Shows a household view's legend over the canvas (none: no legend), in the canvas legend's one
+     * look and place (FA4d, 11.6; see CanvasLegend): the canvas's top start, as the World studio's
+     * thematic legends.
+     */
     showLegend(view) {
         this.#legend?.remove();
         this.#legend = null;
         const legend = view ? legendOf(this.#t, view, this.#households, this.#colours) : null;
         if (!legend) return;
         const doc = this.#surface.ownerDocument;
-        const root = doc.createElement("div");
-        root.className = "fwmb-settlement-legend";
-        root.toggleAttribute("data-folded", this.#folded.has(view));
-        const head = doc.createElement("div");
-        head.className = "fwmb-settlement-legend-head";
-        const title = doc.createElement("b");
-        title.textContent = legend.title;
-        const fold = doc.createElement("button");
-        fold.type = "button";
-        fold.className = "fwmb-btn fwmb-btn--square fwmb-btn--subtle fwmb-settlement-legend-fold";
-        const icon = doc.createElement("span");
-        icon.className = "fwmb-icon fwmb-icon--arrow-drop-down";
-        icon.setAttribute("aria-hidden", "true");
-        fold.append(icon);
-        const sync = () => {
-            const folded = this.#folded.has(view);
-            root.toggleAttribute("data-folded", folded);
-            fold.setAttribute("aria-expanded", String(!folded));
-            fold.setAttribute("aria-label", platform.i18n.localize(folded ? "FILRODENSWMB.UI.SettlementLegendUnfold" : "FILRODENSWMB.UI.SettlementLegendFold"));
+        const box = CanvasLegend.placeOn(this.#surface);
+        const draw = () => {
+            const section = CanvasLegend.section(doc, {
+                id: view,
+                title: legend.title,
+                folded: this.#folded.has(view),
+                fold: () => {
+                    if (this.#folded.has(view)) this.#folded.delete(view);
+                    else this.#folded.add(view);
+                    draw();
+                },
+                body: CanvasLegend.swatches(doc, legend.items),
+            });
+            box.replaceChildren(section);
+            this.#legend = section;
         };
-        fold.addEventListener("click", () => {
-            if (this.#folded.has(view)) this.#folded.delete(view);
-            else this.#folded.add(view);
-            sync();
-        });
-        head.append(title, fold);
-        const list = doc.createElement("ul");
-        list.className = "fwmb-settlement-legend-keys";
-        for (const item of legend.items) {
-            const li = doc.createElement("li");
-            const swatch = doc.createElement("i");
-            swatch.style.setProperty("--swatch", item.colour);
-            li.append(swatch, doc.createTextNode(item.label));
-            list.append(li);
-        }
-        root.append(head, list);
-        sync();
-        this.#surface.append(root);
-        this.#legend = root;
+        draw();
     }
 
     destroy() {

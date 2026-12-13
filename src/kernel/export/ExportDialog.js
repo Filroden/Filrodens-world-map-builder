@@ -808,7 +808,11 @@ export class ExportDialog {
         const layout = sheet(plan.part, this.#area);
         parts.sheetBox.classList.toggle("fwmb-report-sheet--below", !!layout.below);
         parts.sheetBox.classList.toggle("fwmb-report-sheet--no-inset", this.#kind.inset === false);
-        if (parts.sheetHint) parts.sheetHint.textContent = this.#kind.sheetHint ?? platform.i18n.localize("FILRODENSWMB.UI.ExportSheetHint");
+        // Each studio's kind says what its sheet holds (FA4d); the kernel has no words of its own for it
+        if (parts.sheetHint) {
+            parts.sheetHint.textContent = this.#kind.sheetHint ?? "";
+            parts.sheetHint.hidden = !this.#kind.sheetHint;
+        }
         // The side's width in proportion to the map part's, as on the sheet
         if (!layout.below && layout.side > 0) parts.sheetBox.style.gridTemplateColumns = `minmax(0, ${plan.part.width}fr) minmax(4rem, ${layout.side}fr)`;
         else parts.sheetBox.style.removeProperty("grid-template-columns");

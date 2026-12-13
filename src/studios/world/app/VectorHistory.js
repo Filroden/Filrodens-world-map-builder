@@ -66,7 +66,11 @@ export class VectorHistory {
             routes: platform.utils.deepClone(app.mapRoutes),
             layerSets: platform.utils.deepClone(app.layerSets ?? []),
             mapLabels: platform.utils.deepClone(app.mapLabels),
-            mapDecorations: platform.utils.deepClone(app.mapDecorations),
+            // The document's own, never the Geology map's, which keeps its decorations in its own history (FA4d)
+            mapDecorations: platform.utils.deepClone((app.document ?? app).mapDecorations),
+            // The map in view's scale bar where it was moved to (Ken's FA4d tests, 8), as one item so an
+            // Undo's outline finds it as it finds a decoration (see MapStudio#firstChangedEntity)
+            scaleBar: VectorHistory.scaleBarOf(app),
             activeRouteId: app.activeRouteId,
             activeRegionId: app.activeRegionId,
             // What the last fill-in read (see Infilling.inputs), so undoing a fill-in gives back the one before
@@ -91,11 +95,32 @@ export class VectorHistory {
         // The session draws from the layer sets it was given, so it is given the restored ones
         app.meshSession?.setLayerSets(app.layerSets);
         app.mapLabels = state.mapLabels || app.mapLabels;
-        app.mapDecorations = state.mapDecorations || app.mapDecorations;
+        const holder = app.document ?? app;
+        holder.mapDecorations = state.mapDecorations || holder.mapDecorations;
+        if (state.scaleBar) VectorHistory.setScaleBar(app, state.scaleBar);
         app.activeRouteId = state.activeRouteId || null;
         app.activeRegionId = state.activeRegionId || null;
         if ("infill" in state) app.infillInputs = state.infill;
         for (const key of VectorHistory.STYLE_LISTS) if (state.styles && key in state.styles) app.uiState[key] = state.styles[key];
+    }
+
+    /**
+     * The map in view's scale bar's place, as a one-item list (see getVectorStateSnapshot), or
+     * null where there are no Cartography settings to read (FA4d).
+     * @returns {Array<{id: string, x: number, y: number}>|null}
+     */
+    static scaleBarOf(app) {
+        const settings = app.cartographySettings ?? app.uiState;
+        return settings ? [{ id: "scaleBar", x: settings.cartographyScaleX, y: settings.cartographyScaleY }] : null;
+    }
+
+    /** Puts the map in view's scale bar back where a snapshot had it (see scaleBarOf). */
+    static setScaleBar(app, scaleBar) {
+        const settings = app.cartographySettings ?? app.uiState;
+        const [place] = scaleBar;
+        if (!settings || !place) return;
+        settings.cartographyScaleX = place.x;
+        settings.cartographyScaleY = place.y;
     }
 
     /** The map's style lists in uiState, which the undo history keeps (see getVectorStateSnapshot). */

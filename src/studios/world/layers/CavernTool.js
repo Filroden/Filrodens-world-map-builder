@@ -608,7 +608,8 @@ export class CavernEditor {
             units: { area: Measure.areaUnit(unit), lowest: unit.name, across: unit.name },
             holds,
             generated: record.generated ? { edited: record.generated.edited, locked: record.generated.locked } : null,
-            made: localize(!record.generated ? "FILRODENSWMB.UI.UndergroundMadeByHand" : record.generated.edited ? "FILRODENSWMB.UI.UndergroundMadeEdited" : "FILRODENSWMB.UI.UndergroundMadeGenerated"),
+            // A generated cavern's Generated section, with Lock (FA4d, 10.4: the shared one, as pins'); one drawn by hand has none
+            madeRows: record.generated ? [{ label: localize("FILRODENSWMB.UI.UndergroundMade"), value: localize(record.generated.edited ? "FILRODENSWMB.UI.UndergroundMadeEdited" : "FILRODENSWMB.UI.UndergroundMadeGenerated") }] : null,
             readOnly: app.viewOnly || map.carried,
         };
     }

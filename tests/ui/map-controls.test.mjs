@@ -23,6 +23,10 @@ const { FILRODENSWMB } = await import("../../src/config.js");
 const { menuDots, showStates, syncMapControls, VIEW_LAYERS } = await import("../../src/shell/MapControls.js");
 const { ThematicView } = await import("../../src/studios/world/app/ThematicView.js");
 const { WORLD_DEFINITION } = await import("../../src/studios/world/definition.js");
+const { MAP_KINDS } = await import("../../src/studios/world/app/MapKinds.js");
+
+/** The layer map in view's Show state as MapStudio#layerShowState gives it: its kind's view (FA4d, 6.1), changed. */
+const layerState = (type, change = {}) => ({ shown: true, ...MAP_KINDS[type].view.defaults, parts: MAP_KINDS[type].view.parts, tooltip: "hint", offLine: "off", ...change });
 
 const TERRAIN_GROUPS = [
     { id: "terrain", icon: "elevation", tooltip: "LayerTerrain", items: [{ key: "elevation", label: "LayerElevation" }, { key: "relief", label: "LayerRelief" }, { key: "water", label: "LayerWater" }] },
@@ -90,7 +94,7 @@ test("Show holds a row for each part of the map in today's order, Detail last, t
         assert.ok(showPanel(root, id), `${id}'s submenu is drawn`);
     }
     assert.deepEqual([...showPanel(root, "aids").querySelectorAll("[data-action]")].map((row) => row.dataset.layer ?? row.dataset.action), ["closeShowPart", "contours", "toggleGrid", "reference"], "Back first (shown only when the submenu takes Show's place), then the aids");
-    assert.deepEqual([...menu.querySelectorAll('[data-map-part="geology"] [data-action="toggleGeologyPart"]')].map((row) => row.dataset.part), ["rock", "deposits"]);
+    assert.deepEqual([...menu.querySelectorAll('[data-map-part="geology"] [data-action="toggleLayerPart"]')].map((row) => row.dataset.part), ["rock", "deposits"]);
 });
 
 test("each map type shows the map controls it registers (the World studio's mapControls): the Surface map all three menus, the Geology map Visibility and Show with its own parts", () => {
@@ -101,7 +105,7 @@ test("each map type shows the map controls it registers (the World studio's mapC
     const surface = menu.querySelector('[data-action="toggleShowSurface"]');
 
     // On the Surface map: its rows and the three menus; the Geology map's rows hidden, Show the surface off with why
-    syncMapControls(root, viewState({ mapControls: WORLD_DEFINITION.mapControlsFor("surface"), geology: { shown: false, rock: true, deposits: true, surface: true, opacity: 0.6, tooltip: "hint", offLine: "off" } }), detailName);
+    syncMapControls(root, viewState({ mapControls: WORLD_DEFINITION.mapControlsFor("surface"), layer: { shown: false, parts: [], tooltip: "hint", offLine: "off" } }), detailName);
     assert.deepEqual(shownMenus(), ["visibility", "show", "thematic"]);
     assert.equal(surface.getAttribute("aria-disabled"), "true");
     assert.equal(surface.dataset.tooltip, "off");
@@ -110,7 +114,7 @@ test("each map type shows the map controls it registers (the World studio's mapC
     assert.ok(hidden(root.querySelector('[data-map-part="otherMapsOpacity"]')), "the opacity is the Geology map's");
 
     // On the Geology map: no Thematic views; its rows, Map aids and Show the surface on with its opacity; the Surface map's rows and Detail left out
-    syncMapControls(root, viewState({ mapControls: WORLD_DEFINITION.mapControlsFor("geology"), geology: { shown: true, rock: true, deposits: false, surface: true, opacity: 0.6, tooltip: "hint", offLine: "off" } }), detailName);
+    syncMapControls(root, viewState({ mapControls: WORLD_DEFINITION.mapControlsFor("geology"), layer: layerState("geology", { deposits: false }) }), detailName);
     assert.deepEqual(shownMenus(), ["visibility", "show"]);
     assert.equal(surface.getAttribute("aria-disabled"), "false");
     assert.equal(surface.getAttribute("aria-checked"), "true");
@@ -122,7 +126,7 @@ test("each map type shows the map controls it registers (the World studio's mapC
     assert.equal(root.querySelector("[data-surface-opacity]").value, "0.6");
     // Show's dot reads the Geology map's own parts: Deposits off
     assert.ok(menuButton(root, "show").classList.contains("fwmb-is-partial"));
-    syncMapControls(root, viewState({ items: { relief: false }, mapControls: WORLD_DEFINITION.mapControlsFor("geology"), geology: { shown: true, rock: true, deposits: true, surface: true, opacity: 0.6, tooltip: "hint", offLine: "off" } }), detailName);
+    syncMapControls(root, viewState({ items: { relief: false }, mapControls: WORLD_DEFINITION.mapControlsFor("geology"), layer: layerState("geology") }), detailName);
     assert.ok(!menuButton(root, "show").classList.contains("fwmb-is-partial"), "a Surface map layer off is not the Geology map's news");
 });
 
@@ -131,17 +135,17 @@ test("an Underground map's Show (Sub B2a2b2a): its own Caverns, Dark water and T
     const menu = root.querySelector('.fwmb-layer-group[data-layer-group="show"] > .fwmb-layer-menu:not(.fwmb-layer-submenu)');
     const hidden = (element) => element.classList.contains("fwmb-hidden");
     const part = menu.querySelector('[data-map-part="underground"]');
-    assert.deepEqual([...part.querySelectorAll('[data-action="toggleUndergroundPart"]')].map((row) => row.dataset.part), ["caverns", "water", "tunnels"]);
-    const geology = { shown: true, rock: true, deposits: true, surface: true, opacity: 0.35, tooltip: "hint", offLine: "off" };
-    const state = (view) => viewState({ mapControls: WORLD_DEFINITION.mapControlsFor("underground"), geology, underground: { caverns: true, water: true, tunnels: true, title: "Underground map: the Deeps", ...view } });
+    assert.deepEqual([...part.querySelectorAll('[data-action="toggleLayerPart"]')].map((row) => row.dataset.part), ["caverns", "water", "tunnels"]);
+    const state = (view) => viewState({ mapControls: WORLD_DEFINITION.mapControlsFor("underground"), layer: layerState("underground", { title: "Underground map: the Deeps", ...view }) });
 
     syncMapControls(root, state({}), detailName);
     assert.ok(!hidden(part));
     assert.ok(hidden(menu.querySelector('[data-map-part="geology"]')), "the Geology map's parts are its own");
     assert.ok(hidden(showRow(root, "terrain")));
     assert.ok(!hidden(showRow(root, "aids")));
-    assert.equal(part.querySelector("[data-underground-title]").textContent, "Underground map: the Deeps", "headed by the map's full name");
+    assert.equal(part.querySelector("[data-layer-title]").textContent, "Underground map: the Deeps", "headed by the map's full name");
     assert.equal(menu.querySelector('[data-action="toggleShowSurface"]').getAttribute("aria-checked"), "true");
+    assert.equal(root.querySelector("[data-surface-opacity]").value, "0.35", "fainter than the Geology map's, on purpose (board Sb4)");
     assert.ok(!menuButton(root, "show").classList.contains("fwmb-is-partial"));
 
     syncMapControls(root, state({ water: false }), detailName);
@@ -150,7 +154,7 @@ test("an Underground map's Show (Sub B2a2b2a): its own Caverns, Dark water and T
     assert.ok(menuButton(root, "show").classList.contains("fwmb-is-partial"), "a part off: the dot");
 
     // On the Surface map the Underground map's parts are hidden, whatever its view
-    syncMapControls(root, viewState({ mapControls: WORLD_DEFINITION.mapControlsFor("surface"), underground: null }), detailName);
+    syncMapControls(root, viewState({ mapControls: WORLD_DEFINITION.mapControlsFor("surface"), layer: null }), detailName);
     assert.ok(hidden(part));
 });
 

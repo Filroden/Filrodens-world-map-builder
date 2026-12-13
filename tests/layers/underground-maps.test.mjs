@@ -435,3 +435,31 @@ test("an old file opened before the Surface map's digest is taken waits for it, 
     assert.equal(map.file.name, "The Deeps", "its name kept");
     assert.equal(map.caverns.length, 509);
 });
+
+test("each Underground map's own Cartography (FA4d): the Surface map's scale bar and border to start, its own once changed, its decorations its document's, all in its file", async () => {
+    const { UndergroundMap } = await import("../../src/studios/world/layers/UndergroundMap.js");
+    const uiState = { mapUnit: "mile", cartographyScaleEnable: true, cartographyScaleMatchWorld: true, cartographyScaleInterval: 100, cartographyScaleValue: 1, cartographyScaleMajorTicks: 4, cartographyScaleMinorTicks: 4, cartographyScaleX: 50, cartographyScaleY: 950, cartographyBorderEnable: false, cartographyBorderStyle: "solid", cartographyBorderColor: "#000000" };
+    const app = { uiState };
+    const file = UndergroundFile.create({ number: 1, seed: "P0JBVA-1", band: { top: 0.5, bottom: 2 } });
+    const map = new UndergroundMap(app, { file });
+    assert.deepEqual(map.document.mapDecorations, [], "no compass or cartouche to start");
+    assert.equal("cartography" in map.fileNow(), false, "none written until it is shown");
+    const settings = map.cartography.settings;
+    assert.equal(settings.cartographyScaleEnable, true, "the Surface map's to start");
+    assert.equal(settings.mapUnit, "mile", "in the world's unit");
+    settings.cartographyBorderEnable = true;
+    settings.cartographyBorderStyle = "double";
+    assert.equal(uiState.cartographyBorderEnable, false, "the Surface map's untouched");
+    const compass = { id: "compass000000001", type: "decoration", kind: "compass", name: "Compass", x: 100, y: 100, rotation: 0, scale: 1, opacity: 1, visibility: "all" };
+    map.document.mapDecorations.push(compass);
+    const saved = map.fileNow();
+    assert.equal(saved.cartography.borderEnable, true);
+    assert.equal(saved.cartography.borderStyle, "double");
+    assert.deepEqual(saved.decorations.map((decoration) => decoration.id), [compass.id]);
+    // Opened again: its own, whatever the Surface map's are now
+    uiState.cartographyBorderStyle = "ornate";
+    const opened = new UndergroundMap(app, { file: UndergroundFile.read(JSON.parse(JSON.stringify(saved))), mapId: "mapUnder00000001" });
+    assert.equal(opened.cartography.settings.cartographyBorderStyle, "double");
+    assert.deepEqual(opened.document.mapDecorations.map((decoration) => decoration.id), [compass.id]);
+    assert.equal(opened.changed, false);
+});

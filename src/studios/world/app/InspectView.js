@@ -1,12 +1,7 @@
 import { FILRODENSWMB } from "../../../config.js";
 import { platform } from "../../../platform/index.js";
 import { MapReader } from "../../../shell/MapReader.js";
-import { DetailLevel } from "./DetailLevel.js";
-import { Inspector } from "./Inspector.js";
-import { LabelEditor } from "./LabelEditor.js";
-import { PinEditor } from "./PinEditor.js";
-import { RegionEditor } from "./RegionEditor.js";
-import { RiverEditor } from "./FeatureEditors.js";
+import { InspectEdits } from "../inspect/InspectEdits.js";
 import { SettlementMaps } from "./SettlementMaps.js";
 
 /**
@@ -16,7 +11,9 @@ import { SettlementMaps } from "./SettlementMaps.js";
  * holds a point on a click; this wires it to the canvas (its pointer tool, the camera's moves), and
  * draws the held list in the panel as folds, the first open, one at a time. A fold's links show
  * its feature on the map, open its settlement map, go to a region it lies in, or Edit it in its
- * own tool (not in view only). Nothing here changes the map.
+ * own tool (not in view only). Nothing here changes the map. What the empty panel reads and what
+ * Edit opens are each map type's registration's (`reads`, a fold's `edit`; FA4d, 10.3 and
+ * 10.6), never chosen by a map type's name.
  *
  * State it keeps per studio: the reader, and which fold is open.
  */
@@ -60,7 +57,9 @@ export class InspectView {
         state.reader = new MapReader({
             app,
             inspect,
-            surface,
+            // Asked each time: a redraw of the studio (after History or Travel) can move the canvas into a new
+            // container, and a card laid over the old one is never seen (FA4d)
+            surface: () => this.#surface(app) ?? surface,
             t: platform.i18n,
             dragPx: FILRODENSWMB.UI.NODE_DRAG_THRESHOLD_PX,
             toScreen: (x, y) => this.#toSurface(app, x, y),
@@ -190,20 +189,9 @@ export class InspectView {
         const held = state.reader?.held ?? null;
         const coarse = !!app.root?.ownerDocument.defaultView?.matchMedia?.("(pointer: coarse)")?.matches;
         if (!held) {
-            // An Underground map has no Visibility filters: Show's parts decide what it reads (Sub B2a2b2b1)
-            if (app.undergroundShown) return { held: false, touch: coarse, reads: [{ label: i18n.localize("FILRODENSWMB.UI.InspectShown"), value: this.#undergroundParts(app) }] };
-            const filters = app.viewFilters ?? {};
-            const visibility = [filters.all && "FILRODENSWMB.UI.VisibilityEveryone", filters.gm && "FILRODENSWMB.UI.VisibilityGMOnly", filters.none && "FILRODENSWMB.UI.VisibilityNone"].filter(Boolean).map((key) => i18n.localize(key));
-            // The detail level is the Surface map's: the Geology map draws all its deposits, thinned by the zoom
-            const level = app.mapType === "geology" ? null : FILRODENSWMB.DETAIL.LEVELS.find((entry) => entry.value === DetailLevel.current(app));
-            return {
-                held: false,
-                touch: coarse,
-                reads: [
-                    { label: i18n.localize("FILRODENSWMB.UI.Visibility"), value: visibility.length ? new Intl.ListFormat(i18n.lang, { type: "conjunction" }).format(visibility) : "–" },
-                    ...(level ? [{ label: i18n.localize("FILRODENSWMB.UI.InspectDetail"), value: i18n.localize(level.label) }] : []),
-                ],
-            };
+            // What the map type in view says it reads (its registration's reads, FA4d 10.3)
+            const inspect = app.definition?.inspectFor?.(app.mapType ?? "surface");
+            return { held: false, touch: coarse, reads: inspect?.reads?.(app) ?? [] };
         }
         const edit = !app.viewOnly;
         const keys = held.list.map((entry) => entry.key);
@@ -235,8 +223,8 @@ export class InspectView {
                 linkEnd: fold.linkEnd ?? null,
                 linkIcon: fold.linkIcon ?? null,
                 settlementMap: card?.id && (card.card || card.heldOwn) ? card.id : null,
-                // A worked deposit's place on the Surface map (U-surface), from the Geology map
-                surfacePin: app.mapType === "geology" ? (fold.surfacePin ?? null) : null,
+                // A worked deposit's place on the Surface map (U-surface), which the Geology map's deposits give
+                surfacePin: fold.surfacePin ?? null,
             };
         });
         return {
@@ -246,14 +234,6 @@ export class InspectView {
             countLabel: held.list.length === 1 ? i18n.localize("FILRODENSWMB.UI.InspectThingsHereOne") : i18n.format("FILRODENSWMB.UI.InspectThingsHere", { count: held.list.length }),
             folds,
         };
-    }
-
-    /** The Underground map's parts Show draws now, in words ("Caverns, Dark water and Tunnels"), or a dash. */
-    static #undergroundParts(app) {
-        const { i18n } = platform;
-        const view = app.undergroundShown.view;
-        const parts = [view.caverns && "FILRODENSWMB.UI.UndergroundCaverns", view.water && "FILRODENSWMB.UI.UndergroundDarkWater", view.tunnels && "FILRODENSWMB.UI.UndergroundTunnels"].filter(Boolean).map((key) => i18n.localize(key));
-        return parts.length ? new Intl.ListFormat(i18n.lang, { type: "conjunction" }).format(parts) : "–";
     }
 
     // ------------------------------------------------------------------ the folds' links
@@ -315,52 +295,20 @@ export class InspectView {
     }
 
     /**
-     * Edit: the feature's own tool, its inspector open (Ken, EX1 answer 4); not in view only.
+     * Edit: the feature's own tool, its inspector open (Ken, EX1 answer 4); not in view only. What
+     * it opens is the fold's `edit` (see InspectEdits; FA4d, 10.6): its tool, opened with editing
+     * on in the mode that changes it (decision 72: never Select, which changes nothing), and what
+     * it chooses there.
      */
     static async edit(app, target) {
         if (app.viewOnly) return;
         const entry = this.#entryOf(app, target);
         if (!entry) return;
         const routeId = target.closest("[data-inspect-route]")?.dataset.inspectRoute;
-        const fold = entry.kind.fold(app, entry.item, { edit: true });
-        const ref = routeId ? { kind: "route", id: routeId } : fold?.edit;
-        if (!ref) return;
-        switch (ref.kind) {
-            case "pin":
-                app.uiState.activeInfraMode = "pin";
-                await app.switchTool("infrastructure", { force: true });
-                await PinEditor.open(app, ref.id);
-                break;
-            case "link":
-                await app.switchTool("links", { force: true });
-                await Inspector.openById(app, "link", { id: ref.id });
-                break;
-            case "route":
-                app.uiState.activeInfraMode = "route";
-                await app.switchTool("infrastructure", { force: true });
-                await Inspector.openById(app, "route", { id: ref.id });
-                break;
-            case "river":
-                await app.switchTool("features", { force: true });
-                await RiverEditor.open(app, ref.id);
-                break;
-            case "label":
-                await app.switchTool("labels", { force: true });
-                await LabelEditor.open(app, { id: ref.id, type: "custom", layerId: null });
-                break;
-            case "region":
-                await app.switchTool("regions", { force: true });
-                await RegionEditor.open(app, ref.levelId, ref.id);
-                break;
-            case "deposit":
-                // A deposit on the Geology map: Rock and deposits, in Select, the deposit open
-                app.uiState.geologyMode = "select";
-                await app.switchTool("geologyRock", { force: true });
-                await Inspector.openById(app, "deposit", { id: ref.id });
-                break;
-            default:
-                break;
-        }
+        const edit = routeId ? InspectEdits.route(routeId) : entry.kind.fold(app, entry.item, { edit: true })?.edit;
+        if (!edit?.tool) return;
+        if (!(await app.editIn(edit.tool, edit.modes))) return;
+        await edit.open(app);
     }
 
     // ------------------------------------------------------------------ the panel's own events

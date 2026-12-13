@@ -3,8 +3,11 @@
 // studio's own, is saved, saved as (left out, carried untouched), written to a world file and a
 // backup and read back, undone and redone, and given its page and its entry's name, with no change
 // outside its registration; since FA4c, given its overview card, its Map setup's status and Refresh
-// from surface…, and painted with the shared painting pieces (PaintSession, PaintPointer); and the
-// code those go through names no map type, but for the reasons listed here, each at its line.
+// from surface…, and painted with the shared painting pieces (PaintSession, PaintPointer); since
+// FA4d, read by the information bar and Inspect, given its own Cartography (its scale bar, border
+// and decorations, kept by its kind, with an undo step of its own) and its export's What; and the
+// code those go through names no map type,
+// but for the reasons listed here, each at its line.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -36,6 +39,8 @@ const { WorldOverview } = await import("../../src/studios/world/app/WorldOvervie
 const { LayerRefresh } = await import("../../src/studios/world/layers/LayerRefresh.js");
 const { PaintSession } = await import("../../src/studios/world/tools/PaintSession.js");
 const { PaintPointer } = await import("../../src/studios/world/tools/PaintPointer.js");
+const { MapReadout } = await import("../../src/studios/world/app/MapReadout.js");
+const { MapCartography, LayerCartography } = await import("../../src/studios/world/app/MapCartography.js");
 
 const TEST_VERSION = 1;
 
@@ -137,6 +142,21 @@ const TEST_KIND = Object.freeze({
         after: (app) => (app.refreshed = (app.refreshed ?? 0) + 1),
     }),
     page: (_app, map) => ({ name: "Test map", title: "Test map", lede: "A pretend map.", sections: [JournalPage.table("Holds", [["Marks", String(map.file.marks.length)]])] }),
+    // What Show draws of it (FA4d): its marks, and the surface beneath at half strength
+    view: Object.freeze({ defaults: Object.freeze({ marks: true, surface: true, opacity: 0.5 }), parts: Object.freeze(["marks"]), of: (app) => app.test?.view ?? null }),
+    // The information bar (FA4d): the marks within a pixel of the pointer
+    readout: Object.freeze({
+        rows: [{ key: "test-marks", label: "Marks here" }],
+        at: (app, x, y) => ({ "test-marks": String(app.test.file.marks.filter((mark) => Math.abs(mark.x - x) <= 1 && Math.abs(mark.y - y) <= 1).length) }),
+    }),
+    // Its own Cartography (FA4d): its settings and decorations kept by the map, as the Geology map's are
+    cartography: Object.freeze({
+        settings: (app) => app.test?.cartography.settings,
+        decorations: (app) => app.test ?? null,
+        changed: (app) => (app.test.changed = true),
+    }),
+    // Its export (FA4d): the setting remembering its What, and its Report's hint
+    export: Object.freeze({ what: "exportWhatTest", sheetHint: "FILRODENSWMB.UI.ExportSheetHintMap" }),
 });
 
 const KINDS = { ...MAP_KINDS, test: TEST_KIND };
@@ -250,6 +270,23 @@ test("its overview card, its Map setup's status and Refresh from surface… are 
     assert.equal(await LayerRefresh.now(app, TEST_KIND), false, "a left-out map is never refreshed");
 });
 
+test("read by the information bar through its kind (FA4d): its rows drawn, the others off, dashes off the map", () => {
+    const rows = MapReadout.context();
+    assert.deepEqual(rows.find((entry) => entry.type === "test").rows, [{ key: "test-marks", label: "Marks here", id: "fwmb-readout-test-marks" }]);
+    assert.deepEqual(rows.map((entry) => entry.type), ["surface", "geology", "underground", "test"], "every kind's rows, in the kinds' order");
+    // A bar of every kind's rows, as map.hbs draws it
+    const elements = rows.flatMap((entry) => entry.rows.map((row) => ({ id: row.id, dataset: { readout: entry.type }, off: false, textContent: "–", toggleAttribute(_name, on) { this.off = on; } })));
+    const bar = { dataset: {}, querySelectorAll: (selector) => (selector === "[data-readout]" ? elements : []), querySelector: (selector) => elements.find((element) => `#${element.id}` === selector) ?? null };
+    const app = { mapType: "test", mapWidth: 10, mapHeight: 10, test: testMap({ ...TestFile.create(), marks: [{ x: 4, y: 4 }, { x: 5, y: 5 }] }), root: { querySelector: (selector) => (selector === ".fwmb-canvas-readout" ? bar : null) } };
+    MapReadout.sync(app);
+    assert.equal(bar.dataset.reading, "test");
+    assert.deepEqual(elements.filter((element) => !element.off).map((element) => element.id), ["fwmb-readout-test-marks"]);
+    MapReadout.write(app, 5, 4);
+    assert.equal(bar.querySelector("#fwmb-readout-test-marks").textContent, "2");
+    MapReadout.write(app, 12, 4);
+    assert.equal(bar.querySelector("#fwmb-readout-test-marks").textContent, "–", "off the map");
+});
+
 test("painted with the shared pieces: its stroke one session, its tool one PaintPointer", () => {
     const map = testMap();
     const field = new Uint8Array(20 * 20);
@@ -273,6 +310,52 @@ test("painted with the shared pieces: its stroke one session, its tool one Paint
     assert.ok(field[5 * 20 + 7] === 1, "the buffer painted between the points");
 });
 
+test("given its own Cartography (FA4d): the Surface map's scale bar to start, its own once changed, saved in its file and read back, its decorations undone on its own history", () => {
+    const uiState = { mapUnit: "league", cartographyScaleEnable: true, cartographyScaleMatchWorld: true, cartographyScaleInterval: 80, cartographyScaleValue: 1, cartographyScaleMajorTicks: 4, cartographyScaleMinorTicks: 2, cartographyScaleX: 40, cartographyScaleY: 900, cartographyBorderEnable: false, cartographyBorderStyle: "solid", cartographyBorderColor: "#000000", cartographyMode: "move" };
+    const map = { ...testMap(), decorations: [] };
+    map.cartography = new LayerCartography({ uiState }, null);
+    const app = { uiState, test: map };
+    const settings = TEST_KIND.cartography.settings(app);
+    // The Surface map's to start, the world's unit and the tool's mode read through
+    assert.equal(settings.cartographyScaleInterval, 80);
+    assert.equal(settings.mapUnit, "league");
+    assert.equal(settings.cartographyMode, "move");
+    // Its own once changed, the Surface map's untouched
+    settings.cartographyBorderEnable = true;
+    settings.cartographyScaleX = 120;
+    assert.equal(uiState.cartographyBorderEnable, false);
+    assert.equal(uiState.cartographyScaleX, 40);
+    // Its decorations: a step of its own history, undone and redone
+    const compass = { id: "abcdefgh12345678", type: "decoration", kind: "compass", name: "Compass", x: 10, y: 10, rotation: 0, scale: 1, opacity: 1, visibility: "all" };
+    LayerHistory.push(map, { type: "decorations", decorations: structuredClone(map.decorations), label: { key: "FILRODENSWMB.UI.LayerUndoDecorations" } });
+    map.decorations = [...map.decorations, compass];
+    LayerHistory.step(map, true);
+    assert.deepEqual(map.decorations, []);
+    assert.equal(map.changed, true);
+    LayerHistory.step(map, false);
+    assert.deepEqual(map.decorations.map((decoration) => decoration.id), [compass.id]);
+    // Saved in its file, read back as LayerFile reads every layer map's
+    const fields = map.cartography.fileFields(map.decorations);
+    assert.equal(fields.cartography.borderEnable, true);
+    assert.equal(fields.cartography.scaleX, 120);
+    const read = LayerFile.cartographyOf(JSON.parse(JSON.stringify(fields)));
+    assert.equal(read.cartography.scaleX, 120);
+    assert.deepEqual(read.decorations.map((decoration) => decoration.id), [compass.id]);
+    const again = MapCartography.settings(read.cartography, uiState);
+    assert.equal(again.cartographyBorderEnable, true);
+    assert.equal(again.mapUnit, "league");
+    // A map never given settings writes none; one without decorations writes none
+    assert.deepEqual(new LayerCartography({ uiState }, null).fileFields([]), {});
+});
+
+test("its export's What is its own setting, and a kind without one, or with another's, is refused (FA4d)", () => {
+    const studio = (maps) => defineStudio({ id: "hold", label: "l", mapTypes: ["surface", "geology", "underground", "test"], stages: [{ id: "shape", label: "s" }], tools: [], maps });
+    assert.throws(() => studio({ ...KINDS, test: { ...TEST_KIND, export: { what: "exportWhatSurface", sheetHint: "x" } } }), /export names no What setting of its own/);
+    assert.throws(() => studio({ ...KINDS, test: { ...TEST_KIND, export: undefined } }), /export names no What setting/);
+    assert.throws(() => studio({ ...KINDS, test: { ...TEST_KIND, cartography: { decorations: () => null } } }), /cartography has no settings\(\)/);
+    assert.equal(new Set(MapKinds.all().map((kind) => kind.export.what)).size, MapKinds.all().length);
+});
+
 /**
  * The code a map's save, cut, fingerprint, Undo, thumbnails and transfer go through, which reads
  * every map type through MapKinds: each named by file, or by method in MapStudio (the rest of it
@@ -289,6 +372,13 @@ const SCANNED = [
     { file: "src/studios/world/app/WorldOverview.js" },
     { file: "src/studios/world/layers/LayerRefresh.js" },
     { file: "src/studios/world/app/MapStudio.js", methods: ["#barModeGroups", "#handleStudioKeydown", "#canvasInteractive", "#applyCanvasInteractivity", "#updateCanvasHint", "refreshLayer"] },
+    // FA4d: the information bar and Inspect, read through each kind's readout and inspect
+    { file: "src/studios/world/app/MapReadout.js" },
+    { file: "src/studios/world/app/InspectView.js" },
+    { file: "src/studios/world/app/MapStudio.js", methods: ["#bindCanvasCallbacks", "#syncReadout", "editIn"] },
+    // FA4d: each map's Cartography and its export's What, read through each kind's cartography and export
+    { file: "src/studios/world/app/MapCartography.js" },
+    { file: "src/studios/world/app/MapStudio.js", methods: ["markDirty", "cartographySettings", "mapDecorations", "#decorationHolder", "decorationStep", "#drawCartography", "#updateCartography", "#syncScaleBarFields", "_onExportPng"] },
     { file: "src/studios/world/app/MapStudio.js", methods: ["#saveWorld", "#cutWorld", "#mapCard", "#layerInView", "#layerStepNext", "#ledgerStepName", "#layerStepName", "#updateLayerHistoryButtons", "#stepLayerHistory", "#stepHistoryAction", "#processHistoryStep", "#drawMissingThumbnail", "#drawLayerThumbnails", "#writeThumbnails", "#writeThumbnailsNow"] },
 ];
 const REASONS = [

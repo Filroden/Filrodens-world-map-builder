@@ -2,15 +2,18 @@ import { platform } from "../../../platform/index.js";
 import { lineDistance, lineReach } from "../app/LineReach.js";
 import { TunnelStyles } from "../app/TunnelStyles.js";
 import { UndergroundReading } from "../app/UndergroundReading.js";
+import { CavernTool } from "../layers/CavernTool.js";
 import { UndergroundFloor } from "../layers/UndergroundFloor.js";
+import { InspectEdits } from "./InspectEdits.js";
 import { LINKS_INSPECT } from "./LinkKinds.js";
 
 /**
  * What Inspect reads on an Underground map (Sub B2a2b2b1; board Sb5), registered with the shell in
  * the World studio's definition (`inspect.underground`): its caverns, its dark water and its
  * tunnels, as the map draws them (Show's Caverns, Dark water and Tunnels decide, as they decide
- * what the canvas draws), then the ground. Nothing here writes to the map; tunnels are read only
- * until the Routes tool reaches the Underground map (B2b).
+ * what the canvas draws), then the ground. Nothing here writes to the map: a cavern (its dark water
+ * too) is edited in the Caverns tool and a tunnel in Routes and pins, which **Edit** opens (FA4d,
+ * 10.6). A cavern and a tunnel are read by their names, as the inspector gives them (10.7).
  *
  * - **A cavern** (any but a drowned one, which has no floor to stand on) reads, on the map card,
  *   its floor's biome and how wide it is; in its fold its kind (by its water, Sub B2b1b), its
@@ -34,6 +37,16 @@ import { LINKS_INSPECT } from "./LinkKinds.js";
 
 const localize = (key) => platform.i18n.localize(key);
 const format = (key, values) => platform.i18n.format(key, values);
+
+/** A cavern's name as the inspector, the bar and the panel give it (its own, or by how it was made; FA4d, 10.7). */
+function cavernName(node) {
+    return node.record ? CavernTool.nameOf(node.record) : localize("FILRODENSWMB.UI.UndergroundCavern");
+}
+
+/** Edit for a cavern (its dark water's too): the Caverns tool, the cavern chosen (FA4d, 10.6). */
+function cavernEdit(node) {
+    return node.record?.id ? InspectEdits.cavern(node.record.id) : null;
+}
 
 /** The Underground map in view, while it is made. */
 function shown(app) {
@@ -93,7 +106,7 @@ const CAVERNS = Object.freeze({
         const map = shown(app);
         const floor = map ? floorOf(map, index) : null;
         return {
-            name: localize("FILRODENSWMB.UI.UndergroundCavern"),
+            name: cavernName(node),
             kind: [floor, format("FILRODENSWMB.UI.UndergroundAcrossShort", { across: UndergroundReading.across(app, node) })].filter(Boolean).join(" · "),
         };
     },
@@ -112,7 +125,7 @@ const CAVERNS = Object.freeze({
                 row("FILRODENSWMB.UI.UndergroundMade", node.record ? UndergroundReading.made(node.record.generated) : null),
             ].filter(Boolean),
             description: null,
-            edit: null,
+            edit: cavernEdit(node),
         };
     },
     outline(app, { node }) {
@@ -146,7 +159,7 @@ const DARK_WATER = Object.freeze({
                 row("FILRODENSWMB.UI.UndergroundTunnels", map ? tunnelWords(map, index) : null),
             ].filter(Boolean),
             description: null,
-            edit: null,
+            edit: cavernEdit(node),
         };
     },
     outline(app, { node }) {
@@ -191,8 +204,9 @@ const TUNNELS = Object.freeze({
         return found.sort((a, b) => a.distance - b.distance || (a.tunnel.class === "main" ? -1 : 0) - (b.tunnel.class === "main" ? -1 : 0));
     },
     row(app, { tunnel }) {
+        // Its own name where it has one, else its class (FA4d, 10.7)
         return {
-            name: localize(tunnel.class === "main" ? "FILRODENSWMB.UI.UndergroundMainTunnel" : "FILRODENSWMB.UI.UndergroundSideTunnel"),
+            name: tunnel.route?.name || localize(tunnel.class === "main" ? "FILRODENSWMB.UI.UndergroundMainTunnel" : "FILRODENSWMB.UI.UndergroundSideTunnel"),
             kind: UndergroundReading.length(app, tunnel),
         };
     },
@@ -208,7 +222,8 @@ const TUNNELS = Object.freeze({
                 ...(tunnel.route ? [{ label: localize("FILRODENSWMB.UI.UndergroundMade"), value: UndergroundReading.made(tunnel.route.generated, true) }] : []),
             ],
             description: null,
-            edit: null,
+            // Edit: Routes and pins on this map, the tunnel open (FA4d, 10.6)
+            edit: tunnel.route?.id ? InspectEdits.route(tunnel.route.id) : null,
         };
     },
     outline(_app, { points }) {
@@ -245,9 +260,19 @@ const GROUND = Object.freeze({
     },
 });
 
+/** The Underground map's parts Show draws now, in words ("Caverns, Dark water and Tunnels"), or a dash. */
+function shownParts(app) {
+    const { i18n } = platform;
+    const view = app.undergroundShown?.view ?? {};
+    const parts = [view.caverns && "FILRODENSWMB.UI.UndergroundCaverns", view.water && "FILRODENSWMB.UI.UndergroundDarkWater", view.tunnels && "FILRODENSWMB.UI.UndergroundTunnels"].filter(Boolean).map((key) => i18n.localize(key));
+    return parts.length ? new Intl.ListFormat(i18n.lang, { type: "conjunction" }).format(parts) : "–";
+}
+
 /** Inspect's registration for an Underground map (see StudioRegistry's InspectKind). */
 export const UNDERGROUND_INSPECT = Object.freeze({
     // Links first: they are drawn over everything on an Underground map (Sub B2b3b)
     kinds: [LINKS_INSPECT, CAVERNS, DARK_WATER, TUNNELS],
     ground: GROUND,
+    // What it reads with nothing held (FA4d, 10.3): no Visibility filters, Show's parts decide (Sub B2a2b2b1)
+    reads: (app) => [{ label: platform.i18n.localize("FILRODENSWMB.UI.InspectShown"), value: shownParts(app) }],
 });

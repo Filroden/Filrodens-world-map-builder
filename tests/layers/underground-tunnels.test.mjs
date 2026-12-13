@@ -260,9 +260,10 @@ test("Inspect's tunnel names the Tunnel style it is drawn with", () => {
 test("Export is on every map type, the Underground map's kind remembered apart from the others'", () => {
     const tool = WORLD_DEFINITION.tools.find((each) => each.id === "export");
     assert.deepEqual([...tool.mapTypes].sort(), ["geology", "surface", "underground"]);
-    const { WHAT_SETTINGS } = FILRODENSWMB.EXPORT_PNG;
-    assert.equal(WHAT_SETTINGS.underground, "exportWhatUnderground");
-    assert.equal(new Set(Object.values(WHAT_SETTINGS)).size, Object.keys(WHAT_SETTINGS).length, "each map type its own setting");
+    // Each map type's kind names its setting (FA4d; the kernel's WHAT_SETTINGS until then), the keys as they were
+    const what = Object.fromEntries(["surface", "geology", "underground"].map((type) => [type, WORLD_DEFINITION.mapKindFor(type).export.what]));
+    assert.deepEqual(what, { surface: "exportWhatSurface", geology: "exportWhatGeology", underground: "exportWhatUnderground" });
+    assert.equal(FILRODENSWMB.EXPORT_PNG.WHAT_SETTINGS, undefined, "the kernel names none");
     assert.equal(WORLD_DEFINITION.legendFor("underground").open, UNDERGROUND_LEGEND.open, "its Report's legend registered");
 });
 

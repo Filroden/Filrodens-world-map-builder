@@ -65,13 +65,13 @@ export function menuDots(state) {
     // The rows the map type registers (FA3, 6.3: each its own part), read only where it has any
     const rowIds = [...(state.terrainGroups ?? []).map((group) => group.id), ...SHELL_CONFIG.STUDIO.VIEW_LAYERS.map((layer) => layer.id)];
     const rows = rowIds.some(shows) ? Object.fromEntries(Object.entries(showStates(state)).filter(([id]) => shows(id))) : {};
-    const geologyOff = shows("geology") && !!state.geology && (!state.geology.rock || !state.geology.deposits);
-    const undergroundOff = shows("underground") && !!state.underground && UNDERGROUND_PARTS.some((part) => !state.underground[part]);
+    // The layer map in view's own parts (its kind's view, FA4d 6.1)
+    const layerOff = !!state.layer?.shown && (state.layer.parts ?? []).some((part) => !state.layer[part]);
     // Links (Sub B2b3), where the map type shows them
     const linksOff = !!state.mapControls?.show.includes("links") && state.links === false;
     return {
         visibility: !state.viewFilters.all || !state.viewFilters.gm,
-        show: geologyOff || undergroundOff || linksOff || Object.entries(rows).some(([id, value]) => id !== "aids" && value !== "on"),
+        show: layerOff || linksOff || Object.entries(rows).some(([id, value]) => id !== "aids" && value !== "on"),
     };
 }
 
@@ -106,8 +106,9 @@ export function syncRegistered(root, controls) {
  *   symbol size rows (see SymbolScale.choices), Auto first.
  * @param {{fill: string|null, rows: {id: string, disabled: boolean, title: string}[], opacity: number, note: string}} [state.thematic] - The
  *   thematic views' menu (see ThematicView.controlState).
- * @param {{caverns: boolean, water: boolean, tunnels: boolean, title: string}|null} [state.underground] - The
- *   Underground map in view's own parts of Show, and its full name heading them.
+ * @param {{shown: boolean, parts: string[], surface?: boolean, opacity?: number, title: string|null, tooltip: string, offLine: string}} [state.layer] - The
+ *   layer map in view's own parts of Show, each on or off by its name, Show the surface and its
+ *   opacity, and the title heading them where its kind gives one (FA4d; its kind's `view`).
  * @param {boolean} [state.links] - Whether Show's Links part is on (Sub B2b3).
  * @param {{menus: string[], show: string[]}} [state.mapControls] - The menus and Show's parts the
  *   map type in view registers (see syncRegistered).
@@ -127,8 +128,7 @@ export function syncMapControls(root, state, detailName, autoLabel = (percent) =
     for (const group of state.contentGroups ?? []) syncContentGroup(root, group);
     if (state.thematic) syncThematic(root, state.thematic);
     syncRegistered(root, state.mapControls);
-    syncGeology(root, state.geology ?? null);
-    syncUnderground(root, state.underground ?? null);
+    syncLayer(root, state.layer ?? null);
 
     // Detail: one level chosen, named at the end of Show's Detail row
     each('[data-action="setDetailLevel"]', (row) => row.setAttribute("aria-checked", String(Number(row.dataset.detailLevel) === state.detailLevel)));
@@ -165,40 +165,30 @@ export function syncMapControls(root, state, detailName, autoLabel = (percent) =
 }
 
 /**
- * The Geology map's parts of Show (Rock and Deposits) as they are; Show the surface on and its
- * opacity on the Geology map, off with why on the Surface map.
+ * The layer map in view's parts of Show (its kind's `view`, FA4d 6.1: the Geology map's Rock and
+ * Deposits, an Underground map's Caverns, Dark water and Tunnels) as they are, headed by its title
+ * where it gives one; Show the surface on and its opacity on a layer map, off with why on the
+ * Surface map.
  *
  * @param {ParentNode} root
- * @param {{shown: boolean, rock: boolean, deposits: boolean, surface: boolean, opacity: number, offLine: string}|null} geology
+ * @param {{shown: boolean, surface?: boolean, opacity?: number, title?: string|null, tooltip?: string, offLine?: string}|null} layer
+ *     The view's parts by name besides.
  */
-function syncGeology(root, geology) {
-    const shown = !!geology?.shown;
-    root.querySelectorAll('[data-action="toggleGeologyPart"]').forEach((element) => setOn(element, !!geology?.[element.dataset.part]));
+function syncLayer(root, layer) {
+    const shown = !!layer?.shown;
+    root.querySelectorAll('[data-action="toggleLayerPart"]').forEach((element) => setOn(element, shown && !!layer[element.dataset.part]));
+    if (layer?.title) root.querySelectorAll("[data-layer-title]").forEach((element) => (element.textContent = layer.title));
     root.querySelectorAll('[data-action="toggleShowSurface"]').forEach((element) => {
-        setOn(element, shown && !!geology.surface);
+        setOn(element, shown && !!layer.surface);
         element.setAttribute("aria-disabled", String(!shown));
-        if (geology?.tooltip) element.dataset.tooltip = shown ? geology.tooltip : geology.offLine;
+        if (layer?.tooltip) element.dataset.tooltip = shown ? layer.tooltip : layer.offLine;
     });
     root.querySelectorAll("[data-surface-opacity]").forEach((input) => {
-        input.value = String(geology?.opacity ?? 1);
-        input.disabled = !shown || !geology.surface;
+        // With no layer map in view (the Surface map) the opacity is disabled and keeps the value it last read
+        if (shown) input.value = String(layer.opacity);
+        input.disabled = !shown || !layer.surface;
         RangeDisplay.sync(input);
     });
-}
-
-/** An Underground map's own parts of Show (Sub B2a2b2a). */
-const UNDERGROUND_PARTS = Object.freeze(["caverns", "water", "tunnels"]);
-
-/**
- * An Underground map's parts of Show (Caverns, Dark water and Tunnels) as they are, headed by the
- * map's full name.
- *
- * @param {ParentNode} root
- * @param {{caverns: boolean, water: boolean, tunnels: boolean, title: string}|null} underground
- */
-function syncUnderground(root, underground) {
-    root.querySelectorAll('[data-action="toggleUndergroundPart"]').forEach((element) => setOn(element, !!underground?.[element.dataset.part]));
-    if (underground?.title) root.querySelectorAll("[data-underground-title]").forEach((element) => (element.textContent = underground.title));
 }
 
 /**

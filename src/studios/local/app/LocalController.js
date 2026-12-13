@@ -12,7 +12,7 @@ import { ENGINE_REVISION } from "../engine/Town.js";
 import { OutOfDate } from "./OutOfDate.js";
 import { SettlementCanvas } from "./SettlementCanvas.js";
 import { HouseholdsView } from "./HouseholdsView.js";
-import { cultureRoofs, figuresOf, legendOf, panelOf } from "./Households.js";
+import { cultureRoofs, figuresOf, panelOf } from "./Households.js";
 import { PICTURE_LAYERS, VersionChoice, estimateMs } from "./VersionChoice.js";
 import { drawTown } from "../render/CanvasTown.js";
 import { styleOf } from "../LocalTasks.js";
@@ -904,6 +904,7 @@ export class LocalController {
                         settings: { preset: EXPORT.SETTINGS.PRESET_REPORT, aspect: EXPORT.SETTINGS.ASPECT_REPORT },
                         off: rows ? null : i18n.localize("FILRODENSWMB.UI.ExportReportWaiting"),
                         sheet: (part) => Report.layout(part, blockHeight, legend),
+                        sheetHint: i18n.localize("FILRODENSWMB.UI.ExportSheetHint"),
                     },
                 ],
                 kindSetting: EXPORT.SETTINGS.WHAT,
@@ -1041,9 +1042,10 @@ export class LocalController {
     #reportLegend(shown, theme, look) {
         if (!theme || !shown.kept) return null;
         const { i18n } = platform;
-        const key = legendOf(this.#words(), theme, shown.kept.households, Object.fromEntries(Object.entries(this.#roofsOf(shown)).map(([culture, roof]) => [culture, roof.roof])));
-        if (!key?.items?.length) return null;
-        const description = { sections: [{ title: key.title, entries: key.items.map((item) => ({ kind: "swatch", colour: item.colour, label: item.label })) }] };
+        // The legend the studio registers for its map type (FA4d, 11.12), as the World studio's map types do
+        const legend = this.#definition.legendFor("settlement")?.open({ view: theme, households: shown.kept.households, colours: Object.fromEntries(Object.entries(this.#roofsOf(shown)).map(([culture, roof]) => [culture, roof.roof])), words: this.#words() });
+        const description = legend?.describe() ?? null;
+        if (!description?.sections.length) return null;
         const options = { heading: i18n.localize("FILRODENSWMB.UI.ReportLegend"), fonts: { heading: look.font, text: look.font }, measure: legendMeasurer() };
         return (room) => MapLegend.layout(description, { ...options, room });
     }

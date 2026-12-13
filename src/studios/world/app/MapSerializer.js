@@ -526,10 +526,14 @@ export class MapSerializer {
         host.uiState.referenceY = Number.isFinite(reference?.y) && src ? reference.y : defaults.referenceY;
     }
 
-    /** The scale bar brought back onto the map where it was left off it (see MapScale.scaleBarOnMap). */
-    static keepScaleBarOnMap(host) {
-        const { x, y } = scaleBarOnMap(host.uiState, host.mapWidth, host.mapHeight);
-        host.uiState.cartographyScaleX = x;
-        host.uiState.cartographyScaleY = y;
+    /**
+     * The scale bar brought back onto the map where it was left off it (see MapScale.scaleBarOnMap).
+     * @param {object} host
+     * @param {object} [settings] - The map's Cartography settings: the UI state's (the Surface map's), or a layer map's (FA4d).
+     */
+    static keepScaleBarOnMap(host, settings = host.uiState) {
+        const { x, y } = scaleBarOnMap(settings, host.mapWidth, host.mapHeight);
+        settings.cartographyScaleX = x;
+        settings.cartographyScaleY = y;
     }
 }

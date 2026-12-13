@@ -1364,12 +1364,12 @@
     overflow-wrap: break-word;
 }
 /* The travel legend's days in one row of swatches */
-.fwmb-canvas-readout .fwmb-classes.fwmb-travel-days {
+.fwmb-legends .fwmb-classes.fwmb-travel-days {
     grid-template-columns: repeat(10, minmax(0, 1fr));
     gap: 0.125rem 0.25rem;
 }
 /* Each day under its swatch, so wide bands' three-figure days fit */
-.fwmb-canvas-readout .fwmb-classes.fwmb-travel-days span {
+.fwmb-legends .fwmb-classes.fwmb-travel-days span {
     flex-direction: column;
     gap: 0.125rem;
     font-variant-numeric: tabular-nums;
@@ -1867,35 +1867,35 @@
 .fwmb .fwmb-3d-controls .fwmb-range-value {
     color: var(--fwmb-overlay-accent);
 }
-.fwmb-canvas-readout .fwmb-legend {
+.fwmb-legends .fwmb-legend {
     border-top: 1px solid rgba(255, 255, 255, 0.12);
     padding: 0.375rem 0.625rem 0.5rem;
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
 }
-.fwmb-canvas-readout .fwmb-legend .fwmb-title {
+.fwmb-legends .fwmb-legend .fwmb-title {
     display: flex;
     align-items: center;
     gap: 0.5rem;
     font-weight: 700;
 }
-.fwmb-canvas-readout .fwmb-legend .fwmb-title .fwmb-toggle {
+.fwmb-legends .fwmb-legend .fwmb-title .fwmb-toggle {
     margin-inline-start: auto;
     color: var(--fwmb-overlay-muted);
     font-weight: 400;
 }
-.fwmb-canvas-readout .fwmb-classes {
+.fwmb-legends .fwmb-classes {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.125rem 0.5rem;
 }
-.fwmb-canvas-readout .fwmb-classes span {
+.fwmb-legends .fwmb-classes span {
     display: flex;
     align-items: center;
     gap: 0.375rem;
 }
-.fwmb-canvas-readout .fwmb-classes i {
+.fwmb-legends .fwmb-classes i {
     width: 0.625rem;
     height: 0.625rem;
     border-radius: 2px;
@@ -2084,7 +2084,7 @@
 
 /* Legend forms (the thematic layers'): a graded scale (.fwmb-ramp), a key + label list whose key is
    a colour swatch or a symbol (.fwmb-classes), or a plain text list (.fwmb-terms). */
-.fwmb-canvas-readout .fwmb-classes .fwmb-sym {
+.fwmb-legends .fwmb-classes .fwmb-sym {
     width: 0.875rem;
     height: 0.875rem;
     flex: none;
@@ -2093,7 +2093,7 @@
     color: var(--fwmb-overlay-text);
     font: 700 0.75rem/1 var(--fwmb-font-ui);
 }
-.fwmb-canvas-readout .fwmb-terms {
+.fwmb-legends .fwmb-terms {
     margin: 0;
     padding: 0;
     list-style: none;
@@ -2101,18 +2101,18 @@
     flex-direction: column;
     gap: 0.125rem;
 }
-.fwmb-canvas-readout .fwmb-terms li {
+.fwmb-legends .fwmb-terms li {
     display: flex;
     gap: 0.5rem;
 }
-.fwmb-canvas-readout .fwmb-terms .fwmb-k {
+.fwmb-legends .fwmb-terms .fwmb-k {
     min-width: 4.5rem;
 }
-.fwmb-canvas-readout .fwmb-legend.fwmb-is-folded > :not(.fwmb-title) {
+.fwmb-legends .fwmb-legend.fwmb-is-folded > :not(.fwmb-title) {
     display: none;
 }
 /* The information bar lets the pointer through to the map; a legend's fold button takes it */
-.fwmb-canvas-readout .fwmb-legend .fwmb-toggle {
+.fwmb-legends .fwmb-legend .fwmb-toggle {
     pointer-events: auto;
     display: grid;
     place-items: center;
@@ -2124,25 +2124,25 @@
     background: transparent;
     cursor: pointer;
 }
-.fwmb-canvas-readout .fwmb-legend .fwmb-toggle:hover {
+.fwmb-legends .fwmb-legend .fwmb-toggle:hover {
     background: var(--fwmb-overlay-control-hover);
 }
-.fwmb-canvas-readout .fwmb-legend.fwmb-is-folded .fwmb-toggle .fwmb-icon {
+.fwmb-legends .fwmb-legend.fwmb-is-folded .fwmb-toggle .fwmb-icon {
     transform: rotate(calc(90deg * var(--fwmb-dir-flip)));
 }
 /* A graded scale: the ramp as a bar with the pointer's marker on it, the ticks at their places
    below (each centred on its place, mirrored in a right-to-left language), and the unit */
-.fwmb-canvas-readout .fwmb-ramp {
+.fwmb-legends .fwmb-ramp {
     display: flex;
     flex-direction: column;
     gap: 0.125rem;
 }
-.fwmb-canvas-readout .fwmb-ramp-bar {
+.fwmb-legends .fwmb-ramp-bar {
     position: relative;
     block-size: 0.625rem;
     border-radius: 2px;
 }
-.fwmb-canvas-readout .fwmb-ramp-marker {
+.fwmb-legends .fwmb-ramp-marker {
     position: absolute;
     inset-block: -0.1875rem;
     inline-size: 0.1875rem;
@@ -2151,10 +2151,10 @@
     background: var(--fwmb-overlay-accent);
     box-shadow: 0 0 0 1px var(--fwmb-overlay-bg);
 }
-.fwmb-canvas-readout .fwmb-ramp-marker.fwmb-hidden {
+.fwmb-legends .fwmb-ramp-marker.fwmb-hidden {
     display: none;
 }
-.fwmb-canvas-readout .fwmb-ramp-ticks {
+.fwmb-legends .fwmb-ramp-ticks {
     position: relative;
     block-size: 1rem;
     margin-inline: 0.5rem;
@@ -2162,35 +2162,35 @@
     font-variant-numeric: tabular-nums;
     color: var(--fwmb-overlay-muted);
 }
-.fwmb-canvas-readout .fwmb-ramp-ticks span {
+.fwmb-legends .fwmb-ramp-ticks span {
     position: absolute;
     transform: translateX(calc(-50% * var(--fwmb-dir-flip)));
 }
 /* A trade legend's line sample: as thick as its class's line, relative to the others */
-.fwmb-canvas-readout .fwmb-classes i.fwmb-line-sample {
+.fwmb-legends .fwmb-classes i.fwmb-line-sample {
     width: 1.25rem;
     height: var(--fwmb-line-rem, 0.125rem);
     border-radius: 16px;
     background: var(--fwmb-overlay-text);
 }
 /* A class legend: the culture under the pointer stands out in the accent */
-.fwmb-canvas-readout .fwmb-legend-classes {
+.fwmb-legends .fwmb-legend-classes {
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
 }
-.fwmb-canvas-readout .fwmb-classes span {
+.fwmb-legends .fwmb-classes span {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-.fwmb-canvas-readout .fwmb-classes span.fwmb-is-current {
+.fwmb-legends .fwmb-classes span.fwmb-is-current {
     color: var(--fwmb-overlay-accent);
     font-weight: 700;
 }
-.fwmb-canvas-readout .fwmb-ramp-unit,
-.fwmb-canvas-readout .fwmb-legend-note {
+.fwmb-legends .fwmb-ramp-unit,
+.fwmb-legends .fwmb-legend-note {
     margin: 0;
     font-size: 0.6875rem;
     line-height: 1rem;
@@ -5521,48 +5521,29 @@ button.fwmb-format {
     width: 2.75rem;
     height: 2.75rem;
 }
-/* Under Undo and Redo at the canvas's top end: the scale bar and north arrow are drawn along its foot */
-.fwmb-settlement-legend {
-    position: absolute;
-    top: 3.25rem;
-    inset-inline-end: 0.625rem;
+/* A settlement map's legends (FA4d, 11.6): their own box at the canvas's top start, where the
+   World studio's information bar holds its thematic legends; the map's own scale bar and north
+   arrow are drawn along its foot */
+.fwmb-legends--own {
+    top: 0.5rem;
+    inset-inline-start: 0.5rem;
     z-index: 2;
-    max-width: min(18rem, calc(100% - 1.25rem));
-    padding: 0.375rem 0.5rem;
-    border-radius: 8px;
-    background: var(--fwmb-overlay-bg, rgba(11, 10, 7, 0.86));
-    color: var(--fwmb-overlay-text, #f3f2ef);
-    font: 400 0.75rem/1rem var(--fwmb-font-ui);
+    width: min(18rem, calc(100% - 1rem));
+    box-sizing: border-box;
+    pointer-events: none;
 }
-.fwmb-settlement-legend-head {
-    display: flex;
-    align-items: center;
-    gap: 0.375rem;
+/* On a settlement map, below the map's own title box, which CanvasTown draws at the top start in
+   proportion to the canvas's height (its foot at 3.7 / 42 of it), the canvas being the surface's size
+   (Ken's FA4d tests, 6) */
+.fwmb-settlement-surface > .fwmb-legends--own {
+    top: calc(100% * 3.7 / 42 + 0.5rem);
 }
-.fwmb-settlement-legend-head b {
-    flex: 1;
-}
-.fwmb .fwmb-settlement-legend-fold {
-    width: 1.5rem;
-    height: 1.5rem;
-    min-width: 1.5rem;
-    color: inherit;
-}
-.fwmb-settlement-legend[data-folded] .fwmb-settlement-legend-fold .fwmb-icon {
-    transform: rotate(-90deg);
-}
-.fwmb-settlement-legend[data-folded] .fwmb-settlement-legend-keys {
+.fwmb-legends--own:empty {
     display: none;
 }
-.fwmb .fwmb-settlement-legend-keys {
-    display: grid;
-    gap: 0.125rem 0.75rem;
-    grid-template-columns: repeat(2, minmax(0, auto));
-    margin: 0.25rem 0 0;
-    padding: 0;
-    list-style: none;
+.fwmb-legends--own > .fwmb-legend:first-child {
+    border-top: none;
 }
-.fwmb-settlement-legend-keys li,
 .fwmb-share-legend li {
     display: flex;
     align-items: center;
@@ -5571,7 +5552,6 @@ button.fwmb-format {
     /* The list's gap spaces its rows, not Foundry's li margin (B2b's sign-off scan, 2026-12-07) */
     margin: 0;
 }
-.fwmb-settlement-legend-keys i,
 .fwmb-share-legend i {
     width: 0.625rem;
     height: 0.625rem;
@@ -11632,13 +11612,10 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
     color: var(--fwmb-text-muted);
     text-decoration: line-through;
 }
-/* The information bar reads the map in view (map.hbs's data-reading): the other maps' values hidden */
-.fwmb-canvas-readout[data-reading="geology"] > .fwmb-values > :not([data-readout="geology"]),
-.fwmb-canvas-readout[data-reading="geology"] > .fwmb-legends,
-.fwmb-canvas-readout:not([data-reading="geology"]) [data-readout="geology"],
-.fwmb-canvas-readout[data-reading="underground"] > .fwmb-values > :not([data-readout="underground"]),
-.fwmb-canvas-readout[data-reading="underground"] > .fwmb-legends,
-.fwmb-canvas-readout:not([data-reading="underground"]) [data-readout="underground"] {
+/* The information bar reads the map in view (MapReadout): the other maps' values, and the
+   thematic views' where the map has none, marked off */
+.fwmb-canvas-readout > .fwmb-values > [data-off],
+.fwmb-canvas-readout > .fwmb-legends[data-off] {
     display: none;
 }
 .fwmb-world-maps {

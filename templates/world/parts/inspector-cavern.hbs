@@ -4,7 +4,8 @@
     (dry, a dark lake, drowned), with what it gives, and its lowest point above the band's bottom
     (its roof and lowest mouth move with it; the band's water stands at a height in the same terms);
     the biomes its floor holds (from World › Biomes' rules and what is painted with the Biomes tool,
-    Sub B2b4: its whole-floor choice gave way to painting); how it was made, with Lock for a generated one; Zoom to and Delete. Every field applies
+    Sub B2b4: its whole-floor choice gave way to painting); how a generated one was made, with
+    Lock, in the shared Generated section (FA4d, 10.4); Zoom to and Delete. Every field applies
     when committed, one undo step each (see Inspector).
 --}}
 <fieldset class="fwmb-group"{{#if readOnly}} disabled{{/if}}>
@@ -57,15 +58,7 @@
 </fieldset>
 {{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
 
-{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="inspectorCavernMade" title="FILRODENSWMB.UI.UndergroundMade" closed=true}}
-    <p class="fwmb-hint">{{made}}</p>
-    {{#if generated}}
-    <label class="fwmb-checkbox-label" data-tooltip="{{localize 'FILRODENSWMB.UI.GeneratedLockHint'}}">
-        <input type="checkbox" class="fwmb-checkbox" data-inspector-action="lock" {{#if generated.locked}}checked{{/if}}{{#if readOnly}} disabled{{/if}} />
-        {{localize "FILRODENSWMB.UI.GeneratedLock"}}
-    </label>
-    {{/if}}
-{{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
+{{> "modules/filrodens-world-map-builder/templates/world/parts/inspector-generated.hbs" generated=madeRows locked=generated.locked readOnly=readOnly hint="FILRODENSWMB.UI.InspectorGeneratedLayerHint"}}
 
 <div class="fwmb-inspector-actions">
     <button type="button" class="fwmb-btn fwmb-btn--subtle" data-inspector-action="zoom"><i class="fwmb-icon fwmb-icon--center-focus" aria-hidden="true"></i>{{localize "FILRODENSWMB.UI.ZoomTo"}}</button>

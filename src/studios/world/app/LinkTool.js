@@ -620,6 +620,8 @@ export class LinkEditor {
             goLabel: i18n.format("FILRODENSWMB.UI.LinkGoToOtherEndNamed", { map: WorldLinks.mapName(app, other) }),
             goIcon: LinkStyles.iconOf(link, here),
             generated: link.generated ? { locked: link.generated.locked } : null,
+            // A generated link's Generated section, with Lock (FA4d, 10.4: the shared one, as pins')
+            madeRows: link.generated ? [{ label: localize("FILRODENSWMB.UI.UndergroundMade"), value: localize(made) }] : null,
             visibility: VISIBILITY_CHOICES.map(([value, label]) => ({ value, label, selected: value === (link.visibility ?? "all") })),
             readOnly: app.viewOnly || !!app.world?.held,
         };

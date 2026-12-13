@@ -109,6 +109,8 @@ export class MapDocument {
      */
     static expose(owner) {
         for (const field of MapDocument.FIELDS) {
+            // A field the owner reads its own way (the studio's decorations, FA4d) is left to it
+            if (Object.getOwnPropertyDescriptor(owner.prototype, field)) continue;
             Object.defineProperty(owner.prototype, field, {
                 configurable: true,
                 get() {

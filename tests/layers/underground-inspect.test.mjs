@@ -75,7 +75,7 @@ test("on P0JBVA: a dry cavern reads its floor's biome, how wide it is, the rock 
     assert.equal(found[0].distance, 0);
     assert.deepEqual(DARK_WATER.at(built.app, x, y).filter((item) => item.node === node), [], "a dry cavern is no dark water");
     const row = CAVERNS.row(built.app, found[0]);
-    assert.equal(row.name, "FILRODENSWMB.UI.UndergroundCavern");
+    assert.equal(row.name, "FILRODENSWMB.UI.CavernUnnamed", "named as the Caverns tool names it (FA4d)");
     const biome = UndergroundFloor.kinds[built.floor.caverns[index]];
     assert.equal(biome.group, "floor");
     assert.match(row.kind, new RegExp(`^${biome.label} · FILRODENSWMB.UI.UndergroundAcrossShort`));
@@ -179,14 +179,14 @@ test("on P0JBVA: the ground reads the floor or the rock, the rock over a cavern,
 });
 
 test("a height from the datum reads above it, below it or at it", async () => {
-    const { GeologyReadout } = await import("../../src/studios/world/layers/GeologyReadout.js");
+    const { GeologyReading } = await import("../../src/studios/world/layers/GeologyReading.js");
     // In the world's unit, never metres (Ken, 2026-12-10): km here, miles once renamed
     const km = { uiState: { mapUnit: "km" } };
-    assert.equal(GeologyReadout.heightText(km, 6284.4), 'FILRODENSWMB.UI.MeasureAbove {"height":"FILRODENSWMB.UI.MeasureDistance {\\"value\\":\\"6.3\\",\\"unit\\":\\"km\\"}"}');
-    assert.equal(GeologyReadout.heightText(km, -300), 'FILRODENSWMB.UI.MeasureBelow {"height":"FILRODENSWMB.UI.MeasureDistance {\\"value\\":\\"0.3\\",\\"unit\\":\\"km\\"}"}');
-    assert.equal(GeologyReadout.heightText(km, 0.3), "FILRODENSWMB.UI.MeasureAtDatum");
+    assert.equal(GeologyReading.heightText(km, 6284.4), 'FILRODENSWMB.UI.MeasureAbove {"height":"FILRODENSWMB.UI.MeasureDistance {\\"value\\":\\"6.3\\",\\"unit\\":\\"km\\"}"}');
+    assert.equal(GeologyReading.heightText(km, -300), 'FILRODENSWMB.UI.MeasureBelow {"height":"FILRODENSWMB.UI.MeasureDistance {\\"value\\":\\"0.3\\",\\"unit\\":\\"km\\"}"}');
+    assert.equal(GeologyReading.heightText(km, 0.3), "FILRODENSWMB.UI.MeasureAtDatum");
     const miles = { uiState: { mapUnit: "miles", mapUnitKm: 1.609 } };
-    assert.match(GeologyReadout.heightText(miles, 6284.4), /MeasureAbove .*\\"value\\":\\"3.9\\",\\"unit\\":\\"miles\\"/);
+    assert.match(GeologyReading.heightText(miles, 6284.4), /MeasureAbove .*\\"value\\":\\"3.9\\",\\"unit\\":\\"miles\\"/);
 });
 
 test("on P0JBVA: Show's parts hidden, Inspect reads only what the map draws", { skip: SURFACE_SKIP }, async () => {
@@ -213,14 +213,17 @@ test("on P0JBVA: Show's parts hidden, Inspect reads only what the map draws", { 
 
 test("on P0JBVA: the information bar writes the ground's reading, dashes off the map", { skip: SURFACE_SKIP }, async () => {
     const built = await p0();
+    const { MapReadout } = await import("../../src/studios/world/app/MapReadout.js");
     const values = {};
     const readout = { querySelector: (selector) => ({ set textContent(text) { values[selector] = text; } }) };
+    // The bar reads the map in view by its kind's readout (FA4d, 10.1)
+    const app = { ...built.app, mapType: "underground", mapWidth: built.frame.width, mapHeight: built.frame.height, root: { querySelector: (selector) => (selector === ".fwmb-canvas-readout" ? readout : null) } };
     const index = built.network.nodes.findIndex((node, k) => node.kind === "cavern" && built.mask.includes(k));
     const { x, y } = pixelOf(built, index);
-    UndergroundReading.write(built.app, readout, x, y);
+    MapReadout.write(app, x, y);
     const reading = UndergroundReading.at(built.app, x, y);
     assert.deepEqual(values, { "#fwmb-readout-ug-here": reading.here, "#fwmb-readout-ug-over": reading.rockOver, "#fwmb-readout-ug-rock": reading.rockAbove, "#fwmb-readout-ug-surface": reading.surface });
-    UndergroundReading.write(built.app, readout, null, null);
+    MapReadout.write(app, null, null);
     assert.deepEqual(Object.values(values), ["–", "–", "–", "–"]);
     // On another map the bar's Underground values read nothing
     assert.equal(UndergroundReading.at({ ...built.app, undergroundShown: null }, x, y), null);

@@ -703,6 +703,26 @@ const PIN_STYLE = obj({
 
 // ------------------------------------------------------------------ the map
 
+/**
+ * A map's Cartography settings, its scale bar and border: the Surface map's in its params, a
+ * Geology or Underground map's in its file (FA4d, each map its own; see CartographySettings).
+ */
+const CARTOGRAPHY = obj({
+    scaleEnable: bool,
+    // The bar's units before the map had a unit of its own: read once, as such a map opens (see MapUnit)
+    scaleUnits: text("name", "FILRODENSWMB.UI.LimitKindMap", "FILRODENSWMB.UI.LimitFieldScaleUnits"),
+    scaleMatchWorld: bool,
+    scaleInterval: num(RANGE.SIZE),
+    scaleValue: num(RANGE.SIGNED),
+    scaleMajorTicks: int(0, 1000),
+    scaleMinorTicks: int(0, 1000),
+    scaleX: num(RANGE.COORD),
+    scaleY: num(RANGE.COORD),
+    borderEnable: bool,
+    borderStyle: enumOf(["solid", "double", "ornate"]),
+    borderColor: color,
+});
+
 const PARAMS = obj({
     seaLevel: num(RANGE.SIGNED),
     globalTemp: num(RANGE.SIGNED),
@@ -750,21 +770,7 @@ const PARAMS = obj({
         biomeAlphaInactive: num(RANGE.UNIT),
         regionOpacity: num(RANGE.UNIT),
     }),
-    cartography: obj({
-        scaleEnable: bool,
-        // The bar's units before the map had a unit of its own: read once, as such a map opens (see MapUnit)
-        scaleUnits: text("name", "FILRODENSWMB.UI.LimitKindMap", "FILRODENSWMB.UI.LimitFieldScaleUnits"),
-        scaleMatchWorld: bool,
-        scaleInterval: num(RANGE.SIZE),
-        scaleValue: num(RANGE.SIGNED),
-        scaleMajorTicks: int(0, 1000),
-        scaleMinorTicks: int(0, 1000),
-        scaleX: num(RANGE.COORD),
-        scaleY: num(RANGE.COORD),
-        borderEnable: bool,
-        borderStyle: enumOf(["solid", "double", "ornate"]),
-        borderColor: color,
-    }),
+    cartography: CARTOGRAPHY,
     // A built-in biome's colour, by the biome's name in BIOME_IDS
     customColors: { t: "record", keys: "biome", of: { t: "rgb" } },
     // Worked out afresh whenever the map is generated; kept as plain numbers for the journal
@@ -1027,6 +1033,7 @@ export const RULES = Object.freeze({
     label: LABEL,
     ownedLabel: OWNED_LABEL,
     decoration: DECORATION,
+    cartography: CARTOGRAPHY,
     route: ROUTE,
     undergroundRoute: UNDERGROUND_ROUTE,
     region: REGION,

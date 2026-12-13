@@ -14,11 +14,15 @@ import { GeologyTypes } from "./GeologyTypes.js";
 import { LayerJobs } from "./LayerJobs.js";
 import { RockStrokes, codeOf as rockCode } from "./RockStrokes.js";
 import { LayerLoad } from "./LayerLoad.js";
+import { LayerCartography } from "../app/MapCartography.js";
 
 /** How long the terrain must stay settled before the surface's digest is taken again (ms). */
 const SETTLE_MS = 400;
-/** How strongly the surface shows beneath the rock, at first (Show the surface's opacity). */
-const DEFAULT_SURFACE_OPACITY = 0.6;
+/**
+ * What the Geology map shows at first (its kind's `view`, FA4d 6.1): its rock, its deposits, and the
+ * surface beneath them at an opacity (stronger than an Underground map's, on purpose: board Sb4).
+ */
+export const GEOLOGY_VIEW = Object.freeze({ rock: true, deposits: true, surface: true, opacity: 0.6 });
 
 /**
  * The open world's Geology map, as the studio holds it: its saved file, the digest it was made from,
@@ -63,7 +67,7 @@ export class GeologyMap {
          * What the Geology map shows (the Show menu's Geology section, for the session): its rock,
          * its deposits, and the surface beneath them at an opacity (a guide only, never exported).
          */
-        this.view = { rock: true, deposits: true, surface: true, opacity: DEFAULT_SURFACE_OPACITY };
+        this.view = { ...GEOLOGY_VIEW };
         this.reset();
     }
 
@@ -119,6 +123,12 @@ export class GeologyMap {
         this.leftOut = null;
         /** Whether its saved digest couldn't be read, so it was made again from the surface with its edits kept (told once). */
         this.rebuilt = false;
+        /**
+         * Its own Cartography (FA4d): its scale bar and border (see LayerCartography), and its
+         * decorations, which it keeps itself, not being a document (see GeologyKind, `cartography`).
+         */
+        this.cartography = new LayerCartography(this.#app);
+        this.decorations = [];
     }
 
     /** A regional world's file as its cut wrote it, until the map is first made with it (see #load). */
@@ -183,6 +193,9 @@ export class GeologyMap {
             return;
         }
         const file = checked.file;
+        // Its Cartography, kept whether its rock is made from its digest or made again (FA4d)
+        this.cartography = new LayerCartography(this.#app, file.cartography ?? null);
+        this.decorations = file.decorations ?? [];
         // A regional world's Geology map as the cut wrote it: its parent's edits inside the crop,
         // not made yet; it is made from this world's first digest, with them over it (see GeologyCut)
         if (!file.madeFrom) {
@@ -525,7 +538,9 @@ export class GeologyMap {
         const pruned = kept !== this.file.deposits;
         if (pruned) this.file = { ...this.file, deposits: kept };
         const changed = this.changed || asNew || !this.mapId || pruned;
-        const file = GeologyFile.write({ ...this.file, madeFrom: hash });
+        // Its Cartography as it is now (FA4d), never as the file it was read from held it
+        const { cartography: _settings, decorations: _decorations, ...rest } = this.file;
+        const file = GeologyFile.write({ ...rest, madeFrom: hash, ...this.cartography.fileFields(this.decorations) });
         return {
             id: asNew ? null : this.mapId,
             type: MAP_TYPES.GEOLOGY,

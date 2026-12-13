@@ -39,5 +39,9 @@ export const WorldStudio = Object.freeze({
         describeJournals();
         return WorldMigration.run();
     },
-    registerSettings: () => GenerateGuard.registerSettings(),
+    registerSettings: () => {
+        GenerateGuard.registerSettings();
+        // The What (Map only or Report) last chosen on each map type, as its kind names it (FA4d)
+        for (const kind of MapKinds.all()) platform.settings.register(kind.export.what, { scope: "client", config: false, type: String, default: "map" });
+    },
 });

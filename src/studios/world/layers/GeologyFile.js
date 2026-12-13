@@ -24,6 +24,8 @@ import { isPaintable } from "./RockStrokes.js";
  *         removed: [],                 // generated ones removed, by id
  *         edits: {},                   // generated ones changed, by id: {name?, visibility?, description?}
  *       },
+ *       cartography: {},               // its scale bar and border, when it has its own (FA4d; see LayerFile)
+ *       decorations: [],               // its decorations, when it has any (FA4d)
  *     }
  *
  * A file saved before strokes were kept has `paint: null` in their place, and no edits: it reads
@@ -106,6 +108,7 @@ export class GeologyFile {
             ...LayerFile.header(raw),
             strokes: LayerFile.strokes(raw.strokes, "rock", isPaintable),
             deposits: { hand: GeologyFile.#handDeposits(deposits.hand), removed: GeologyFile.#removed(deposits.removed), edits: GeologyFile.#edits(deposits.edits) },
+            ...LayerFile.cartographyOf(raw),
         };
         return { file };
     }

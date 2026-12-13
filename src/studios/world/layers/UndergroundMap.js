@@ -24,9 +24,14 @@ import { PaintSession } from "../tools/PaintSession.js";
 import { UndergroundPaint } from "./UndergroundPaint.js";
 import { UndergroundCut } from "./UndergroundCut.js";
 import { PaintedAreas } from "../app/PaintedAreas.js";
+import { LayerCartography } from "../app/MapCartography.js";
 
-/** How strongly the surface shows beneath the caverns, at first (Show the surface's opacity; board Sb4). */
-const DEFAULT_SURFACE_OPACITY = 0.35;
+/**
+ * What an Underground map shows at first (its kind's `view`, FA4d 6.1): its caverns, dark water and
+ * tunnels, and the surface beneath them at an opacity (fainter than the Geology map's, on purpose:
+ * board Sb4).
+ */
+export const UNDERGROUND_VIEW = Object.freeze({ caverns: true, water: true, tunnels: true, surface: true, opacity: 0.35 });
 /** Metres in a km (the band is kept in km, rock over a cavern in metres). */
 const M_PER_KM = 1000;
 /** A record's points are kept to 1/16 of a root pixel (Caverns' quantum). */
@@ -83,7 +88,7 @@ export class UndergroundMap {
         this.#app = app;
         /** The saved map's id, or null before its first save. */
         this.mapId = mapId;
-        const { caverns = [], removed = [], routes = [], ...rest } = file;
+        const { caverns = [], removed = [], routes = [], cartography = null, decorations = [], ...rest } = file;
         /** Its file, less its records (see caverns, removed and the document's routes). */
         this.file = rest;
         /** Its caverns (see Caverns), and the ids of generated caverns the reader deleted. */
@@ -93,6 +98,10 @@ export class UndergroundMap {
         this.document = new MapDocument({ type: MAP_TYPES.UNDERGROUND, savedId: mapId });
         this.document.mapRoutes = routes;
         this.document.layerSets = [];
+        // Its decorations are its document's, as the Surface map's are (FA4d), so Undo steps them with its tunnels
+        this.document.mapDecorations = decorations;
+        /** Its own scale bar and border (FA4d; see LayerCartography). */
+        this.cartography = new LayerCartography(app, cartography);
         UndergroundMap.#shareSurface(app, this.document);
         /** The cavern under each pixel (its index in `caverns`, or -1 for rock), once drawn. */
         this.mask = null;
@@ -109,7 +118,7 @@ export class UndergroundMap {
          * What it shows for the session: its own parts (Show's Caverns, Dark water and Tunnels), and
          * the surface beneath it at an opacity.
          */
-        this.view = { caverns: true, water: true, tunnels: true, surface: true, opacity: DEFAULT_SURFACE_OPACITY };
+        this.view = { ...UNDERGROUND_VIEW };
         /** Raised whenever what it draws changes, so its picture and thumbnail are drawn again. */
         this.stamp = 0;
         /** Its thumbnail as last drawn, by stamp (see UndergroundStudio.thumbnail). */
@@ -1042,7 +1051,7 @@ export class UndergroundMap {
 
     /** Its file as a save writes it (its records with it). */
     fileNow() {
-        return UndergroundFile.write({ ...this.file, caverns: this.caverns, removed: this.removed, routes: this.routes });
+        return UndergroundFile.write({ ...this.file, caverns: this.caverns, removed: this.removed, routes: this.routes, ...this.cartography.fileFields(this.document.mapDecorations) });
     }
 
     /**

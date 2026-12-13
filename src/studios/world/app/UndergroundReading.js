@@ -2,7 +2,7 @@ import { platform } from "../../../platform/index.js";
 import { Measure } from "../../../kernel/data/Measure.js";
 import { mapUnitOf } from "../data/MapScale.js";
 import { Frame } from "../layers/Frame.js";
-import { GeologyReadout } from "../layers/GeologyReadout.js";
+import { GeologyReading } from "../layers/GeologyReading.js";
 import { DepositText } from "../layers/DepositText.js";
 import { Tunnels } from "../layers/Tunnels.js";
 import { UndergroundFloor } from "../layers/UndergroundFloor.js";
@@ -21,7 +21,7 @@ import { bandWords } from "./UndergroundStudio.js";
  * - **rock over it:** in a cavern, the rock between its roof and the surface above it, in metres
  *   (the network's `rockM`: the band's top and the ground's low point over it);
  * - **rock above:** the Geology map's rock at the point (the rock at the surface);
- * - **the surface above:** the Surface map's biome there and its height (GeologyReadout's line);
+ * - **the surface above:** the Surface map's biome there and its height (GeologyReading's line);
  * - **the band:** the map's depths.
  *
  * Also what Inspect's kinds read of the network: the cavern a point lies in (or near, within a
@@ -73,22 +73,9 @@ export class UndergroundReading {
             here: kind.group === "floor" && map.paintedAt(px, py) ? platform.i18n.format("FILRODENSWMB.UI.UndergroundPaintedHere", { biome: UndergroundReading.kindName(kind) }) : UndergroundReading.kindName(kind),
             rockOver: cavern ? UndergroundReading.metres(app, cavern.rockM) : null,
             rockAbove: UndergroundReading.rockAbove(app, px, py),
-            surface: app.geology ? GeologyReadout.surfaceText(app, px, py) : "–",
+            surface: app.geology ? GeologyReading.surfaceText(app, px, py) : "–",
             band: bandWords(app, map.band),
         };
-    }
-
-    /** Writes the reading into the information bar (dashes off the map, and outside a cavern for the rock over it). */
-    static write(app, readout, x, y) {
-        const reading = UndergroundReading.at(app, x, y);
-        const set = (id, text) => {
-            const element = readout.querySelector(`#fwmb-readout-ug-${id}`);
-            if (element) element.textContent = text;
-        };
-        set("here", reading?.here ?? "–");
-        set("over", reading?.rockOver ?? "–");
-        set("rock", reading?.rockAbove ?? "–");
-        set("surface", reading?.surface ?? "–");
     }
 
     /** A floor kind's name ("Fungus forest", "Dark lake"), or the rock's. */

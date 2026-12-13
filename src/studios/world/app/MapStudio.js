@@ -21,7 +21,6 @@ import { RefreshQueue } from "../../../kernel/util/RefreshQueue.js";
 import { ColorMath } from "../../../kernel/util/ColorMath.js";
 import { MapStateManager } from "./MapStateManager.js";
 import { MapReport } from "./MapReport.js";
-import { GroundReading } from "./GroundReading.js";
 import { InspectView } from "./InspectView.js";
 import { TerrainBuffers } from "./TerrainBuffers.js";
 import { MapDocument } from "./MapDocument.js";
@@ -81,14 +80,14 @@ import { MapTools } from "./MapTools.js";
 import { MaskTool } from "./MaskTool.js";
 import { LayerRefresh } from "../layers/LayerRefresh.js";
 import { MapKinds } from "./MapKinds.js";
+import { MapCartography } from "./MapCartography.js";
+import { MapReadout } from "./MapReadout.js";
 import { MapPages } from "./MapPages.js";
-import { GeologyReadout } from "../layers/GeologyReadout.js";
 import { CavernTool } from "../layers/CavernTool.js";
 import { UndergroundBiomeTool } from "../layers/UndergroundBiomeTool.js";
 import { GeologyRockTool } from "../layers/GeologyRockTool.js";
 import { UndergroundMaps } from "../layers/UndergroundMaps.js";
 import { UndergroundPanel } from "../layers/UndergroundPanel.js";
-import { UndergroundReading } from "./UndergroundReading.js";
 import { UndergroundStudio } from "./UndergroundStudio.js";
 import { TunnelStyles } from "./TunnelStyles.js";
 import { LinkStyles } from "./LinkStyles.js";
@@ -376,14 +375,13 @@ export class MapStudio {
         remakeGeology()                 { this.remakeGeology(); },
         remakeUnderground(_e, t)        { UndergroundStudio.remakeLeftOut(this, t.dataset.mapId); },
         upgradeTerrain()                { this.upgradeTerrain(); },
-        toggleShowSurface()             { if (this.mapType === MAP_TYPES.GEOLOGY) this.#setGeologyView({ surface: !this.geology.view.surface }); else if (this.undergroundShown) this.#setUndergroundView({ surface: !this.undergroundShown.view.surface }); },
+        toggleShowSurface()             { const view = this.#layerView(); if (view) this.#setLayerView({ surface: !view.surface }); },
         // Sub B2a2: Add a map…, an Underground map's Remove…, Refresh from surface… and its Map setup
         addMap()                        { UndergroundStudio.add(this); },
         removeUnderground(_e, t)        { UndergroundStudio.remove(this, t.dataset.mapId ?? this.mapId); },
         randomizeUndergroundSeed(_e, t) { UndergroundStudio.randomizeSeed(this, t.dataset.mapId ?? this.mapId); },
         remakeCaverns(_e, t)            { UndergroundStudio.remake(this, t.dataset.mapId ?? this.mapId); },
-        toggleGeologyPart(_e, t)        { this.#setGeologyView({ [t.dataset.part]: !this.geology.view[t.dataset.part] }); },
-        toggleUndergroundPart(_e, t)    { const map = this.undergroundShown; if (map) this.#setUndergroundView({ [t.dataset.part]: !map.view[t.dataset.part] }); },
+        toggleLayerPart(_e, t)          { const view = this.#layerView(); if (view && t.dataset.part in view) this.#setLayerView({ [t.dataset.part]: !view[t.dataset.part] }); },
         setGeologyMode(_e, t)           { this.#modeChosen(GeologyRockTool.setMode(this, t.dataset.mode)); },
         setCavernMode(_e, t)            { this.#modeChosen(CavernTool.setMode(this, t.dataset.mode)); },
         // The Biomes tool on an Underground map (Sub B2b4): Paint or Erase
@@ -956,7 +954,17 @@ export class MapStudio {
         this.#showTitle();
         this.view?.render(["worldbar"]);
         // A cartouche showing the map's name follows it
-        this.canvasEngine?.setMapName?.(name);
+        this.canvasEngine?.setMapName?.(this.#cartoucheName());
+    }
+
+    /**
+     * The name a cartouche showing the map's name draws (FA4d): the Surface map's save name (the
+     * world's), or a layer map's own full name ("Geology map", "Underground map: the Deeps").
+     */
+    #cartoucheName() {
+        if (!this.mapType || this.mapType === MAP_TYPES.SURFACE) return this.#saveName;
+        const shown = MapReport.exportedMap(this);
+        return shown.type === MAP_TYPES.SURFACE ? this.#saveName : shown.name;
     }
 
     /**
@@ -1998,6 +2006,62 @@ export class MapStudio {
 
     markDirty() {
         this.isDirty = true;
+        // A change made with the Cartography tool on a layer map is that map's too (FA4d), so a save writes it
+        if (this.activeTool === "cartography" && !this.inWorld && !this.inSettlement && this.mapType !== MAP_TYPES.SURFACE) {
+            MapKinds.of(this.mapType)?.cartography?.changed?.(this);
+            this.showUnsaved();
+        }
+    }
+
+    /**
+     * The map in view's Cartography settings (FA4d; see MapCartography): the scale bar and border
+     * the Cartography tool shows and the canvas draws. The UI state on the Surface map; a layer
+     * map's own, reading the world's unit through to the UI state.
+     * @returns {object}
+     */
+    get cartographySettings() {
+        if (this.#readingSurface) return this.uiState;
+        const cartography = MapKinds.of(this.mapType ?? MAP_TYPES.SURFACE)?.cartography;
+        return cartography?.settings(this) ?? this.uiState;
+    }
+
+    /**
+     * The map in view's decorations (FA4d): its document's `mapDecorations` (the Surface map's, an
+     * Underground map's), or those of a map that keeps them itself (the Geology map's). While the
+     * Surface map is read (see onSurface) they are always its document's.
+     */
+    get mapDecorations() {
+        const holder = this.#decorationHolder();
+        return holder ? holder.decorations : this.document.mapDecorations;
+    }
+
+    set mapDecorations(value) {
+        const holder = this.#decorationHolder();
+        if (holder) holder.decorations = value;
+        else this.document.mapDecorations = value;
+    }
+
+    /** The map in view keeping its decorations itself (the Geology map; see its kind's `cartography`), or null. */
+    #decorationHolder() {
+        if (this.#readingSurface || !this.document) return null;
+        return MapKinds.of(this.mapType ?? MAP_TYPES.SURFACE)?.cartography?.decorations?.(this) ?? null;
+    }
+
+    /**
+     * A decoration about to change on a map that keeps its decorations itself (the Geology map, in
+     * the Cartography tool): its decorations as they are recorded as a step of its own history, in
+     * place of the Surface map's vector step (see MapStateManager.pushVectorState).
+     * @returns {boolean} Whether the step was recorded there.
+     */
+    decorationStep() {
+        if (this.activeTool !== "cartography") return false;
+        const holder = this.#decorationHolder();
+        const layer = holder ? this.#layerInView() : null;
+        if (!layer || layer.map !== holder || layer.kind.history.ledger) return false;
+        const settings = this.cartographySettings;
+        LayerHistory.push(holder, { type: "decorations", decorations: platform.utils.deepClone(holder.decorations), scaleBar: { x: settings.cartographyScaleX, y: settings.cartographyScaleY }, label: { key: "FILRODENSWMB.UI.LayerUndoDecorations" } });
+        this.#updateHistoryButtons();
+        return true;
     }
 
     /** Every level of every layer set, in drawing order (the levels the region panel lists). */
@@ -2036,7 +2100,7 @@ export class MapStudio {
 
         if (regionId === "toolbar") Object.assign(context, this.#railContext());
         if (regionId === "worldbar") context.worldBar = this.#worldBarContext();
-        if (regionId === "map") Object.assign(context, MapStudio.#mapControlsContext());
+        if (regionId === "map") Object.assign(context, MapStudio.#mapControlsContext(), { readouts: MapReadout.context() });
         // The settlement map's bar is drawn only while one is open (see SettlementMaps.regionContext)
         if (regionId === "mapbar") {
             SettlementMaps.regionContext(this, regionId, context);
@@ -2152,8 +2216,10 @@ export class MapStudio {
         // A settlement map's own Thematic views, from the studio that draws them (L-surface step 3)
         context.settlementViews = this.shell?.registry?.get("local")?.views ?? [];
         context.pixelScale = this.#pixelScaleText();
-        // The value per tick a bar matching the world draws (a number field, so unformatted)
-        context.scaleBarValue = scaleBarTick(this.uiState, this.mapHeight).value;
+        // The map in view's scale bar and border (FA4d), and the value per tick a bar matching the
+        // world draws (a number field, so unformatted)
+        context.cartography = MapCartography.keys(this.cartographySettings);
+        context.scaleBarValue = scaleBarTick(this.cartographySettings, this.mapHeight).value;
         context.currentSaveName = this.currentSaveName;
         context.usesCurrentCoastline = TerrainVersion.usesCurrentCoastline(this.uiState);
         context.engineLabels = this.#getEngineLabels();
@@ -2730,8 +2796,7 @@ export class MapStudio {
         }
         // Show the surface's opacity beneath the Geology map: live while it is dragged
         if (target.matches("[data-surface-opacity]")) {
-            if (this.undergroundShown) this.#setUndergroundView({ opacity: Number(target.value) });
-            else this.#setGeologyView({ opacity: Number(target.value) });
+            if (this.#layerView()) this.#setLayerView({ opacity: Number(target.value) });
             return;
         }
         // The thematic layer's opacity, in the map controls: live while it is dragged
@@ -2802,7 +2867,7 @@ export class MapStudio {
         this.canvasEngine.onCropRelease = (cropBox) => this.#snapCrop(cropBox);
         this.canvasEngine.onLabelsPlaced = (withoutRoom) => this.#labelsPlaced(withoutRoom);
         this.canvasEngine.setLabelOverlapAvoidance(this.uiState.avoidLabelOverlaps);
-        this.canvasEngine.setMapName(this.#saveName);
+        this.canvasEngine.setMapName(this.#cartoucheName());
         // Show › Mines (U-surface): a settlement's mine is marked only where its deposit is drawn
         this.canvasEngine.mineMarkFor = (pin) => MineMarks.marked(this, pin);
     }
@@ -3276,9 +3341,11 @@ export class MapStudio {
         if (target.type === "checkbox") value = target.checked;
         else if (target.type === "number") value = Number(target.value);
 
-        this.uiState[name] = value;
+        // The map in view's own settings (FA4d)
+        const settings = this.cartographySettings;
+        settings[name] = value;
         // A bar turned on, or made longer, stays wholly on the map
-        if (name.startsWith("cartographyScale")) MapSerializer.keepScaleBarOnMap(this);
+        if (name.startsWith("cartographyScale")) MapSerializer.keepScaleBarOnMap(this, settings);
         this.#syncScaleBarFields();
         this._repaintVectors();
     }
@@ -3376,7 +3443,7 @@ export class MapStudio {
         if (!Number.isFinite(value)) return;
         this.uiState[name] = value;
         this.#applyWorldScale();
-        if (this.uiState.cartographyScaleMatchWorld) {
+        if (this.cartographySettings.cartographyScaleMatchWorld) {
             this.#syncScaleBarFields();
             this._repaintVectors();
         }
@@ -3410,9 +3477,10 @@ export class MapStudio {
     #syncScaleBarFields() {
         const valueInput = this.root?.querySelector('input[name="cartographyScaleValue"]');
         if (!valueInput) return;
-        const matching = this.uiState.cartographyScaleMatchWorld === true;
+        const settings = this.cartographySettings;
+        const matching = settings.cartographyScaleMatchWorld === true;
         valueInput.disabled = matching;
-        if (matching) valueInput.value = String(scaleBarTick(this.uiState, this.mapHeight).value);
+        if (matching) valueInput.value = String(scaleBarTick(settings, this.mapHeight).value);
     }
 
     #updateReferenceAlpha(target) {
@@ -3445,7 +3513,7 @@ export class MapStudio {
         this.uiState.world = { ...TerrainVersion.resolveWorld(this.uiState), areaFactor };
         this.#markGeneratorStale();
         this.#applyWorldScale();
-        if (this.uiState.cartographyScaleMatchWorld) {
+        if (this.cartographySettings.cartographyScaleMatchWorld) {
             this.#syncScaleBarFields();
             this._repaintVectors();
         }
@@ -3548,39 +3616,8 @@ export class MapStudio {
                 this.canvasEngine.updateBrushCursor(x, y, this.uiState.brushSize, showCursor);
             }
 
-            const readout = this.root.querySelector(".fwmb-canvas-readout");
-            if (!readout) return;
-
-            // On the Geology map the bar reads its rock, the deposit under the pointer and the surface above
-            if (this.mapType === MAP_TYPES.GEOLOGY && this.geology.exists) {
-                GeologyReadout.write(this, readout, x, y);
-                return;
-            }
-            // On an Underground map it reads its floor, the rock over a cavern, the rock above and the surface (Sub B2a2b2b1)
-            if (this.undergroundShown?.exists) {
-                UndergroundReading.write(this, readout, x, y);
-                return;
-            }
-
-            // The information bar stays on the canvas; off the map it shows a dash for every value
-            if (x === null || y === null || x < 0 || x >= this.mapWidth || y < 0 || y >= this.mapHeight || !this.currentElevationData) {
-                for (const value of readout.querySelectorAll('[id^="fwmb-readout-"]')) value.textContent = "–";
-                ThematicView.readout(this, null, null);
-                HistoryView.readout(this, null, null);
-                TravelView.readout(this, null, null);
-                return;
-            }
-            ThematicView.readout(this, x, y);
-            HistoryView.readout(this, x, y);
-            TravelView.readout(this, x, y);
-
-            // The same reading Inspect's ground row gives (see GroundReading)
-            const ground = GroundReading.at(this, x, y);
-            if (!ground) return;
-            this.root.querySelector("#fwmb-readout-elev").textContent = GroundReading.heightText(this, ground.elevation);
-            this.root.querySelector("#fwmb-readout-mois").textContent = GroundReading.percentText(ground.moisture);
-            this.root.querySelector("#fwmb-readout-temp").textContent = GroundReading.percentText(ground.temperature);
-            this.root.querySelector("#fwmb-readout-biome").textContent = ground.biome;
+            // The information bar stays on the canvas, reading the map in view by its kind (FA4d, 10.1)
+            MapReadout.write(this, x, y);
         };
     }
 
@@ -4033,7 +4070,7 @@ export class MapStudio {
         MaskTool.refresh(this);
 
         if (this.activeTool === "cartography" && this.canvasEngine.renderCartography) {
-            this.canvasEngine.renderCartography(this.uiState, this.mapWidth, this.mapHeight, isEdit, this.mapDecorations);
+            this.canvasEngine.renderCartography(this.cartographySettings, this.mapWidth, this.mapHeight, isEdit, this.mapDecorations);
         }
     }
 
@@ -4569,22 +4606,51 @@ export class MapStudio {
             thematic,
             // The controls the map type in view registers (see the definition's mapControls)
             mapControls: this.definition.mapControlsFor(this.#controlsType()),
-            // Show the surface and its opacity: the Geology map's, or the Underground map's in view
-            geology: {
-                shown: (this.mapType === MAP_TYPES.GEOLOGY && this.geology.exists) || !!this.undergroundShown?.exists,
-                ...(this.undergroundShown?.exists ? { rock: true, deposits: true, ...this.undergroundShown.view } : this.geology.view),
-                tooltip: platform.i18n.localize("FILRODENSWMB.UI.ShowTheSurfaceHint"),
-                offLine: platform.i18n.localize("FILRODENSWMB.UI.ShowTheSurfaceOff"),
-            },
+            // The layer map in view's parts, Show the surface and its opacity (its kind's view, FA4d 6.1)
+            layer: this.#layerShowState(),
             // Show's Links (Sub B2b3)
             links: LinkTool.shown(this),
-            // The Underground map in view's own parts (Sub B2a2b2a), headed by its full name
-            underground: this.undergroundShown?.exists ? { ...this.undergroundShown.view, title: this.undergroundShown.names.full } : null,
         };
         const detailName = (level) => platform.i18n.localize(FILRODENSWMB.DETAIL.LEVELS.find((choice) => choice.value === level).label);
         syncMapControls(this.root, state, detailName, (percent) => platform.i18n.format("FILRODENSWMB.UI.SymbolSizeAutoValue", { percent }));
         // Thematic views' button grows and shrinks with the view's name; the controls may fold differently
         this.#layout?.update();
+    }
+
+    /**
+     * What Show draws of the layer map in view (its kind's `view`, FA4d 6.1): its parts, Show the
+     * surface and its opacity, headed by its title where it gives one; not shown on the Surface map.
+     */
+    #layerShowState() {
+        const kind = MapKinds.of(this.#controlsType());
+        const view = kind?.view?.of(this) ?? null;
+        const { i18n } = platform;
+        return {
+            shown: !!view,
+            ...(view ?? {}),
+            parts: view ? kind.view.parts : [],
+            title: view && kind.view.title ? kind.view.title(this) : null,
+            tooltip: i18n.localize("FILRODENSWMB.UI.ShowTheSurfaceHint"),
+            offLine: i18n.localize("FILRODENSWMB.UI.ShowTheSurfaceOff"),
+        };
+    }
+
+    /** The layer map in view's Show state (its kind's `view`), or null on the Surface map. */
+    #layerView() {
+        return MapKinds.of(this.#controlsType())?.view?.of(this) ?? null;
+    }
+
+    /**
+     * Show's parts of the layer map in view changed (its own parts, Show the surface and its
+     * opacity; FA4d 6.1): its view changed and drawn again (each draw draws only the map in view).
+     */
+    #setLayerView(change) {
+        const view = this.#layerView();
+        if (!view) return;
+        Object.assign(view, change);
+        this.#drawGeology();
+        this.#drawUnderground();
+        this.#syncMapControls();
     }
 
     /** The map type whose map controls show: the one in view once it is made, else the Surface map's. */
@@ -5000,10 +5066,11 @@ export class MapStudio {
         TravelView.render(this);
         TravelView.readout(this, null, null);
 
-        // 4. Render Cartography, before the labels, which keep clear of its decorations and scale bar
+        // 4. Render Cartography, before the labels, which keep clear of its decorations and scale bar:
+        // the map in view's own (FA4d), so a layer map shows its scale bar, border and decorations
         const isCartographyEdit = this.activeTool === "cartography" && isEditModeActive;
         if (this.canvasEngine.renderCartography) {
-            this.canvasEngine.renderCartography(this.uiState, this.mapWidth, this.mapHeight, isCartographyEdit, this.mapDecorations);
+            this.canvasEngine.renderCartography(this.cartographySettings, this.mapWidth, this.mapHeight, isCartographyEdit, this.mapDecorations);
         }
 
         // 5. The world's links with an end on the map in view (Sub B2b3), before the labels, which
@@ -5972,6 +6039,15 @@ export class MapStudio {
         const layer = this.#layerInView();
         if (this.#layerStepNext(layer, direction)) {
             const step = LayerHistory.next(layer.map, direction === "undo");
+            // A decorations step (FA4d) is outlined as the Surface map's vector steps are: the
+            // decoration, or the scale bar, it would put back (Ken's FA4d tests, 7)
+            if (step?.type === "decorations") {
+                const preview = this.#decorationsPreview(step);
+                if (!preview?.bounds) return;
+                const prefix = platform.i18n.localize(direction === "undo" ? "FILRODENSWMB.UI.ActionUndo" : "FILRODENSWMB.UI.ActionRedo");
+                this.canvasEngine.showActionPreview(preview.bounds, `${prefix} ${preview.label}`);
+                return;
+            }
             if (!step?.bounds) return;
             const prefix = platform.i18n.localize(direction === "undo" ? "FILRODENSWMB.UI.ActionUndo" : "FILRODENSWMB.UI.ActionRedo");
             this.canvasEngine.showActionPreview(step.bounds, `${prefix} ${platform.i18n.format(step.label.key, step.label.values ?? {})}`);
@@ -6033,6 +6109,17 @@ export class MapStudio {
         const targetSnapshot = VectorHistory.snapshotOf(entry);
         if (!targetSnapshot) return null;
         return this.#diffVectorSnapshots(VectorHistory.getVectorStateSnapshot(this), targetSnapshot);
+    }
+
+    /**
+     * What a layer map's decorations step would change (FA4d): its decorations and scale bar as
+     * they are against those the step holds, compared as the vector snapshots are.
+     * @returns {{bounds: object|null, label: string}|null}
+     */
+    #decorationsPreview(step) {
+        const now = { mapDecorations: this.mapDecorations ?? [], scaleBar: VectorHistory.scaleBarOf(this) ?? [] };
+        const then = { mapDecorations: step.decorations ?? [], scaleBar: step.scaleBar ? [{ id: "scaleBar", ...step.scaleBar }] : now.scaleBar };
+        return this.#diffVectorSnapshots(now, then);
     }
 
     /**
@@ -6119,7 +6206,8 @@ export class MapStudio {
 
     /** The points that outline a vector entity: its own points, its regions' points, or the entity itself when it is a single point. */
     static #entityPoints(entity) {
-        if (entity.points) return entity.points;
+        // A compass's `points` is how many it has, not an outline (Ken's FA4d tests, 7: its Undo outlined nothing)
+        if (Array.isArray(entity.points)) return entity.points;
         if (entity.regions) return entity.regions.flatMap((region) => region.points || []);
         if (entity.x !== undefined && entity.y !== undefined) return [entity];
         return [];
@@ -6146,6 +6234,7 @@ export class MapStudio {
             landMasks: "FILRODENSWMB.UI.ActionLandMask",
             mapLabels: "FILRODENSWMB.UI.ActionLabel",
             mapDecorations: "FILRODENSWMB.UI.ActionDecoration",
+            scaleBar: "FILRODENSWMB.UI.ActionScaleBar",
         };
 
         return platform.i18n.localize(labelKeys[key] ?? "FILRODENSWMB.UI.ActionVectorEdit");
@@ -6215,6 +6304,11 @@ export class MapStudio {
         if (layer && !layer.kind.history.ledger) {
             const step = LayerHistory.step(layer.map, isUndo);
             if (step) layer.kind.history.after(this, step, isUndo);
+            // Its decorations put back (FA4d): drawn again, and the Cartography tool's list with them
+            if (step?.type === "decorations") {
+                this._repaintVectors();
+                this.view?.render(["context"]);
+            }
             return;
         }
 
@@ -6685,14 +6779,27 @@ export class MapStudio {
      */
     onSurface(read) {
         const was = this.document;
-        if (was === this.#surface) return read();
+        const reading = this.#readingSurface;
+        // Its decorations and Cartography settings too (FA4d), while a layer map is in view
+        this.#readingSurface = true;
+        if (was === this.#surface) {
+            try {
+                return read();
+            } finally {
+                this.#readingSurface = reading;
+            }
+        }
         this.document = this.#surface;
         try {
             return read();
         } finally {
             this.document = was;
+            this.#readingSurface = reading;
         }
     }
+
+    /** Whether the Surface map is being read while another is in view (see onSurface). */
+    #readingSurface = false;
 
     /** Which of the world's Underground maps is in view (or was last), by its id (Sub B2a2). */
     #undergroundId = null;
@@ -6811,10 +6918,19 @@ export class MapStudio {
         }
         this.#drawGeology();
         this.#drawUnderground();
+        this.#drawCartography();
         LinkTool.refresh(this);
         this.#syncMapControls();
         this.#syncReadout();
         this.#updateHistoryButtons();
+    }
+
+    /** Draws the map in view's own Cartography (FA4d): its scale bar, border and decorations. */
+    #drawCartography() {
+        if (!this.canvasEngine?.renderCartography) return;
+        this.canvasEngine.setMapName?.(this.#cartoucheName());
+        const editing = this.activeTool === "cartography" && !!this.canvasEngine.isEditMode;
+        this.canvasEngine.renderCartography(this.cartographySettings, this.mapWidth, this.mapHeight, editing, this.mapDecorations);
     }
 
     /** Draws the Geology map on the canvas while it is in view, or the Surface map alone. */
@@ -6869,15 +6985,6 @@ export class MapStudio {
             const captured = WorldEditors.capture(this);
             if (captured.styles) this.#editorBaseline.values = { ...this.#editorBaseline.values, styles: captured.styles };
         }
-    }
-
-    /** The Show menu's parts on the Underground map in view: Caverns, Dark water, Tunnels, Show the surface and its opacity. */
-    #setUndergroundView(change) {
-        const map = this.undergroundShown;
-        if (!map) return;
-        Object.assign(map.view, change);
-        this.#drawUnderground();
-        this.#syncMapControls();
     }
 
     /**
@@ -6938,13 +7045,6 @@ export class MapStudio {
             if (WorldLinks.find(this, open.ref.id)) void LinkEditor.open(this, open.ref.id, { keepFocus: true });
             else Inspector.close(this);
         }
-    }
-
-    /** The Show menu's Geology section changed (rock, deposits, the surface beneath and its opacity). */
-    #setGeologyView(change) {
-        Object.assign(this.geology.view, change);
-        this.#drawGeology();
-        this.#syncMapControls();
     }
 
     /**
@@ -7038,12 +7138,9 @@ export class MapStudio {
         return true;
     }
 
-    /** The information bar reads the map type in view (see map.hbs's data-reading). */
+    /** The information bar reads the map type in view (see MapReadout). */
     #syncReadout() {
-        const readout = this.root?.querySelector(".fwmb-canvas-readout");
-        if (!readout) return;
-        if (this.mapType === MAP_TYPES.GEOLOGY && this.geology.exists) readout.dataset.reading = "geology";
-        else readout.dataset.reading = this.undergroundShown?.exists ? "underground" : "surface";
+        MapReadout.sync(this);
     }
 
     /**
@@ -7709,7 +7806,9 @@ export class MapStudio {
             const engine = this.canvasEngine;
             const mapType = shown.type;
             const report = this.#exportReport(mapType, shown.name, TravelView.exportName(this, HistoryView.exportName(this, saved)), shown.surfaceBeneath);
-            const { SETTINGS, WHAT_SETTINGS } = FILRODENSWMB.EXPORT_PNG;
+            const { SETTINGS } = FILRODENSWMB.EXPORT_PNG;
+            // What its kind registers (FA4d): the setting remembering its What, and its Report's hint
+            const exported = MapKinds.of(mapType).export;
             await ExportDialog.open({
                 ...this.#exportSource(),
                 kind: "png",
@@ -7724,11 +7823,11 @@ export class MapStudio {
                         action: i18n.localize("FILRODENSWMB.UI.ExportReportAction"),
                         settings: { preset: SETTINGS.PRESET_REPORT, aspect: SETTINGS.ASPECT_REPORT },
                         sheet: (part, area) => report.sheet(part, area),
-                        sheetHint: i18n.localize("FILRODENSWMB.UI.ExportSheetHintMap"),
+                        sheetHint: i18n.localize(exported.sheetHint),
                         inset: false,
                     },
                 ],
-                kindSetting: WHAT_SETTINGS[mapType],
+                kindSetting: exported.what,
                 fileName: ({ preset, scale, kind }) => ExportArea.fileName({ name, preset, scale, kind }),
                 samples: async (area, scale, choice) => {
                     const sample = await engine.exportSamples(scale, { area });
@@ -9613,6 +9712,25 @@ export class MapStudio {
         }
 
         this.view?.render(["context", "toolbar", "editToolbar"]);
+    }
+
+    /**
+     * Opens a tool with editing on in the mode given (Inspect's Edit; FA4d, decision 72): the
+     * modes (uiState keys) are set first, so editing starts in them rather than in Select. Not in
+     * view only.
+     *
+     * @param {string} tool - The tool to open.
+     * @param {object} [modes] - uiState mode keys and their values.
+     * @returns {Promise<boolean>} Whether the tool is open with editing on.
+     */
+    async editIn(tool, modes = {}) {
+        if (this.viewOnly) return false;
+        await this.switchTool(tool, { force: true });
+        if (this.activeTool !== tool) return false;
+        Object.assign(this.uiState, modes);
+        await this.view?.render(["toolbar", "editToolbar", "context"]);
+        this.#modeChosen(true);
+        return true;
     }
 
     /**

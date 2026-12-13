@@ -63,12 +63,12 @@ test("the rail holds the stages in order (the optional one last), then the occas
     );
 });
 
-test("the Geology map's rail is its Map setup, Rock and deposits, Export and Inspect; Worlds, the occasional tools and the world's rail are on every map (Layers 1, Sub B2a2)", () => {
+test("the Geology map's rail is its Map setup, Rock and deposits, Cartography (FA4d), Export and Inspect; Worlds, the occasional tools and the world's rail are on every map (Layers 1, Sub B2a2)", () => {
     assert.deepEqual(
         railOf("geology").map((stage) => [stage.id, stage.tools]),
         [
             ["shape", ["geologySetup", "geologyRock"]],
-            ["finish", ["export"]],
+            ["finish", ["cartography", "export"]],
             ["explore", ["inspect"]],
         ],
     );
@@ -77,6 +77,9 @@ test("the Geology map's rail is its Map setup, Rock and deposits, Export and Ins
     for (const id of ["manage", "reference", "worldOverview", "worldSetup", "worldUpdateAll", "worldCut"]) assert.deepEqual([...TOOLS[id].mapTypes], ["surface", "geology", "underground"], `${id} is on every map`);
     // Switching map keeps the tool where the other map has it, else its stage's first (decision 21)
     assert.equal(WORLD_DEFINITION.toolForMapType("export", "geology"), "export");
+    // Cartography on every map (FA4d): switching keeps it
+    assert.equal(WORLD_DEFINITION.toolForMapType("cartography", "geology"), "cartography");
+    assert.equal(WORLD_DEFINITION.toolForMapType("cartography", "underground"), "cartography");
     assert.equal(WORLD_DEFINITION.toolForMapType("terrain", "geology"), "geologySetup");
     assert.equal(WORLD_DEFINITION.toolForMapType("inspect", "geology"), "inspect");
     assert.equal(WORLD_DEFINITION.toolForMapType("geologyRock", "surface"), "scene");
@@ -90,13 +93,13 @@ test("the Geology map's rail is its Map setup, Rock and deposits, Export and Ins
     assert.equal(WORLD_DEFINITION.toolForMapType("biomes", "geology"), "geologySetup", "no Biomes there: its stage's first");
 });
 
-test("an Underground map's rail is its Map setup (Sub B2a2a), Caverns (Sub B2b2), Biomes (Sub B2b4), Routes and pins (Sub B2b1), Links (Sub B2b3), Export (Sub B2a2b2b2) and Inspect (Sub B2a2b2b1); switching to one keeps Worlds and the world's tools", () => {
+test("an Underground map's rail is its Map setup (Sub B2a2a), Caverns (Sub B2b2), Biomes (Sub B2b4), Routes and pins (Sub B2b1), Links (Sub B2b3), Cartography (FA4d), Export (Sub B2a2b2b2) and Inspect (Sub B2a2b2b1); switching to one keeps Worlds and the world's tools", () => {
     assert.deepEqual(
         railOf("underground").map((stage) => [stage.id, stage.tools]),
         [
             ["shape", ["undergroundSetup", "undergroundCaverns", "undergroundBiomes"]],
             ["populate", ["infrastructure", "links"]],
-            ["finish", ["export"]],
+            ["finish", ["cartography", "export"]],
             ["explore", ["inspect"]],
         ],
     );
@@ -110,8 +113,8 @@ test("an Underground map's rail is its Map setup (Sub B2a2a), Caverns (Sub B2b2)
     assert.equal(WORLD_DEFINITION.toolForMapType("undergroundCaverns", "underground"), "undergroundCaverns");
     assert.equal(WORLD_DEFINITION.tool("undergroundCaverns").icon, "landscape", "the Surface map's Terrain tool's icon (Ken, 2026-12-05)");
     assert.deepEqual([WORLD_DEFINITION.tool("undergroundBiomes").icon, WORLD_DEFINITION.tool("undergroundBiomes").label], [WORLD_DEFINITION.tool("biomes").icon, WORLD_DEFINITION.tool("biomes").label], "the Surface map's Biomes tool's icon and name (Ken, 2026-12-07)");
-    // Its Visibility menu (FA2, 6.2) and Show: its own parts (Caverns, Dark water, Tunnels; Sub B2a2b2a), the map aids and the surface beneath
-    assert.deepEqual(WORLD_DEFINITION.mapControlsFor("underground"), { menus: ["visibility", "show"], show: ["underground", "links", "aids", "otherMaps", "otherMapsOpacity"], thematic: null });
+    // Its Visibility menu (FA2, 6.2) and Show: its own parts (Caverns, Dark water, Tunnels; Sub B2a2b2a), its own Cartography (FA4d), the map aids and the surface beneath
+    assert.deepEqual(WORLD_DEFINITION.mapControlsFor("underground"), { menus: ["visibility", "show"], show: ["underground", "links", "cartography", "aids", "otherMaps", "otherMapsOpacity"], thematic: null });
 });
 
 test("every tool on the rail has an icon with a mask and a name in en.json, and a panel", () => {

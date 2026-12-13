@@ -1,12 +1,13 @@
 import { platform } from "../../../platform/index.js";
-import { GroundReading } from "../app/GroundReading.js";
 import { GeneratedDetails } from "../app/GeneratedDetails.js";
 import { lineReach } from "../app/LineReach.js";
 import { MineMarks } from "../app/MineMarks.js";
 import { DepositText } from "../layers/DepositText.js";
-import { GeologyReadout } from "../layers/GeologyReadout.js";
+import { GeologyReading } from "../layers/GeologyReading.js";
 import { depositSymbolPx } from "../layers/GeologyTypes.js";
 import { rockOfCode } from "../layers/RockStrokes.js";
+import { InspectEdits } from "./InspectEdits.js";
+import { InspectReads } from "./InspectReads.js";
 
 /**
  * What Inspect reads on the Geology map, registered with the shell in the World studio's definition
@@ -25,9 +26,6 @@ import { rockOfCode } from "../layers/RockStrokes.js";
 
 const localize = (key) => platform.i18n.localize(key);
 const format = (key, values) => platform.i18n.format(key, values);
-
-/** A slope's places, in degrees. */
-const SLOPE_PLACES = 1;
 
 /** The deposits the map draws now (see GeologyLayer.drawnDeposits); every deposit without a canvas. */
 function drawnDeposits(app) {
@@ -84,7 +82,7 @@ const DEPOSITS = Object.freeze({
             ],
             description: deposit.description || null,
             surfacePin: worked?.pin.id ?? null,
-            edit: { kind: "deposit", id: deposit.id },
+            edit: InspectEdits.deposit(deposit.id),
         };
     },
     outline(app, { deposit }) {
@@ -94,32 +92,27 @@ const DEPOSITS = Object.freeze({
 
 const GROUND = Object.freeze({
     icon: "strata",
+    // One reading for the information bar and Inspect (GeologyReading, FA4d 10.2)
     at(app, x, y) {
-        const code = app.geology?.rockAt(x, y);
-        if (code === null || code === undefined) return null;
-        return { key: "ground", x, y, rock: rockOfCode(code), painted: app.geology.paintedAt(x, y) };
+        const reading = GeologyReading.at(app, x, y);
+        return reading ? { key: "ground", ...reading } : null;
     },
-    row(app, { x, y, rock, painted }) {
-        const name = rock ? DepositText.rockName(rock) : localize("FILRODENSWMB.UI.GeologyWater");
+    row(_app, reading) {
         return {
-            name: painted ? format("FILRODENSWMB.UI.GeologyRockPainted", { rock: name }) : name,
-            kind: format("FILRODENSWMB.UI.GeologyUnder", { surface: GeologyReadout.surfaceText(app, x, y) }),
+            name: reading.rockText,
+            kind: format("FILRODENSWMB.UI.GeologyUnder", { surface: reading.surface }),
             ground: true,
         };
     },
-    fold(app, { x, y, rock, painted }) {
+    fold(_app, reading) {
         const row = (label, value) => (value ? { label: localize(label), value } : null);
-        const made = painted ? rockOfCode(app.geology.generatedAt(x, y)) : null;
-        const above = app.geology.surfaceAt(x, y);
-        const slope = above ? format("FILRODENSWMB.UI.GeologyDegrees", { degrees: above.slopeDeg.toLocaleString(platform.i18n.lang, { maximumFractionDigits: SLOPE_PLACES }) }) : null;
-        const reading = app.currentElevationData ? GroundReading.at(app, x, y) : null;
         return {
             rows: [
-                row("FILRODENSWMB.UI.GeologyRockLabel", rock ? (painted ? format("FILRODENSWMB.UI.GeologyRockPainted", { rock: DepositText.rockName(rock) }) : DepositText.rockName(rock)) : localize("FILRODENSWMB.UI.GeologyWater")),
-                row("FILRODENSWMB.UI.GeologyMadeAs", made ? DepositText.rockName(made) : null),
-                row("FILRODENSWMB.UI.GeologySurfaceAboveLabel", reading?.biome ?? null),
-                row("FILRODENSWMB.UI.GeologyHeightLabel", above ? GeologyReadout.heightText(app, above.metres) : null),
-                row("FILRODENSWMB.UI.GeologySlope", slope),
+                row("FILRODENSWMB.UI.GeologyRockLabel", reading.rockText),
+                row("FILRODENSWMB.UI.GeologyMadeAs", reading.madeAs),
+                row("FILRODENSWMB.UI.GeologySurfaceAboveLabel", reading.biome),
+                row("FILRODENSWMB.UI.GeologyHeightLabel", reading.height),
+                row("FILRODENSWMB.UI.GeologySlope", reading.slope),
             ].filter(Boolean),
             description: null,
             edit: null,
@@ -131,4 +124,6 @@ const GROUND = Object.freeze({
 export const GEOLOGY_INSPECT = Object.freeze({
     kinds: [DEPOSITS],
     ground: GROUND,
+    // What it reads with nothing held (FA4d, 10.3): the Visibility filters; it draws every deposit, thinned by the zoom, so no detail level
+    reads: (app) => [InspectReads.visibility(app)],
 });

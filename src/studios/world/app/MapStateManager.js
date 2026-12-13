@@ -306,6 +306,8 @@ export class MapStateManager {
      * changes it.
      */
     static pushVectorState(app) {
+        // A decoration changed on a map that keeps its decorations itself is a step of its own history (FA4d)
+        if (app.decorationStep?.()) return;
         VectorHistory.push(app, VectorHistory.snapshot(app));
     }
 
@@ -316,7 +318,11 @@ export class MapStateManager {
         // After the studio has closed (a save still under way, say) there are no inputs to read,
         // and the state already holds every value they last showed
         const element = app.root;
+        // The Cartography tool's fields show the map in view's settings (FA4d), which are the UI
+        // state's only on the Surface map
+        const ownCartography = !!app.cartographySettings && app.cartographySettings !== app.uiState;
         for (const key of element ? Object.keys(app.uiState) : []) {
+            if (ownCartography && key.startsWith("cartography")) continue;
             const input = element.querySelector(`[name="${key}"]`);
             if (!input) continue;
 

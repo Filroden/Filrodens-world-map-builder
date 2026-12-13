@@ -1,15 +1,16 @@
 {{!--
-    The Generated section of the pin, route and region inspectors: what a run of Generate recorded
-    about the item, read only (see GeneratedDetails), what Generate again will do with it, and Lock
+    The Generated section of the pin, route, region, cavern and link inspectors (FA4d, 10.4): what
+    made the item, read only (see GeneratedDetails), what making it again will do with it, and Lock
     (see GeneratedEdits.toggleLock). Closed until opened. Context: generated (rows of label and
-    value), or nothing for an item no run made; locked; lockHeld, for a pin an entered population
+    value), or nothing for an item nothing generated; locked; lockHeld, for a pin an entered population
     keeps (Lock ticked and not to be unticked; see UserFigures); modelled, for a hand-placed settlement pin
     a run built on or a drawn region it built round (its figures, no Lock: it is the reader's own),
-    with modelledHint naming its hint (the pin's by default).
+    with modelledHint naming its hint (the pin's by default); hint, the hint of an item a layer
+    map's remake makes (a cavern, a link) in place of the run's; readOnly, Lock off (view only).
 --}}
 {{#if generated}}
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="inspectorGenerated" title="FILRODENSWMB.UI.InspectorGenerated" closed=true}}
-    <p class="fwmb-hint">{{#if modelled}}{{#if modelledHint}}{{localize modelledHint}}{{else}}{{localize "FILRODENSWMB.UI.InspectorModelledHint"}}{{/if}}{{else}}{{localize "FILRODENSWMB.UI.InspectorGeneratedHint"}}{{/if}}</p>
+    <p class="fwmb-hint">{{#if modelled}}{{#if modelledHint}}{{localize modelledHint}}{{else}}{{localize "FILRODENSWMB.UI.InspectorModelledHint"}}{{/if}}{{else if hint}}{{localize hint}}{{else}}{{localize "FILRODENSWMB.UI.InspectorGeneratedHint"}}{{/if}}</p>
     <dl class="fwmb-generate-results">
         {{#each generated}}
         <dt>{{this.label}}</dt>
@@ -25,7 +26,7 @@
     <p class="fwmb-hint" id="fwmb-inspector-lock-held">{{localize "FILRODENSWMB.UI.GeneratedLockHeldHint"}}</p>
     {{else}}
     <label class="fwmb-checkbox-label" data-tooltip="{{localize 'FILRODENSWMB.UI.GeneratedLockHint'}}">
-        <input type="checkbox" class="fwmb-checkbox" data-inspector-action="lock" {{#if locked}}checked{{/if}} />
+        <input type="checkbox" class="fwmb-checkbox" data-inspector-action="lock" {{#if locked}}checked{{/if}}{{#if readOnly}} disabled{{/if}} />
         {{localize "FILRODENSWMB.UI.GeneratedLock"}}
     </label>
     {{/if}}

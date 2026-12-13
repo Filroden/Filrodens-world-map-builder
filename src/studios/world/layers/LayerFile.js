@@ -2,6 +2,7 @@ import { FILRODENSWMB } from "../../../config.js";
 import { Sanitize } from "../../../kernel/data/Sanitize.js";
 import { WorldRecord } from "../../../kernel/worlds/WorldRecord.js";
 import { PaintStrokes } from "../tools/PaintStrokes.js";
+import { clean, cleanContext, RULES } from "../data/MapRules.js";
 
 /**
  * What every layer map's saved file holds alike (FA4b, FA1's 13.5): its file version, the digest it
@@ -10,6 +11,11 @@ import { PaintStrokes } from "../tools/PaintStrokes.js";
  * map's at Layers 4) reads these here and only its own fields itself, so the version rule and the
  * header's checks are written once.
  *
+ * Its Cartography (FA4d) is every layer map's too: its scale bar and border (`cartography`, the
+ * Surface map's `params.cartography` fields) and its decorations (`decorations`, as the Surface map's
+ * `mapDecorations`), each checked by the Surface map's rules (MapRules). A file saved before them
+ * has neither: the map takes the Surface map's settings and no decorations (see MapCartography).
+ *
  * **The version rule** (FA2): a file of this version or an older one is read; one saved by a newer
  * version of the module is refused as `newer` (its map left out and its file kept as it is); one
  * that isn't a file at all is refused as `unreadable`.
@@ -17,6 +23,9 @@ import { PaintStrokes } from "../tools/PaintStrokes.js";
 export class LayerFile {
     /** The longest seed kept. */
     static MAX_SEED = 200;
+
+    /** The most decorations a layer map keeps. */
+    static MAX_DECORATIONS = 500;
 
     /**
      * Why a raw file can't be read by this version, or null when its version can be read.
@@ -39,6 +48,56 @@ export class LayerFile {
      */
     static header(raw) {
         return { madeFrom: LayerFile.hash(raw?.madeFrom), madeAt: Sanitize.date(raw?.madeAt), seed: LayerFile.seed(raw?.seed) };
+    }
+
+    /**
+     * A layer map's Cartography settings, checked by the Surface map's rules, or null when the file
+     * has none (or none that can be read). The bar's old units are the Surface map's alone, so dropped.
+     * @param {*} raw
+     * @returns {object|null}
+     */
+    static cartography(raw) {
+        if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+        const checked = clean(raw, RULES.cartography, cleanContext(() => null));
+        if (!checked) return null;
+        delete checked.scaleUnits;
+        return Object.keys(checked).length ? checked : null;
+    }
+
+    /**
+     * A layer map's decorations, each checked by the Surface map's rules; one without an id of its
+     * own or a place on the map, or that isn't a decoration, is dropped, and an id is kept once.
+     * @param {*} raw
+     * @returns {object[]}
+     */
+    static decorations(raw) {
+        if (!Array.isArray(raw)) return [];
+        const seen = new Set();
+        const out = [];
+        for (const item of raw.slice(0, LayerFile.MAX_DECORATIONS)) {
+            if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+            const checked = clean(item, RULES.decoration, cleanContext(() => null));
+            if (!checked || !Sanitize.isId(checked.id) || seen.has(checked.id) || !Number.isFinite(checked.x) || !Number.isFinite(checked.y) || (!checked.src && !checked.kind)) continue;
+            seen.add(checked.id);
+            out.push(checked);
+        }
+        return out;
+    }
+
+    /**
+     * A layer file's Cartography fields as it keeps them: `cartography` when it has settings and
+     * `decorations` when it has any, each checked; neither for a file without (so a map that never
+     * had them is written as it was).
+     * @param {*} raw
+     * @returns {{cartography?: object, decorations?: object[]}}
+     */
+    static cartographyOf(raw) {
+        const fields = {};
+        const cartography = LayerFile.cartography(raw?.cartography);
+        if (cartography) fields.cartography = cartography;
+        const decorations = LayerFile.decorations(raw?.decorations);
+        if (decorations.length) fields.decorations = decorations;
+        return fields;
     }
 
     /** A blob's hash, or null. */

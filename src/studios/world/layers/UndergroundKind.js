@@ -12,7 +12,9 @@ import { CavernTool } from "./CavernTool.js";
 import { LayerFile } from "./LayerFile.js";
 import { UndergroundBiomeTool } from "./UndergroundBiomeTool.js";
 import { UndergroundFile } from "./UndergroundFile.js";
+import { UNDERGROUND_VIEW } from "./UndergroundMap.js";
 import { UndergroundPanel } from "./UndergroundPanel.js";
+import { UndergroundReading } from "../app/UndergroundReading.js";
 import { UndergroundTransfer } from "./UndergroundTransfer.js";
 import { UndergroundCut } from "./UndergroundCut.js";
 
@@ -109,6 +111,54 @@ export const UNDERGROUND_KIND = Object.freeze({
     }),
 
     thumbnail: (_app, map) => UndergroundStudio.thumbnail(map),
+
+    /**
+     * The information bar on it (FA4d, 10.1; see MapReadout): its floor, the rock over a cavern,
+     * the Geology map's rock above and the surface, the reading Inspect's ground gives
+     * (UndergroundReading).
+     */
+    readout: Object.freeze({
+        rows: Object.freeze([
+            { key: "ug-here", label: "FILRODENSWMB.UI.ReadoutHere" },
+            { key: "ug-over", label: "FILRODENSWMB.UI.ReadoutRockOver" },
+            { key: "ug-rock", label: "FILRODENSWMB.UI.ReadoutRockAbove" },
+            { key: "ug-surface", label: "FILRODENSWMB.UI.ReadoutSurface" },
+        ]),
+        at(app, x, y) {
+            const reading = UndergroundReading.at(app, x, y);
+            return reading ? { "ug-here": reading.here, "ug-over": reading.rockOver, "ug-rock": reading.rockAbove, "ug-surface": reading.surface } : null;
+        },
+    }),
+
+    /**
+     * What Show draws of it (FA4d, 6.1; see MapStudio#setLayerView): its parts, Caverns, Dark water
+     * and Tunnels, headed by its full name, and Show the surface at its opacity, for the session;
+     * the view of the Underground map in view.
+     */
+    view: Object.freeze({
+        defaults: UNDERGROUND_VIEW,
+        parts: Object.freeze(["caverns", "water", "tunnels"]),
+        of: (app) => (app.undergroundShown?.exists ? app.undergroundShown.view : null),
+        title: (app) => app.undergroundShown.names.full,
+    }),
+
+    /**
+     * Each Underground map's own Cartography (FA4d, §8 question 9; see MapCartography), in its file:
+     * its scale bar and border, and its decorations in its document's `mapDecorations` (undone with
+     * its tunnels); their changes mark it changed.
+     */
+    cartography: Object.freeze({
+        settings: (app) => app.undergroundShown?.cartography.settings,
+        changed: (app) => {
+            if (app.undergroundShown) app.undergroundShown.changed = true;
+        },
+    }),
+
+    /**
+     * Its image export (FA4d, 11.7 and 11.9): the client setting that remembers the What chosen on
+     * it (Map only or Report; the key as it has always been), and the Report's hint.
+     */
+    export: Object.freeze({ what: "exportWhatUnderground", sheetHint: "FILRODENSWMB.UI.ExportSheetHintMap" }),
 
     /**
      * Its card's own lines (FA4c, 9.3; the rest is every card's, see WorldOverview.card): its band

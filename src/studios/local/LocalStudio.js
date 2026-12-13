@@ -20,6 +20,7 @@ import { SettlementRules } from "./data/SettlementRules.js";
 import { SettlementRecord } from "./data/SettlementRecord.js";
 import { HOUSEHOLD_VIEWS } from "./render/Styles.js";
 import { registerLocalExportSettings } from "./app/LocalExport.js";
+import { SETTLEMENT_LEGEND } from "./app/SettlementLegend.js";
 
 const SETTLEMENT = ["settlement"];
 
@@ -39,6 +40,8 @@ export const LOCAL_DEFINITION = defineStudio({
         { id: "export", stage: "finish", mode: "create", icon: "png", label: "FILRODENSWMB.UI.ToolExport", mapTypes: SETTLEMENT, lede: "FILRODENSWMB.UI.LedeSettlementExport" },
         { id: "households", stage: "explore", mode: "explore", icon: "groups", label: "FILRODENSWMB.UI.ToolHouseholds", mapTypes: SETTLEMENT, lede: "FILRODENSWMB.UI.LedeHouseholds" },
     ],
+    // What its Report holds as its legend (FA4d, 11.12): the household view's key (see SettlementLegend)
+    legend: { settlement: SETTLEMENT_LEGEND },
 });
 
 /**

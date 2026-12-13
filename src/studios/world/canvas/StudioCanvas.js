@@ -1642,7 +1642,8 @@ export class StudioCanvas {
                 // A frame between tiles: the studio draws, and Cancel can be pressed
                 await new Promise((resolve) => requestAnimationFrame(() => resolve()));
                 if (signal?.aborted || this.app?.renderer == null) return null;
-                const hidden = this.#exportHidden(pass, surface);
+                // The cartography layer holds a layer map's own while one is in view (FA4d), not the Surface map's
+                const hidden = [...this.#exportHidden(pass, surface), ...(surface && (shownGeology || shownUnderground) ? [this.layers.cartography] : [])];
                 const visibility = hidden.map((layer) => layer.visible);
                 const camera = { x: this.stage.position.x, y: this.stage.position.y, scaleX: this.stage.scale.x, scaleY: this.stage.scale.y };
                 const renderTexture = PIXI.RenderTexture.create({ width: tile.width, height: tile.height, resolution: 1 });
@@ -2072,8 +2073,10 @@ export class StudioCanvas {
      */
     #coverSurface() {
         const covered = !!this.#geology || !!this.#underground;
-        const { terrain, biomeFallback, contours, thematic, landMasks, features, regions, infrastructure, travel, labels, cartography } = this.layers;
-        for (const layer of [biomeFallback, contours, thematic, landMasks, features, regions, infrastructure, travel, labels, cartography]) layer.renderable = !covered;
+        // The cartography layer is the map in view's own (FA4d): a layer map draws its scale bar,
+        // border and decorations there (see MapCartography), so it is never covered
+        const { terrain, biomeFallback, contours, thematic, landMasks, features, regions, infrastructure, travel, labels } = this.layers;
+        for (const layer of [biomeFallback, contours, thematic, landMasks, features, regions, infrastructure, travel, labels]) layer.renderable = !covered;
         if (!covered) {
             terrain.renderable = true;
             terrain.alpha = 1;

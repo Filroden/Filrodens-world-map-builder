@@ -134,6 +134,17 @@ test("each map kind the World studio registers names every member its kind needs
     assert.throws(() => defineStudio({ ...base, maps: { geology: { ...geology, cut: { ...geology.cut, print: null } } } }), /no print/);
     assert.throws(() => defineStudio({ ...base, maps: { geology: { ...geology, transfer: { ...geology.transfer, key: "Geology/" } } } }), /transfer key/);
     assert.throws(() => defineStudio({ ...base, mapTypes: ["geology", "surface"], maps: { geology, surface: { ...geology, type: "surface" } } }), /transfer key/, "two kinds' folders the same");
+    // FA4d: the information bar's rows (every type's) and Show's view (a layer map's)
+    for (const type of WORLD_DEFINITION.mapTypes) assert.ok(WORLD_DEFINITION.mapKindFor(type).readout.rows.length, `${type}'s readout`);
+    assert.throws(() => defineStudio({ ...base, maps: { geology: { ...geology, readout: undefined } } }), /no readout rows/);
+    assert.throws(() => defineStudio({ ...base, maps: { geology: { ...geology, readout: { ...geology.readout, at: null } } } }), /no at/);
+    assert.throws(() => defineStudio({ ...base, maps: { geology: { ...geology, readout: { ...geology.readout, rows: [{ key: "rock" }] } } } }), /no label/);
+    const surface = WORLD_DEFINITION.mapKindFor("surface");
+    assert.throws(() => defineStudio({ ...base, mapTypes: ["geology", "surface"], maps: { geology, surface: { ...surface, readout: { ...surface.readout, rows: [{ key: "rock", label: "l" }] } } } }), /no key of its own/, "two kinds' rows the same key");
+    assert.throws(() => defineStudio({ ...base, maps: { geology: { ...geology, view: { ...geology.view, of: null } } } }), /no of/);
+    assert.throws(() => defineStudio({ ...base, maps: { geology: { ...geology, view: { ...geology.view, defaults: { rock: true, deposits: true, surface: true, opacity: 2 } } } } }), /opacity/);
+    assert.throws(() => defineStudio({ ...base, maps: { geology: { ...geology, view: { ...geology.view, parts: ["rock", "faults"] } } } }), /part its defaults lack/);
+    assert.notEqual(geology.view.defaults.opacity, WORLD_DEFINITION.mapKindFor("underground").view.defaults.opacity, "the opacities differ on purpose (board Sb4)");
 });
 
 test("the Local studio registers beside the World studio, its rail Map setup, Export and Households and supply (L-surface)", () => {
@@ -175,10 +186,15 @@ test("every tool with an editing state, and every tool whose Select picks, is a 
     for (const id of registered) assert.ok(WORLD_DEFINITION.tools.some((tool) => tool.id === id), `${id} is a tool the studio registers`);
 });
 
-test("a map type's own Next (FA4c 1.3): Links on an Underground map leads to Export; one to a tool that map type lacks is refused", () => {
+test("a map type's own Next (FA4c 1.3): Links on an Underground map leads to Cartography (FA4d; Export until then); one to a tool that map type lacks is refused", () => {
     const links = WORLD_DEFINITION.tools.find((tool) => tool.id === "links");
     assert.equal(links.next.tool, "labels");
-    assert.equal(links.nexts.underground.tool, "export");
+    assert.equal(links.nexts.underground.tool, "cartography");
+    // Cartography on every map (FA4d), so Rock and deposits leads there too, and Cartography to Export
+    const byId = (id) => WORLD_DEFINITION.tools.find((tool) => tool.id === id);
+    assert.equal(byId("geologyRock").next.tool, "cartography");
+    assert.deepEqual([...byId("cartography").mapTypes].sort(), ["geology", "surface", "underground"]);
+    assert.equal(byId("cartography").next.tool, "export");
     const base = { id: "nexts", label: "x", mapTypes: ["a", "b"], stages: [{ id: "s", label: "x" }] };
     const tool = (id, extra = {}) => ({ id, stage: "s", mode: "create", icon: "i", label: "x", mapTypes: ["a"], ...extra });
     assert.throws(() => defineStudio({ ...base, tools: [tool("one", { mapTypes: ["a", "b"], nexts: { b: { tool: "two" } } }), tool("two")] }), /does not offer/);

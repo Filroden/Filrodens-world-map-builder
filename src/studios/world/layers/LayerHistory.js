@@ -11,6 +11,9 @@ import { FILRODENSWMB } from "../../../config.js";
  * - **strokes:** a stroke painted (or erased), as the strokes before and after it (`setStrokes`);
  * - **deposits:** a deposit placed, changed, removed or brought back, as the deposit edits before
  *   and after (`setDepositEdits`; the Geology map's);
+ * - **decorations:** a decoration added, changed, moved or removed, or the scale bar moved, on a map
+ *   that keeps its decorations itself (the Geology map's; FA4d), as its decorations and scale bar's
+ *   place before it, swapped with them as they are each time the step is undone or redone;
  * - **refresh:** Refresh from surface, Remake or a painted stroke on a map that keeps its strokes in
  *   its snapshot, as the map before it (`snapshot`), swapped with the map as it is each time the step
  *   is undone or redone.
@@ -70,7 +73,20 @@ export class LayerHistory {
         if (!step) return null;
         if (step.type === "strokes") map.setStrokes(isUndo ? step.before : step.after);
         else if (step.type === "deposits") map.setDepositEdits(isUndo ? step.before : step.after);
-        else if (step.type === "refresh") {
+        else if (step.type === "decorations") {
+            const now = map.decorations;
+            map.decorations = step.decorations;
+            step.decorations = now;
+            // And its scale bar's place (Ken's FA4d tests, 8), kept in its Cartography settings
+            const settings = map.cartography?.settings;
+            if (step.scaleBar && settings) {
+                const place = { x: settings.cartographyScaleX, y: settings.cartographyScaleY };
+                settings.cartographyScaleX = step.scaleBar.x;
+                settings.cartographyScaleY = step.scaleBar.y;
+                step.scaleBar = place;
+            }
+            map.changed = true;
+        } else if (step.type === "refresh") {
             const now = map.snapshot();
             map.restore(step.snapshot);
             step.snapshot = now;

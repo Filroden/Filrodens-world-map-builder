@@ -47,7 +47,9 @@ export class MapReader {
      * @param {object} options
      * @param {object} options.app - Handed to every kind's functions.
      * @param {{kinds: object[], ground: object}} options.inspect - The map type's registration.
-     * @param {HTMLElement} options.surface - The element the card is laid over (the canvas's container).
+     * @param {HTMLElement|function(): HTMLElement} options.surface - The element the card is laid over (the canvas's
+     *     container), or what gives it now: a redraw of the studio can move the canvas into a new
+     *     container after the reader is made, and a card laid over the old one would never be seen.
      * @param {{localize: function(string): string, format: function(string, object): string}} options.t - The host's strings.
      * @param {function(number, number): {x: number, y: number}} options.toScreen - A map point's place on the surface, in CSS pixels.
      * @param {function(object): void} [options.onHold] - Told the held point ({x, y, list, touch}).
@@ -182,17 +184,22 @@ export class MapReader {
     destroy() {
         this.#cancelRest();
         this.#hideCard();
-        if (this.#frame !== null) this.#surface.ownerDocument.defaultView?.cancelAnimationFrame(this.#frame);
+        if (this.#frame !== null) this.#surfaceNow().ownerDocument.defaultView?.cancelAnimationFrame(this.#frame);
         this.#frame = null;
         this.letGo();
     }
 
     // ------------------------------------------------------------------ the card
 
+    /** The element the card is laid over, as it is now (see the constructor's surface). */
+    #surfaceNow() {
+        return typeof this.#surface === "function" ? this.#surface() : this.#surface;
+    }
+
     #startRest(x, y, screen) {
         this.#cancelRest();
         this.#rest = { x, y, screen };
-        const view = this.#surface.ownerDocument.defaultView;
+        const view = this.#surfaceNow().ownerDocument.defaultView;
         this.#restTimer = view.setTimeout(() => {
             this.#restTimer = null;
             if (this.#suspended || this.#press || !this.#rest) return;
@@ -201,7 +208,7 @@ export class MapReader {
     }
 
     #cancelRest() {
-        if (this.#restTimer !== null) this.#surface.ownerDocument.defaultView?.clearTimeout(this.#restTimer);
+        if (this.#restTimer !== null) this.#surfaceNow().ownerDocument.defaultView?.clearTimeout(this.#restTimer);
         this.#restTimer = null;
         this.#rest = null;
     }
@@ -210,7 +217,7 @@ export class MapReader {
     #queueUpdate(x, y) {
         this.#pending = { x, y };
         if (this.#frame !== null) return;
-        const view = this.#surface.ownerDocument.defaultView;
+        const view = this.#surfaceNow().ownerDocument.defaultView;
         this.#frame = view.requestAnimationFrame(() => {
             this.#frame = null;
             const point = this.#pending;
@@ -228,12 +235,12 @@ export class MapReader {
             this.#hideCard();
             return;
         }
-        const card = buildMapCard(this.#surface.ownerDocument, list, { t: this.#t });
+        const card = buildMapCard(this.#surfaceNow().ownerDocument, list, { t: this.#t });
         if (this.#card) this.#card.replaceWith(card);
-        else this.#surface.append(card);
+        else this.#surfaceNow().append(card);
         this.#card = card;
         this.#cardKeys = keysOf(list);
-        placeMapCard(card, this.#surface, this.#toScreen(x, y), SHELL_PARTS.INSPECT_CARD_GAP_PX);
+        placeMapCard(card, this.#surfaceNow(), this.#toScreen(x, y), SHELL_PARTS.INSPECT_CARD_GAP_PX);
     }
 
     #hideCard() {
@@ -247,8 +254,8 @@ export class MapReader {
         this.#sheet?.remove();
         this.#sheet = null;
         if (!list) return;
-        this.#sheet = buildMapCard(this.#surface.ownerDocument, list, { t: this.#t, sheet: true, onClose: () => this.letGo() });
-        this.#surface.append(this.#sheet);
+        this.#sheet = buildMapCard(this.#surfaceNow().ownerDocument, list, { t: this.#t, sheet: true, onClose: () => this.letGo() });
+        this.#surfaceNow().append(this.#sheet);
     }
 }
 

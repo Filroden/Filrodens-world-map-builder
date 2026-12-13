@@ -2,6 +2,10 @@ import { MAP_TYPES, WorldRecord } from "../../../kernel/worlds/WorldRecord.js";
 import { platform } from "../../../platform/index.js";
 import { SurfacePage } from "./SurfacePage.js";
 import { MapMarks } from "./MapMarks.js";
+import { GroundReading } from "./GroundReading.js";
+import { HistoryView } from "./HistoryView.js";
+import { ThematicView } from "./ThematicView.js";
+import { TravelView } from "./TravelView.js";
 
 /**
  * The Surface map's registration (FA4b; see MapKinds): what it shares with every map type (its
@@ -48,6 +52,45 @@ export const SURFACE_KIND = Object.freeze({
             thumbnail: (!app.isDirty && record?.thumbnail) || drawnSurface(app) || record?.thumbnail || null,
         };
     },
+
+    /**
+     * The information bar on it (FA4d, 10.1; see MapReadout): the ground's height, moisture,
+     * temperature and biome, the same reading Inspect's ground row gives (GroundReading); and the
+     * thematic view shown, History's realm and Travel's days under the pointer.
+     */
+    readout: Object.freeze({
+        rows: Object.freeze([
+            { key: "elev", label: "FILRODENSWMB.UI.ReadoutElevation" },
+            { key: "mois", label: "FILRODENSWMB.UI.ReadoutMoisture" },
+            { key: "temp", label: "FILRODENSWMB.UI.ReadoutTemperature" },
+            { key: "biome", label: "FILRODENSWMB.UI.ReadoutBiome" },
+        ]),
+        at(app, x, y) {
+            const ground = app.currentElevationData ? GroundReading.at(app, x, y) : null;
+            if (!ground) return null;
+            return { elev: GroundReading.heightText(app, ground.elevation), mois: GroundReading.percentText(ground.moisture), temp: GroundReading.percentText(ground.temperature), biome: ground.biome };
+        },
+        also(app, x, y) {
+            const on = x !== null && !!app.currentElevationData;
+            ThematicView.readout(app, on ? x : null, on ? y : null);
+            HistoryView.readout(app, on ? x : null, on ? y : null);
+            TravelView.readout(app, on ? x : null, on ? y : null);
+        },
+    }),
+
+    /**
+     * Its Cartography (FA4d, §8 question 9; see MapCartography): its scale bar and border in the UI
+     * state (saved in its params), its decorations in its document's `mapDecorations`.
+     */
+    cartography: Object.freeze({
+        settings: (app) => app.uiState,
+    }),
+
+    /**
+     * Its image export (FA4d, 11.7 and 11.9): the client setting that remembers the What chosen on
+     * it (Map only or Report; the key as it has always been), and the Report's hint.
+     */
+    export: Object.freeze({ what: "exportWhatSurface", sheetHint: "FILRODENSWMB.UI.ExportSheetHintMap" }),
 
     /**
      * Its page (see SurfacePage), from its data with its world's settings merged in, and its links.

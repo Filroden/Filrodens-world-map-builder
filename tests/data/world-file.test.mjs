@@ -116,3 +116,15 @@ test("a world file carries its Underground maps' files, and reading it hands the
     assert.deepEqual(carried.maps[1], { id: "m1-underground-3", type: "underground", file: { version: 7, anything: true }, carried: true, card: { number: 3, band: { top: 4, bottom: 5 } } });
     assert.deepEqual(WorldFile.read(JSON.parse(JSON.stringify(carried))).layers.get("underground"), [{ file: { version: 7, anything: true }, card: { number: 3, band: { top: 4, bottom: 5 } }, carried: true }]);
 });
+
+test("a layer map's own Cartography (FA4d) travels in its file through a world file and back, read by its own file's check", async () => {
+    const { UndergroundFile } = await import("../../src/studios/world/layers/UndergroundFile.js");
+    const cartography = { scaleEnable: true, scaleMatchWorld: true, scaleInterval: 90, scaleValue: 1, scaleMajorTicks: 4, scaleMinorTicks: 4, scaleX: 50, scaleY: 600, borderEnable: true, borderStyle: "ornate", borderColor: "#224466" };
+    const cartouche = { id: "cartouche0000001", type: "decoration", kind: "cartouche", name: "Cartouche", x: 300, y: 80, rotation: 0, scale: 1, opacity: 1, visibility: "all", titleSource: "map", title: "" };
+    const deeps = UndergroundFile.write({ ...UndergroundFile.create({ number: 1, name: "the Deeps", seed: "s-1", band: { top: 0.5, bottom: 2 } }), cartography, decorations: [cartouche] });
+    const written = write({ layers: [{ type: "underground", part: "underground-1", file: deeps }] });
+    const arrived = WorldFile.read(JSON.parse(JSON.stringify(written))).layers.get("underground")[0].file;
+    const checked = UndergroundFile.read(arrived);
+    assert.deepEqual(checked.cartography, cartography);
+    assert.deepEqual(checked.decorations.map((decoration) => [decoration.id, decoration.kind, decoration.titleSource]), [[cartouche.id, "cartouche", "map"]]);
+});

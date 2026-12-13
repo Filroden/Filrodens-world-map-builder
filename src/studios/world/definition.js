@@ -102,14 +102,15 @@ export const WORLD_DEFINITION = defineStudio({
         // Also on an Underground map (Sub B2b1): its tunnels, in Route mode only until its places (B3)
         tool("infrastructure", "populate", "location-city", "FILRODENSWMB.UI.ToolInfrastructure", { mapTypes: ["surface", "underground"], ledes: { underground: "FILRODENSWMB.UI.LedeInfrastructureUnderground" }, next: next("links", "FILRODENSWMB.UI.NextReasonInfrastructure"), stateWord: { pin: "placing", route: "drawing" } }),
         // The world's links between its maps (Sub B2b3; boards Sb6 and Sb6b): cave mouths and shafts
-        tool("links", "populate", "link-vertical", "FILRODENSWMB.UI.LinksTool", { mapTypes: ["surface", "underground"], lede: "FILRODENSWMB.UI.LinksToolHint", next: next("labels", "FILRODENSWMB.UI.NextReasonLinks"), nexts: { underground: next("export", "FILRODENSWMB.UI.NextReasonLinksUnderground") }, stateWord: "placing" }),
+        tool("links", "populate", "link-vertical", "FILRODENSWMB.UI.LinksTool", { mapTypes: ["surface", "underground"], lede: "FILRODENSWMB.UI.LinksToolHint", next: next("labels", "FILRODENSWMB.UI.NextReasonLinks"), nexts: { underground: next("cartography", "FILRODENSWMB.UI.NextReasonLabels") }, stateWord: "placing" }),
         tool("labels", "populate", "insert-text", "FILRODENSWMB.UI.ToolLabels", { next: next("cartography", "FILRODENSWMB.UI.NextReasonLabels"), stateWord: "placing" }),
-        tool("cartography", "finish", "explore", "FILRODENSWMB.UI.ToolCartography", { next: next("export", "FILRODENSWMB.UI.NextReasonCartography"), stateWord: "placing" }),
+        // On every map (FA4d, §8 question 9): each map its own scale bar, border and decorations (see MapCartography)
+        tool("cartography", "finish", "explore", "FILRODENSWMB.UI.ToolCartography", { mapTypes: ALL, next: next("export", "FILRODENSWMB.UI.NextReasonCartography"), stateWord: "placing" }),
         tool("export", "finish", "png", "FILRODENSWMB.UI.ToolExport", { mapTypes: ALL }),
         // The Geology map's Map setup: what it is made from, Refresh from surface, what it holds
         tool("geologySetup", "shape", "grid-on", "FILRODENSWMB.UI.ToolCreateMap", { mapTypes: GEOLOGY, sameAs: "scene", next: next("geologyRock", "FILRODENSWMB.UI.NextReasonGeologySetup") }),
         // Rock and deposits: painting rock as strokes, and placing, changing and removing deposits (see GeologyRockTool)
-        tool("geologyRock", "shape", "landslide", "FILRODENSWMB.UI.ToolGeologyRock", { mapTypes: GEOLOGY, next: next("export", "FILRODENSWMB.UI.NextReasonGeologyRock"), stateWord: { select: "painting", paint: "painting", erase: "painting", place: "placing" } }),
+        tool("geologyRock", "shape", "landslide", "FILRODENSWMB.UI.ToolGeologyRock", { mapTypes: GEOLOGY, next: next("cartography", "FILRODENSWMB.UI.NextReasonLabels"), stateWord: { select: "painting", paint: "painting", erase: "painting", place: "placing" } }),
         // An Underground map's Map setup (Sub B2a2): its band, its cavern settings, Refresh from
         // surface and Remove; its Export comes in B2a2b2b2
         tool("undergroundSetup", "shape", "grid-on", "FILRODENSWMB.UI.ToolCreateMap", { mapTypes: UNDERGROUND, sameAs: "scene", lede: "FILRODENSWMB.UI.LedeUndergroundSetup", next: next("undergroundCaverns", "FILRODENSWMB.UI.NextReasonUndergroundSetup") }),
@@ -164,11 +165,12 @@ export const WORLD_DEFINITION = defineStudio({
             show: ["terrain", "biomes", "infrastructure", "mines", "links", "regions", "labels", "cartography", "aids", "detail", "otherMaps"],
             thematic: { layers: FILRODENSWMB.THEMATIC.LAYERS.map((layer) => layer.id), lines: [...FILRODENSWMB.THEMATIC.LINES] },
         },
-        geology: { menus: ["visibility", "show"], show: ["geology", "aids", "otherMaps", "otherMapsOpacity"] },
+        // Each layer map's own Cartography (FA4d) under Show, as the Surface map's
+        geology: { menus: ["visibility", "show"], show: ["geology", "cartography", "aids", "otherMaps", "otherMapsOpacity"] },
         // An Underground map's Visibility (FA2, 6.2: its tunnels, pins and links by who sees them,
         // as the Surface map's) and Show: its caverns, dark water and tunnels (Sub B2a2b2a), the
         // map aids and the surface beneath
-        underground: { menus: ["visibility", "show"], show: ["underground", "links", "aids", "otherMaps", "otherMapsOpacity"] },
+        underground: { menus: ["visibility", "show"], show: ["underground", "links", "cartography", "aids", "otherMaps", "otherMapsOpacity"] },
     },
     // What each map type's Report holds as its legend (see MapLegends)
     legend: { surface: SURFACE_LEGEND, geology: GEOLOGY_LEGEND, underground: UNDERGROUND_LEGEND },

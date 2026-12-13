@@ -32,6 +32,8 @@ import { WATER_CHOICES, WATER_DEFAULTS, Water } from "./Water.js";
  *                                      // that is createRoute's default left out
  *       strokes: [stroke, …],          // its painted biomes (Sub B2b4; see UndergroundPaint), in order, in
  *                                      // map pixels: {biome: key | null (Erase), size, points}; absent while none
+ *       cartography: {},               // its scale bar and border, when it has its own (FA4d; see LayerFile)
+ *       decorations: [],               // its decorations, when it has any (FA4d)
  *     }
  *
  * **Still version 1** (Ken, 2026-12-04): no Underground map was released, so the file took its new
@@ -169,6 +171,8 @@ export class UndergroundFile {
         // Its painted biomes (Sub B2b4), absent while none, so a map never painted reads and saves as before
         const strokes = UndergroundFile.strokes(raw.strokes);
         if (strokes.length) out.strokes = strokes;
+        // Its Cartography (FA4d), absent while it has none, as its strokes are
+        Object.assign(out, LayerFile.cartographyOf(raw));
         return { file: out };
     }
 

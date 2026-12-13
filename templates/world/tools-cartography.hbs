@@ -5,14 +5,14 @@
 --}}
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="scaleBar" title="FILRODENSWMB.UI.SectionScaleBar" badge="FILRODENSWMB.UI.BadgeInstant" instant=true}}
     <label class="fwmb-setting-row">
-        <input type="checkbox" name="cartographyScaleEnable" class="fwmb-checkbox" {{#if uiState.cartographyScaleEnable}}checked{{/if}}>
+        <input type="checkbox" name="cartographyScaleEnable" class="fwmb-checkbox" {{#if cartography.cartographyScaleEnable}}checked{{/if}}>
         {{localize "FILRODENSWMB.UI.CartographyScale"}}
     </label>
         
     {{!-- The bar's unit is the map's (New map, Map setup). Matching the world works out the value
          per tick, so the value field then shows it and cannot be typed in (see MapUnit.scaleBarTick) --}}
     <label class="fwmb-setting-row" data-tooltip="{{localize 'FILRODENSWMB.UI.ScaleMatchWorldHint'}}">
-        <input type="checkbox" name="cartographyScaleMatchWorld" class="fwmb-checkbox" {{#if uiState.cartographyScaleMatchWorld}}checked{{/if}}>
+        <input type="checkbox" name="cartographyScaleMatchWorld" class="fwmb-checkbox" {{#if cartography.cartographyScaleMatchWorld}}checked{{/if}}>
         {{localize "FILRODENSWMB.UI.ScaleMatchWorld"}}
     </label>
 
@@ -20,7 +20,7 @@
         <label>{{localize "FILRODENSWMB.UI.ScaleInterval"}}</label>
         <div class="fwmb-form-fields">
             <div class="fwmb-setting-row">
-                <input type="number" name="cartographyScaleInterval" value="{{uiState.cartographyScaleInterval}}" min="10" step="10" aria-label="{{localize 'FILRODENSWMB.UI.ScaleInterval'}}" aria-describedby="fwmb-scale-interval-unit">
+                <input type="number" name="cartographyScaleInterval" value="{{cartography.cartographyScaleInterval}}" min="10" step="10" aria-label="{{localize 'FILRODENSWMB.UI.ScaleInterval'}}" aria-describedby="fwmb-scale-interval-unit">
                 <span class="fwmb-unit" id="fwmb-scale-interval-unit"><span class="fwmb-unit-long">{{localize "FILRODENSWMB.UI.UnitPixels"}}</span><span class="fwmb-unit-short">{{localize "FILRODENSWMB.UI.UnitPixelsShort"}}</span></span>
             </div>
         </div>
@@ -30,7 +30,7 @@
         <label>{{localize "FILRODENSWMB.UI.ScaleValue"}}</label>
         <div class="fwmb-form-fields">
             <div class="fwmb-setting-row">
-                <input type="number" name="cartographyScaleValue" value="{{#if uiState.cartographyScaleMatchWorld}}{{scaleBarValue}}{{else}}{{uiState.cartographyScaleValue}}{{/if}}" min="0" step="any" class="fwmb-input-short" aria-label="{{localize 'FILRODENSWMB.UI.ScaleValue'}}" {{#if uiState.cartographyScaleMatchWorld}}disabled{{/if}}>
+                <input type="number" name="cartographyScaleValue" value="{{#if cartography.cartographyScaleMatchWorld}}{{scaleBarValue}}{{else}}{{cartography.cartographyScaleValue}}{{/if}}" min="0" step="any" class="fwmb-input-short" aria-label="{{localize 'FILRODENSWMB.UI.ScaleValue'}}" {{#if cartography.cartographyScaleMatchWorld}}disabled{{/if}}>
                 <span class="fwmb-hint">{{localize "FILRODENSWMB.UI.ScaleValueHint" unit=mapUnit}}</span>
             </div>
         </div>
@@ -40,8 +40,8 @@
         <label>{{localize "FILRODENSWMB.UI.ScaleTicks"}}</label>
         <div class="fwmb-form-fields">
             <div class="fwmb-setting-row">
-                <input type="number" name="cartographyScaleMajorTicks" value="{{uiState.cartographyScaleMajorTicks}}" min="1" max="10" aria-label="{{localize 'FILRODENSWMB.UI.ScaleMajorTicks'}}" data-tooltip="{{localize 'FILRODENSWMB.UI.ScaleMajorTicks'}}" class="fwmb-input-short">
-                <input type="number" name="cartographyScaleMinorTicks" value="{{uiState.cartographyScaleMinorTicks}}" min="0" max="10" aria-label="{{localize 'FILRODENSWMB.UI.ScaleMinorTicks'}}" data-tooltip="{{localize 'FILRODENSWMB.UI.ScaleMinorTicks'}}" class="fwmb-input-short">
+                <input type="number" name="cartographyScaleMajorTicks" value="{{cartography.cartographyScaleMajorTicks}}" min="1" max="10" aria-label="{{localize 'FILRODENSWMB.UI.ScaleMajorTicks'}}" data-tooltip="{{localize 'FILRODENSWMB.UI.ScaleMajorTicks'}}" class="fwmb-input-short">
+                <input type="number" name="cartographyScaleMinorTicks" value="{{cartography.cartographyScaleMinorTicks}}" min="0" max="10" aria-label="{{localize 'FILRODENSWMB.UI.ScaleMinorTicks'}}" data-tooltip="{{localize 'FILRODENSWMB.UI.ScaleMinorTicks'}}" class="fwmb-input-short">
             </div>
         </div>
     </div>
@@ -53,7 +53,7 @@
 
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="border" title="FILRODENSWMB.UI.SectionBorder" badge="FILRODENSWMB.UI.BadgeInstant" instant=true}}
     <label class="fwmb-setting-row">
-        <input type="checkbox" name="cartographyBorderEnable" class="fwmb-checkbox" {{#if uiState.cartographyBorderEnable}}checked{{/if}}>
+        <input type="checkbox" name="cartographyBorderEnable" class="fwmb-checkbox" {{#if cartography.cartographyBorderEnable}}checked{{/if}}>
         {{localize "FILRODENSWMB.UI.CartographyBorder"}}
     </label>
 
@@ -61,9 +61,9 @@
         <label>{{localize "FILRODENSWMB.UI.BorderStyle"}}</label>
         <div class="fwmb-form-fields">
             <select name="cartographyBorderStyle" class="fwmb-flex-1" aria-label="{{localize 'FILRODENSWMB.UI.BorderStyle'}}">
-                <option value="solid" {{#if (eq uiState.cartographyBorderStyle "solid")}}selected{{/if}}>{{localize "FILRODENSWMB.UI.BorderSolid"}}</option>
-                <option value="double" {{#if (eq uiState.cartographyBorderStyle "double")}}selected{{/if}}>{{localize "FILRODENSWMB.UI.BorderDouble"}}</option>
-                <option value="ornate" {{#if (eq uiState.cartographyBorderStyle "ornate")}}selected{{/if}}>{{localize "FILRODENSWMB.UI.BorderOrnate"}}</option>
+                <option value="solid" {{#if (eq cartography.cartographyBorderStyle "solid")}}selected{{/if}}>{{localize "FILRODENSWMB.UI.BorderSolid"}}</option>
+                <option value="double" {{#if (eq cartography.cartographyBorderStyle "double")}}selected{{/if}}>{{localize "FILRODENSWMB.UI.BorderDouble"}}</option>
+                <option value="ornate" {{#if (eq cartography.cartographyBorderStyle "ornate")}}selected{{/if}}>{{localize "FILRODENSWMB.UI.BorderOrnate"}}</option>
             </select>
         </div>
     </div>
@@ -71,7 +71,7 @@
     <div class="fwmb-form-group">
         <label>{{localize "FILRODENSWMB.UI.LineColor"}}</label>
         <div class="fwmb-form-fields">
-            <input type="color" class="fwmb-swatch fwmb-wide" name="cartographyBorderColor" value="{{uiState.cartographyBorderColor}}" aria-label="{{localize 'FILRODENSWMB.UI.LineColor'}}" />
+            <input type="color" class="fwmb-swatch fwmb-wide" name="cartographyBorderColor" value="{{cartography.cartographyBorderColor}}" aria-label="{{localize 'FILRODENSWMB.UI.LineColor'}}" />
         </div>
     </div>
 {{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}

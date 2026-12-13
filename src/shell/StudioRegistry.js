@@ -50,6 +50,10 @@ export const MODES = Object.freeze(["create", "explore"]);
  * @property {function(object, number, number): object|null} at - The point's ground, or null off the map.
  * @property {function(object, object): object} row
  * @property {function(object, object, object): object} fold
+ *
+ * A map type's `inspect` may also give `reads(app)` (FA4d, 10.3): the lines its empty panel
+ * says it reads with nothing held (`[{label, value}]`: the Visibility filters, the detail level,
+ * Show's parts), none when left out.
  */
 
 /**
@@ -322,6 +326,12 @@ function checkRuns(studio, runs) {
  * `made()` and `holds()` (its Made and Holds rows, read by its page, its Map setup and its card),
  * `unsaved()` (changes only a save keeps, FA4c), `setup` and `refresh` (`find()`, `can()`,
  * `keeps()`, `run()`, `after()` and its `line`, `working` and `undo` keys; see LayerRefresh), or null.
+ * Since FA4d, every type its `readout` (`rows` of `{key, label}`, keys unique among every kind's,
+ * `at()` and, optional, `also()`; see MapReadout), and a layer map its `view` (Show's `parts`, its
+ * `defaults` with Show the surface's `surface` and `opacity`, `of()` and, optional, `title()`;
+ * see MapStudio#setLayerView). Every type its `cartography` (`settings()` and, optional,
+ * `decorations()` and `changed()`; see MapCartography) and its `export` (`what`, the client
+ * setting remembering its What, unique among every kind's, and `sheetHint`, its Report's hint key).
  */
 
 /** A layer map kind's transfer key: lowercase letters (a backup folder's and the manifest's name). */
@@ -332,6 +342,8 @@ function checkMaps(studio, mapTypes, maps) {
     const byType = new Map();
     const ledgers = new Set();
     const keys = new Set();
+    const readoutKeys = new Set();
+    const whatKeys = new Set();
     const fn = (entry, path, member) => {
         if (typeof entry?.[member] !== "function") fail(studio, `the map kind ${path} has no ${member}()`);
     };
@@ -362,7 +374,31 @@ function checkMaps(studio, mapTypes, maps) {
                 for (const member of ["find", "can", "keeps", "run", "after"]) fn(entry.refresh, `${mapType}'s refresh`, member);
                 for (const member of ["line", "working", "undo"]) if (typeof entry.refresh?.[member] !== "string" || !entry.refresh[member]) fail(studio, `the map kind ${mapType}'s refresh names no ${member} key`);
             }
+            // What Show draws of it (FA4d, 6.1): its parts, each in its defaults, and Show the surface at an opacity
+            const view = entry.view;
+            fn(view, `${mapType}'s view`, "of");
+            if (view.title !== undefined) fn(view, `${mapType}'s view`, "title");
+            const defaults = view.defaults;
+            if (typeof defaults?.surface !== "boolean" || !(defaults.opacity > 0 && defaults.opacity <= 1)) fail(studio, `the map kind ${mapType}'s view has no surface or opacity of 0 to 1 in its defaults`);
+            if (!Array.isArray(view.parts) || view.parts.some((part) => typeof defaults[part] !== "boolean")) fail(studio, `the map kind ${mapType}'s view names a part its defaults lack`);
         }
+        // The information bar's rows (FA4d, 10.1): each kind's own, their keys unique among every kind's
+        const rows = entry.readout?.rows;
+        if (!Array.isArray(rows) || !rows.length) fail(studio, `the map kind ${mapType} has no readout rows`);
+        fn(entry.readout, `${mapType}'s readout`, "at");
+        if (entry.readout.also !== undefined) fn(entry.readout, `${mapType}'s readout`, "also");
+        for (const row of rows) {
+            if (typeof row?.key !== "string" || !row.key || typeof row.label !== "string" || readoutKeys.has(row.key)) fail(studio, `the map kind ${mapType}'s readout row ${row?.key} has no key of its own or no label`);
+            readoutKeys.add(row.key);
+        }
+        // Its own Cartography (FA4d, §8 question 9): where its scale bar, border and decorations are kept
+        fn(entry.cartography, `${mapType}'s cartography`, "settings");
+        for (const member of ["decorations", "changed"]) if (entry.cartography[member] !== undefined) fn(entry.cartography, `${mapType}'s cartography`, member);
+        // Its image export (FA4d, 11.7 and 11.9): the setting remembering its What, its own, and its Report's hint
+        const what = entry.export?.what;
+        if (typeof what !== "string" || !what || whatKeys.has(what)) fail(studio, `the map kind ${mapType}'s export names no What setting of its own`);
+        whatKeys.add(what);
+        if (typeof entry.export.sheetHint !== "string" || !entry.export.sheetHint) fail(studio, `the map kind ${mapType}'s export names no sheet hint`);
         byType.set(mapType, entry);
     }
     return byType;
@@ -400,7 +436,8 @@ function checkInspect(studio, mapTypes, inspect) {
         for (const part of ["at", "row", "fold"]) {
             if (typeof ground[part] !== "function") fail(studio, `inspect's ground for ${mapType} has no ${part}()`);
         }
-        byType.set(mapType, Object.freeze({ kinds: Object.freeze(entry.kinds.map((kind) => Object.freeze({ ...kind }))), ground: Object.freeze({ id: "ground", ...ground }) }));
+        if (entry.reads !== undefined && typeof entry.reads !== "function") fail(studio, `inspect for ${mapType} names reads as no function`);
+        byType.set(mapType, Object.freeze({ kinds: Object.freeze(entry.kinds.map((kind) => Object.freeze({ ...kind }))), ground: Object.freeze({ id: "ground", ...ground }), reads: entry.reads ?? null }));
     }
     return byType;
 }

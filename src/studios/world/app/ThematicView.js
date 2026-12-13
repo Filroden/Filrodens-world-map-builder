@@ -1,6 +1,7 @@
 import { MARKS } from "./Marks.js";
 import { FILRODENSWMB } from "../../../config.js";
 import { platform } from "../../../platform/index.js";
+import { CanvasLegend } from "../../../shell/CanvasLegend.js";
 import { Measure } from "../../../kernel/data/Measure.js";
 import { mapUnitOf } from "../data/MapScale.js";
 import { GeneratorRevision } from "../generator/GeneratorRevision.js";
@@ -353,6 +354,7 @@ export class ThematicView {
         this.renderLegend(app);
     }
 
+    /** One legend in the canvas legend's one look (see CanvasLegend), its body this layer's. */
     static #legend(app, layer, { rtl, isFolded, stale }) {
         const doc = app.root.ownerDocument;
         const make = (tag, className, text) => {
@@ -361,37 +363,21 @@ export class ThematicView {
             if (text !== undefined) element.textContent = text;
             return element;
         };
-        const section = make("section", `fwmb-legend${isFolded ? " fwmb-is-folded" : ""}`);
-        section.dataset.thematicLegend = layer.id;
-
-        const title = make("div", "fwmb-title");
-        const name = make("span", "", platform.i18n.localize(layer.label));
-        const toggle = make("button", "fwmb-toggle");
-        toggle.type = "button";
-        toggle.dataset.action = "toggleThematicLegend";
-        toggle.dataset.thematicLegendId = layer.id;
-        toggle.setAttribute("aria-expanded", String(!isFolded));
-        const toggleLabel = platform.i18n.localize(isFolded ? "FILRODENSWMB.UI.ThematicLegendShow" : "FILRODENSWMB.UI.ThematicLegendHide");
-        toggle.setAttribute("aria-label", toggleLabel);
-        toggle.dataset.tooltip = toggleLabel;
-        // One arrow, turned by the stylesheet while the legend is folded
-        const arrow = make("span", "fwmb-icon fwmb-icon--arrow-drop-down");
-        arrow.setAttribute("aria-hidden", "true");
-        toggle.append(arrow);
-        // An out of date run: the Out of date chip by its name (FA4a, §10, 7), the notice block at
-        // the tool's head saying why; the day bands are worked out now, so never out of date
-        if (layer.id !== "travel" && stale && !this.inherited(app)) {
-            const chip = make("span", `fwmb-state-mark fwmb-state-mark--${MARKS.stale.kind}`);
-            const icon = make("span", `fwmb-icon fwmb-icon--${MARKS.stale.icon}`);
-            icon.setAttribute("aria-hidden", "true");
-            chip.append(icon, platform.i18n.localize(MARKS.stale.label));
-            title.append(name, chip, toggle);
-        } else title.append(name, toggle);
-        section.append(title, this.#legendBody(app, layer, make, rtl));
-
         // The day bands are worked out now, from the terrain as it is, so they are never out of date
-        if (layer.id !== "travel" && this.inherited(app)) section.append(make("p", "fwmb-legend-note", platform.i18n.localize("FILRODENSWMB.UI.ThematicInherited")));
-        return section;
+        const timeless = layer.id === "travel";
+        const inherited = !timeless && this.inherited(app);
+        return CanvasLegend.section(doc, {
+            id: layer.id,
+            title: platform.i18n.localize(layer.label),
+            folded: isFolded,
+            fold: { action: "toggleThematicLegend", data: { thematicLegendId: layer.id } },
+            // An out of date run: the Out of date chip by its name (FA4a, §10, 7), the notice block at
+            // the tool's head saying why
+            chip: !timeless && stale && !inherited ? { kind: MARKS.stale.kind, icon: MARKS.stale.icon, label: platform.i18n.localize(MARKS.stale.label) } : null,
+            body: this.#legendBody(app, layer, make, rtl),
+            note: inherited ? platform.i18n.localize("FILRODENSWMB.UI.ThematicInherited") : null,
+            data: { thematicLegend: layer.id },
+        });
     }
 
     /**
@@ -421,7 +407,7 @@ export class ThematicView {
     static #legendBody(app, layer, make, rtl) {
         if (layer.id === "trade") return this.#tradeKey(make);
         if (layer.id === "travel") return TravelView.legendBody(app, make);
-        return ThematicSource.isClassLayer(layer.id) ? this.#classes(app, layer, make) : this.#ramp(app, layer, make, rtl);
+        return ThematicSource.isClassLayer(layer.id) ? this.#classes(app, layer) : this.#ramp(app, layer, make, rtl);
     }
 
     /**
@@ -456,20 +442,11 @@ export class ThematicView {
      * its name as the run recorded it, then the caption (paler where peoples mix). The culture
      * under the pointer is marked (see #markClass).
      */
-    static #classes(app, layer, make) {
-        const wrapper = make("div", "fwmb-legend-classes");
-        const list = make("div", "fwmb-classes");
-        for (const culture of ThematicRun.source(app).cultureClasses()) {
-            const item = make("span");
-            item.dataset.thematicClass = String(culture.index);
-            const swatch = make("i");
-            swatch.style.setProperty("--swatch", culture.color);
-            item.append(swatch, doc(app).createTextNode(culture.name));
-            item.title = culture.name;
-            list.append(item);
-        }
-        wrapper.append(list, make("div", "fwmb-ramp-unit", platform.i18n.localize(layer.unit)));
-        return wrapper;
+    static #classes(app, layer) {
+        const items = ThematicRun.source(app)
+            .cultureClasses()
+            .map((culture) => ({ colour: culture.color, label: culture.name, data: { thematicClass: String(culture.index) } }));
+        return CanvasLegend.swatches(doc(app), items, platform.i18n.localize(layer.unit));
     }
 
     /** Marks the culture under the pointer in the class legend (-1 for none). */

@@ -46,6 +46,32 @@ test("defineStudio checks and freezes a studio's inspect, and gives it by map ty
     assert.throws(() => defineStudio({ ...base, inspect: { surface: { kinds: [kind("a"), kind("a")], ground } } }), /twice/);
     assert.throws(() => defineStudio({ ...base, inspect: { surface: { kinds: [{ ...kind("a"), outline: null }], ground } } }), /outline/);
     assert.throws(() => defineStudio({ ...base, inspect: { surface: { kinds: [kind("a")] } } }), /ground/);
+    // What the empty panel reads (FA4d, 10.3): the registration's, none when left out
+    assert.equal(studio.inspectFor("surface").reads, null);
+    const reads = () => [{ label: "l", value: "v" }];
+    assert.equal(defineStudio({ ...base, inspect: { surface: { kinds: [kind("a")], ground, reads } } }).inspectFor("surface").reads, reads);
+    assert.throws(() => defineStudio({ ...base, inspect: { surface: { kinds: [kind("a")], ground, reads: "detail" } } }), /reads/);
+});
+
+test("with nothing held, each map type reads what its registration says (FA4d): the Surface map its filters and detail level, the Geology map its filters, an Underground map Show's parts", () => {
+    const filters = { viewFilters: { all: true, gm: false, none: true }, uiState: { detailLevel: "all" }, document: {} };
+    const labels = (type, app) => WORLD_DEFINITION.inspectFor(type).reads({ ...filters, ...app }).map((read) => read.label);
+    assert.deepEqual(labels("surface"), ["FILRODENSWMB.UI.Visibility", "FILRODENSWMB.UI.InspectDetail"]);
+    assert.deepEqual(labels("geology"), ["FILRODENSWMB.UI.Visibility"]);
+    const shown = WORLD_DEFINITION.inspectFor("underground").reads({ undergroundShown: { view: { caverns: true, water: false, tunnels: true } } });
+    assert.deepEqual(shown.map((read) => read.label), ["FILRODENSWMB.UI.InspectShown"]);
+    assert.match(shown[0].value, /UndergroundCaverns.*UndergroundTunnels/);
+    assert.equal(WORLD_DEFINITION.inspectFor("surface").reads({ ...filters, viewFilters: {} })[0].value, "–", "no filter on");
+});
+
+test("Edit opens a registered tool in a mode that changes the map, never Select (decision 72)", async () => {
+    const { InspectEdits } = await import("../../src/studios/world/inspect/InspectEdits.js");
+    const edits = [InspectEdits.pin("p"), InspectEdits.route("r"), InspectEdits.river("v"), InspectEdits.label("l"), InspectEdits.region("lv", "g"), InspectEdits.link("k"), InspectEdits.deposit("d"), InspectEdits.cavern("c")];
+    for (const edit of edits) {
+        assert.ok(WORLD_DEFINITION.tool(edit.tool), `${edit.tool} is registered`);
+        assert.ok(Object.keys(edit.modes).length && !Object.values(edit.modes).includes("select"), `${edit.tool} opens in a mode that changes the map`);
+        assert.equal(typeof edit.open, "function");
+    }
 });
 
 test("the World studio registers Inspect for the Surface map (links since Sub B2b3), first in Explore; the Local studio none", () => {
@@ -252,6 +278,22 @@ test("the reader holds a point on a click, not on a drag, and lets go on Ctrl+cl
     assert.equal(reader.held, null);
     assert.deepEqual(told.at(-1), ["let go"]);
     reader.destroy();
+});
+
+test("the reader lays its sheet over the canvas's container as it is now, not as it was when made", () => {
+    // A redraw of the studio (after History or Travel) can move the canvas into a new container (FA4d)
+    let surface = document.createElement("div");
+    const first = surface;
+    document.body.append(surface);
+    const reader = new MapReader({ app: map(), inspect: SURFACE_INSPECT_WITHOUT_GROUND(), surface: () => surface, t: { localize: (key) => key, format: (key) => key }, toScreen: (x, y) => ({ x, y }) });
+    surface = document.createElement("div");
+    document.body.append(surface);
+    reader.hold(100, 100, { touch: true });
+    assert.equal(first.children.length, 0);
+    assert.equal(surface.children.length, 1, "the touch sheet is on the container now in the page");
+    reader.destroy();
+    first.remove();
+    surface.remove();
 });
 
 /** The Surface kinds with a ground that needs no terrain (the reader's test has none). */

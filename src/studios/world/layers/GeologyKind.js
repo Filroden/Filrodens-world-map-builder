@@ -8,7 +8,9 @@ import { MapMarks } from "../app/MapMarks.js";
 import { WorldsPanel } from "../app/WorldsPanel.js";
 import { GeologyCut } from "./GeologyCut.js";
 import { GeologyFile } from "./GeologyFile.js";
+import { GEOLOGY_VIEW } from "./GeologyMap.js";
 import { GeologyPanel } from "./GeologyPanel.js";
+import { GeologyReading } from "./GeologyReading.js";
 import { GeologyRockTool } from "./GeologyRockTool.js";
 import { GeologyTransfer } from "./GeologyTransfer.js";
 import { GeologyTypes } from "./GeologyTypes.js";
@@ -92,6 +94,51 @@ export const GEOLOGY_KIND = Object.freeze({
     }),
 
     thumbnail: (app) => UndergroundStudio.geologyThumbnail(app),
+
+    /**
+     * The information bar on it (FA4d, 10.1; see MapReadout): its rock, the deposit under the
+     * pointer and the surface above, the reading Inspect's ground gives (GeologyReading).
+     */
+    readout: Object.freeze({
+        rows: Object.freeze([
+            { key: "rock", label: "FILRODENSWMB.UI.ReadoutRock" },
+            { key: "deposit", label: "FILRODENSWMB.UI.ReadoutDeposit" },
+            { key: "surface", label: "FILRODENSWMB.UI.ReadoutSurface" },
+        ]),
+        at(app, x, y) {
+            const reading = GeologyReading.at(app, x, y);
+            return reading ? { rock: reading.rockText, deposit: reading.deposit, surface: reading.surface } : null;
+        },
+    }),
+
+    /**
+     * What Show draws of it (FA4d, 6.1; see MapStudio#setLayerView): its parts, Rock and Deposits,
+     * and Show the surface at its opacity, for the session; its own view while it is in view.
+     */
+    view: Object.freeze({
+        defaults: GEOLOGY_VIEW,
+        parts: Object.freeze(["rock", "deposits"]),
+        of: (app) => (app.mapType === MAP_TYPES.GEOLOGY && app.geology?.exists ? app.geology.view : null),
+    }),
+
+    /**
+     * Its own Cartography (FA4d, §8 question 9; see MapCartography), in its file: its scale bar and
+     * border, and its decorations, which it keeps itself, not being a document; their changes are
+     * steps of its own undo history, and mark it changed.
+     */
+    cartography: Object.freeze({
+        settings: (app) => app.geology?.cartography.settings,
+        decorations: (app) => app.geology,
+        changed: (app) => {
+            app.geology.changed = true;
+        },
+    }),
+
+    /**
+     * Its image export (FA4d, 11.7 and 11.9): the client setting that remembers the What chosen on
+     * it (Map only or Report; the key as it has always been), and the Report's hint.
+     */
+    export: Object.freeze({ what: "exportWhatGeology", sheetHint: "FILRODENSWMB.UI.ExportSheetHintMap" }),
 
     /**
      * Its card's own lines (FA4c, 9.3; the rest is every card's, see WorldOverview.card): when it was

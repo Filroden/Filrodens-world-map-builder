@@ -350,3 +350,22 @@ test("a backup carries each world's Underground maps' files, read back unchecked
     assert.equal(backup.layerOf("maps", "worldTopAAAAAAAA"), null, "only the folders a kind names");
     assert.throws(() => Backup.pack({ maps: [], assets: new Map(), layers: new Map([["maps", new Map()]]), app: "web", version: "5.0.0" }), /not a backup folder/, "a kind's folder is never one of the backup's own");
 });
+
+test("a backup carries a layer map's own Cartography (FA4d) in its file, read back as it went", async () => {
+    const { GeologyFile } = await import("../../src/studios/world/layers/GeologyFile.js");
+    const compass = { id: "compass000000001", type: "decoration", kind: "compass", name: "Compass", x: 40, y: 40, rotation: 0, scale: 1, opacity: 1, visibility: "all" };
+    const file = GeologyFile.write({ ...GeologyFile.create({ madeFrom: "a".repeat(32), seed: "P0JBVA" }), cartography: { scaleEnable: true, borderEnable: false }, decorations: [compass] });
+    const top = savedMap({ id: "mapTopAAAAAAAAAA" });
+    const bytes = Backup.pack({
+        maps: [{ id: "mapTopAAAAAAAAAA", name: "Top", parentId: null, file: { name: "Top", ...WorldSettings.split(top).mapData } }],
+        assets: new Map(),
+        worlds: [WorldRecord.create({ id: "worldTopAAAAAAAA", name: "Top", maps: [{ id: "mapTopAAAAAAAAAA", type: "surface" }] })],
+        layers: new Map([["geology", new Map([["worldTopAAAAAAAA", file]])]]),
+        app: "web",
+        version: "5.0.0",
+    });
+    const arrived = Backup.read(bytes, { layers: ["geology", "underground"] }).layerOf("geology", "worldTopAAAAAAAA");
+    const checked = GeologyFile.read(arrived);
+    assert.deepEqual(checked.cartography, { scaleEnable: true, borderEnable: false });
+    assert.deepEqual(checked.decorations.map((decoration) => decoration.id), [compass.id]);
+});

@@ -220,3 +220,29 @@ test("a Geology map whose saved surface is gone is made again from the surface w
     assert.deepEqual(geology.file.strokes, kept.strokes, "its painted rock kept");
     assert.deepEqual(geology.file.deposits, kept.deposits, "its deposit edits kept");
 });
+
+test("its own Cartography (FA4d): the Surface map's scale bar to start, its own and its decorations saved in its file, and opened again as they were", async () => {
+    const app = studio();
+    app.uiState.cartographyScaleEnable = true;
+    app.uiState.cartographyBorderStyle = "solid";
+    await app.geology.open(null);
+    await edit(app, () => {});
+    assert.deepEqual(app.geology.decorations, [], "no compass or cartouche to start");
+    const settings = app.geology.cartography.settings;
+    assert.equal(settings.cartographyScaleEnable, true, "the Surface map's to start");
+    settings.cartographyBorderStyle = "ornate";
+    assert.equal(app.uiState.cartographyBorderStyle, "solid", "the Surface map's untouched");
+    const cartouche = { id: "cartouche0000001", type: "decoration", kind: "cartouche", name: "Cartouche", x: 30, y: 10, rotation: 0, scale: 1, opacity: 1, visibility: "all", titleSource: "map", title: "" };
+    app.geology.decorations = [cartouche];
+    const { Worlds } = await import("../../src/kernel/worlds/Worlds.js");
+    const entry = await app.geology.saveEntry({ asNew: false });
+    assert.equal(entry.data.cartography.borderStyle, "ornate");
+    assert.deepEqual(entry.data.decorations.map((decoration) => decoration.id), [cartouche.id]);
+    const surfaceEntry = { id: null, type: MAP_TYPES.SURFACE, data: { mapWidth: SIZE, mapHeight: SIZE }, owners: {}, modelRun: null, changed: true, card: app.geology.surfaceCard() };
+    const saved = await Worlds.save({ world: null, name: "Charted", settings: { setup: {} }, maps: [surfaceEntry, entry], datum: app.geology.worldDatum });
+    const reopened = studio();
+    reopened.world = saved.world;
+    await reopened.geology.open(saved.world);
+    assert.equal(reopened.geology.cartography.settings.cartographyBorderStyle, "ornate");
+    assert.deepEqual(reopened.geology.decorations.map((decoration) => decoration.id), [cartouche.id]);
+});
