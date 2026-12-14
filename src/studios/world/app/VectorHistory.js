@@ -55,19 +55,33 @@ export class VectorHistory {
      * the style and its objects back together, and undoing a Save as… takes away the style it made.
      */
     static getVectorStateSnapshot(app) {
+        return VectorHistory.#vectorState(app, platform.utils.deepClone);
+    }
+
+    /**
+     * The current vector state in the snapshot's shape, its lists the map's own (not copied): for
+     * reading only, as Undo's name and outline compare it with a step's snapshot (PF: copying every
+     * pin and route on each redraw of the buttons froze the Routes and pins tool).
+     */
+    static vectorStateNow(app) {
+        return VectorHistory.#vectorState(app, (value) => value);
+    }
+
+    /** The vector state, each of its lists passed through `copy` (see getVectorStateSnapshot). */
+    static #vectorState(app, copy) {
         return {
-            tectonicFaults: platform.utils.deepClone(app.tectonicFaults),
+            tectonicFaults: copy(app.tectonicFaults),
             activeFaultId: app.activeFaultId,
-            manualRivers: platform.utils.deepClone(app.manualRivers),
+            manualRivers: copy(app.manualRivers),
             activeRiverId: app.activeRiverId,
-            landMasks: platform.utils.deepClone(app.landMasks || []),
+            landMasks: copy(app.landMasks || []),
             activeLandMaskId: app.activeLandMaskId,
-            pins: platform.utils.deepClone(app.mapPins),
-            routes: platform.utils.deepClone(app.mapRoutes),
-            layerSets: platform.utils.deepClone(app.layerSets ?? []),
-            mapLabels: platform.utils.deepClone(app.mapLabels),
+            pins: copy(app.mapPins),
+            routes: copy(app.mapRoutes),
+            layerSets: copy(app.layerSets ?? []),
+            mapLabels: copy(app.mapLabels),
             // The document's own, never the Geology map's, which keeps its decorations in its own history (FA4d)
-            mapDecorations: platform.utils.deepClone((app.document ?? app).mapDecorations),
+            mapDecorations: copy((app.document ?? app).mapDecorations),
             // The map in view's scale bar where it was moved to (Ken's FA4d tests, 8), as one item so an
             // Undo's outline finds it as it finds a decoration (see MapStudio#firstChangedEntity)
             scaleBar: VectorHistory.scaleBarOf(app),
@@ -75,7 +89,7 @@ export class VectorHistory {
             activeRegionId: app.activeRegionId,
             // What the last fill-in read (see Infilling.inputs), so undoing a fill-in gives back the one before
             infill: app.infillInputs ? { ...app.infillInputs } : null,
-            styles: Object.fromEntries(VectorHistory.STYLE_LISTS.map((key) => [key, platform.utils.deepClone(app.uiState?.[key] ?? null)])),
+            styles: Object.fromEntries(VectorHistory.STYLE_LISTS.map((key) => [key, copy(app.uiState?.[key] ?? null)])),
         };
     }
 

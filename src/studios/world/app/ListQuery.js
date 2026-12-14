@@ -144,10 +144,11 @@ export class ListQuery {
      * After a draw: each versioned list marks the row its data-list-selected names as selected, and
      * ticks the rows Mass Edit has chosen.
      * @param {object} app
-     * @param {ParentNode} root
+     * @param {ParentNode} root - Where the lists are, or one list (its rows just scrolled into view; see ListWindow).
      */
     static settle(app, root) {
-        for (const list of root.querySelectorAll("[data-list-rows]")) {
+        const lists = root.matches?.("[data-list-rows]") ? [root] : root.querySelectorAll("[data-list-rows]");
+        for (const list of lists) {
             const selected = list.dataset.listSelected;
             for (const row of list.querySelectorAll('[aria-selected="true"]')) if (row.dataset.id !== selected) row.setAttribute("aria-selected", "false");
             if (selected) list.querySelector(`[data-list-item][data-id="${CSS.escape(selected)}"]`)?.setAttribute("aria-selected", "true");

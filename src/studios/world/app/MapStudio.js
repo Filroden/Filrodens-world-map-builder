@@ -2489,6 +2489,11 @@ export class MapStudio {
             controller: this,
             afterRender: (regions) => this.#afterRegionsDrawn(regions),
             listRows: (list) => this.listHtml?.[list]?.html ?? "",
+            // Rows scrolled onto the page are marked as those drawn with the panel are (see ListWindow)
+            settleList: (list) => {
+                ListQuery.settle(this, list);
+                ListNav.settle(list);
+            },
         });
         this.#bindStudioListeners(root);
         // Full screen on the web: its toggle follows the page going in and out of it (Esc included)
@@ -2587,8 +2592,10 @@ export class MapStudio {
         if (type === "route") {
             // A tunnel with no name of its own is listed by its class (Sub B2b1), so its row is never blank
             const tunnelName = { main: platform.i18n.localize("FILRODENSWMB.UI.UndergroundMainTunnel"), side: platform.i18n.localize("FILRODENSWMB.UI.UndergroundSideTunnel") };
-            // Any other with no name is listed by its kind and its ends, muted (FA5c: never a blank row)
-            const nameOf = (route) => route.name || (route.transport === "tunnel" ? tunnelName[route.class === "main" ? "main" : "side"] : RouteStandIn.of(this, route));
+            // Any other with no name is listed by its kind and its ends, muted (FA5c: never a blank row),
+            // the named pins found by point once for the whole list (PF)
+            const places = RouteStandIn.places(this);
+            const nameOf = (route) => route.name || (route.transport === "tunnel" ? tunnelName[route.class === "main" ? "main" : "side"] : RouteStandIn.of(this, route, places));
             // A tunnel's swatch is its line as drawn (its Tunnel style's; see TunnelStyles.lineOf)
             const lineOf = (route) => {
                 if (route.transport !== "tunnel") return {};
@@ -3091,16 +3098,19 @@ export class MapStudio {
         const waiting = settlement ? (counts.waiting ?? null) : null;
         // While a route is being placed, Undo takes its last waypoint back (see #processHistoryStep)
         const drafting = !settlement && RouteTool.drafting(this);
+        // Each name is worked out once, however many pairs of buttons show it (PF)
+        const named = {};
+        const nameOf = (direction) => (named[direction] ??= this.#stepName(layer, direction));
         for (const undoBtn of this.root.querySelectorAll('[data-action="undoBrush"]')) {
             undoBtn.disabled = (undoCount === 0 && !drafting) || !!waiting;
             if (drafting) undoBtn.dataset.tooltip = platform.i18n.localize("FILRODENSWMB.UI.UndoWaypoint");
             else if (waiting && undoCount > 0) undoBtn.dataset.tooltip = waiting;
-            else undoBtn.dataset.tooltip = undoCount > 0 ? this.#stepName(layer, "undo") : platform.i18n.localize("FILRODENSWMB.UI.Undo");
+            else undoBtn.dataset.tooltip = undoCount > 0 ? nameOf("undo") : platform.i18n.localize("FILRODENSWMB.UI.Undo");
         }
         for (const redoBtn of this.root.querySelectorAll('[data-action="redoBrush"]')) {
             redoBtn.disabled = redoCount === 0 || !!waiting;
             if (waiting && redoCount > 0) redoBtn.dataset.tooltip = waiting;
-            else redoBtn.dataset.tooltip = redoCount > 0 ? this.#stepName(layer, "redo") : platform.i18n.localize("FILRODENSWMB.UI.Redo");
+            else redoBtn.dataset.tooltip = redoCount > 0 ? nameOf("redo") : platform.i18n.localize("FILRODENSWMB.UI.Redo");
         }
     }
 
@@ -4176,7 +4186,9 @@ export class MapStudio {
         this.canvasEngine.setNameInset?.(nameInset(this.uiState));
         if (this.activeTool === "infrastructure") {
             const infraPins = shown.pins.filter((p) => !!p.icon);
-            this.canvasEngine.renderInfrastructure(infraPins, shown.routes, isEdit, this.meshSession);
+            // A pin moved moves no route: the routes stay as drawn (PF)
+            const drawRoutes = this.canvasEngine.activeDrag?.entityType !== "pin";
+            this.canvasEngine.renderInfrastructure(infraPins, shown.routes, isEdit, this.meshSession, { drawRoutes });
         }
         if (this.activeTool === "regions") MeshIntegration.renderRegions(this);
 
@@ -6237,7 +6249,7 @@ export class MapStudio {
 
         const targetSnapshot = VectorHistory.snapshotOf(entry);
         if (!targetSnapshot) return null;
-        return this.#diffVectorSnapshots(VectorHistory.getVectorStateSnapshot(this), targetSnapshot, direction);
+        return this.#diffVectorSnapshots(VectorHistory.vectorStateNow(this), targetSnapshot, direction);
     }
 
     /**

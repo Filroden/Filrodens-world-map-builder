@@ -2041,10 +2041,9 @@
 .fwmb-list-filters select {
     min-width: 0;
 }
-/* A long list's rows are laid out and painted only near the view, so thousands stay quick */
-.fwmb-list-container[data-list-version] > .fwmb-list-item {
-    content-visibility: auto;
-    contain-intrinsic-size: auto 2rem;
+/* A long list's spacers, standing in for the rows not on the page (see ListWindow): their height is set as they are drawn */
+.fwmb-list-container[data-list-version] > .fwmb-list-spacer {
+    flex-shrink: 0;
 }
 /* A long list's Mass Edit bar: choosing on one line, deleting and editing on the next */
 .fwmb-mass-edit-bar.fwmb-mass-edit-bar--list {

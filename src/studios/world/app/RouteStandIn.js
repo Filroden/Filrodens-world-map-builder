@@ -15,34 +15,60 @@ export class RouteStandIn {
     /**
      * @param {object} app
      * @param {object} route
+     * @param {{at: function(number, number): (string|null)}} [places] - The named pins, found by
+     *   point (see places); a list naming many routes makes it once and passes it to each.
      * @returns {string}
      */
-    static of(app, route) {
+    static of(app, route, places = RouteStandIn.places(app)) {
         const i18n = platform.i18n;
         const kind = i18n.localize(route.generated?.oldRoad ? "FILRODENSWMB.UI.RouteStyleOldRoad" : (KINDS[route.transport] ?? KINDS.road));
         const unnamed = i18n.format("FILRODENSWMB.UI.RouteStandInUnnamed", { kind });
         const line = app.meshSession?.routeLine?.(route) ?? [];
         if (line.length < 2) return unnamed;
-        const start = this.#placeAt(app, line[0], line[1]);
-        const end = this.#placeAt(app, line[line.length - 2], line[line.length - 1]);
+        const start = places.at(line[0], line[1]);
+        const end = places.at(line[line.length - 2], line[line.length - 1]);
         if (start && end && start !== end) return i18n.format("FILRODENSWMB.UI.RouteStandInFromTo", { kind, start, end });
         const near = start ?? end;
         return near ? i18n.format("FILRODENSWMB.UI.RouteStandInNear", { kind, place: near }) : unnamed;
     }
 
-    /** The name of the named pin nearest a point, within reach of it, or null. */
-    static #placeAt(app, x, y) {
+    /**
+     * The map's named pins, kept in a grid of cells as wide as the reach (PF: the routes list names
+     * thousands of routes, and looking through every pin for each end froze the studio), and
+     * `at(x, y)`: the name of the named pin nearest a point, within reach of it, or null. A tie
+     * goes to the pin later in the map's list, as looking through them all in order gave it.
+     * @param {object} app
+     * @returns {{at: function(number, number): (string|null)}}
+     */
+    static places(app) {
         const reach = Math.max(app.mapWidth ?? 0, app.mapHeight ?? 0) * END_REACH;
-        let best = null;
-        let bestDistance = reach;
-        for (const pin of app.mapPins ?? []) {
-            if (!pin.name || !Number.isFinite(pin.x) || !Number.isFinite(pin.y)) continue;
-            const distance = Math.hypot(pin.x - x, pin.y - y);
-            if (distance <= bestDistance) {
-                best = pin.name;
-                bestDistance = distance;
-            }
-        }
-        return best;
+        const size = reach > 0 ? reach : 1;
+        const cells = new Map();
+        (app.mapPins ?? []).forEach((pin, order) => {
+            if (!pin.name || !Number.isFinite(pin.x) || !Number.isFinite(pin.y)) return;
+            const key = `${Math.floor(pin.x / size)},${Math.floor(pin.y / size)}`;
+            const cell = cells.get(key);
+            if (cell) cell.push({ pin, order });
+            else cells.set(key, [{ pin, order }]);
+        });
+        return {
+            at(x, y) {
+                const cx = Math.floor(x / size);
+                const cy = Math.floor(y / size);
+                const near = [];
+                for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) near.push(...(cells.get(`${cx + dx},${cy + dy}`) ?? []));
+                near.sort((a, b) => a.order - b.order);
+                let best = null;
+                let bestDistance = reach;
+                for (const { pin } of near) {
+                    const distance = Math.hypot(pin.x - x, pin.y - y);
+                    if (distance <= bestDistance) {
+                        best = pin.name;
+                        bestDistance = distance;
+                    }
+                }
+                return best;
+            },
+        };
     }
 }

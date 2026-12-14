@@ -1761,12 +1761,16 @@ export class StudioCanvas {
 
     /**
      * Renders vector routes and POI pins to the infrastructure layer.
+     * @param {object} [options]
+     * @param {boolean} [options.drawRoutes=true] - False keeps the routes as last drawn (a pin being
+     *   dragged moves no route; PF: drawing thousands of routes again at every move, and PIXI
+     *   building their lines again for the next frame, froze the drag).
      */
-    renderInfrastructure(pins = [], routes = [], isEditMode = false, meshSession = null) {
+    renderInfrastructure(pins = [], routes = [], isEditMode = false, meshSession = null, { drawRoutes = true } = {}) {
         // Clone and sort the routes by thickness so major highways always draw on top
-        const sortedRoutes = [...routes].sort((a, b) => a.thickness - b.thickness);
+        const sortedRoutes = drawRoutes ? [...routes].sort((a, b) => a.thickness - b.thickness) : [];
 
-        this.routeGraphics.clear();
+        if (drawRoutes) this.routeGraphics.clear();
         // Pin icons come from PIXI's shared texture cache (Texture.from), so the sprites are
         // destroyed without their textures. Destroying the texture as well would force the next
         // redraw to load and rasterise every icon again, creating fresh GPU textures each time.
@@ -1776,7 +1780,7 @@ export class StudioCanvas {
 
         // 1. Render Routes (Bottom Layer), from their legs on the display mesh (see #drawMeshRoute),
         // with the stretches several visible routes share drawn once (see MeshSession.routeDrawLines)
-        if (meshSession) {
+        if (drawRoutes && meshSession) {
             const visible = sortedRoutes.filter((route) => this.#isVisibleInCurrentPass(route.visibility, "all", false));
             const lines = meshSession.routeDrawLines(visible);
             for (const route of visible) for (const flat of lines.get(route.id) ?? []) this.#drawMeshRoute(route, flat);

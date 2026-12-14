@@ -1,3 +1,5 @@
+import { ListWindow } from "./ListWindow.js";
+
 /**
  * The keys of the panel's lists (a `[data-list-nav]` listbox of `[data-list-item]` rows, and the
  * Regions lists, which use the same marks): each list is one tab stop, Up and Down move through its
@@ -10,21 +12,38 @@
  * behind the studio (see MapStudio's keydown).
  */
 export class ListNav {
-    /** The rows and add buttons of a list, in order. */
+    /** The rows and add buttons of a list on the page, in order. */
     static items(list) {
         return [...list.querySelectorAll("[data-list-item]")];
     }
 
     /**
+     * A list's rows by index, and how many: a windowed list's every row, on the page or not (see
+     * ListWindow), else the items on the page.
+     * @returns {{count: number, at: (index: number) => Element|null, indexOf: (item: Element) => number}}
+     */
+    static #rowsOf(list) {
+        const count = ListWindow.count(list);
+        if (count !== null) return { count, at: (index) => ListWindow.rowAt(list, index), indexOf: (item) => ListWindow.indexOf(list, item) };
+        const items = this.items(list);
+        return { count: items.length, at: (index) => items[index] ?? null, indexOf: (item) => items.indexOf(item) };
+    }
+
+    /**
      * After a redraw: each list has one tab stop among its rows (the row the template marked, else
-     * its selected row, else its first).
-     * @param {ParentNode} root
+     * its selected row, else its first). A windowed list's stop is among the rows on the page.
+     * @param {ParentNode} root - Where the lists are, or one list.
      */
     static settle(root) {
-        for (const list of root.querySelectorAll("[data-list-nav]")) {
-            const items = this.items(list);
+        const lists = root.matches?.("[data-list-nav]") ? [root] : root.querySelectorAll("[data-list-nav]");
+        for (const list of lists) {
+            const items = [...list.querySelectorAll("[data-list-item]")];
             if (!items.length) continue;
-            if (!items.some((item) => item.getAttribute("tabindex") === "0")) {
+            const stops = items.filter((item) => item.getAttribute("tabindex") === "0");
+            // A windowed list may bring back a row that was its stop before: one stop is kept
+            const kept = stops.find((item) => item === list.ownerDocument.activeElement) ?? stops[0];
+            for (const extra of stops) if (extra !== kept) extra.tabIndex = -1;
+            if (!stops.length) {
                 const stop = items.find((item) => item.getAttribute("aria-selected") === "true") ?? items[0];
                 for (const item of items) item.tabIndex = item === stop ? 0 : -1;
             }
@@ -41,20 +60,24 @@ export class ListNav {
         if (!item?.matches?.("[data-list-item]") || event.altKey || event.ctrlKey || event.metaKey) return false;
         const list = item.closest("[data-list-nav], .fwmb-region-list");
         if (!list) return false;
-        const items = this.items(list);
-        const index = items.indexOf(item);
+        const rows = this.#rowsOf(list);
+        const index = rows.indexOf(item);
+        const moveTo = (to) => {
+            const row = rows.at(to);
+            if (row?.matches?.("[data-list-item]")) this.moveTo(list, row);
+        };
         switch (event.key) {
             case "ArrowDown":
-                if (index < items.length - 1) this.moveTo(list, items[index + 1]);
+                if (index < rows.count - 1) moveTo(index + 1);
                 return true;
             case "ArrowUp":
-                if (index > 0) this.moveTo(list, items[index - 1]);
+                if (index > 0) moveTo(index - 1);
                 return true;
             case "Home":
-                this.moveTo(list, items[0]);
+                moveTo(0);
                 return true;
             case "End":
-                this.moveTo(list, items.at(-1));
+                moveTo(rows.count - 1);
                 return true;
             case "Enter":
                 // An add button is a button: the browser presses it
@@ -68,6 +91,7 @@ export class ListNav {
 
     /** Makes an item its list's tab stop and focuses it. */
     static moveTo(list, item) {
+        if (!item.isConnected) ListWindow.reveal(list, item);
         for (const other of list.querySelectorAll('[data-list-item][tabindex="0"]')) if (other !== item) other.tabIndex = -1;
         item.tabIndex = 0;
         item.focus();

@@ -33,6 +33,7 @@
 import { Idiomorph } from "../../vendor/idiomorph/idiomorph.esm.js";
 import { RangeCurve } from "../kernel/util/RangeCurve.js";
 import { RangeDisplay } from "../kernel/util/RangeDisplay.js";
+import { ListWindow } from "./ListWindow.js";
 import { StudioHold } from "./StudioHold.js";
 import { nameFilePickers } from "./aria.js";
 
@@ -96,6 +97,9 @@ export class StudioView {
     /** @type {(list: string) => string} */
     #listRows;
 
+    /** @type {(list: HTMLElement) => void} */
+    #settleList;
+
     /** The version of the rows each versioned list on the page holds. */
     #listVersions = new WeakMap();
 
@@ -116,8 +120,10 @@ export class StudioView {
      *     regions that were drawn, for updates made straight to the page.
      * @param {(list: string) => string} [options.listRows] - The HTML of a versioned list's rows, by
      *     the name its data-list-rows gives.
+     * @param {(list: HTMLElement) => void} [options.settleList] - Marks a versioned list's rows just
+     *     scrolled onto the page as afterRender marks those already there (see ListWindow).
      */
-    constructor({ root, regions, renderTemplate, buildContext, actions, controller, afterRender = () => {}, listRows = () => "" }) {
+    constructor({ root, regions, renderTemplate, buildContext, actions, controller, afterRender = () => {}, listRows = () => "", settleList = () => {} }) {
         this.#root = root;
         this.#regions = regions;
         this.#renderTemplate = renderTemplate;
@@ -126,6 +132,7 @@ export class StudioView {
         this.#controller = controller;
         this.#afterRender = afterRender;
         this.#listRows = listRows;
+        this.#settleList = settleList;
 
         this.#hold = new StudioHold(root);
         root.addEventListener("click", this.#onClick);
@@ -222,8 +229,9 @@ export class StudioView {
 
     /**
      * Puts their rows into the region's versioned lists whose version has changed (or that are new
-     * on the page), in one go: comparing thousands of rows one by one would take seconds. A list
-     * keeps its scroll position, and the row that had focus gets it back.
+     * on the page), in one go: comparing thousands of rows one by one would take seconds. Only the
+     * rows in view are on the page (see ListWindow). A list keeps its scroll position, and the row
+     * that had focus gets it back.
      */
     #fillLists(region) {
         for (const list of region.querySelectorAll(`[${LIST_VERSION_ATTRIBUTE}]`)) {
@@ -231,10 +239,12 @@ export class StudioView {
             if (this.#listVersions.get(list) === version) continue;
             const focused = list.ownerDocument.activeElement;
             const focusedId = list.contains(focused) ? focused.closest("[data-id]")?.dataset.id : null;
-            const scrollTop = list.scrollTop;
-            list.innerHTML = this.#listRows(list.getAttribute(LIST_ROWS_ATTRIBUTE)) ?? "";
-            list.scrollTop = scrollTop;
-            if (focusedId) list.querySelector(`[data-id="${CSS.escape(focusedId)}"]`)?.focus({ preventScroll: true });
+            ListWindow.fill(list, this.#listRows(list.getAttribute(LIST_ROWS_ATTRIBUTE)) ?? "", this.#settleList);
+            if (focusedId) {
+                const row = ListWindow.find(list, focusedId);
+                if (row && !row.isConnected) ListWindow.reveal(list, row);
+                row?.focus({ preventScroll: true });
+            }
             this.#listVersions.set(list, version);
         }
     }
