@@ -4,7 +4,8 @@
  * studio, as the canvas's pointer tool (StudioCanvas.pointerToolProvider), reading the tool's
  * state on every event:
  * - **down** gives the tool's own press first (`press`: Select and Place on Rock and deposits),
- *   then Alt+click to pick what is painted (`pick`, where the tool has one), else begins a stroke
+ *   then Alt+click, or a click with **Pick from the map** pressed (PaintPick), to pick what is
+ *   painted (`pick`, where the tool has one), else begins a stroke
  *   (`begin`) and paints its first stamp;
  * - **move** shows the ring and paints on while a stroke is under way;
  * - **up** ends it (`end`), the tool's one undo step;
@@ -14,6 +15,8 @@
  * A stroke whose release never arrived (the tool, the mode or the map changed) ends with `cancel`,
  * keeping what it painted.
  */
+import { PaintPick } from "./PaintPick.js";
+
 export class PaintPointer {
     /**
      * @param {object} app
@@ -48,7 +51,7 @@ export class PaintPointer {
             down: (x, y, event) => {
                 if (spec.press?.(app, x, y, event)) return;
                 if (!brushing()) return;
-                if (event?.altKey && spec.pick && (spec.picks?.(app) ?? true)) return void spec.pick(app, x, y);
+                if (spec.pick && (spec.picks?.(app) ?? true) && PaintPick.takes(app, event)) return void spec.pick(app, x, y);
                 if (spec.begin(app, x, y, event)) spec.extend(app, x, y);
             },
             move: (x, y) => {

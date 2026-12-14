@@ -16,7 +16,8 @@ import { RandomNames } from "./RandomNames.js";
 
 /** The localisation key of each leg mode, transport, class and stroke. */
 const LEG_MODE_LABELS = Object.freeze({ terrain: "FILRODENSWMB.UI.RouteLegTerrain", direct: "FILRODENSWMB.UI.RouteLegDirect" });
-const TRANSPORT_LABELS = Object.freeze({ road: "FILRODENSWMB.UI.TransportRoad", river: "FILRODENSWMB.UI.TransportRiver", sea: "FILRODENSWMB.UI.TransportSea" });
+// A tunnel reads as one, not as the road it would otherwise fall back to (FA5b, the audit's note on sc 63)
+const TRANSPORT_LABELS = Object.freeze({ road: "FILRODENSWMB.UI.TransportRoad", river: "FILRODENSWMB.UI.TransportRiver", sea: "FILRODENSWMB.UI.TransportSea", tunnel: "FILRODENSWMB.UI.TransportTunnel" });
 const CLASS_LABELS = Object.freeze({ trunk: "FILRODENSWMB.UI.RouteClassTrunk", main: "FILRODENSWMB.UI.RouteClassMain", minor: "FILRODENSWMB.UI.RouteClassMinor" });
 const STROKE_LABELS = Object.freeze({ solid: "FILRODENSWMB.UI.StyleSolid", dashed: "FILRODENSWMB.UI.StyleDashed", dotted: "FILRODENSWMB.UI.StyleDotted" });
 

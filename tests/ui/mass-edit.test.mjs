@@ -151,7 +151,7 @@ test("each field shows the value the items share, or Mixed: Leave as is, three-w
     assert.equal(control(form, "item.maxChars").value, "0");
     assert.equal(row(form, "item.fontSize").querySelector("output").textContent, "FILRODENSWMB.UI.Mixed");
     assert.equal(row(form, "item.fillColor").dataset.mixed, "true");
-    assert.equal(form.querySelectorAll("fieldset").length, 1, "a standalone label has no label fieldset");
+    assert.equal(form.querySelectorAll("[data-mass-section]").length, 1, "a standalone label has no label section");
 });
 
 test("a touched row is marked changed and ↺ puts it back; a select back on Leave as is is not changed", async () => {

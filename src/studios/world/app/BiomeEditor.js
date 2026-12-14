@@ -10,6 +10,7 @@ import { startingNumbers } from "../generator/ModelBiomes.js";
 import { platform } from "../../../platform/index.js";
 import { typed } from "../data/MapRules.js";
 import { RuleEditorDialog } from "./RuleEditorDialog.js";
+import { WorldTables } from "./WorldTables.js";
 
 const TEMPLATE = "modules/filrodens-world-map-builder/templates/world/parts/inspector-biome.hbs";
 const TEMPLATE_BUILT_IN = "modules/filrodens-world-map-builder/templates/world/parts/inspector-biome-builtin.hbs";
@@ -218,12 +219,15 @@ export class BiomeEditor {
             const like = biome?.behavesLike && FILRODENSWMB.GENERATOR.BIOMES[biome.behavesLike] ? i18n.localize(`FILRODENSWMB.BIOMES.${biome.behavesLike}`) : i18n.localize("FILRODENSWMB.UI.BiomeBehavesLikeUnderlying").toLowerCase();
             return { ...row, behaves: i18n.format("FILRODENSWMB.UI.BiomeBehavesLikeRow", { name: like }) };
         });
-        const custom = rows.length - builtIns;
-        return {
+        const table = {
             rows: [...rows.filter((row) => row.isCustom), ...rows.filter((row) => !row.isCustom)],
             properties: FILRODENSWMB.GENERATOR.BIOME_PROPERTIES.map((property) => ({ label: property.label, hint: property.hint })),
-            count: i18n.format("FILRODENSWMB.UI.BiomeTableCount", { builtIn: builtIns, custom }),
+            builtIn: builtIns,
+            custom: rows.length - builtIns,
         };
+        // The page's table, the one world table (FA5b): its counts in its groups' header rows
+        table.table = WorldTables.surfaceBiomes(table);
+        return table;
     }
 
     static #context(biome) {

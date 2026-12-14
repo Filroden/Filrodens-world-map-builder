@@ -10,36 +10,16 @@
 {{> "modules/filrodens-world-map-builder/templates/world/parts/world-editor-head.hbs"}}
 <fieldset class="fwmb-world-editor fwmb-page-stack"{{#if worldEditor.locked}} disabled{{/if}}>
 <div class="fwmb-page-bar">
-    <span class="fwmb-section-title">{{localize "FILRODENSWMB.UI.SurfaceBiomesHeading"}} <span class="fwmb-meta">{{biomeTable.count}}</span></span>
+    <span class="fwmb-section-title">{{localize "FILRODENSWMB.UI.SurfaceBiomesHeading"}}</span>
     <button type="button" class="fwmb-btn" data-action="openBiomeRuleEditor"><i class="fwmb-icon fwmb-icon--tune" aria-hidden="true"></i>{{localize "FILRODENSWMB.UI.RuleEditorOpen"}}</button>
-    <button type="button" class="fwmb-btn fwmb-btn--primary" data-action="addCustomBiome"><i class="fwmb-icon fwmb-icon--add" aria-hidden="true"></i>{{localize "FILRODENSWMB.UI.AddABiome"}}</button>
 </div>
-<div class="fwmb-world-table-wrap fwmb-world-table-wrap--scroll">
-<table class="fwmb-world-table" role="grid" aria-label="{{localize 'FILRODENSWMB.UI.SurfaceBiomesHeading'}}" data-list-nav>
-    <thead><tr>
-        <th scope="col">{{localize "FILRODENSWMB.UI.BiomeColumn"}}</th>
-        <th scope="col">{{localize "FILRODENSWMB.UI.KindColumn"}}</th>
-        <th scope="col">{{localize "FILRODENSWMB.UI.WhereColumn"}}</th>
-        {{#each biomeTable.properties}}<th scope="col" class="fwmb-num" data-tooltip="{{localize this.hint}}">{{localize this.label}}</th>{{/each}}
-    </tr></thead>
-    <tbody>
-    {{#each biomeTable.rows}}
-    <tr aria-selected="{{#if this.selected}}true{{else}}false{{/if}}" tabindex="-1" data-list-item {{#if this.isCustom}}data-id="{{this.id}}" data-action="editCustomBiome"{{else}}data-biome-key="{{this.key}}" data-action="editBuiltInBiome"{{/if}}>
-        <td><span class="fwmb-table-name"><span class="fwmb-chip-swatch" aria-hidden="true" style="--swatch: {{this.hex}}"></span><b>{{this.name}}</b>{{#if this.code}}<span class="fwmb-badge" data-tooltip="{{localize 'FILRODENSWMB.UI.BiomeCodeTooltip' code=this.code}}">{{this.code}}</span>{{/if}}{{#if this.hasRules}}<i class="fwmb-icon fwmb-icon--tune fwmb-rule-indicator" data-tooltip="{{localize 'FILRODENSWMB.UI.BiomeHasRulesTooltip'}}"></i>{{/if}}</span></td>
-        <td><span class="fwmb-badge">{{this.kind}}</span></td>
-        <td>{{this.where}}</td>
-        {{#if this.behaves}}<td colspan="4" class="fwmb-table-wrap">{{this.behaves}}</td>
-        {{else}}{{#each this.numbers}}<td class="fwmb-num">{{this}}</td>{{/each}}{{/if}}
-    </tr>
-    {{/each}}
-    </tbody>
-</table>
-</div>
+{{> "modules/filrodens-world-map-builder/templates/world/parts/world-table.hbs" table=biomeTable.table}}
 
 {{!-- The Underground group (Sub B2b2; board Sb7b): the table every Underground map's floor is
-     read against, the world's own first, then the built-in ones, in the order they are tried. Its
+     read against, the world's own first, then the built-in ones, each by name. Its
      own Read by first, as the page's above the surface biomes; its columns as theirs, with where it
      lies and the numbers the population run will read (B3), none yet (Ken, 2026-12-06) --}}
+{{#if undergroundBiomeTable.table}}
 {{#if undergroundBiomeTable.readBy.length}}
 <div class="fwmb-readby" role="group" aria-label="{{localize 'FILRODENSWMB.UI.ReadBy'}}">
     <span class="fwmb-readby-head">{{localize "FILRODENSWMB.UI.ReadBy"}}</span>
@@ -49,27 +29,9 @@
 </div>
 {{/if}}
 <div class="fwmb-page-bar" data-section="undergroundBiomes">
-    <span class="fwmb-section-title">{{localize "FILRODENSWMB.UI.UndergroundBiomesHeading"}} <span class="fwmb-meta">{{undergroundBiomeTable.count}}</span></span>
+    <span class="fwmb-section-title">{{localize "FILRODENSWMB.UI.UndergroundBiomesHeading"}}</span>
     <button type="button" class="fwmb-btn" data-action="openUndergroundRuleEditor"><i class="fwmb-icon fwmb-icon--tune" aria-hidden="true"></i>{{localize "FILRODENSWMB.UI.RuleEditorOpen"}}</button>
-    <button type="button" class="fwmb-btn fwmb-btn--primary" data-action="addUndergroundBiome"{{#if undergroundBiomeTable.full}} disabled{{/if}}><i class="fwmb-icon fwmb-icon--add" aria-hidden="true"></i>{{localize "FILRODENSWMB.UI.AddABiome"}}</button>
 </div>
-<div class="fwmb-world-table-wrap fwmb-world-table-wrap--scroll">
-<table class="fwmb-world-table" role="grid" aria-label="{{localize 'FILRODENSWMB.UI.UndergroundBiomesHeading'}}" data-list-nav>
-    <thead><tr>
-        <th scope="col">{{localize "FILRODENSWMB.UI.BiomeColumn"}}</th>
-        <th scope="col">{{localize "FILRODENSWMB.UI.KindColumn"}}</th>
-        <th scope="col">{{localize "FILRODENSWMB.UI.WhereColumn"}}</th>
-
-    </tr></thead>
-    <tbody>
-    {{#each undergroundBiomeTable.rows}}
-    <tr aria-selected="{{#if this.selected}}true{{else}}false{{/if}}" tabindex="-1" data-list-item {{#if this.isCustom}}data-id="{{this.id}}" data-action="editUndergroundBiome"{{else}}data-biome-key="{{this.key}}" data-action="editBuiltInUndergroundBiome"{{/if}}>
-        <td><span class="fwmb-table-name"><span class="fwmb-chip-swatch" aria-hidden="true" style="--swatch: {{this.hex}}"></span><b>{{this.name}}</b>{{#if this.hasRules}}<i class="fwmb-icon fwmb-icon--tune fwmb-rule-indicator" data-tooltip="{{localize 'FILRODENSWMB.UI.BiomeHasRulesTooltip'}}"></i>{{/if}}</span></td>
-        <td><span class="fwmb-badge">{{this.kind}}</span></td>
-        <td>{{this.where}}</td>
-    </tr>
-    {{/each}}
-    </tbody>
-</table>
-</div>
+{{> "modules/filrodens-world-map-builder/templates/world/parts/world-table.hbs" table=undergroundBiomeTable.table}}
+{{/if}}
 </fieldset>

@@ -1,6 +1,7 @@
 import { platform } from "../../../platform/index.js";
 import { UndergroundStudio } from "../app/UndergroundStudio.js";
 import { PaintStrokes } from "../tools/PaintStrokes.js";
+import { PaintPick } from "../tools/PaintPick.js";
 import { PaintPointer } from "../tools/PaintPointer.js";
 import { PaintedAreas } from "../app/PaintedAreas.js";
 
@@ -97,6 +98,7 @@ export class UndergroundBiomeTool {
                     options: table.filter((row) => row.where === place.where).map((row) => ({ value: row.key, text: biomeName(row), selected: !erasing && row.key === biome })),
                 })).filter((group) => group.options.length),
             },
+            pick: PaintPick.bar(app, !erasing, "FILRODENSWMB.UI.PickBiomeHint"),
         };
     }
 

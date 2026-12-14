@@ -9,22 +9,26 @@
           depth gauge in Add a map… and Map setup: the world's other bands, free slots to choose,
           the band with its two grips and its hidden input)
 
+    A row is one layout for every map (FA5b, audit 1.1 and 1.2; the MapStack card): its icon, its
+    name with where it lies on a line under it (never cut short), then its marks; only the map in
+    view (or the card chosen) is drawn chosen. An Underground row too thin for both lines shows its
+    name alone (--one), too thin for that its icon alone (--thin); its tooltip says both.
+
     Rows below the datum are placed by --at and --size (their top and height down the depths, as
     percentages of the depth to 10). The gauge's band and grips are moved in place while dragged.
 --}}
 {{#*inline "stackRow"}}
-<button type="button" class="fwmb-map-stack-row fwmb-map-stack-row--map{{#if row.current}} fwmb-is-current{{/if}}{{#if row.thin}} fwmb-map-stack-row--thin{{/if}}"{{#if menu}} role="menuitemradio" aria-checked="{{#if row.current}}true{{else}}false{{/if}}"{{else}} aria-current="{{#if row.current}}true{{else}}false{{/if}}"{{/if}}{{#if row.disabled}} aria-disabled="true"{{/if}}{{#if row.action}} data-action="{{row.action}}"{{/if}}{{#if row.mapId}} data-map-id="{{row.mapId}}"{{/if}}{{#if row.map}} data-map="{{row.map}}"{{/if}} aria-label="{{row.tooltip}}" data-tooltip="{{row.tooltip}}"{{#if row.at}} style="--at: {{row.at}}; --size: {{row.size}};"{{/if}}>
+<button type="button" class="fwmb-map-stack-row fwmb-map-stack-row--map{{#if row.current}} fwmb-is-current{{/if}}{{#if row.oneLine}} fwmb-map-stack-row--one{{/if}}{{#if row.thin}} fwmb-map-stack-row--thin{{/if}}"{{#if menu}} role="menuitemradio" aria-checked="{{#if row.current}}true{{else}}false{{/if}}"{{else}} aria-current="{{#if row.current}}true{{else}}false{{/if}}"{{/if}}{{#if row.disabled}} aria-disabled="true"{{/if}}{{#if row.action}} data-action="{{row.action}}"{{/if}}{{#if row.mapId}} data-map-id="{{row.mapId}}"{{/if}}{{#if row.map}} data-map="{{row.map}}"{{/if}} aria-label="{{row.tooltip}}" data-tooltip="{{row.tooltip}}"{{#if row.at}} style="--at: {{row.at}}; --size: {{row.size}};"{{/if}}>
     <span class="fwmb-icon fwmb-icon--{{row.icon}}" aria-hidden="true"></span>
-    <span class="fwmb-map-stack-name">{{row.name}}</span>
+    <span class="fwmb-map-stack-text"><span class="fwmb-map-stack-name">{{row.name}}</span><span class="fwmb-map-stack-where">{{row.where}}</span></span>
     {{#each row.marks}}<span class="fwmb-layer-mark fwmb-state-mark--{{this.kind}}" aria-hidden="true"><span class="fwmb-icon fwmb-icon--{{this.icon}}"></span></span>{{/each}}
-    <span class="fwmb-map-stack-where">{{row.where}}</span>
 </button>
 {{/inline}}
 <div class="fwmb-map-stack{{#if stack.gauge}} fwmb-map-stack--gauge{{else}} fwmb-map-stack--picker{{/if}}{{#if stack.menu}} fwmb-map-stack--menu{{/if}}" role="group" aria-label="{{stack.label}}"{{#if stack.gauge}} data-band-gauge data-slot-top="{{stack.slot.top}}" data-slot-bottom="{{stack.slot.bottom}}" data-unit="{{stack.unit.name}}" data-unit-km="{{stack.unit.km}}"{{#if stack.disabled}} data-disabled{{/if}}{{/if}}>
     {{#if stack.gauge}}
     <span class="fwmb-map-stack-note">{{stack.aboveNote}}</span>
     {{else}}
-    <span class="fwmb-map-stack-row fwmb-map-stack-row--later" aria-disabled="true" data-tooltip="{{stack.aerial.tooltip}}"><span class="fwmb-icon fwmb-icon--{{stack.aerial.icon}}" aria-hidden="true"></span><span class="fwmb-map-stack-name">{{stack.aerial.name}}</span><span class="fwmb-map-stack-where">{{stack.aerial.where}}</span></span>
+    <span class="fwmb-map-stack-row fwmb-map-stack-row--later" aria-disabled="true" data-tooltip="{{stack.aerial.tooltip}}"><span class="fwmb-icon fwmb-icon--{{stack.aerial.icon}}" aria-hidden="true"></span><span class="fwmb-map-stack-text"><span class="fwmb-map-stack-name">{{stack.aerial.name}}</span><span class="fwmb-map-stack-where">{{stack.aerial.where}}</span></span></span>
     {{#each stack.above}}{{> stackRow row=this menu=../stack.menu}}{{/each}}
     {{/if}}
     <div class="fwmb-map-stack-datum" aria-hidden="true"><span>{{localize "FILRODENSWMB.UI.StackDatum"}}</span></div>

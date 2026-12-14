@@ -121,5 +121,9 @@ export class PolygonEditOverlay {
     }
 }
 
-/** The overlay's colour, and its sizes in screen pixels. */
-const EDIT = Object.freeze({ COLOUR: 0xffd36e, LINE_PX: 2, HANDLE_PX: 9, CORNER_PX: 11, HEART_PX: 5, RING_PX: 9, DASH_PX: 6, GHOST_ALPHA: 0.55, HALO_ALPHA: 0.55 });
+/**
+ * The overlay's colour, and its sizes in screen pixels. The colour is the overlays' secondary
+ * accent (--fwmb-overlay-accent-secondary, one value in every theme), as Inspect's held point and
+ * every selection on the canvas are (CanvasOverlays; FA5b, 4.14: it was a gold of its own).
+ */
+const EDIT = Object.freeze({ COLOUR: 0xf2b0ed, LINE_PX: 2, HANDLE_PX: 9, CORNER_PX: 11, HEART_PX: 5, RING_PX: 9, DASH_PX: 6, GHOST_ALPHA: 0.55, HALO_ALPHA: 0.55 });

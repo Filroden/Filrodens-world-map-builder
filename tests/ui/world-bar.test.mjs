@@ -67,3 +67,11 @@ test("a held regional world is told where its settings come from, and what was t
     const unchanged = FirstOpening.context({ held: true, migration: { from: "4.3", changed: [] } }, { source: "Aethoria", link: "" }, i18n);
     assert.equal(unchanged.items.length, 2);
 });
+
+test("with no world open the bar holds no switcher, no map stack and no settlement maps (FA5b, 1.14)", () => {
+    const start = TEMPLATE.indexOf("{{#unless worldBar.noWorld}}");
+    const end = TEMPLATE.indexOf("{{/unless}}", TEMPLATE.lastIndexOf("fwmb-worldbar-settlements"));
+    assert.ok(start > 0 && end > start, "one block, closed after the settlement maps");
+    const hidden = TEMPLATE.slice(start, end);
+    for (const part of ['class="fwmb-layers"', "fwmb-worldbar-settlements", 'class="fwmb-sep"']) assert.ok(hidden.includes(part), `${part} is inside it`);
+});

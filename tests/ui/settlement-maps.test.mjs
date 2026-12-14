@@ -104,9 +104,9 @@ function setup() {
     // its host): here its state as the controller worked it out, which the panel draws as given
     let controller = null;
     host.describeChanges = (state) => SettlementMaps.describe(state?.changed ?? [], state?.people ?? null);
-    host.notices = (id) => {
+    host.notices = (id, options = {}) => {
         const state = controller.stateOf(id);
-        return state && (state.pinGone || state.changed.length) ? { empty: false, id, state } : { empty: true };
+        return state && (state.pinGone || state.changed.length) ? { empty: false, id, state, secondary: !!options.secondary } : { empty: true };
     };
     const input = (_source, pin, { seed }) => ({ id: pin.id, name: pins.get(pin.id)?.name ?? "Castford", seed, population: pins.get(pin.id)?.population ?? 2900, tier: "town", kind: "town", walled: false, roads: [], cultures: [{ name: "Local", share: 1 }], relief: { lie: "level" }, biome: "GRASSLAND", frame: { width: 6000, height: 4500 } });
     controller = new LocalController({ registry: null }, host, LOCAL_DEFINITION, { workers, inputFrom: input });
@@ -218,6 +218,11 @@ test("Out of date: its pin's population changing puts the notice block at the he
     assert.deepEqual(panel.notices.state.changed, ["people"], "worked out before the world's block reads it");
     const words = controller.describe(panel.notices.state);
     assert.ok(words.includes("SettlementChangedPeople") && words.includes("2,900") && words.includes("3,400"), words);
+    assert.equal(panel.notices.secondary, false, "its act the panel's primary");
+    // Export's own act is its primary: the block's drawn as secondary there (call 21)
+    controller.changeTool("export");
+    assert.equal(controller.panelContext().panel.notices.secondary, true);
+    controller.changeTool("mapSetup");
     // Save world keeps what is Out of date on the card
     const { saved, stale } = await controller.changes();
     assert.deepEqual(saved[0].card.stale, ["people"]);
@@ -611,4 +616,15 @@ test("Generate again asks Generate's guard first, naming the map; cancelled, not
     assert.equal(await again, true);
     assert.equal(asked.length, 2);
     controller.destroy();
+});
+
+test("the canvas's hint (call 23): choosing a version says so; then how to pan and zoom, muted, a finger's own on touch", async () => {
+    const { controller } = setup();
+    await controller.make("pin1");
+    assert.deepEqual(controller.hintItems({ touch: false }).map((item) => [item.key, item.more]), [["FILRODENSWMB.UI.ChooseVersionHint", false], ["FILRODENSWMB.UI.HintPan", true], ["FILRODENSWMB.UI.HintZoom", true]]);
+    controller.close();
+    const open = await kept();
+    assert.equal(open.controller.toolbarContext().hint, "", "the bar no longer carries it");
+    assert.deepEqual(open.controller.hintItems({ touch: true }).map((item) => item.key), ["FILRODENSWMB.UI.HintPanTouch", "FILRODENSWMB.UI.HintZoomTouch"], "Map setup: nothing to point at");
+    open.controller.destroy();
 });

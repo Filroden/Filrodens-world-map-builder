@@ -183,3 +183,12 @@ test("Worlds: a saved world's block from its record, its card counting what need
     const box = await render(heldBlock, { noAct: true });
     assert.ok(box.querySelector(".fwmb-notice-head"), "a world's block: its headings");
 });
+
+test("a panel whose own act is its reason keeps its primary: the block's acts drawn as secondary there (call 21)", () => {
+    const item = (style) => ({ id: "m", act: { label: "Generate again", action: "go", style } });
+    const block = { needs: { count: 1, maps: [item("primary")], settlements: { count: 1, items: [item("primary")] } }, could: { maps: [item("primary"), item("go")], settlements: null } };
+    const plain = MapNotices.secondary(block);
+    assert.deepEqual([plain.needs.maps[0].act.style, plain.needs.settlements.items[0].act.style, plain.could.maps[0].act.style, plain.could.maps[1].act.style], [null, null, null, "go"], "a Go keeps its look");
+    assert.equal(block.needs.maps[0].act.style, "primary", "the block given is left as it was");
+    assert.equal(MapNotices.secondary(null), null);
+});

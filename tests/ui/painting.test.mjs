@@ -75,6 +75,35 @@ test("the tool's own press comes first; Alt+click picks where the tool picks; ca
     assert.deepEqual(did.at(-1), ["end"]);
 });
 
+test("Pick from the map (FA5b, Ken's test 19): pressed, the next click picks as Alt+click does and lets it go; off where the mode doesn't pick", async () => {
+    const { PaintPick } = await import("../../src/studios/world/tools/PaintPick.js");
+    const picked = [];
+    let picks = true;
+    const { app, did, pointer } = painter({ pick: (_app, x, y) => picked.push([x, y]), picks: () => picks });
+    const rendered = [];
+    Object.assign(app, { uiState: {}, view: { render: (regions) => rendered.push(...regions) } });
+    assert.deepEqual(PaintPick.bar(app, true, "FILRODENSWMB.UI.PickBiomeHint"), { pressed: false, label: "FILRODENSWMB.UI.PickFromMap", tooltip: "FILRODENSWMB.UI.PickBiomeHint" });
+    assert.equal(PaintPick.bar(app, false, "FILRODENSWMB.UI.PickBiomeHint"), null, "erasing: no button");
+    PaintPick.toggle(app);
+    assert.ok(PaintPick.bar(app, true, "x").pressed && rendered.includes("editToolbar"));
+    pointer.down(4, 6, {});
+    assert.deepEqual(picked, [[4, 6]], "the click picks");
+    assert.equal(PaintPick.armed(app), false, "and lets go");
+    pointer.up(4, 6, {});
+    pointer.down(8, 8, {});
+    assert.equal(did[0][0], "begin", "the next click paints");
+    pointer.up(8, 8, {});
+    PaintPick.toggle(app);
+    picks = false;
+    pointer.down(9, 9, {});
+    assert.deepEqual(picked, [[4, 6]], "a mode that doesn't pick paints");
+    assert.ok(PaintPick.armed(app), "left armed for when it picks again");
+    PaintPick.toggle(app);
+    assert.equal(PaintPick.armed(app), false, "pressed again, let go");
+    const template = readFileSync(join(ROOT, "templates/world/parts/toolbar-shared-paint.hbs"), "utf8");
+    assert.match(template, /data-action="armPick" aria-pressed=/);
+});
+
 test("a mode that doesn't brush hides the ring and shows the tool's own pointer", () => {
     const { rings, canvas, pointer, did } = painter({ brushing: () => false, cursor: () => "pointer" });
     pointer.hover(5, 5);
@@ -114,4 +143,27 @@ test("the painting panels in the Surface map's form: Rock and deposits' order, U
     assert.doesNotMatch(underground, /undergroundBiomesPainting/);
     const { CONTEXTS } = FILRODENSWMB.UI.CANVAS_HINTS;
     assert.ok(CONTEXTS.undergroundBiomesPaint.includes("BiomesWhere") && CONTEXTS.undergroundBiomesErase.includes("EraseBiomesBack"));
+});
+
+test("the Surface map's Biomes picks with Alt+click as the layer maps do, its hint saying so, Erase's its own (FA5b, FA1 2.6)", async () => {
+    const { GroundReading } = await import("../../src/studios/world/app/GroundReading.js");
+    const { CanvasHints } = await import("../../src/studios/world/canvas/CanvasHints.js");
+    const { BIOME_IDS, UI } = FILRODENSWMB;
+    const overrides = new Uint8Array(4);
+    overrides[3] = BIOME_IDS.TUNDRA;
+    const app = { mapWidth: 2, mapHeight: 2, currentElevationData: new Float32Array([0.5, 0.5, 0.5, 0.5]), currentMoistureData: new Float32Array(4), currentTemperatureData: new Float32Array(4), currentBiomeOverrides: overrides, customBiomeColors: {}, uiState: { seaLevel: 0.2, customBiomes: [] } };
+    assert.equal(GroundReading.biomeIdAt(app, 1.5, 1.5), BIOME_IDS.TUNDRA, "a painted biome picks as itself");
+    assert.ok(Number.isFinite(GroundReading.biomeIdAt(app, 0, 0)), "the rules' biome picks as its id");
+    assert.equal(GroundReading.biomeIdAt(app, 5, 5), null, "off the map");
+    assert.equal(CanvasHints.resolveContext({ isEditMode: true, activeTool: "biomes" }), "biomes");
+    assert.equal(CanvasHints.resolveContext({ isEditMode: true, activeTool: "biomes", biomeErasing: true }), "biomesErase");
+    assert.deepEqual([UI.CANVAS_HINTS.CONTEXTS.biomes, UI.CANVAS_HINTS.CONTEXTS.biomesErase], [["PaintBiomes", "PickBiome"], ["EraseBiomes"]]);
+    const source = readFileSync(join(ROOT, "src/studios/world/canvas/StudioCanvas.js"), "utf8");
+    assert.match(source, /this\.onBrushStart\(coords\.x, coords\.y, e\)/, "the press reaches the brush with its keys");
+});
+
+test("a choice with one option is left off the bar (call 14): an Underground map's Routes and pins has no lone Route (FA5b, 4.20)", () => {
+    const groups = (mapType) => MapTools.modeGroups({ activeTool: "infrastructure", mapType, uiState: { activeInfraMode: "route", routeMode: "select" }, mapRoutes: [], mapPins: [] }).map((group) => group.modes.map((mode) => mode.value));
+    assert.deepEqual(groups("surface"), [["pin", "route"], ["select", "draw", "edit"]]);
+    assert.deepEqual(groups("underground"), [["select", "draw", "edit"]]);
 });

@@ -27,7 +27,7 @@
     and disabled, with a tooltip saying they are not built yet (aria-disabled, so the tooltip still
     shows). Settlement maps (L-surface) is off, with why, until the world has one.
     With no world open (board N5) the name reads No world open, New world sits beside Open world,
-    and Save world, Save as and the switcher are off; while a world is being made (N2)
+    Save world is off and the switcher and Settlement maps are not drawn (FA5b); while a world is being made (N2)
     the same, but for World; a world with no Surface map shows it as a dashed + Surface map (N3)
     and Explore off.
     See MapStudio's #worldBarContext.
@@ -107,6 +107,9 @@
         {{/if}}
     </div>
 
+    {{!-- With no world open the switcher, the map stack and Settlement maps are not drawn (FA5b,
+         1.14; Ken's call 9): there are no maps to switch between --}}
+    {{#unless worldBar.noWorld}}
     <span class="fwmb-sep" aria-hidden="true"></span>
 
     {{!-- The layer switcher as segments (folds 0 to 2) --}}
@@ -194,6 +197,7 @@
         <span class="fwmb-caret" aria-hidden="true"></span>
     </button>
     {{/if}}
+    {{/unless}}
 
     <span class="fwmb-grow"></span>
 </header>

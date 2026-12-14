@@ -477,3 +477,18 @@ test("every layer of a walled town draws in the atlas style and the theme's", ()
     void W;
     void H;
 });
+
+test("the Studio theme's houses: a neutral tone with a touch of the hue, never the secondary accent the house pointed at takes (FA5b, call 17)", () => {
+    const tokens = { "--fwmb-bg-base": "#f6f5ee", "--fwmb-bg-panel": "#ffffff", "--fwmb-bg-raised": "#faf9f5", "--fwmb-bg-hover": "#efece1", "--fwmb-bg-highlight": "#eae4cd", "--fwmb-accent-main": "#8a7216", "--fwmb-fill-accent": "#867327", "--fwmb-accent-secondary": "#a8563a", "--fwmb-fill-secondary": "#8a492e", "--fwmb-border-main": "#cfc8b0", "--fwmb-border-strong": "#9a8f6c", "--fwmb-text-primary": "#26241c", "--fwmb-text-muted": "#6b6756" };
+    const style = themeStyle(tokens, "light");
+    for (const key of ["roof", "rangeRoof", "grandRoof", "palaceRoof"]) {
+        assert.notEqual(style[key], tokens["--fwmb-fill-secondary"], key);
+        assert.notEqual(style[key], tokens["--fwmb-accent-secondary"], key);
+    }
+    // Between the muted text and the accent's fill, nearer the muted
+    const channel = (hex, at) => parseInt(hex.slice(1 + at * 2, 3 + at * 2), 16);
+    for (let at = 0; at < 3; at++) {
+        const [muted, accent, roof] = [tokens["--fwmb-text-muted"], tokens["--fwmb-fill-accent"], style.roof].map((hex) => channel(hex, at));
+        assert.ok(Math.abs(roof - muted) <= Math.abs(accent - muted), `channel ${at}`);
+    }
+});

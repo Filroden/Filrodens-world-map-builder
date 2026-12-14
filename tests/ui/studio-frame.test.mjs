@@ -17,6 +17,7 @@ const CSS = stylesheet(STUDIO_SHEET);
 const { FILRODENSWMB } = await import("../../src/config.js");
 const { widthClass, railFold, RAIL_FOLDS, STUDIO_WIDTH } = await import("../../src/shell/StudioLayout.js");
 const { CanvasHints } = await import("../../src/studios/world/canvas/CanvasHints.js");
+const { CanvasHint } = await import("../../src/shell/CanvasHint.js");
 const { MapTools } = await import("../../src/studios/world/app/MapTools.js");
 const { MapKinds } = await import("../../src/studios/world/app/MapKinds.js");
 const { MapStudio } = await import("../../src/studios/world/app/MapStudio.js");
@@ -180,16 +181,16 @@ test("on a touch screen a hint is worded for the finger, where a finger can make
 
 test("only a screen whose main pointer is a finger counts as a touch screen", () => {
     const media = (matches) => ({ matchMedia: (query) => ({ matches: matches && query.includes("hover: none") && query.includes("pointer: coarse") }) });
-    assert.equal(CanvasHints.isTouchScreen(media(true)), true);
-    assert.equal(CanvasHints.isTouchScreen(media(false)), false);
-    assert.equal(CanvasHints.isTouchScreen({}), false, "no matchMedia, no touch");
+    assert.equal(CanvasHint.isTouchScreen(media(true)), true);
+    assert.equal(CanvasHint.isTouchScreen(media(false)), false);
+    assert.equal(CanvasHint.isTouchScreen({}), false, "no matchMedia, no touch");
 });
 
 test("the hint draws one item per action, movement muted", () => {
     const window = new Window();
     after(() => window.happyDOM.close());
     const element = window.document.createElement("div");
-    CanvasHints.render(element, CanvasHints.getItems("terrain"), (key) => key);
+    CanvasHint.render(element, CanvasHints.getItems("terrain"), (key) => key);
     const children = [...element.children];
     assert.deepEqual(
         children.map((child) => [child.textContent, child.classList.contains("fwmb-more")]),

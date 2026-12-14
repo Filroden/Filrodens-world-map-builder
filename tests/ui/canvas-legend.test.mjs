@@ -94,3 +94,14 @@ test("the Local studio registers its Report's legend (11.12) on the World studio
     assert.ok(described.sections[0].entries.every((entry) => entry.kind === "swatch" && entry.colour && entry.label));
     assert.deepEqual(legend.open({ view: null, households: { totals: {} }, words: t }).describe().sections, [], "no household view, no key");
 });
+
+test("a settlement map's canvas (FA5b): the house's line is read out, not drawn (call 18); the legends fill by column, the state mark in the overlays' colours; the card sheet no wider than 30rem", () => {
+    const code = readFileSync(join(ROOT, "src/studios/local/app/HouseholdsView.js"), "utf8");
+    assert.match(code, /"fwmb-household-readout fwmb-visually-hidden"/);
+    const css = readFileSync(join(ROOT, "styles/filrodens-world-map-builder.css"), "utf8");
+    assert.doesNotMatch(css, /\.fwmb-household-readout\s*\{/, "no pill of its own");
+    assert.match(css, /\.fwmb-legends \.fwmb-classes \{[^}]*columns: 2/, "by column");
+    assert.match(css, /\.fwmb-legends \.fwmb-state-mark[^{]*\{[^}]*background: transparent/);
+    assert.match(css, /\.fwmb-household-card--sheet \{[^}]*width: min\(30rem/);
+    assert.doesNotMatch(css, /\.fwmb-studio\.fwmb-is-settlement \.fwmb-map-hint/, "the hint shows on a settlement map too (call 23)");
+});

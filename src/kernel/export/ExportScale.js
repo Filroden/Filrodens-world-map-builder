@@ -21,6 +21,29 @@ export class ExportScale {
         }
         return tiles;
     }
+
+    /**
+     * The tiles a size estimate is drawn from (FA5b, FA1 11.3: both studios'): EXPORT_FORMATS.ESTIMATE
+     * .TILES squares of TILE_PX a side (or the image's size, if less), at the middles of the image's
+     * quarters, kept inside it; in the image's pixels.
+     * @param {number} width
+     * @param {number} height
+     * @returns {{x: number, y: number, width: number, height: number}[]}
+     */
+    static samples(width, height) {
+        const { TILES, TILE_PX } = FILRODENSWMB.EXPORT_FORMATS.ESTIMATE;
+        const side = Math.min(TILE_PX, width, height);
+        const across = Math.max(1, Math.round(Math.sqrt(TILES)));
+        const places = [];
+        for (let row = 0; row < across; row++) {
+            for (let column = 0; column < across && places.length < TILES; column++) {
+                const x = Math.max(0, Math.min(width - side, Math.round(((column + 0.5) / across) * width - side / 2)));
+                const y = Math.max(0, Math.min(height - side, Math.round(((row + 0.5) / across) * height - side / 2)));
+                places.push({ x, y, width: side, height: side });
+            }
+        }
+        return places;
+    }
 }
 
 /**
@@ -170,10 +193,18 @@ export const ExportArea = Object.freeze({
      * a report. The extension is the format's.
      */
     fileName({ name, preset, scale, kind = "map" }) {
-        const slug = String(name ?? "").replace(/[^a-z0-9]+/gi, "_").replace(/^_+|_+$/g, "").toLowerCase() || "map";
         const where = preset === "drawn" ? "_area" : preset === "screen" ? "_view" : "";
-        const times = `${String(Math.round(scale * 100) / 100).replace(".", "-")}x`;
-        return `fwmb_${slug}${kind === "report" ? "_report" : ""}${where}_${times}`;
+        return `fwmb_${this.fileSlug(name)}${kind === "report" ? "_report" : ""}${where}_${this.fileScale(scale)}`;
+    },
+
+    /** A name as a file name's part: lower case, runs of anything else as one "_" (FA1 11.4: both studios'). */
+    fileSlug(name, fallback = "map") {
+        return String(name ?? "").replace(/[^a-z0-9]+/gi, "_").replace(/^_+|_+$/g, "").toLowerCase() || fallback;
+    },
+
+    /** A scale as a file name's part: "2x", "0-75x". */
+    fileScale(scale) {
+        return `${String(Math.round(scale * 100) / 100).replace(".", "-")}x`;
     },
 });
 

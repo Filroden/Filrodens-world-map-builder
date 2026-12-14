@@ -68,6 +68,10 @@ test("the stack: Aerial, Surface, the datum, Geology, then the Underground maps 
     // A thin band's row keeps its name for its tooltip only
     const thin = MapStack.context(app, [segment("underground-3", "underground", { band: { top: 9.7, bottom: 10 } })]);
     assert.ok(thin.rows[1].thin);
+    // A band of 1.5 or more has room for its name and where it lies; a thinner one its name alone (FA5b, 1.2)
+    assert.ok(!deeps.oneLine && !second.oneLine, "1.5 km bands show both lines");
+    const one = MapStack.context(app, [segment("underground-4", "underground", { band: { top: 4, bottom: 5 } })]);
+    assert.ok(one.rows[1].oneLine && !one.rows[1].thin, "a 1 km band its name alone");
 });
 
 test("the gauge in Add a map…: the world's bands taken, its free depths slots, the band in its slot", () => {

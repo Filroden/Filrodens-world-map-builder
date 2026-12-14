@@ -1,6 +1,7 @@
 import { MapNotices } from "./MapNotices.js";
 import { WorldRecord } from "../../../kernel/worlds/WorldRecord.js";
 import { WorldEditors } from "./WorldEditors.js";
+import { WorldTables } from "./WorldTables.js";
 import { FILRODENSWMB } from "../../../config.js";
 import { CultureEditor } from "./CultureEditor.js";
 import { dwellingOf, miningAffinityOf, miningWordOf } from "../generator/GeneratorSettings.js";
@@ -58,9 +59,10 @@ export class CultureLists {
             };
         });
         if (naming && !naming.id) rows.push({ naming: true, value: naming.value, label: this.#NAMING_LABEL });
-        // A table of more than a few rows may be squeezed and scroll on a short page (see the
-        // stylesheet's fwmb-world-table-wrap--scroll); a shorter one keeps its height
-        return { rows, count: cultures.length, scrolls: rows.length > WorldEditors.SCROLL_ROWS, empty: cultures.length === 0 && !naming, canAdd: cultures.length < FILRODENSWMB.GENERATOR.CULTURES.MAX, notices: this.notices(app) };
+        const context = { rows, count: cultures.length, empty: cultures.length === 0 && !naming, canAdd: cultures.length < FILRODENSWMB.GENERATOR.CULTURES.MAX, notices: this.notices(app) };
+        // The page's table, the one world table (FA5b); the page scrolls, never the table
+        context.table = WorldTables.cultures(context);
+        return context;
     }
 
     /**

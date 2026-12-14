@@ -1,0 +1,61 @@
+{{!--
+    One world table (FA5b; FA1 9.2; the WorldPage card), from a description WorldTable makes:
+    `table` = {label, columns, groups, widths, data, actions, span, grouped}. Every world page's
+    table is drawn here: Ages and events, Cultures, Biomes (two, sharing widths), Rocks and
+    deposits, Styles and icons and its custom pin icons.
+
+    A group is a tbody (its rows a list for the keys, data-list-nav): its header row (the group's
+    name, its count, and at its end the act that adds to it) when it has a title, then its rows.
+    A row is a naming row (`naming`: {value, label, attr}), a note (`note`: a localisation key,
+    what an empty group says), or an entry: `selected`, `action` (opening it), `data` (its data attributes), `class`, its `cells`
+    and its `actions` (always shown; a delete the Subtle row delete; a slot keeps a missing one's
+    place). A cell is one of:
+      name: {text, swatch, symbol, symbolHex, mask, preview, code, codeTooltip, rules}
+      badge: {text, tooltip, lock}
+      text: {text, wrap, hint, tooltip}
+      num: the figure
+      used: {lock, text, tooltip}
+    and may span columns (`span`). The page scrolls, never the table (Ken's call 10).
+--}}
+<table class="fwmb-world-table{{#if table.widths}} fwmb-world-table--{{table.widths}}{{/if}}{{#if table.grouped}} fwmb-world-table--grouped{{/if}}" role="grid" aria-label="{{localize table.label}}"{{#each table.data}} data-{{@key}}="{{this}}"{{/each}}>
+    {{#if table.widths}}<colgroup>{{#each table.columns}}<col{{#if this.width}} class="fwmb-col--{{this.width}}"{{/if}}>{{/each}}{{#if table.actions}}<col class="fwmb-col--actions">{{/if}}</colgroup>{{/if}}
+    <thead><tr>
+        {{#each table.columns}}<th scope="col"{{#if this.num}} class="fwmb-num"{{/if}}{{#if this.hint}} data-tooltip="{{localize this.hint}}"{{/if}}>{{localize this.label}}</th>{{/each}}
+        {{#if table.actions}}<th scope="col" class="fwmb-table-actions"><span class="fwmb-visually-hidden">{{localize "FILRODENSWMB.UI.RowActions"}}</span></th>{{/if}}
+    </tr></thead>
+    {{#each table.groups}}
+    <tbody data-list-nav{{#if this.title}} aria-label="{{localize this.title}}"{{/if}}{{#each this.data}} data-{{@key}}="{{this}}"{{/each}}>
+        {{#if this.title}}
+        <tr class="fwmb-table-group"><td colspan="{{../table.span}}"><span class="fwmb-table-group-head"><span class="fwmb-table-group-title">{{localize this.title}}</span>{{#if this.hasCount}}<span class="fwmb-badge fwmb-badge--count">{{this.count}}</span>{{/if}}{{#if this.add}}<button type="button" class="fwmb-btn fwmb-btn--subtle fwmb-table-add" data-action="{{this.add.action}}"{{#each this.add.data}} data-{{@key}}="{{this}}"{{/each}}{{#if this.add.disabled}} aria-disabled="true"{{/if}}{{#if this.add.tooltip}} data-tooltip="{{localize this.add.tooltip}}"{{/if}}><i class="fwmb-icon fwmb-icon--add" aria-hidden="true"></i>{{localize this.add.label}}</button>{{/if}}</span></td></tr>
+        {{/if}}
+        {{#each this.rows}}
+        {{#if this.naming}}
+        <tr class="fwmb-table-naming" aria-selected="true"><td colspan="{{../../table.span}}">
+            <input type="text" class="fwmb-input" value="{{this.naming.value}}" maxlength="{{fwmbTextLimit 'name'}}" aria-label="{{localize this.naming.label}}" {{this.naming.attr}} data-panel-ui autocomplete="off" spellcheck="false" />
+        </td></tr>
+        {{else if this.note}}
+        <tr class="fwmb-table-empty"><td colspan="{{../../table.span}}">{{localize this.note}}</td></tr>
+        {{else}}
+        <tr aria-selected="{{#if this.selected}}true{{else}}false{{/if}}" tabindex="-1" data-list-item{{#if this.class}} class="{{this.class}}"{{/if}}{{#each this.data}} data-{{@key}}="{{this}}"{{/each}}{{#if this.action}} data-action="{{this.action}}"{{/if}}>
+            {{#each this.cells}}
+            {{#if this.name}}
+            <td{{#if this.span}} colspan="{{this.span}}"{{/if}}><span class="fwmb-table-name">{{#if this.name.swatch}}<span class="fwmb-chip-swatch" aria-hidden="true" style="--swatch: {{this.name.swatch}}"></span>{{/if}}{{#if this.name.symbol}}<span class="fwmb-geology-symbol fwmb-geology-symbol--chip" aria-hidden="true"{{#if this.name.symbolHex}} style="color:{{this.name.symbolHex}}"{{/if}}>{{this.name.symbol}}</span>{{/if}}{{#if this.name.mask}}<i class="fwmb-icon fwmb-list-icon" aria-hidden="true" style="--fwmb-mask: url('{{this.name.mask}}');"></i>{{/if}}{{#if this.name.preview}}{{> "modules/filrodens-world-map-builder/templates/world/parts/style-preview.hbs" this.name.preview}}{{/if}}<b>{{this.name.text}}</b>{{#if this.name.code}}<span class="fwmb-badge" data-tooltip="{{this.name.codeTooltip}}">{{this.name.code}}</span>{{/if}}{{#if this.name.rules}}<i class="fwmb-icon fwmb-icon--tune fwmb-rule-indicator" data-tooltip="{{localize 'FILRODENSWMB.UI.BiomeHasRulesTooltip'}}"></i>{{/if}}</span></td>
+            {{else if this.badge}}
+            <td{{#if this.span}} colspan="{{this.span}}"{{/if}}><span class="fwmb-badge"{{#if this.badge.tooltip}} data-tooltip="{{localize this.badge.tooltip}}"{{/if}}>{{#if this.badge.lock}}<span class="fwmb-icon fwmb-icon--lock" aria-hidden="true"></span>{{/if}}{{this.badge.text}}</span></td>
+            {{else if this.used}}
+            <td class="fwmb-table-wrap"{{#if this.span}} colspan="{{this.span}}"{{/if}}><span class="fwmb-table-used">{{#if this.used.lock}}<span class="fwmb-table-lock"><span class="fwmb-icon fwmb-icon--lock" aria-hidden="true"></span>{{this.used.lock}}</span>{{/if}}<span class="fwmb-hint"{{#if this.used.tooltip}} data-tooltip="{{this.used.tooltip}}"{{/if}}>{{this.used.text}}</span></span></td>
+            {{else if this.num}}
+            <td class="fwmb-num"{{#if this.span}} colspan="{{this.span}}"{{/if}}>{{this.num}}</td>
+            {{else}}
+            <td{{#if this.wrap}} class="fwmb-table-wrap"{{/if}}{{#if this.span}} colspan="{{this.span}}"{{/if}}{{#if this.tooltip}} data-tooltip="{{this.tooltip}}"{{/if}}>{{#if this.hint}}<span class="fwmb-hint">{{this.hint}}</span>{{else}}{{this.text}}{{/if}}</td>
+            {{/if}}
+            {{/each}}
+            {{#if ../../table.actions}}
+            <td class="fwmb-table-actions"><span class="fwmb-actions">{{#each this.actions}}{{#if this.slot}}<span class="fwmb-slot" aria-hidden="true"></span>{{else}}<button type="button" class="fwmb-btn fwmb-btn--square {{#if this.remove}}fwmb-btn--row-delete{{else}}fwmb-btn--subtle{{/if}}" data-action="{{this.action}}"{{#each this.data}} data-{{@key}}="{{this}}"{{/each}}{{#if this.disabled}} disabled{{/if}} {{#if this.named}} aria-label="{{this.label}}" data-tooltip-text="{{this.label}}"{{else}} aria-label="{{localize this.label}}" data-tooltip="{{localize this.label}}"{{/if}}><i class="fwmb-icon fwmb-icon--{{this.icon}}" aria-hidden="true"></i></button>{{/if}}{{/each}}</span></td>
+            {{/if}}
+        </tr>
+        {{/if}}
+        {{/each}}
+    </tbody>
+    {{/each}}
+</table>

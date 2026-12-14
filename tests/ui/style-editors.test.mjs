@@ -32,7 +32,7 @@ const i18n = { localize: (key) => key, format: (key, data) => `${key} ${JSON.str
 const handlebars = Handlebars.create();
 registerHelpers(handlebars, i18n);
 const templates = createWebTemplates({ handlebars, prefix: "modules/filrodens-world-map-builder/templates/", fetchText: async (path) => readFileSync(join(ROOT, "templates", path), "utf8") });
-await templates.load(["shell/parts/section.hbs", "shell/parts/shared-range.hbs", "world/parts/style-picker.hbs", "world/parts/font-picker.hbs", "world/parts/face-fields.hbs", "world/parts/label-fields.hbs", "world/parts/inspector-generated.hbs", "world/parts/inspector-route.hbs", "world/parts/inspector-route-style.hbs", "world/parts/inspector-region-style.hbs", "world/parts/inspector-label-style.hbs", "world/parts/inspector-pin-style.hbs", "world/parts/world-editor-head.hbs", "world/tools-library.hbs"]);
+await templates.load(["shell/parts/section.hbs", "shell/parts/shared-range.hbs", "world/parts/style-picker.hbs", "world/parts/font-picker.hbs", "world/parts/face-fields.hbs", "world/parts/label-fields.hbs", "world/parts/inspector-generated.hbs", "world/parts/inspector-route.hbs", "world/parts/inspector-route-style.hbs", "world/parts/inspector-region-style.hbs", "world/parts/inspector-label-style.hbs", "world/parts/inspector-pin-style.hbs", "world/parts/world-editor-head.hbs", "world/parts/world-table.hbs", "world/parts/style-preview.hbs", "world/tools-library.hbs"]);
 
 const answers = { prompt: null, confirm: true, confirmed: [] };
 let host = null;
@@ -62,6 +62,7 @@ const { InspectorFields } = await import("../../src/studios/world/app/InspectorF
 const { RouteEditor } = await import("../../src/studios/world/app/RouteEditor.js");
 const { StyleEditors } = await import("../../src/studios/world/app/StyleEditors.js");
 const { StyleLists } = await import("../../src/studios/world/app/StyleLists.js");
+const { WorldTables } = await import("../../src/studios/world/app/WorldTables.js");
 const { VectorHistory } = await import("../../src/studios/world/app/VectorHistory.js");
 const { addRegion, createLayerSet, createLevel } = await import("../../src/studios/world/mesh/Schema.js");
 const { allLevels } = await import("../../src/studios/world/mesh/LayerTree.js");
@@ -156,7 +157,7 @@ async function drawLibrary(app) {
         panel.className = "fwmb-context-panel";
     }
     // Morphed in place, as StudioView draws the panel, so focus survives a redraw
-    Idiomorph.morph(panel, await templates.render("modules/filrodens-world-map-builder/templates/world/tools-library.hbs", { styleLists: StyleLists.context(app), builtinPinIcons: [], customPinIcons: [] }), { morphStyle: "innerHTML" });
+    Idiomorph.morph(panel, await templates.render("modules/filrodens-world-map-builder/templates/world/tools-library.hbs", { styleTable: WorldTables.styles(StyleLists.context(app)), builtinPinIcons: [], pinIconTable: WorldTables.pinIcons([]) }), { morphStyle: "innerHTML" });
     ListNav.settle(panel);
 }
 

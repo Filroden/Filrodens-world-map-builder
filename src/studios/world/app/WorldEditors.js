@@ -14,6 +14,7 @@ import { platform } from "../../../platform/index.js";
  * - the lede, then **Read by**: each map tool that reads the page, with a Go to it (`readBy`, the
  *   mirror of Peoples and realms' Read from the world), and with `readBySettlements` the
  *   settlement maps' Households and supply (the Cultures page's names settings, N3);
+ *   with `readByUnderground` the Underground maps' tools that read it too (Styles and icons' tunnel styles);
  * - on a held regional world, the held banner naming the world it reads its settings from, the
  *   page read only (its World setup is its own but fixed by its crop).
  *
@@ -29,7 +30,7 @@ export const WORLD_EDITORS = Object.freeze({
     worldAges: Object.freeze({ groups: ["ages"], icon: "history", label: "FILRODENSWMB.UI.WorldAges", lede: "FILRODENSWMB.UI.WorldAgesLede", readBy: ["generate", "history"] }),
     // A style's change reaches the map's own objects that use it (its cascade), so Styles and icons
     // keeps the map's undo rather than Revert changes (Ken, 2026-11-19)
-    library: Object.freeze({ groups: ["styles", "icons"], icon: "palette", label: "FILRODENSWMB.UI.ToolLibrary", lede: "FILRODENSWMB.UI.WorldStylesLede", undo: true, readBy: ["infrastructure", "regions", "labels", "generate"] }),
+    library: Object.freeze({ groups: ["styles", "icons"], icon: "palette", label: "FILRODENSWMB.UI.ToolLibrary", lede: "FILRODENSWMB.UI.WorldStylesLede", undo: true, readBy: ["infrastructure", "regions", "labels", "generate"], readByUnderground: ["infrastructure"] }),
     worldBiomes: Object.freeze({ groups: ["biomes"], icon: "forest", label: "FILRODENSWMB.UI.WorldBiomes", lede: "FILRODENSWMB.UI.WorldBiomesLede", readBy: ["biomes", "generate", "travel"] }),
     // The rock and deposit types are read on the Geology map alone: its tools are its Read by
     worldGeology: Object.freeze({ groups: ["geology"], icon: "strata", label: "FILRODENSWMB.UI.WorldGeology", lede: "FILRODENSWMB.UI.WorldGeologyLede", readBy: ["geologyRock", "inspect"], readByMap: "geology", changedText: "FILRODENSWMB.UI.WorldChangedGeology" }),
@@ -190,13 +191,6 @@ export class WorldEditors {
             write(app, key, restored);
         }
     }
-
-    /**
-     * More rows than this and a page's table may shrink to scroll on a short window, down to its
-     * minimum height (the stylesheet's fwmb-world-table-wrap--scroll); a shorter one keeps its
-     * height, so it never collapses (Ken, 2026-11-20).
-     */
-    static SCROLL_ROWS = 4;
 
     /**
      * The page's head and intro, as its templates read them (parts/world-page-head.hbs and

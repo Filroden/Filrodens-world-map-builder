@@ -113,9 +113,10 @@ body > #tooltip.fwmb-tooltip[hidden] {
 }
 
 /* --- Notifications (see src/platform/web/notifications.js) --- */
+/* Below the world bar, never over its switcher (FA5b, 1.13) */
 .fwmb .fwmb-notifications {
     position: fixed;
-    inset-block-start: var(--fwmb-size-8, 0.5rem);
+    inset-block-start: calc(var(--fwmb-worldbar-height, 3rem) + var(--fwmb-size-8, 0.5rem));
     inset-inline: 0;
     z-index: 1500;
     display: flex;
@@ -126,6 +127,12 @@ body > #tooltip.fwmb-tooltip[hidden] {
     padding: 0;
     list-style: none;
     pointer-events: none;
+}
+
+@media (pointer: coarse) {
+    .fwmb .fwmb-notifications {
+        inset-block-start: calc(3.5rem + var(--fwmb-size-8, 0.5rem));
+    }
 }
 
 .fwmb .fwmb-notification {

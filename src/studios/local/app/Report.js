@@ -15,57 +15,14 @@
  *   (`drawInset`); the places are named by the map's own labels.
  */
 import { FILRODENSWMB } from "../../../config.js";
+import { textMeasurer, withAlpha, wrapText } from "../../../kernel/export/CanvasText.js";
 import { ReportSheet } from "../../../kernel/export/ReportSheet.js";
 
 const REPORT = () => FILRODENSWMB.LOCAL.EXPORT.REPORT;
 
-/** A colour with alpha: "#rrggbb" or "rgb(…)" as rgba. */
-function rgba(colour, alpha) {
-    const hex = /^#([0-9a-f]{6})$/i.exec(String(colour ?? ""));
-    if (hex) {
-        const n = parseInt(hex[1], 16);
-        return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
-    }
-    const rgb = /^rgba?\(([^)]+)\)$/i.exec(String(colour ?? ""));
-    if (rgb) {
-        const [r, g, b] = rgb[1].split(",").map((part) => parseFloat(part));
-        return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-    }
-    return colour;
-}
-
-/** The words of a line split to fit a width (a word wider than it stays whole on its own line). */
-export function wrap(text, width, measure) {
-    const words = String(text ?? "").split(/\s+/).filter(Boolean);
-    const lines = [];
-    let line = "";
-    for (const word of words) {
-        const next = line ? `${line} ${word}` : word;
-        if (line && measure(next) > width) {
-            lines.push(line);
-            line = word;
-        } else line = next;
-    }
-    if (line) lines.push(line);
-    return lines.length ? lines : [""];
-}
-
-/** A measuring function for a font on a canvas context (or on a fresh one). */
-export function measurer(ctx = null) {
-    const context = ctx ?? globalThis.document?.createElement("canvas").getContext("2d") ?? null;
-    // Without a context that measures (a test's stand-in), about half an em a letter
-    const guess = (font, text) => String(text).length * (parseFloat(/(\d+(\.\d+)?)px/.exec(font)?.[1]) || 16) * 0.52;
-    return (font) => (text) => {
-        if (!context) return guess(font, text);
-        context.font = font;
-        const width = context.measureText?.(text)?.width;
-        return Number.isFinite(width) ? width : guess(font, text);
-    };
-}
-
 /** A text's width in the context's font (guessed where the context can't measure). */
 function textWidth(ctx, text) {
-    return measurer(ctx)(ctx.font ?? "16px serif")(text);
+    return textMeasurer(ctx)(ctx.font ?? "16px serif")(text);
 }
 
 export const Report = Object.freeze({
@@ -119,10 +76,11 @@ export const Report = Object.freeze({
         const body = `${TYPE.body}px ${face}`;
         const rows = [];
         const text = (value, font = body, kind = "text") => {
-            for (const line of wrap(value, kind === "swatch" ? width - TYPE.body * 1.3 : width, measure(font))) rows.push({ kind, text: line, font, height: TYPE.line });
+            for (const line of wrapText(value, kind === "swatch" ? width - TYPE.body * 1.3 : width, measure(font))) rows.push({ kind, text: line, font, height: TYPE.line });
         };
-        rows.push({ kind: "heading", text: heading, font: `${TYPE.heading}px ${face}`, height: TYPE.heading * 1.35 });
-        for (const line of wrap(sub, width, measure(`italic ${TYPE.sub}px ${face}`))) rows.push({ kind: "text", text: line, font: `italic ${TYPE.sub}px ${face}`, height: TYPE.line });
+        // The heading and its line under it, as every map's report heads its box (ReportSheet)
+        const head = [{ kind: "heading", text: heading }, { kind: "sub", text: sub }];
+        rows.push(...ReportSheet.headingRows(head, { heading: face, text: face }, measure, { headingWeight: 400 }).rows);
         const title = (value) => rows.push({ kind: "title", text: value, font: `bold ${TYPE.title}px ${face}`, height: TYPE.line + 10 });
         title(titles.totals);
         text(panel.totals.map((total) => `${total.value} ${total.label}`).join(" · "));
@@ -130,7 +88,7 @@ export const Report = Object.freeze({
         if (panel.cultures.length) {
             title(titles.cultures);
             for (const culture of panel.cultures) {
-                const lines = wrap(culture.label, width - TYPE.body * 1.3, measure(body));
+                const lines = wrapText(culture.label, width - TYPE.body * 1.3, measure(body));
                 lines.forEach((line, index) => rows.push({ kind: "swatch", text: line, colour: index === 0 ? culture.colour : null, font: body, height: TYPE.line }));
             }
         }
@@ -145,7 +103,7 @@ export const Report = Object.freeze({
             for (const row of panel.supply.rows) rows.push({ kind: "pair", cells: [[row.label, row.value]], font: body, height: TYPE.line });
         }
         rows.push({ kind: "rule", height: 18 });
-        for (const line of wrap(foot, width, measure(`italic ${TYPE.foot}px ${face}`))) rows.push({ kind: "text", text: line, font: `italic ${TYPE.foot}px ${face}`, height: TYPE.foot * 1.6 });
+        for (const line of wrapText(foot, width, measure(`italic ${TYPE.foot}px ${face}`))) rows.push({ kind: "text", text: line, font: `italic ${TYPE.foot}px ${face}`, height: TYPE.foot * 1.6 });
         return rows;
     },
 
@@ -173,14 +131,14 @@ export const Report = Object.freeze({
             if (row.kind === "heading" || row.kind === "text") ctx.fillText(row.text, left, base);
             else if (row.kind === "title") {
                 ctx.fillText(row.text.toLocaleUpperCase(), left, base + 4);
-                ctx.fillStyle = rgba(style.ink, 0.35);
+                ctx.fillStyle = withAlpha(style.ink, 0.35);
                 ctx.fillRect(left, base + 9, right - left, 1);
             } else if (row.kind === "swatch") {
                 const side = TYPE.body * 0.85;
                 if (row.colour) {
                     ctx.fillStyle = row.colour;
                     ctx.fillRect(left, base - side + 2, side, side);
-                    ctx.strokeStyle = rgba(style.ink, 0.6);
+                    ctx.strokeStyle = withAlpha(style.ink, 0.6);
                     ctx.strokeRect(left, base - side + 2, side, side);
                 }
                 ctx.fillStyle = style.ink;
@@ -196,7 +154,7 @@ export const Report = Object.freeze({
                 });
                 ctx.textAlign = "left";
             } else if (row.kind === "rule") {
-                ctx.fillStyle = rgba(style.ink, 0.35);
+                ctx.fillStyle = withAlpha(style.ink, 0.35);
                 ctx.fillRect(left, y + row.height / 2, right - left, 1);
             }
             y += row.height;
@@ -306,7 +264,7 @@ export const Report = Object.freeze({
             const [cx, cy] = to([inset.at.x, inset.at.y]);
             const fw = Math.max(FRAME_MIN_PX, inset.frame.width * scale);
             const fh = Math.max(FRAME_MIN_PX * 0.75, inset.frame.height * scale);
-            ctx.strokeStyle = rgba(style.paper, 0.9);
+            ctx.strokeStyle = withAlpha(style.paper, 0.9);
             ctx.lineWidth = 4;
             ctx.strokeRect(cx - fw / 2, cy - fh / 2, fw, fh);
             ctx.strokeStyle = style.ink;
@@ -319,7 +277,7 @@ export const Report = Object.freeze({
         const bottom = box.y + box.height - 14;
         if (words.note) {
             const tw = textWidth(ctx, words.note);
-            ctx.fillStyle = rgba(style.paper, 0.9);
+            ctx.fillStyle = withAlpha(style.paper, 0.9);
             ctx.fillRect(box.x + 8, bottom - 12, tw + 16, 24);
             ctx.fillStyle = style.ink;
             ctx.fillText(words.note, box.x + 16, bottom);
@@ -329,7 +287,7 @@ export const Report = Object.freeze({
                 ...(inset.out ? [[COLOURS.out, words.soldOn]] : []),
             ];
             const widths = keys.map(([, label]) => 26 + textWidth(ctx, label) + 16);
-            ctx.fillStyle = rgba(style.paper, 0.9);
+            ctx.fillStyle = withAlpha(style.paper, 0.9);
             ctx.fillRect(box.x + 8, bottom - 12, widths.reduce((a, b) => a + b, 0) + 8, 24);
             let x = box.x + 16;
             keys.forEach(([colour, label], index) => {

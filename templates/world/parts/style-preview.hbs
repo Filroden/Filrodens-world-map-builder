@@ -1,0 +1,9 @@
+{{!--
+    A style's preview in its world table row (Styles and icons; FA5b, moved from the page so the
+    one world table draws it): a route's line, a region's fill, "Aa" in a label style's face, a
+    pin's icon (StyleLists' preview).
+--}}
+{{#if line}}<span class="fwmb-style-preview fwmb-style-preview--line" aria-hidden="true" style="--line-color: {{color}}; --line-width: calc({{thickness}} * 0.0625rem); --line-style: {{stroke}};"></span>{{/if}}
+{{#if fill}}<span class="fwmb-chip-swatch{{#unless color}} fwmb-chip-swatch--none{{/unless}}" aria-hidden="true" {{#if color}}style="--swatch: {{color}}"{{/if}}></span>{{/if}}
+{{#if text}}<span class="fwmb-style-preview fwmb-style-preview--text" aria-hidden="true" style="font-family: &quot;{{family}}&quot;; color: {{color}}; font-weight: {{weight}}; font-style: {{slant}};">Aa</span>{{/if}}
+{{#if icon}}<i class="fwmb-icon fwmb-pin-style-glyph {{#unless isCustom}}fwmb-icon--{{key}}{{/unless}}" aria-hidden="true" {{#if isCustom}}style="--fwmb-mask: url('{{path}}');"{{/if}}></i>{{/if}}

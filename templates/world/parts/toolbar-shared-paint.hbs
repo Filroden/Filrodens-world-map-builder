@@ -4,7 +4,9 @@
      painted, with its `name` and `label`, its choices in `groups` (each an optgroup) or `options`,
      and a `placeholder` that stands as the value while erasing (disabled and hidden, so it is never
      a choice in the list, only shown as the current one; without it the browser would show the
-     first choice while nothing is chosen). Each choice is {value, text, selected}. --}}
+     first choice while nothing is chosen). Each choice is {value, text, selected}. `pick` (PaintPick,
+     FA5b) is **Pick from the map**: pressed, the next click on the map takes what is under it, as
+     Alt+click does; left out where the mode doesn't pick (erasing). --}}
 {{#if paint.brush}}
     <span class="fwmb-sep"></span>
     {{> "modules/filrodens-world-map-builder/templates/world/parts/toolbar-shared-brush-size.hbs"}}
@@ -22,4 +24,9 @@
             {{#each options}}<option value="{{this.value}}" {{#if this.selected}}selected{{/if}}>{{this.text}}</option>{{/each}}
         </select>
     </label>
+{{/with}}
+{{#with paint.pick}}
+    <button type="button" class="fwmb-btn fwmb-btn--square fwmb-paint-pick" data-action="armPick" aria-pressed="{{#if pressed}}true{{else}}false{{/if}}" aria-label="{{label}}" data-tooltip="{{tooltip}}">
+        <i class="fwmb-icon fwmb-icon--colorize" aria-hidden="true"></i>
+    </button>
 {{/with}}

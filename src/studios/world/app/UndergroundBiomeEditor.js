@@ -6,6 +6,7 @@ import { ColorMath } from "../../../kernel/util/ColorMath.js";
 import { platform } from "../../../platform/index.js";
 import { typed } from "../data/MapRules.js";
 import { BiomeEditor } from "./BiomeEditor.js";
+import { WorldTables } from "./WorldTables.js";
 import { UNDERGROUND_AXES, UNDERGROUND_AXIS_LABELS, UNDERGROUND_WHERE, UndergroundBiomes } from "../layers/UndergroundBiomes.js";
 
 /** Each place's name in the inspector's choice. */
@@ -168,7 +169,10 @@ export class UndergroundBiomeEditor {
             selected: row.custom ? shownNow?.kind === UndergroundBiomeEditor.KIND && shownNow.ref.id === row.id : shownNow?.kind === UndergroundBiomeEditor.BUILT_IN && shownNow.ref.key === row.key,
         }));
         const custom = rows.filter((row) => row.isCustom).length;
-        return { rows, count: i18n.format("FILRODENSWMB.UI.BiomeTableCount", { builtIn: rows.length - custom, custom }), full: custom >= FILRODENSWMB.UNDERGROUND.MAX_CUSTOM_BIOMES };
+        const context = { rows, builtIn: rows.length - custom, custom, full: custom >= FILRODENSWMB.UNDERGROUND.MAX_CUSTOM_BIOMES };
+        // The page's second table, the one world table (FA5b), its widths shared with the surface biomes'
+        context.table = WorldTables.undergroundBiomes(context);
+        return context;
     }
 
     /** A built-in biome's colour, as the world's. */

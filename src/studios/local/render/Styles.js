@@ -202,9 +202,12 @@ export function themeStyle(tokens, mode = "light") {
     const t = (k) => tokens[k];
     const dark = mode === "dark";
     const base = t("--fwmb-bg-base"), panel = t("--fwmb-bg-panel"), raised = t("--fwmb-bg-raised"), hover = t("--fwmb-bg-hover"), high = t("--fwmb-bg-highlight");
-    const accent = t("--fwmb-accent-main"), fillAccent = t("--fwmb-fill-accent"), secondary = t("--fwmb-accent-secondary"), fillSecondary = t("--fwmb-fill-secondary");
+    const accent = t("--fwmb-accent-main"), fillAccent = t("--fwmb-fill-accent"), secondary = t("--fwmb-accent-secondary");
     const border = t("--fwmb-border-main"), strong = t("--fwmb-border-strong"), text = t("--fwmb-text-primary"), muted = t("--fwmb-text-muted");
     const green = mix(base, "#6f8f4f", dark ? 0.32 : 0.22);
+    // The houses' roofs a neutral tone with a touch of the hue (FA5b, call 17): the secondary accent
+    // marks what is worked on, the house under the pointer, never every house
+    const roofTone = mix(muted, fillAccent, 0.25);
     const blue = mix(base, "#4f86a6", dark ? 0.5 : 0.35);
     return Object.freeze({
         ...ATLAS,
@@ -224,9 +227,9 @@ export function themeStyle(tokens, mode = "light") {
         plot: mix(base, high, 0.5), plotEdge: border, quay: hover,
         yardGround: mix(base, high, 0.75), workYard: mix(high, border, 0.35), fence: border, gardenGround: mix(base, green, 0.9), gardenBed: mix(green, text, 0.12), gardenEdge: mix(green, text, 0.25),
         roadCasing: mix(strong, "#000000", 0.2), roadEarth: mix(raised, accent, 0.12), rut: mix(raised, strong, 0.3), mainStreet: panel, kerb: border,
-        roof: fillSecondary, thatch: mix(fillAccent, high, 0.3), slate: mix(fillSecondary, muted, 0.7), rangeRoof: mix(fillSecondary, base, 0.15), roofEdge: mix(fillSecondary, "#000000", 0.55), ridge: mix(fillSecondary, "#000000", 0.4),
-        barn: mix(fillAccent, base, 0.25), warehouse: fillAccent, grandRoof: mix(fillSecondary, "#000000", 0.12),
-        worshipRoof: muted, worshipEdge: mix(muted, "#000000", 0.6), keepRoof: muted, palaceRoof: mix(fillSecondary, muted, 0.4),
+        roof: roofTone, thatch: mix(fillAccent, high, 0.3), slate: mix(roofTone, strong, 0.5), rangeRoof: mix(roofTone, base, 0.15), roofEdge: mix(roofTone, "#000000", 0.55), ridge: mix(roofTone, "#000000", 0.4),
+        barn: mix(fillAccent, base, 0.25), warehouse: fillAccent, grandRoof: mix(roofTone, "#000000", 0.12),
+        worshipRoof: muted, worshipEdge: mix(muted, "#000000", 0.6), keepRoof: muted, palaceRoof: mix(roofTone, fillAccent, 0.3),
         stone: strong, stoneLit: mix(strong, text, 0.25), stoneEdge: mix(strong, "#000000", 0.6),
         stalls: [secondary, accent, blue, panel, green],
         shadow: "#000000", shadowAlpha: dark ? 0.42 : 0.22,

@@ -36,8 +36,8 @@
     <div class="fwmb-form-group">
         <label>{{localize "FILRODENSWMB.UI.GenerateEstimate"}}</label>
         <div class="fwmb-form-fields fwmb-setting-row--readout">
-            <output class="fwmb-readout">{{localize "FILRODENSWMB.UI.GenerateEstimateValue" value=generate.estimate.value}}</output>
-            <span class="fwmb-unit">{{localize generate.estimate.unit}}</span>
+            {{!-- The figure and its unit read as one (FA5b, 3.20), as the bar's "20 px" does --}}
+            <output class="fwmb-readout">{{localize "FILRODENSWMB.UI.GenerateEstimateValue" value=generate.estimate.value}} {{localize generate.estimate.unit}}</output>
             <i class="fwmb-icon fwmb-icon--info" data-tooltip="{{localize 'FILRODENSWMB.UI.GenerateEstimateHint'}}"></i>
         </div>
     </div>

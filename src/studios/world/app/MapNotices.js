@@ -117,6 +117,19 @@ export const MapNotices = Object.freeze({
     },
 
     /**
+     * A block whose acts are never primary (call 21): in a panel whose own act is its reason (Export,
+     * whose Export image is its primary), the block's act is a secondary action.
+     * @param {object|null} block - As `block` gives it.
+     * @returns {object|null}
+     */
+    secondary(block) {
+        if (!block) return block;
+        const plain = (item) => (item?.act?.style === "primary" ? { ...item, act: { ...item.act, style: null } } : item);
+        const group = (part) => (part ? { ...part, maps: part.maps?.map(plain), settlements: part.settlements ? { ...part.settlements, items: part.settlements.items?.map(plain) } : part.settlements } : part);
+        return { ...block, needs: group(block.needs), could: group(block.could) };
+    },
+
+    /**
      * The block for a place.
      * @param {object} app
      * @param {object} [options]

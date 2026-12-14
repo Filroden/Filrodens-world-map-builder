@@ -1,6 +1,7 @@
 import { FILRODENSWMB } from "../../../config.js";
 import { platform } from "../../../platform/index.js";
 import { AreaKinds } from "../../../kernel/export/AreaKinds.js";
+import { ColorMath } from "../../../kernel/util/ColorMath.js";
 import { GeologyLayer } from "../canvas/GeologyLayer.js";
 import { ProceduralEngine } from "../generation/ProceduralEngine.js";
 import { GeologyTypes } from "../layers/GeologyTypes.js";
@@ -33,16 +34,9 @@ const CULTURE_STEP_PX = 4;
 /** The fill of a deposit generated from the surface, and of one placed by hand (as GeologyLayer draws them). */
 const DEPOSIT_FILL = Object.freeze({ generated: "#ffffff", hand: "#ffe08a" });
 
-const HEX_RADIX = 16;
-const HEX_PAD = 2;
-
 /** An [r, g, b] colour as "#rrggbb" (black for none). */
 function hexOf(rgb) {
-    if (!Array.isArray(rgb)) return "#000000";
-    return `#${rgb
-        .slice(0, 3)
-        .map((channel) => Math.round(channel).toString(HEX_RADIX).padStart(HEX_PAD, "0"))
-        .join("")}`;
+    return Array.isArray(rgb) ? ColorMath.rgbToHex(rgb) : "#000000";
 }
 
 /** A lazily made value, made the first time it is read. */

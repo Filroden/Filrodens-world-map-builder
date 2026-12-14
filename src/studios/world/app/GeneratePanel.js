@@ -15,6 +15,7 @@ import { Generation } from "./Generation.js";
 import { Inspector } from "./Inspector.js";
 import { Regeneration, isKept } from "./Regeneration.js";
 import { RunInputs } from "./RunInputs.js";
+import { WorldTables } from "./WorldTables.js";
 
 /** Why a run could not build on a settlement pin as its style asked (see Pipeline.markSeatPlaces), in the order the notices list them. */
 const SEAT_REASONS = Object.freeze(["water", "islet", "dry", "notCapital", "noPlace", "noRock"]);
@@ -186,7 +187,7 @@ export class GeneratePanel {
      */
     static #ages(app, ages, held = false) {
         const shown = Inspector.current(app);
-        return {
+        const context = {
             // Read only: each row still opens its age in the inspector, read only too
             held,
             rows: ages.map((age, index) => ({
@@ -204,9 +205,10 @@ export class GeneratePanel {
             })),
             canAdd: !held && ages.length < FILRODENSWMB.GENERATOR.MAX_AGES,
             count: ages.length,
-            // As the cultures' table: more than a few rows may scroll (WorldEditors.SCROLL_ROWS)
-            scrolls: ages.length > WorldEditors.SCROLL_ROWS,
         };
+        // The Ages and events page's table, the one world table (FA5b)
+        context.table = WorldTables.ages(context);
+        return context;
     }
 
     /**

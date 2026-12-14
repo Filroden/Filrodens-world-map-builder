@@ -94,7 +94,7 @@ export const MAP_TOOLS = Object.freeze({
             ];
         },
         brush: true,
-        sheet: { title: ui("ToolBiomes"), tables: [table(null, "biomes")] },
+        sheet: { title: ui("ToolBiomes"), tables: [table("ShortcutsPaint", "biomes"), table("ShortcutsErase", "biomesErase")] },
     },
     features: {
         modes(app, group, mode) {
@@ -237,7 +237,8 @@ export class MapTools {
 
     /**
      * The bar's mode groups for the active tool. Modes listed in STUDIO.FOLD_RANK for their group
-     * fold into More when the bar runs short (their rank: least used first).
+     * fold into More when the bar runs short (their rank: least used first). A group with one mode
+     * is no choice and is left out (Ken's call 14, FA5b: an Underground map's lone Route).
      */
     static modeGroups(app) {
         const modes = MapTools.of(app.activeTool)?.modes;
@@ -250,7 +251,7 @@ export class MapTools {
             for (const entry of list) entry.foldable = foldable(key, entry.value);
             return { label, modes: list, hasFoldable: list.some((entry) => entry.foldable) };
         };
-        return modes(app, group, MapTools.mode);
+        return modes(app, group, MapTools.mode).filter((each) => each.modes.length > 1);
     }
 
     /** The active tool's other bar fields (merged into the edit toolbar's context). */

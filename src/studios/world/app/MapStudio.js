@@ -22,6 +22,8 @@ import { ColorMath } from "../../../kernel/util/ColorMath.js";
 import { MapStateManager } from "./MapStateManager.js";
 import { MapReport } from "./MapReport.js";
 import { InspectView } from "./InspectView.js";
+import { PaintPick } from "../tools/PaintPick.js";
+import { GroundReading } from "./GroundReading.js";
 import { TerrainBuffers } from "./TerrainBuffers.js";
 import { MapDocument } from "./MapDocument.js";
 import { MapSerializer } from "./MapSerializer.js";
@@ -120,11 +122,13 @@ import { MineMarks } from "./MineMarks.js";
 import { StudioLayout } from "../../../shell/StudioLayout.js";
 import { moveAlongModes } from "../../../shell/BarFold.js";
 import { AppearanceMenu } from "../../../shell/AppearanceMenu.js";
+import { CanvasHint } from "../../../shell/CanvasHint.js";
 import { HelpPanel } from "./HelpPanel.js";
 import { WorldEditor, WorldsPanel } from "./WorldsPanel.js";
 import { WorldThumbnails } from "./WorldThumbnails.js";
 import { MapMarks } from "./MapMarks.js";
 import { WorldEditors } from "./WorldEditors.js";
+import { WorldTables } from "./WorldTables.js";
 import { WorldMapCard, WorldOverview } from "./WorldOverview.js";
 import { UpdateAll } from "./UpdateAll.js";
 import { MapNotices } from "./MapNotices.js";
@@ -233,6 +237,8 @@ export class MapStudio {
         duplicateStyle(_e, t) { const row = t.closest("[data-style-type][data-id]"); StyleLists.duplicate(this, row?.dataset.styleType, row?.dataset.id); },
         deleteStyle(_e, t)   { const row = t.closest("[data-style-type][data-id]"); StyleLists.delete(this, row?.dataset.styleType, row?.dataset.id); },
 
+        armPick()                  { PaintPick.toggle(this); },
+
         // --- MASS EDIT ---
         toggleMassEditMode(e, t)   { this._onToggleMassEditMode(e, t); },
         toggleMassEditItem(e, t)   { this._onToggleMassEditItem(e, t); },
@@ -273,9 +279,13 @@ export class MapStudio {
         editRockType(_e, t)     { GeologyTypeEditor.openRock(this, t.closest("tr[data-key]")?.dataset.key, MapStudio.#FROM_LIST); },
         editDepositType(_e, t)  { GeologyTypeEditor.openDeposit(this, t.closest("tr[data-key]")?.dataset.key, MapStudio.#FROM_LIST); },
         deleteCustomBiome(_e, t) { BiomeEditor.delete(this, MapStudio.#rowId(t)); },
+        // A custom type's delete in its world table row (FA5b), as its inspector's Delete
+        deleteUndergroundBiome(_e, t) { UndergroundBiomeEditor.delete(this, MapStudio.#rowId(t)); },
+        deleteRockType(_e, t)   { GeologyTypeEditor.deleteRock(this, t.closest("tr[data-key]")?.dataset.key); },
+        deleteDepositType(_e, t) { GeologyTypeEditor.deleteDeposit(this, t.closest("tr[data-key]")?.dataset.key); },
         openBiomeRuleEditor(e, t) { MapDialogManager.onOpenBiomeRuleEditor(this, e, t); },
         openUndergroundRuleEditor() { RuleEditorDialog.openUnderground(this); },
-        addUndergroundBiome()       { UndergroundBiomeEditor.add(this); },
+        addUndergroundBiome(_e, t)  { if (t.getAttribute("aria-disabled") !== "true") UndergroundBiomeEditor.add(this); },
         editUndergroundBiome(e, t)  { if (!MapStudio.#fromRowControl(e, t)) UndergroundBiomeEditor.open(this, MapStudio.#rowId(t), MapStudio.#FROM_LIST); },
         editBuiltInUndergroundBiome(_e, t) { UndergroundBiomeEditor.openBuiltIn(this, t.dataset.biomeKey, MapStudio.#FROM_LIST); },
         // Add decoration's menu: an image of the user's (a dialogue) or one the module draws
@@ -310,7 +320,9 @@ export class MapStudio {
         // --- GENERATE ---
         generateWorld()             { GeneratePanel.generate(this); },
         // Update all… (FA4a, decision 69): the world overview's Needs doing heading and the world's rail
-        updateAll()                 { if (this.surfaceMade) UpdateAll.open(this); },
+        // Opened over the World overview, where its maps are listed, from wherever it is chosen (the
+        // rail's All maps: FA5b, the audit's note on sc 86)
+        async updateAll()           { if (!this.surfaceMade) return; if (this.activeTool !== "worldOverview") await this.openWorldTool("worldOverview"); UpdateAll.open(this); },
         removeGenerated()           { GeneratePanel.removeGenerated(this); },
         randomizeGeneratorSeed()    { GeneratePanel.randomizeSeed(this); },
         addAge()                    { GeneratePanel.editAges(this, "add"); },
@@ -1539,6 +1551,11 @@ export class MapStudio {
         }
         if (inWorld && cutOff) railStages = railStages.map((stage) => ({ ...stage, tools: stage.tools.map((tool) => (tool.id === "worldCut" ? { ...tool, disabled: true, tooltip: cutOff } : tool)) }));
         const unmade = !this.surfaceMade || this.#creatingWorld;
+        // Before a world is open, and on Worlds, the rail has its foot only (Appearance, Help; FA5b,
+        // 1.10): no world's tools, not even greyed, so the foot never moves as a world opens
+        if (!this.worldOpen || this.activeTool === "manage") {
+            return { railWorld: false, railStages: [], railOccasional: occasional.filter((entry) => !entry.tool), railOccasionalActive: false, helpOpen: HelpPanel.shows(this) };
+        }
         return {
             railWorld: inWorld,
             railStages,
@@ -1739,6 +1756,11 @@ export class MapStudio {
                 const mask = this.landMasks?.find((entry) => entry.id === this.activeLandMaskId);
                 return mask ? { name: mask.name } : null;
             }
+            case "undergroundCaverns": {
+                // The cavern chosen, named once, by the bar's state readout (FA5b, Ken's test 9)
+                const name = CavernTool.barContext(this).chosen;
+                return name ? { name } : null;
+            }
             case "features": {
                 const line = this.manualRivers?.find((entry) => entry.id === this.activeRiverId) ?? this.tectonicFaults?.find((entry) => entry.id === this.activeFaultId);
                 return line ? { name: line.name } : null;
@@ -1784,7 +1806,8 @@ export class MapStudio {
             // The map's states (decision 69): the notice block of the map in view, its items this tool
             // shows (each run's `shows`; see MapNotices), then how many other maps need doing. Peoples
             // and realms draws its own in its Run section
-            notices: !this.drawingUnavailable && this.#isMapTool(tool) && this.surfaceMade && tool !== "generate" ? MapNotices.items(this, { scope: "map", mapId: this.mapId, tool, at: "panel" }) : null,
+            // Export's own act is its primary, the block's a secondary one (call 21)
+            notices: !this.drawingUnavailable && this.#isMapTool(tool) && this.surfaceMade && tool !== "generate" ? ((block) => (tool === "export" ? MapNotices.secondary(block) : block))(MapNotices.items(this, { scope: "map", mapId: this.mapId, tool, at: "panel" })) : null,
             // Explore's tools read the map and change nothing on it
             tag: entry?.mode === "explore" ? i18n.localize("FILRODENSWMB.UI.ExploreReadOnly") : null,
             // A world settings editor's: what it edits is the world's, not this map's (board W2);
@@ -1881,8 +1904,10 @@ export class MapStudio {
      * @param {string} id - The settlement map's id.
      * @returns {object}
      */
-    settlementNotices(id) {
-        return MapNotices.items(this, { scope: "map", mapId: id, tool: null, at: "settlement" });
+    settlementNotices(id, { secondary = false } = {}) {
+        const block = MapNotices.items(this, { scope: "map", mapId: id, tool: null, at: "settlement" });
+        // A settlement map's Export keeps Export image as its primary (call 21)
+        return secondary ? MapNotices.secondary(block) : block;
     }
 
     /**
@@ -2189,6 +2214,7 @@ export class MapStudio {
         context.biomeGroups = MapStudio.#groupBiomesByPlacement(context.biomeList);
         if (this.activeTool === "biomes") {
             context.paintBar = MapStudio.#surfacePaintBar(context.biomeGroups, this.uiState.brushBiome);
+            context.paintBar.pick = PaintPick.bar(this, this.uiState.brushBiome !== FILRODENSWMB.BIOME_IDS.ERASER, "FILRODENSWMB.UI.PickBiomeHint");
             context.surfacePainted = MapStudio.#surfacePainted(this, context.biomeList);
         }
         context.layerGroups = this.#layerGroupsContext();
@@ -2244,6 +2270,7 @@ export class MapStudio {
         // Sections that start closed but were opened (see the section partial)
         context.expandedSections = Object.fromEntries([...this._expandedSections].map((key) => [key, true]));
         context.customPinIcons = getCustomPinIconList();
+        if (this.activeTool === "library") context.pinIconTable = WorldTables.pinIcons(context.customPinIcons);
 
         // The bar's next-route style: the styles for the bar's transport (and those for any),
         // keeping the one chosen
@@ -2278,6 +2305,8 @@ export class MapStudio {
         if (this.activeTool === "library") {
             context.styleLists = StyleLists.context(this);
             context.styleCount = context.styleLists.reduce((sum, list) => sum + list.count, 0);
+            // The one world table (FA5b): a header row a kind of style
+            context.styleTable = WorldTables.styles(context.styleLists);
         }
 
         if (regionId === "context") {
@@ -2375,8 +2404,10 @@ export class MapStudio {
             }
             if (this.activeTool === "manage") {
                 context.worlds = await WorldsPanel.context(this);
-                // Worlds fills the studio's body beside the inspector (board W9)
+                // Worlds fills the studio's body beside the rail (its foot only) and the inspector
+                // (board W9; FA5b, 1.10)
                 context.panel.board = true;
+                context.panel.boardRail = true;
                 context.panel.meta = context.worlds.summary;
                 // With no world open (board N5) there is nothing to go back to
                 if (!this.worldOpen) context.panel.closes = null;
@@ -2442,8 +2473,6 @@ export class MapStudio {
         // The inspector shows the object as it is now: a change made in the panel, the bar or by
         // an undo redraws the panel, and the inspector with it (or closes it, if the object went)
         if (regions.includes("context")) Inspector.refresh(this);
-        // Worlds keeps the inspector's column (S0 step 8c): its cards never move when one is chosen
-        if (regions.includes("context")) WorldsPanel.reserve(this, this.activeTool === "manage");
         // Each list is one tab stop, its rows' controls none (see ListNav)
         if (regions.includes("context")) {
             ListQuery.settle(this, this.root);
@@ -3773,7 +3802,7 @@ export class MapStudio {
     }
 
     #wireBrushCallbacks() {
-        this.canvasEngine.onBrushStart = (x, y) => this.#handleBrushStart(x, y);
+        this.canvasEngine.onBrushStart = (x, y, event) => this.#handleBrushStart(x, y, event);
         this.canvasEngine.onBrushMove = (x, y) => this.#handleBrushMove(x, y);
         this.canvasEngine.onBrushEnd = () => this.#handleBrushEnd();
 
@@ -3831,10 +3860,13 @@ export class MapStudio {
             cavernMode: CavernTool.mode(this),
             undergroundPaintMode: UndergroundBiomeTool.mode(this),
             linkMode: LinkTool.mode(this),
+            biomeErasing: this.uiState.brushBiome === FILRODENSWMB.BIOME_IDS.ERASER,
         });
 
-        const touch = CanvasHints.isTouchScreen(element.ownerDocument.defaultView ?? globalThis);
-        CanvasHints.render(element, CanvasHints.getItems(context, { touch }), (key) => platform.i18n.localize(key));
+        const touch = CanvasHint.isTouchScreen(element.ownerDocument.defaultView ?? globalThis);
+        // A settlement map open: its own hint, on its canvas as on every map (FA5b, call 23)
+        const items = this.inSettlement ? (SettlementMaps.controller(this)?.hintItems({ touch }) ?? []) : CanvasHints.getItems(context, { touch });
+        CanvasHint.render(element, items, (key) => platform.i18n.localize(key));
     }
 
     /**
@@ -3926,8 +3958,18 @@ export class MapStudio {
         }
     }
 
-    #handleBrushStart(x, y) {
+    #handleBrushStart(x, y, event = null) {
         if (!this.canvasEngine.isEditMode) return;
+        // Alt+click while painting biomes picks the one under the pointer, as Rock and deposits and
+        // an Underground map's Biomes do (FA5b, FA1 2.6); nothing is painted
+        if (this.activeTool === "biomes" && this.uiState.brushBiome !== FILRODENSWMB.BIOME_IDS.ERASER && PaintPick.takes(this, event)) {
+            const biome = GroundReading.biomeIdAt(this, x, y);
+            if (biome != null) {
+                this.uiState.brushBiome = biome;
+                this.view?.render(["editToolbar"]);
+            }
+            return;
+        }
 
         let layer = "terrain";
         if (this.activeTool === "scene") layer = "scene";
@@ -7268,7 +7310,8 @@ export class MapStudio {
             changed: editor.groups.some((group) => this.worldGroupChanged(group)),
             heldCount: (node?.children ?? []).filter((child) => child.held).length,
             heldBy: this.world?.held ? WorldsPanel.named(parent ?? { name: "" }) : null,
-            readBy: this.#readByChips(editor.readBy, { settlements: editor.readBySettlements, map: editor.readByMap }),
+            // An Underground map's tools too, where they read the page (the tunnel styles: FA5b, the audit's note on sc 59)
+            readBy: [...this.#readByChips(editor.readBy, { settlements: editor.readBySettlements, map: editor.readByMap }), ...(editor.readByUnderground ? this.#readByChips(editor.readByUnderground, { map: MAP_TYPES.UNDERGROUND }) : [])],
         });
         // Why a held regional world is Out of date, on its held banner (S0 step 5)
         context.worldEditor.stale = this.world?.held ? this.#staleLines : [];
@@ -7604,6 +7647,8 @@ export class MapStudio {
             force = true;
         }
         if (this.activeTool === newTool && !force) return;
+        // Pick from the map lets go as the tool changes (FA5b)
+        PaintPick.clear(this, { render: false });
         const wasOn = this.#workingOn();
         // Worlds' Close goes back to the tool it was opened from
         if (WorldEditors.isAside(newTool) && !WorldEditors.isAside(this.activeTool)) this.#toolBeforeAside = this.activeTool;

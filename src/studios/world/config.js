@@ -482,7 +482,9 @@ export const WORLD_CONFIG = {
                 // InspectView; not Escape, which Foundry keeps for its windows)
                 inspect: ["InspectRest", "InspectHold", "InspectClear"],
                 terrain: ["PaintTerrain"],
-                biomes: ["PaintBiomes"],
+                // Alt+click picks the biome under the pointer, as on the layer maps (FA5b, FA1 2.6)
+                biomes: ["PaintBiomes", "PickBiome"],
+                biomesErase: ["EraseBiomes"],
                 spring: ["PlaceSpring", "MoveSpring", "DeleteSpring"],
                 line: ["AddPoint", "FinishLine", "MovePoint", "InsertPoint", "DeletePoint", "EditLine"],
                 // The Influences tool, by mode (see InfluencePainter)

@@ -6,7 +6,8 @@
  * - 0: everything shown;
  * - 1: the least-used modes (marked data-fold-rank, from STUDIO.FOLD_RANK) move into More;
  * - 2: the modes not in use show their icon only;
- * - 3: the sliders' labels give way to icons.
+ * - 3: the sliders' labels give way to icons, and so do the labels of buttons with an icon
+ *   (fwmb-bar-btn-label; FA5b, 2.3).
  *
  * The mode in use is never folded and keeps its label, and the state readout always stays. The
  * templates draw every form, and the stylesheet shows the one for the bar's data-fold, so a fold

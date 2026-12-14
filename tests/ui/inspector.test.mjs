@@ -1413,3 +1413,12 @@ test("a run saved before region cultures is never marked out of date for them", 
     assert.ok(!RunInputs.changed(app).includes("cultures"));
     assert.ok(RegionCultureCard.isShareField("regionCultureShare:west") && !RegionCultureCard.isShareField("regionName"));
 });
+
+test("a tunnel reads as a tunnel, not as the road it would fall back to (FA5b, the audit's note on sc 63)", async () => {
+    const { app } = await studio();
+    const route = placeRoad(app);
+    route.transport = "tunnel";
+    await RouteEditor.open(app, route.id);
+    assert.equal(form(app).querySelector(".fwmb-route-transport").textContent.trim(), "FILRODENSWMB.UI.TransportTunnel");
+    assert.match(app.root.querySelector(".fwmb-inspector .fwmb-overlay-header").textContent, /TransportTunnel/, "and in its header");
+});

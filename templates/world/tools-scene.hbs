@@ -41,10 +41,12 @@
     {{/if}}
 
     {{#if terrainChoice.made}}
+        {{!-- Making the map again at the foot of the section whose settings it reads, in the Go row's
+              place and look, as Remake caverns… on an Underground map (FA5b, FA1 5.6) --}}
         <p class="fwmb-hint">{{localize "FILRODENSWMB.UI.MakeMapAgainHint"}}</p>
-        <button type="button" class="fwmb-btn fwmb-btn--wide" data-action="makeSurfaceMap"{{#unless terrainChoice.changed}} aria-disabled="true" data-tooltip="{{localize 'FILRODENSWMB.UI.MakeMapAgainUnchanged'}}"{{/unless}}>
+        <div class="fwmb-goto-row"><button type="button" class="fwmb-btn" data-action="makeSurfaceMap"{{#unless terrainChoice.changed}} aria-disabled="true" data-tooltip="{{localize 'FILRODENSWMB.UI.MakeMapAgainUnchanged'}}"{{/unless}}>
             <i class="fwmb-icon fwmb-icon--sync" aria-hidden="true"></i> {{localize "FILRODENSWMB.UI.MakeMapAgain"}}
-        </button>
+        </button></div>
     {{else}}
         <p class="fwmb-hint">{{localize "FILRODENSWMB.UI.MakeMapHint"}}</p>
     {{/if}}

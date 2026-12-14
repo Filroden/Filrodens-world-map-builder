@@ -35,6 +35,11 @@ export const SHELL_CONFIG = {
             features: ["spring"],
             regions: ["fill", "erase"],
             route: ["edit"],
+            // The newer tools' (FA5b, FA1 3.6): a shape's Resize and Move, Rock and deposits' Erase, a link's Move
+            scene: ["resize", "move"],
+            caverns: ["resize", "move"],
+            geologyRock: ["erase"],
+            links: ["move"],
         },
         // The map controls' layer toggles after the Terrain and Biomes groups, in their order: the
         // layers drawn on the map, then those drawn over it (the grid is a setting of the map, so it

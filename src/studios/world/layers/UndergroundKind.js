@@ -170,7 +170,9 @@ export const UNDERGROUND_KIND = Object.freeze({
         const { i18n } = platform;
         const held = entry.leftOut ?? entry.map.file;
         const remove = { off: app.viewOnly ? (app.viewOnlyHint?.() ?? null) : null };
-        const meta = i18n.format("FILRODENSWMB.UI.OverviewUndergroundMeta", { band: bandWords(app, held.band), number: held.number });
+        // Its band, and its number only when its title doesn't already say it (FA5b, 1.3)
+        const band = bandWords(app, held.band);
+        const meta = held.name?.trim() ? i18n.format("FILRODENSWMB.UI.OverviewUndergroundMeta", { band, number: held.number }) : band;
         if (entry.leftOut) return { meta, marks: MapMarks.of({ leftOut: true }), band: held.band, remove };
         const map = entry.map;
         const madeAt = Date.parse(map.file.madeAt ?? "");

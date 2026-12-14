@@ -27,7 +27,7 @@ const i18n = { localize: (key) => key.replace("FILRODENSWMB.UI.", ""), format: (
 const handlebars = Handlebars.create();
 registerHelpers(handlebars, i18n);
 const templates = createWebTemplates({ handlebars, prefix: "modules/filrodens-world-map-builder/templates/", fetchText: async (path) => readFileSync(join(ROOT, "templates", path), "utf8") });
-await templates.load(["shell/parts/notice-block.hbs", "shell/parts/notice-item.hbs", "shell/parts/section.hbs", "world/dialogs/update-all.hbs", "world/dialogs/generate-guard.hbs", "world/parts/world-editor-head.hbs", "world/tools-library.hbs"]);
+await templates.load(["shell/parts/notice-block.hbs", "shell/parts/notice-item.hbs", "shell/parts/section.hbs", "world/dialogs/update-all.hbs", "world/dialogs/generate-guard.hbs", "world/parts/world-editor-head.hbs", "world/parts/world-table.hbs", "world/parts/style-preview.hbs", "world/tools-library.hbs"]);
 const settings = new Map();
 const chosen = [];
 let answer = null;
@@ -46,6 +46,7 @@ const { MapNotices } = await import("../../src/studios/world/app/MapNotices.js")
 const { GenerateGuard, GUARD_SETTING } = await import("../../src/studios/world/app/GenerateGuard.js");
 const { ReservedStyles, StyleLists } = await import("../../src/studios/world/app/StyleLists.js");
 const { WorldEditors } = await import("../../src/studios/world/app/WorldEditors.js");
+const { WorldTables } = await import("../../src/studios/world/app/WorldTables.js");
 
 const render = async (path, context) => {
     const box = document.createElement("div");
@@ -165,8 +166,8 @@ test("reserved styles: what a generator looks up, said on each lock; Delete refu
     const pins = lists.find((list) => list.type === "Pin");
     assert.deepEqual([pins.rows.map((row) => row.name), pins.reserved.map((row) => row.name), pins.count], [["Mine"], ["Capital"], 2], "the reader's own, then the reserved under their heading");
     assert.deepEqual(lists.find((list) => list.type === "Route").reserved.map((row) => row.name), ["Trunk road"]);
-    const box = await render("world/tools-library.hbs", { worldEditor: WorldEditors.head({}, { tool: "library", changed: true, heldCount: 0, heldBy: null }), styleLists: lists, builtinPinIcons: [], customPinIcons: [] });
-    // One table grouped by kind (S0 step 4c-1, board C7): a body a kind, the reserved after the reader's own
+    const box = await render("world/tools-library.hbs", { worldEditor: WorldEditors.head({}, { tool: "library", changed: true, heldCount: 0, heldBy: null }), styleTable: WorldTables.styles(lists), builtinPinIcons: [], pinIconTable: WorldTables.pinIcons([]) });
+    // One table grouped by kind (S0 step 4c-1, board C7; the one world table, FA5b): a body a kind, its header row first, the reserved after the reader's own
     const pinList = box.querySelector('tbody[data-style-list="Pin"]');
     assert.ok(pinList.querySelector(".fwmb-table-group"));
     const reservedRows = [...pinList.querySelectorAll("tr.fwmb-is-reserved")];

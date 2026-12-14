@@ -28,7 +28,7 @@
                 <dl class="fwmb-generate-results">
                     {{#each this.rows}}
                     <dt>{{this.label}}</dt>
-                    <dd class="fwmb-readout">{{this.value}}{{#if this.entered}} <span class="fwmb-meta">{{localize "FILRODENSWMB.UI.InspectEntered"}}</span>{{/if}}</dd>
+                    <dd class="fwmb-readout{{#if this.words}} fwmb-is-words{{/if}}">{{this.value}}{{#if this.entered}} <span class="fwmb-meta">{{localize "FILRODENSWMB.UI.InspectEntered"}}</span>{{/if}}</dd>
                     {{/each}}
                 </dl>
                 {{/if}}

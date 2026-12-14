@@ -7,6 +7,7 @@ import { DEPOSIT_VISIBILITIES } from "./GeologyFile.js";
 import { LayerHistory } from "./LayerHistory.js";
 import { GeologyTypes, depositSymbolPx } from "./GeologyTypes.js";
 import { PAINTABLE, RockStrokes, rockOfCode } from "./RockStrokes.js";
+import { PaintPick } from "../tools/PaintPick.js";
 import { PaintPointer } from "../tools/PaintPointer.js";
 import { PaintStrokes } from "../tools/PaintStrokes.js";
 import { PaintedAreas } from "../app/PaintedAreas.js";
@@ -116,6 +117,7 @@ export class GeologyRockTool {
                           options: rocks.map((entry) => ({ value: entry.id, text: entry.name, selected: mode === "paint" && entry.selected })),
                       }
                     : null,
+                pick: PaintPick.bar(app, mode === "paint", "FILRODENSWMB.UI.PickRockHint"),
             },
             rocks,
             kinds: GeologyTypes.current.deposits.map((type) => ({ id: type.key, name: type.name, symbol: type.symbol, selected: type.key === kind })),

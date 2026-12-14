@@ -8,6 +8,7 @@ import { CUSTOM_DEPOSIT, CUSTOM_ROCK, DEPOSIT_SHAPES, GeologyTypes, MAX_CUSTOM_T
 import { ROCK_CLASSES } from "../layers/GeologyKeys.js";
 import { Inspector } from "./Inspector.js";
 import { WorldEditors } from "./WorldEditors.js";
+import { WorldTables } from "./WorldTables.js";
 
 /**
  * World › Rocks and deposits: the world's rock and deposit types, built-in beside its own, as the
@@ -86,16 +87,15 @@ export class GeologyTypeEditor {
             made: localize(deposit.custom ? "FILRODENSWMB.UI.GeologyPlacedOnly" : "FILRODENSWMB.UI.GeologyGeneratedAndPlaced"),
             selected: chosen(deposit.custom ? DEPOSIT_TYPE.id : BUILT_IN_DEPOSIT.id, deposit.key),
         }));
-        const customRocks = types.customRocks.length;
-        const customDeposits = types.customDeposits.length;
-        return {
+        const context = {
             rocks,
             deposits,
-            rockCount: format("FILRODENSWMB.UI.BiomeTableCount", { builtIn: rocks.length - customRocks, custom: customRocks }),
-            depositCount: format("FILRODENSWMB.UI.BiomeTableCount", { builtIn: deposits.length - customDeposits, custom: customDeposits }),
             // Add is off once the world has as many as it may keep, or the ids are spent
             full: { rocks: !GeologyTypeEditor.#freeRockId(app), deposits: !GeologyTypeEditor.#freeDepositId(app) },
         };
+        // The page's one table (FA5b): a group for the rock types and one for the deposit types
+        context.table = WorldTables.geology(context);
+        return context;
     }
 
     /** Opens a rock type from its row: a custom one to change, a built-in one for its colour. */

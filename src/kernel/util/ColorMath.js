@@ -3,10 +3,10 @@ export class ColorMath {
      * Converts an `[r, g, b]` array (0-255 per channel) into a "#rrggbb" hex string. Used
      * wherever a colour stored as an RGB array (biome palette entries, Custom Biome colours)
      * needs to feed a native `<input type="color">` value or a CSS `background-color` in a
-     * Handlebars template.
+     * Handlebars template. Channels are rounded; a fourth (alpha) is left out.
      */
     static rgbToHex(rgb) {
-        return "#" + rgb.map((component) => component.toString(16).padStart(2, "0")).join("");
+        return "#" + rgb.slice(0, 3).map((component) => Math.round(component).toString(16).padStart(2, "0")).join("");
     }
 
     /**

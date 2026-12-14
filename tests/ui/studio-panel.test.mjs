@@ -116,11 +116,21 @@ test("the stylesheet never folds, or takes the label from, the mode in use", () 
 });
 
 test("the modes that fold are modes their tool draws", () => {
+    // The newer tools' modes, from each tool's MODES list (FA5b, FA1 3.6: every tool's bar folds)
+    const listed = (file) => {
+        const source = readFileSync(join(ROOT, file), "utf8");
+        const list = source.slice(source.indexOf("const MODES"), source.indexOf("]);", source.indexOf("const MODES")));
+        return [...list.matchAll(/value: "([a-z]+)"/g)].map((match) => match[1]);
+    };
     const drawn = {
         terrain: [...STUDIO_SOURCE.matchAll(/brush\("([A-Za-z]+)"/g)].map((match) => match[1]),
         features: [...STUDIO_SOURCE.matchAll(/feature\("([A-Za-z]+)"/g)].map((match) => match[1]),
         regions: PAINT_MODES,
         route: ROUTE_TOOL_MODES,
+        scene: listed("src/studios/world/app/MaskTool.js"),
+        caverns: listed("src/studios/world/layers/CavernTool.js"),
+        geologyRock: listed("src/studios/world/layers/GeologyRockTool.js"),
+        links: listed("src/studios/world/app/LinkTool.js"),
     };
     for (const [group, modes] of Object.entries(FOLD_RANK)) {
         assert.ok(modes.length > 0, `${group} folds something`);

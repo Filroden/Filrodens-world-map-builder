@@ -1,7 +1,8 @@
 import { platform } from "../../../platform/index.js";
 import { Measure } from "../../../kernel/data/Measure.js";
 import { ExportArea } from "../../../kernel/export/ExportScale.js";
-import { LEGEND_FONTS, MapLegend, legendMeasurer } from "../../../kernel/export/MapLegend.js";
+import { textMeasurer } from "../../../kernel/export/CanvasText.js";
+import { LEGEND_FONTS, MapLegend } from "../../../kernel/export/MapLegend.js";
 import { REPORT_STYLE, ReportSheet } from "../../../kernel/export/ReportSheet.js";
 import { MAP_TYPES } from "../../../kernel/worlds/WorldRecord.js";
 
@@ -24,7 +25,7 @@ export class MapReport {
     #words;
     #legend;
     #rtl;
-    #measure = legendMeasurer();
+    #measure = textMeasurer();
     #memo = { key: null, description: null };
 
     /**

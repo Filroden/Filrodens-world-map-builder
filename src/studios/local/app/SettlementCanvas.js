@@ -17,8 +17,10 @@ import { FILRODENSWMB } from "../../../config.js";
  *   and is drawn whole.
  * - **The drawing line:** a thin line along the canvas's top while visible tiles are still missing
  *   past CANVAS.LINE_DELAY_MS.
- * - **Moved by** a drag, the wheel (round the pointer), two fingers (pinch and pan), and the keys
- *   (arrows pan, + and - zoom, 0 back to the town view) while it has focus.
+ * - **Moved by** a right or middle drag of a mouse or pen, as a world map is (FA5b, FA1 16.1: a
+ *   left drag does nothing, a left click being the tap), a finger's drag, two fingers (pinch and
+ *   pan), the wheel (round the pointer), and the keys (arrows pan, + and - zoom, 0 back to the town
+ *   view) while it has focus.
  * - **Views of the drawing** (step 3: a household view, or none): each has its own coarse picture
  *   and tiles, kept side by side, so going back to a view already seen shows at once.
  * - **Pointing:** a mouse or pen moving over it with no button down is told to its owner (onPoint,
@@ -469,6 +471,16 @@ export class SettlementCanvas {
 
     // ------------------------------------------------------------------ moving it
 
+    /**
+     * Whether a press pans the map when dragged: a finger always, a mouse or pen with its right or
+     * middle button (FA5b, FA1 16.1), never its left.
+     * @param {{pointerType: string, button: number}} event
+     * @returns {boolean}
+     */
+    static pansWith(event) {
+        return event.pointerType === "touch" || event.button === 1 || event.button === 2;
+    }
+
     #listen() {
         const canvas = this.#canvas;
         const at = (event) => {
@@ -478,15 +490,22 @@ export class SettlementCanvas {
             const [x, y] = this.fromCss(px, py);
             return { x, y, px, py };
         };
+        // A right press opens no menu over the map, as on a world map
+        canvas.addEventListener("contextmenu", (event) => event.preventDefault());
         canvas.addEventListener("pointerdown", (event) => {
+            // A mouse or pen pans with its right or middle button only; its left is the tap
+            const pans = SettlementCanvas.pansWith(event);
+            // A middle press starts no autoscroll
+            if (event.button === 1) event.preventDefault();
             // A pointer already let go (or one the browser does not track) cannot be captured
             try {
                 canvas.setPointerCapture?.(event.pointerId);
             } catch {
                 // the drag is still followed while the pointer stays over the canvas
             }
-            this.#pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-            this.#press = this.#pointers.size === 1 ? { id: event.pointerId, x: event.clientX, y: event.clientY, at: performance.now() } : null;
+            this.#pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, pans });
+            const taps = event.pointerType === "touch" || event.button === 0;
+            this.#press = this.#pointers.size === 1 && taps ? { id: event.pointerId, x: event.clientX, y: event.clientY, at: performance.now() } : null;
         });
         canvas.addEventListener("pointermove", (event) => {
             const last = this.#pointers.get(event.pointerId);
@@ -496,9 +515,9 @@ export class SettlementCanvas {
             }
             const { TAP_PX } = FILRODENSWMB.LOCAL.CANVAS;
             if (this.#press && Math.hypot(event.clientX - this.#press.x, event.clientY - this.#press.y) > TAP_PX) this.#press = null;
-            const now = { x: event.clientX, y: event.clientY };
+            const now = { x: event.clientX, y: event.clientY, pans: last.pans };
             if (this.#pointers.size === 1) {
-                this.pan(now.x - last.x, now.y - last.y);
+                if (last.pans) this.pan(now.x - last.x, now.y - last.y);
             } else if (this.#pointers.size === 2) {
                 const [a, b] = [...this.#pointers.entries()];
                 const other = a[0] === event.pointerId ? b[1] : a[1];

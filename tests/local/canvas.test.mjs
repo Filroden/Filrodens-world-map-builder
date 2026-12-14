@@ -175,3 +175,40 @@ test("pointing: a mouse over it with no button down, and a press let go where it
         canvas.destroy();
     }
 });
+
+test("the world maps' buttons: a right or middle drag pans, a left drag does not (no tool drags on a settlement map yet); a finger pans; the menu stays shut (FA5b, FA1 16.1)", async () => {
+    const { element } = host(1200, 900);
+    const canvas = new SettlementCanvas(element, { frame: FRAME, draw: async () => ({}) });
+    try {
+        canvas.show(TOWN, { home: true });
+        const el = canvas.element;
+        el.getBoundingClientRect = () => ({ left: 0, top: 0, right: 1200, bottom: 900, width: 1200, height: 900 });
+        const fire = (type, x, y, extra = {}) => el.dispatchEvent(new window.PointerEvent(type, { clientX: x, clientY: y, pointerId: 1, pointerType: "mouse", bubbles: true, cancelable: true, ...extra }));
+        const left = () => canvas.view.rect[0];
+        const start = left();
+        fire("pointerdown", 600, 450, { button: 0, buttons: 1 });
+        fire("pointermove", 700, 450, { buttons: 1 });
+        fire("pointerup", 700, 450, { button: 0 });
+        assert.equal(left(), start, "a left drag leaves the view");
+        fire("pointerdown", 600, 450, { button: 2, buttons: 2 });
+        fire("pointermove", 700, 450, { buttons: 2 });
+        fire("pointerup", 700, 450, { button: 2 });
+        assert.ok(left() < start, "a right drag pans");
+        const afterRight = left();
+        fire("pointerdown", 600, 450, { button: 1, buttons: 4 });
+        fire("pointermove", 700, 450, { buttons: 4 });
+        fire("pointerup", 700, 450, { button: 1 });
+        assert.ok(left() < afterRight, "a middle drag pans");
+        const afterMiddle = left();
+        fire("pointerdown", 600, 450, { pointerType: "touch", button: 0, buttons: 1 });
+        fire("pointermove", 700, 450, { pointerType: "touch", buttons: 1 });
+        fire("pointerup", 700, 450, { pointerType: "touch", button: 0 });
+        assert.ok(left() < afterMiddle, "one finger pans");
+        const menu = new window.MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+        el.dispatchEvent(menu);
+        assert.equal(menu.defaultPrevented, true, "a right press opens no menu over the map");
+        assert.deepEqual([SettlementCanvas.pansWith({ pointerType: "mouse", button: 0 }), SettlementCanvas.pansWith({ pointerType: "mouse", button: 2 }), SettlementCanvas.pansWith({ pointerType: "pen", button: 1 }), SettlementCanvas.pansWith({ pointerType: "touch", button: 0 })], [false, true, true, true]);
+    } finally {
+        canvas.destroy();
+    }
+});

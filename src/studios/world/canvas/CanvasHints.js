@@ -6,9 +6,9 @@ import { FILRODENSWMB } from "../../../config.js";
  * map crop, the reference image, or an item held by the pointer.
  *
  * The lists themselves live in FILRODENSWMB.UI.CANVAS_HINTS. Working out the context and the
- * list are pure functions, so they can be checked outside Foundry; only render touches the page.
- * Each action is one item (see .fwmb-map-hint): items share a row while there is room, and each
- * names the thing it acts on, so every item reads on its own. The full list of shortcuts is the
+ * list are pure functions, so they can be checked outside Foundry; the shell's CanvasHint draws
+ * the list (FA5b), one item to a line, each naming the thing it acts on, so every item reads on
+ * its own. The full list of shortcuts is the
  * keyboard shortcuts sheet (see sheet), opened with "?".
  */
 export class CanvasHints {
@@ -70,7 +70,7 @@ export class CanvasHints {
             case "terrain":
                 return "terrain";
             case "biomes":
-                return "biomes";
+                return state.biomeErasing ? "biomesErase" : "biomes";
             case "features":
                 if (state.featureMode === "select") return "featureSelect";
                 return state.featureMode === "spring" ? "spring" : "line";
@@ -129,7 +129,7 @@ export class CanvasHints {
      *
      * @param {string} context  From resolveContext.
      * @param {object} [options]
-     * @param {boolean} [options.touch]  Whether the screen is a touch screen (see isTouchScreen).
+     * @param {boolean} [options.touch]  Whether the screen is a touch screen (see CanvasHint.isTouchScreen).
      * @returns {{key: string, more: boolean}[]}
      */
     static getItems(context, { touch = false } = {}) {
@@ -138,17 +138,6 @@ export class CanvasHints {
         const own = (CONTEXTS[context] ?? []).map((suffix) => item(suffix, false));
         if (context.startsWith("held")) return own;
         return [...own, ...COMMON.map((suffix) => item(suffix, true))];
-    }
-
-    /**
-     * Whether the window's main pointer is a finger: no hovering pointer and a coarse one. A
-     * laptop with a touch screen and a mouse or trackpad keeps the mouse's wording.
-     *
-     * @param {Window} [view]
-     * @returns {boolean}
-     */
-    static isTouchScreen(view = globalThis) {
-        return !!view.matchMedia?.("(hover: none) and (pointer: coarse)")?.matches;
     }
 
     /**
@@ -190,25 +179,5 @@ export class CanvasHints {
                 };
             }),
         }));
-    }
-
-    /**
-     * Fills the hint element with one element per action, in order. Text is set with textContent,
-     * never as HTML, so a translation containing markup characters is shown as written.
-     *
-     * @param {HTMLElement} element  The `.fwmb-map-hint` element.
-     * @param {{key: string, more: boolean}[]} items  From getItems.
-     * @param {(key: string) => string} localize
-     */
-    static render(element, items, localize) {
-        const doc = element.ownerDocument;
-        element.replaceChildren(...items.map((item) => CanvasHints.#createItem(doc, localize(item.key), item.more)));
-    }
-
-    static #createItem(doc, text, more) {
-        const item = doc.createElement("span");
-        item.className = more ? "fwmb-map-hint-item fwmb-more" : "fwmb-map-hint-item";
-        item.textContent = text;
-        return item;
     }
 }

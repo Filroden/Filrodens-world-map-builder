@@ -30,7 +30,7 @@ const i18n = { localize: (key) => key, format: (key, data) => `${key} ${JSON.str
 const handlebars = Handlebars.create();
 registerHelpers(handlebars, i18n);
 const templates = createWebTemplates({ handlebars, prefix: "modules/filrodens-world-map-builder/templates/", fetchText: async (path) => readFileSync(join(ROOT, "templates", path), "utf8") });
-await templates.load(["shell/parts/notice-block.hbs", "shell/parts/notice-item.hbs", "shell/parts/section.hbs", "shell/parts/shared-range.hbs", "shell/parts/range-band.hbs", "world/parts/inspector-culture.hbs", "world/parts/world-editor-head.hbs", "world/parts/world-cultures.hbs", "world/tools-worldCultures.hbs", "world/dialogs/culture-zones-editor.hbs", "world/dialogs/biome-rule-editor.hbs"]);
+await templates.load(["shell/parts/notice-block.hbs", "shell/parts/notice-item.hbs", "shell/parts/section.hbs", "shell/parts/shared-range.hbs", "shell/parts/range-band.hbs", "world/parts/inspector-culture.hbs", "world/parts/world-editor-head.hbs", "world/parts/world-table.hbs", "world/parts/style-preview.hbs", "world/parts/world-cultures.hbs", "world/tools-worldCultures.hbs", "world/dialogs/culture-zones-editor.hbs", "world/dialogs/biome-rule-editor.hbs"]);
 
 // A dialogue choice: `choose(options)` answers it (the rule editor's), by default with Cancel
 const answers = { confirm: true, choose: async () => "cancel" };
@@ -613,7 +613,8 @@ test("the Cultures table names each culture's Dwelling and Mining affinity; the 
     Object.assign(culture(app, 1), { dwelling: "underground", miningAffinity: -0.6 });
     await drawPanel(app);
     const cells = [...app.root.querySelectorAll("tr[data-list-item]")].map((row) => [...row.querySelectorAll("td")].slice(2, 4).map((cell) => cell.textContent.trim()));
-    assert.deepEqual(cells, [["FILRODENSWMB.UI.CultureDwellingSurface", "FILRODENSWMB.UI.CultureMiningNeutral"], ["FILRODENSWMB.UI.CultureDwellingUnderground", "FILRODENSWMB.UI.CultureMiningShuns"]]);
+    // By name (FA5b): Stonefolk, then Valefolk
+    assert.deepEqual(cells, [["FILRODENSWMB.UI.CultureDwellingUnderground", "FILRODENSWMB.UI.CultureMiningShuns"], ["FILRODENSWMB.UI.CultureDwellingSurface", "FILRODENSWMB.UI.CultureMiningNeutral"]]);
     assert.ok(!app.root.querySelector(".fwmb-cultures-notices"), "following the cultures, settlements are on: no item");
     app.uiState.generatorSettings.underground = { settlements: false };
     await drawPanel(app);

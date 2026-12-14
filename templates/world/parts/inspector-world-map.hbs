@@ -7,11 +7,14 @@
 --}}
 <div class="fwmb-group">
     {{#if map.thumbnail}}<img class="fwmb-world-map-thumb" src="{{map.thumbnail}}" alt="">{{/if}}
-    <p class="fwmb-hint">{{map.meta}}</p>
-    {{#if map.detail}}<p class="fwmb-hint">{{map.detail}}</p>{{/if}}
-    {{#if map.holds}}<p class="fwmb-hint">{{map.holds}}</p>{{/if}}
-    {{#if map.marks.length}}<div class="fwmb-world-map-marks">{{#each map.marks}}<span class="fwmb-state-mark fwmb-state-mark--{{this.kind}}"><span class="fwmb-icon fwmb-icon--{{this.icon}}" aria-hidden="true"></span>{{this.label}}</span>{{/each}}</div>{{/if}}
-    <p class="fwmb-meta">{{map.saved}}</p>
+    {{!-- One meta block (FA5b, 1.8; WorldOverview): each fact a line in the hint style, one gap --}}
+    <div class="fwmb-meta-block">
+        <span>{{map.meta}}</span>
+        {{#if map.detail}}<span>{{map.detail}}</span>{{/if}}
+        {{#if map.holds}}<span>{{map.holds}}</span>{{/if}}
+        {{#if map.marks.length}}<span class="fwmb-world-map-marks">{{#each map.marks}}<span class="fwmb-state-mark fwmb-state-mark--{{this.kind}}"><span class="fwmb-icon fwmb-icon--{{this.icon}}" aria-hidden="true"></span>{{this.label}}</span>{{/each}}</span>{{/if}}
+        <span>{{map.saved}}</span>
+    </div>
     {{#if notices}}{{> "modules/filrodens-world-map-builder/templates/shell/parts/notice-block.hbs" block=notices place="fwmb-inspector-notices"}}{{/if}}
     {{#if map.go}}
     <div class="fwmb-btn-row">

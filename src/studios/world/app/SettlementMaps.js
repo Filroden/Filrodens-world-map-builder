@@ -400,7 +400,7 @@ export class SettlementMaps {
             // What changed, in words (describe), and the settlement map's own notice block: its
             // items as the world's notice block words them (MapNotices; decision 69), its acts its own
             describeChanges: (state) => this.describe(state?.changed ?? [], state?.people ?? null),
-            notices: (id) => app.settlementNotices?.(id) ?? null,
+            notices: (id, options) => app.settlementNotices?.(id, options) ?? null,
             // A world open view only (WL): explored, never changed, with its notice
             viewOnly: () => app.viewOnly === true,
             viewOnlyNotice: () => app.viewOnlyNotice?.() ?? null,

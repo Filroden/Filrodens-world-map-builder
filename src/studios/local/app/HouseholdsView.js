@@ -188,11 +188,14 @@ export class HouseholdsView {
         this.#canvas()?.redrawOverlay();
     }
 
-    /** The line over the canvas naming the house (board L6: top left). */
+    /**
+     * The line naming the house, for a screen reader only (FA5b, call 18: the card names the house,
+     * so the line over the canvas went; it is still read out as the pointer moves).
+     */
     #readoutOf(h) {
         if (!this.#readout) {
             this.#readout = this.#surface.ownerDocument.createElement("div");
-            this.#readout.className = "fwmb-household-readout";
+            this.#readout.className = "fwmb-household-readout fwmb-visually-hidden";
             this.#readout.setAttribute("aria-live", "polite");
             this.#surface.append(this.#readout);
         }

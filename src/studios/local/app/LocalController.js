@@ -17,10 +17,11 @@ import { PICTURE_LAYERS, VersionChoice, estimateMs } from "./VersionChoice.js";
 import { drawTown } from "../render/CanvasTown.js";
 import { styleOf } from "../LocalTasks.js";
 import { ExportDialog } from "../../../kernel/export/ExportDialog.js";
-import { MapLegend, legendMeasurer } from "../../../kernel/export/MapLegend.js";
+import { textMeasurer } from "../../../kernel/export/CanvasText.js";
+import { MapLegend } from "../../../kernel/export/MapLegend.js";
 import { REPORT_STYLE } from "../../../kernel/export/ReportSheet.js";
 import { LocalExport } from "./LocalExport.js";
-import { Report, measurer } from "./Report.js";
+import { Report } from "./Report.js";
 
 const TEMPLATES = "modules/filrodens-world-map-builder/templates/local/";
 
@@ -721,7 +722,8 @@ export class LocalController {
     #notices() {
         if (this.mode === "choosing" || !this.#record || this.#owner) return null;
         this.stateOf(this.#record.id, { compute: true });
-        const block = this.#host.notices?.(this.#record.id) ?? null;
+        // Export's own act is its primary, the block's a secondary one (call 21)
+        const block = this.#host.notices?.(this.#record.id, { secondary: this.tool === "export" }) ?? null;
         return block && !block.empty ? block : null;
     }
 
@@ -761,7 +763,7 @@ export class LocalController {
     toolbarContext() {
         const { i18n } = platform;
         if (this.mode === "choosing" && !this.#alone) {
-            return { lead: i18n.localize("FILRODENSWMB.UI.ChooseVersionLine"), hint: i18n.localize("FILRODENSWMB.UI.ChooseVersionHint") };
+            return { lead: i18n.localize("FILRODENSWMB.UI.ChooseVersionLine"), hint: "" };
         }
         const view = this.#canvas?.view;
         if (!view) return { lead: i18n.localize("FILRODENSWMB.UI.SettlementDrawing"), hint: "" };
@@ -773,15 +775,29 @@ export class LocalController {
         const shown = i18n.format("FILRODENSWMB.UI.SettlementSize", { width: size(width), height: size(height) });
         const ratio = globalThis.devicePixelRatio || 1;
         const detail = Math.max(FILRODENSWMB.LOCAL.CANVAS.FINEST_M, view.mPerPx / ratio);
-        // Households and supply (board L6): how to read a household, and the view shown
-        const pointing = this.tool === "households" && !!this.#people;
+        // The view shown (how to read a household is the canvas's hint: FA5b, call 23)
         const viewName = this.#view ? i18n.format("FILRODENSWMB.UI.HouseholdsViewShown", { view: i18n.localize(`FILRODENSWMB.UI.SettlementView.${this.#view}`) }) : null;
         return {
-            lead: pointing ? i18n.localize("FILRODENSWMB.UI.HouseholdsPoint") : this.#framing === "town" ? i18n.format("FILRODENSWMB.UI.SettlementViewingTown", { size: shown }) : i18n.format("FILRODENSWMB.UI.SettlementViewing", { size: shown }),
+            lead: this.#framing === "town" ? i18n.format("FILRODENSWMB.UI.SettlementViewingTown", { size: shown }) : i18n.format("FILRODENSWMB.UI.SettlementViewing", { size: shown }),
             hint: [viewName, i18n.format("FILRODENSWMB.UI.SettlementDetail", { distance: Measure.small(unit, detail / 1000) })].filter(Boolean).join(" · "),
             state: this.mode === "choosing" ? null : { word: i18n.localize("FILRODENSWMB.UI.StateViewing") },
             back: this.#alone ? i18n.localize("FILRODENSWMB.UI.BackToVersions") : null,
         };
+    }
+
+    /**
+     * The hint on the canvas (FA5b, call 23; drawn by the shell's CanvasHint, as every map's): what
+     * a click does here (choose a version, or read a household in Households and supply), then how
+     * to move the map, muted.
+     * @param {{touch?: boolean}} [options]
+     * @returns {{key: string, more: boolean}[]}
+     */
+    hintItems({ touch = false } = {}) {
+        const own = [];
+        if (this.mode === "choosing" && !this.#alone) own.push("FILRODENSWMB.UI.ChooseVersionHint");
+        else if (this.tool === "households" && this.#people) own.push(touch ? "FILRODENSWMB.UI.HouseholdsTap" : "FILRODENSWMB.UI.HouseholdsPoint");
+        const moves = touch ? ["FILRODENSWMB.UI.HintPanTouch", "FILRODENSWMB.UI.HintZoomTouch"] : ["FILRODENSWMB.UI.HintPan", "FILRODENSWMB.UI.HintZoom"];
+        return [...own.map((key) => ({ key, more: false })), ...moves.map((key) => ({ key, more: true }))];
     }
 
     // ------------------------------------------------------------------ actions
@@ -995,7 +1011,7 @@ export class LocalController {
                 foot: kept ? i18n.format("FILRODENSWMB.UI.ReportFoot", { seed, date: kept }) : i18n.format("FILRODENSWMB.UI.ReportFootSeed", { seed }),
             },
             look.font,
-            measurer(),
+            textMeasurer(),
         );
     }
 
@@ -1052,7 +1068,7 @@ export class LocalController {
         const legend = this.#definition.legendFor("settlement")?.open({ view: theme, households: shown.kept.households, colours: Object.fromEntries(Object.entries(this.#roofsOf(shown)).map(([culture, roof]) => [culture, roof.roof])), words: this.#words() });
         const description = legend?.describe() ?? null;
         if (!description?.sections.length) return null;
-        const options = { heading: i18n.localize("FILRODENSWMB.UI.ReportLegend"), fonts: { heading: look.font, text: look.font }, measure: legendMeasurer() };
+        const options = { heading: i18n.localize("FILRODENSWMB.UI.ReportLegend"), fonts: { heading: look.font, text: look.font }, measure: textMeasurer() };
         return (room) => MapLegend.layout(description, { ...options, room });
     }
 

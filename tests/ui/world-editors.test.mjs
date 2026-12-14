@@ -26,7 +26,7 @@ const i18n = { localize: (key) => key.replace("FILRODENSWMB.UI.", ""), format: (
 const handlebars = Handlebars.create();
 registerHelpers(handlebars, i18n);
 const templates = createWebTemplates({ handlebars, prefix: "modules/filrodens-world-map-builder/templates/", fetchText: async (path) => readFileSync(join(ROOT, "templates", path), "utf8") });
-await templates.load(["shell/parts/notice-block.hbs", "shell/parts/notice-item.hbs", "world/parts/map-stack.hbs", "shell/parts/section.hbs", "shell/parts/shared-range.hbs", "shell/parts/seed-field.hbs", "shell/parts/page-head.hbs", "world/parts/world-editor-head.hbs", "world/tools-worldOverview.hbs", "world/tools-worldSetup.hbs", "world/tools-climate.hbs", "world/tools-scene.hbs", "world/tools-scene-foot.hbs", "world/parts/toolbar-unmade.hbs", "world/tools-worldBiomes.hbs", "world/parts/inspector-biome-builtin.hbs", "world/parts/inspector-world-map.hbs", "shell/toolbar.hbs"]);
+await templates.load(["shell/parts/notice-block.hbs", "shell/parts/notice-item.hbs", "world/parts/map-stack.hbs", "shell/parts/section.hbs", "shell/parts/shared-range.hbs", "shell/parts/seed-field.hbs", "shell/parts/page-head.hbs", "world/parts/world-editor-head.hbs", "world/parts/world-table.hbs", "world/parts/style-preview.hbs", "world/tools-worldOverview.hbs", "world/tools-worldSetup.hbs", "world/tools-climate.hbs", "world/tools-scene.hbs", "world/tools-scene-foot.hbs", "world/parts/toolbar-unmade.hbs", "world/tools-worldBiomes.hbs", "world/parts/inspector-biome-builtin.hbs", "world/parts/inspector-world-map.hbs", "shell/toolbar.hbs"]);
 let next = 0;
 installPlatform({ i18n, templates, module: { version: "5.0.0", host: "web", hostVersion: null }, store: createWebStore(new MemoryRecords(), { newId: () => `id${++next}` }), utils: { ...platform.utils } });
 
@@ -98,6 +98,11 @@ test("the world's rail: World settings (the overview first) and All maps, none o
             const entry = WORLD_DEFINITION.tool(reader);
             assert.ok(entry && !WORLD_DEFINITION.isWorldTool(reader) && entry.stage && WORLD_DEFINITION.offers(reader, map, entry.mode), `${tool}: ${reader} is a ${map} map tool`);
         }
+    }
+    // An Underground map's tools too where they read a page: Styles and icons' tunnel styles (FA5b, the audit's note on sc 59)
+    assert.deepEqual(WORLD_EDITORS.library.readByUnderground, ["infrastructure"]);
+    for (const [tool, editor] of Object.entries(WORLD_EDITORS)) {
+        for (const reader of editor.readByUnderground ?? []) assert.ok(WORLD_DEFINITION.offers(reader, "underground", WORLD_DEFINITION.tool(reader).mode), `${tool}: ${reader} is an Underground map tool`);
     }
     assert.deepEqual([WORLD_EDITORS.worldGeology.readByMap, WORLD_DEFINITION.tool("worldGeology").icon], ["geology", "strata"]);
     assert.equal(WORLD_DEFINITION.tool("worldUpdateAll").act, "updateAll", "Update all acts at once");
@@ -315,11 +320,17 @@ test("Biomes' table: the world's own first, then built-in (FA3: a biome added sh
     assert.deepEqual(table.rows[3].numbers, ["–", "–", "–", "–"], "a water biome has none");
     assert.match(table.rows[0].behaves, /^BiomeBehavesLikeRow /);
     assert.deepEqual([table.rows[0].hasRules, table.rows[1].numbers, table.rows[1].code], [true, ["0.6", "0.7", "2.2", "1.5"], "WW"]);
-    assert.equal(table.count, "BiomeTableCount 2,2");
+    assert.deepEqual([table.custom, table.builtIn], [2, 2]);
+    // The one world table (FA5b): a header row for each group, the world's own then the built-in,
+    // its count there, the add at the own group's header
+    const groups = table.table.groups;
+    assert.deepEqual(groups.map((each) => [each.title, each.count]), [["FILRODENSWMB.UI.WorldTableOwnBiomes", 2], ["FILRODENSWMB.UI.BiomeKindBuiltIn", 2]]);
+    assert.equal(groups[0].add.action, "addCustomBiome");
     const box = await render("world/tools-worldBiomes.hbs", { biomeTable: table, worldEditor: WorldEditors.head({}, { tool: "worldBiomes", changed: false, heldCount: 0, heldBy: null }) });
-    assert.deepEqual([...box.querySelectorAll("tbody tr")].map((row) => row.dataset.action), ["editCustomBiome", "editCustomBiome", "editBuiltInBiome", "editBuiltInBiome"]);
+    assert.deepEqual([...box.querySelectorAll("tbody tr[data-list-item]")].map((row) => row.dataset.action), ["editCustomBiome", "editCustomBiome", "editBuiltInBiome", "editBuiltInBiome"]);
+    assert.equal(box.querySelectorAll("tbody tr.fwmb-table-group").length, 2, "a header row for each group");
     assert.equal(box.querySelectorAll("thead th.fwmb-num").length, 4);
-    assert.equal(box.querySelector('tbody tr:nth-child(1) td[colspan="4"]').textContent.trim().startsWith("BiomeBehavesLikeRow"), true);
+    assert.equal(box.querySelector('tbody tr[data-list-item] td[colspan="4"]').textContent.trim().startsWith("BiomeBehavesLikeRow"), true);
     assert.ok(box.querySelector('.fwmb-page-bar [data-action="openBiomeRuleEditor"]'), "the rule editor at the head");
 });
 

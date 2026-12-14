@@ -211,7 +211,8 @@ export class InspectView {
                 heading,
                 ground: !!row.ground,
                 open: index === Math.min(state.open, held.list.length - 1),
-                rows: fold.rows ?? [],
+                // A value with no figure in it is words, in the body face; figures in Barlow (call 11; 3.1)
+                rows: (fold.rows ?? []).map((each) => ({ ...each, words: !/\d/.test(String(each.value ?? "")) })),
                 leads: fold.leads ?? null,
                 note: fold.note ?? null,
                 description: fold.description ?? null,

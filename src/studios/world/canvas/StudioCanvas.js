@@ -693,7 +693,7 @@ export class StudioCanvas {
         }
 
         if (this.isEditMode && this.onBrushStart) {
-            this.onBrushStart(coords.x, coords.y);
+            this.onBrushStart(coords.x, coords.y, e);
         }
     }
 
@@ -2900,23 +2900,13 @@ export class StudioCanvas {
      * @returns {{tiles: HTMLCanvasElement[], pixels: number}}
      */
     exportSamples(scale, { forScene = false, area = null } = {}) {
-        const { TILES, TILE_PX } = FILRODENSWMB.EXPORT_FORMATS.ESTIMATE;
         const box = area ?? { x: 0, y: 0, width: this.mapWidth, height: this.mapHeight };
         const left = Math.round(box.x * scale);
         const top = Math.round(box.y * scale);
         const width = Math.max(1, Math.round(box.width * scale));
         const height = Math.max(1, Math.round(box.height * scale));
-        const side = Math.min(TILE_PX, width, height);
         // Spread over the area: at the middles of its four quarters
-        const across = Math.max(1, Math.round(Math.sqrt(TILES)));
-        const places = [];
-        for (let row = 0; row < across; row++) {
-            for (let column = 0; column < across && places.length < TILES; column++) {
-                const x = Math.round(((column + 0.5) / across) * width - side / 2);
-                const y = Math.round(((row + 0.5) / across) * height - side / 2);
-                places.push({ x: left + Math.max(0, Math.min(width - side, x)), y: top + Math.max(0, Math.min(height - side, y)), width: side, height: side });
-            }
-        }
+        const places = ExportScale.samples(width, height).map((tile) => ({ ...tile, x: left + tile.x, y: top + tile.y }));
         return this.#withoutWorkingAids(() => ({ tiles: this.#renderForExport(scale, places), pixels: width * height }), forScene ? [this.gridLayer] : []);
     }
 

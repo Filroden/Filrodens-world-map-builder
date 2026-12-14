@@ -1,4 +1,5 @@
 import { FILRODENSWMB } from "../../config.js";
+import { wrapText } from "./CanvasText.js";
 
 /**
  * A report's sheet, for every map type's Report (the settlement map's, the Surface map's, the
@@ -127,21 +128,25 @@ export const ReportSheet = Object.freeze({
     },
 
     /**
-     * A heading box's lines (a World studio map's: the world, the map, the area), wrapped to the
-     * box's width at the least size.
+     * A heading box's lines (a World studio map's: the world, the map, the area; a settlement
+     * map's block's heading and its line under it, FA1 11.2), wrapped to the box's width at the
+     * least size. Each row's kind is "heading" or "text".
      * @param {Array<{text: string, kind: "heading"|"sub"|"text"}>} lines
      * @param {{heading: string, text: string}} fonts - The font families.
      * @param {(font: string) => (text: string) => number} measure
+     * @param {{headingWeight?: number}} [options] - The heading's weight (700; a settlement map's
+     *   look sets its own face at 400).
      * @returns {{rows: object[], height: number}}
      */
-    headingRows(lines, fonts, measure) {
+    headingRows(lines, fonts, measure, { headingWeight = 700 } = {}) {
         const { SIDE_PX, PAD_PX, TYPE } = SHEET();
         const width = SIDE_PX - 2 * PAD_PX;
         const rows = [];
         for (const line of lines) {
-            const font = line.kind === "heading" ? `700 ${TYPE.heading}px ${fonts.heading}` : `${line.kind === "sub" ? "italic " : ""}400 ${TYPE.sub}px ${fonts.text}`;
-            const height = line.kind === "heading" ? TYPE.heading * 1.35 : TYPE.line;
-            for (const text of wrapText(line.text, width, measure(font))) rows.push({ text, font, height });
+            const heading = line.kind === "heading";
+            const font = heading ? `${headingWeight} ${TYPE.heading}px ${fonts.heading}` : `${line.kind === "sub" ? "italic " : ""}400 ${TYPE.sub}px ${fonts.text}`;
+            const height = heading ? TYPE.heading * 1.35 : TYPE.line;
+            for (const text of wrapText(line.text, width, measure(font))) rows.push({ kind: heading ? "heading" : "text", text, font, height });
         }
         return { rows, height: Math.ceil(2 * PAD_PX + rows.reduce((sum, row) => sum + row.height, 0)) };
     },
@@ -163,18 +168,3 @@ export const ReportSheet = Object.freeze({
         ctx.restore();
     },
 });
-
-/** The words of a line split to fit a width (a word wider than it stays whole on its own line). */
-export function wrapText(text, width, measure) {
-    const lines = [];
-    let line = "";
-    for (const word of String(text ?? "").split(/\s+/).filter(Boolean)) {
-        const next = line ? `${line} ${word}` : word;
-        if (line && measure(next) > width) {
-            lines.push(line);
-            line = word;
-        } else line = next;
-    }
-    if (line) lines.push(line);
-    return lines.length ? lines : [""];
-}

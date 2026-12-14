@@ -44,9 +44,10 @@
           again (Ken, 2026-12-02); off until one is changed, or while the band overlaps another --}}
     {{#unless undergroundSetup.readOnly}}
     {{#if undergroundSetup.remake.refusal}}<p class="fwmb-add-map-refusal fwmb-underground-refusal" role="alert">{{undergroundSetup.remake.refusal}}</p>{{/if}}
-    <button type="button" class="fwmb-btn fwmb-btn--wide fwmb-underground-remake"{{#if undergroundSetup.remake.off}} aria-disabled="true"{{else}} data-action="remakeCaverns" data-map-id="{{undergroundSetup.id}}"{{/if}} data-tooltip="{{undergroundSetup.remake.tooltip}}">
+    {{!-- At the section's foot in the Go row's place and look, as the Surface map's (FA5b, FA1 5.6) --}}
+    <div class="fwmb-goto-row"><button type="button" class="fwmb-btn fwmb-underground-remake"{{#if undergroundSetup.remake.off}} aria-disabled="true"{{else}} data-action="remakeCaverns" data-map-id="{{undergroundSetup.id}}"{{/if}} data-tooltip="{{undergroundSetup.remake.tooltip}}">
         <i class="fwmb-icon fwmb-icon--sync" aria-hidden="true"></i> {{localize "FILRODENSWMB.UI.RemakeCavernsButton"}}
-    </button>
+    </button></div>
     {{/unless}}
 
 {{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}

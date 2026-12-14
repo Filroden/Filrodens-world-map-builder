@@ -12,6 +12,8 @@ const TICK_KM = 2;
 const PERCENT = 100;
 /** A band thinner than this (km) is too thin for its name: its tooltip has it. */
 const NAMED_KM = 0.6;
+/** A band thinner than this (km) has room for its name only, not where it lies under it (FA5b, 1.2). */
+const TWO_LINES_KM = 1.5;
 
 /** A depth as its place down the underground part, as a CSS percentage. */
 const at = (km) => `${Number(((km / DEPTH_KM) * PERCENT).toFixed(3))}%`;
@@ -125,7 +127,7 @@ export const MapStack = Object.freeze({
         const rows = underground.map((map) => {
             const band = WorldRecord.band(map.band);
             const where = i18n.format("FILRODENSWMB.UI.UndergroundBandDown", { top: number(unit, band.top), bottom: number(unit, band.bottom), unit: unit.name });
-            return { ...row(map, MapStack.short(band, unit), true), kind: "map", ...MapStack.place(band.top, band.bottom), thin: band.bottom - band.top < NAMED_KM, tooltip: map.tooltip ?? `${map.full ?? map.name} · ${where}` };
+            return { ...row(map, MapStack.short(band, unit), true), kind: "map", ...MapStack.place(band.top, band.bottom), thin: band.bottom - band.top < NAMED_KM, oneLine: band.bottom - band.top < TWO_LINES_KM, tooltip: map.tooltip ?? `${map.full ?? map.name} · ${where}` };
         });
         return {
             menu,

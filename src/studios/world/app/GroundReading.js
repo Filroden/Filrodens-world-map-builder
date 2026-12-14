@@ -37,16 +37,7 @@ export class GroundReading {
         const temperature = app.currentTemperatureData ? app.currentTemperatureData[index] : 0;
         const seaLevel = app.uiState.seaLevel;
 
-        // The same priority-chain lookup the biome layer itself paints with
-        // (ProceduralEngine.createBiomesMap): a hand-painted override, then a matching custom
-        // rule, then the built-in default. getBiomeKey() alone gives only the default, so a
-        // painted or rule-made biome would read wrong. The derived parameters are read directly,
-        // not through the DOM-syncing getMapParameters(), since this runs on every pointer move.
-        const overrideId = app.currentBiomeOverrides ? app.currentBiomeOverrides[index] : 0;
-        const { params } = MapStateManager.getDerivedMapParameters(app.uiState, app.customBiomeColors);
-        // The biome seen from above: under water that is the surface biome (such as Pack Ice)
-        // when there is one, otherwise the bed's
-        const { visible: lookupKey } = ProceduralEngine.resolveBiomeLookup(overrideId, elevation, moisture, temperature, seaLevel, app.bufferWaterMask, index, params.customBiomeRules, params.biomePalette, params.biomeSides);
+        const lookupKey = this.#lookup(app, index);
 
         const land = Number.isFinite(elevation) && elevation >= Number(seaLevel ?? 0) && !(app.bufferWaterMask?.[index] > 0);
         const reading = { x: px, y: py, elevation, moisture, temperature, biome: this.biomeName(app, lookupKey), land, culture: null, density: null };
@@ -55,6 +46,39 @@ export class GroundReading {
     }
 
     /** The run's people in the display cell under a point: its leading culture and how many live there per square unit. */
+    /**
+     * The biome seen from a pixel, as the biome layer paints it (ProceduralEngine.createBiomesMap):
+     * a hand-painted override, then a matching custom rule, then the built-in default.
+     * getBiomeKey() alone gives only the default, so a painted or rule-made biome would read wrong.
+     * The derived parameters are read directly, not through the DOM-syncing getMapParameters(),
+     * since this runs on every pointer move. Under water it is the surface biome (such as Pack
+     * Ice) when there is one, otherwise the bed's.
+     * @returns {string|number} A built-in biome's key or a biome's id.
+     */
+    static #lookup(app, index) {
+        const elevation = app.currentElevationData[index];
+        const moisture = app.currentMoistureData ? app.currentMoistureData[index] : 0;
+        const temperature = app.currentTemperatureData ? app.currentTemperatureData[index] : 0;
+        const overrideId = app.currentBiomeOverrides ? app.currentBiomeOverrides[index] : 0;
+        const { params } = MapStateManager.getDerivedMapParameters(app.uiState, app.customBiomeColors);
+        return ProceduralEngine.resolveBiomeLookup(overrideId, elevation, moisture, temperature, app.uiState.seaLevel, app.bufferWaterMask, index, params.customBiomeRules, params.biomePalette, params.biomeSides).visible;
+    }
+
+    /**
+     * The id of the biome seen at a point (the Biomes brush's Alt+click pick, FA5b), or null off
+     * the map or before it is made.
+     * @returns {number|null}
+     */
+    static biomeIdAt(app, x, y) {
+        if (x === null || y === null || !app.currentElevationData) return null;
+        const px = Math.floor(x);
+        const py = Math.floor(y);
+        if (px < 0 || py < 0 || px >= app.mapWidth || py >= app.mapHeight) return null;
+        const key = this.#lookup(app, py * app.mapWidth + px);
+        const id = typeof key === "number" ? key : FILRODENSWMB.BIOME_IDS[key];
+        return Number.isFinite(id) && id !== FILRODENSWMB.BIOME_IDS.ERASER ? id : null;
+    }
+
     static #people(app, x, y) {
         const source = app.meshSession ? ThematicRun.source(app) : null;
         if (!source) return {};

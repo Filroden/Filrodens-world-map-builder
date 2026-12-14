@@ -13,11 +13,13 @@
         {{/each}}
     </datalist>
     <p class="fwmb-hint">{{localize "FILRODENSWMB.UI.MassEditHint"}}</p>
+    {{!-- Each section a raised group with its title in a strip, as the export dialogue's and the
+         inspector's (FA5b, 3.11) --}}
     {{#each sections}}
-    <fieldset class="fwmb-fieldset">
-        <legend>{{localize this.legend}}</legend>
+    <section class="fwmb-group" data-mass-section>
+        <div class="fwmb-section-title">{{localize this.legend}}</div>
         {{#each this.rows}}{{> massRow}}{{/each}}
-    </fieldset>
+    </section>
     {{/each}}
 </div>
 

@@ -177,6 +177,8 @@ Hooks.once("init", async () => {
         "modules/filrodens-world-map-builder/templates/world/parts/toolbar-cut.hbs",
         "modules/filrodens-world-map-builder/templates/world/parts/world-cultures.hbs",
         "modules/filrodens-world-map-builder/templates/world/parts/world-ages.hbs",
+        "modules/filrodens-world-map-builder/templates/world/parts/world-table.hbs",
+        "modules/filrodens-world-map-builder/templates/world/parts/style-preview.hbs",
         "modules/filrodens-world-map-builder/templates/world/parts/toolbar-features.hbs",
         "modules/filrodens-world-map-builder/templates/world/parts/toolbar-influences.hbs",
         "modules/filrodens-world-map-builder/templates/world/parts/toolbar-infrastructure.hbs",

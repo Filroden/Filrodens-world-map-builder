@@ -18,7 +18,7 @@
  */
 import { FILRODENSWMB } from "../../../config.js";
 import { platform } from "../../../platform/index.js";
-import { ExportScale } from "../../../kernel/export/ExportScale.js";
+import { ExportArea, ExportScale } from "../../../kernel/export/ExportScale.js";
 import { Measure } from "../../../kernel/data/Measure.js";
 
 /** Each preset's label, the image line's key and its part of the file name. */
@@ -98,10 +98,9 @@ export const LocalExport = Object.freeze({
      * is the format's.
      */
     fileName({ name, preset, scale, kind = "map" }) {
-        const slug = String(name ?? "").replace(/[^a-z0-9]+/gi, "_").replace(/^_+|_+$/g, "").toLowerCase() || "settlement";
         const where = PRESETS[preset]?.file ?? "area";
-        const times = this.scaleName(scale) ? "finest" : `${String(Math.round(scale * 100) / 100).replace(".", "-")}x`;
-        return `fwmb_${slug}_${kind === "report" ? "report_" : ""}${where}_${times}`;
+        const times = this.scaleName(scale) ? "finest" : ExportArea.fileScale(scale);
+        return `fwmb_${ExportArea.fileSlug(name, "settlement")}_${kind === "report" ? "report_" : ""}${where}_${times}`;
     },
 
     /**
@@ -131,18 +130,8 @@ export const LocalExport = Object.freeze({
      * quarters, each EXPORT_FORMATS.ESTIMATE.TILE_PX a side (or the image's size, if less).
      */
     samples(area, scale, frame) {
-        const { TILES, TILE_PX } = FILRODENSWMB.EXPORT_FORMATS.ESTIMATE;
         const image = this.views(area, scale, frame);
-        const side = Math.min(TILE_PX, image.width, image.height);
-        const across = Math.max(1, Math.round(Math.sqrt(TILES)));
-        const views = [];
-        for (let row = 0; row < across; row++) {
-            for (let column = 0; column < across && views.length < TILES; column++) {
-                const x = Math.max(0, Math.min(image.width - side, Math.round(((column + 0.5) / across) * image.width - side / 2)));
-                const y = Math.max(0, Math.min(image.height - side, Math.round(((row + 0.5) / across) * image.height - side / 2)));
-                views.push(image.viewOf(x, y, side, side));
-            }
-        }
+        const views = ExportScale.samples(image.width, image.height).map((tile) => image.viewOf(tile.x, tile.y, tile.width, tile.height));
         return { views, pixels: image.width * image.height };
     },
 

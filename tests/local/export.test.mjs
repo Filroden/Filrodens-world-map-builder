@@ -153,7 +153,8 @@ test("Too large: a great city's town view at Finest offers a scale that fits and
 
 // ------------------------------------------------------------------ 5b: the report and the legend
 
-const { Report, wrap } = await import("../../src/studios/local/app/Report.js");
+const { Report } = await import("../../src/studios/local/app/Report.js");
+const { wrapText: wrap } = await import("../../src/kernel/export/CanvasText.js");
 
 /** A context that records what is drawn and measures half an em a letter. */
 function recordingContext(width, height) {
@@ -323,4 +324,30 @@ test("a settlement Report's sheet, column and legend are always light; its map p
     assert.match(source, /Report\.drawBlock\(ctx, rows, box, paper\)/);
     assert.match(source, /MapLegend\.draw\(ctx, layout\.legend, \{ \.\.\.box, ink: paper\.ink \}\)/);
     assert.match(source, /legend: key \}, paper\);/, "the sheet");
+});
+
+test("the kernel's helpers both studios draw with (FA5b, FA1 11.1 to 11.4): words wrapped, measured, a colour with alpha, the estimate's sample tiles", async () => {
+    const { textMeasurer, withAlpha } = await import("../../src/kernel/export/CanvasText.js");
+    const { ExportScale } = await import("../../src/kernel/export/ExportScale.js");
+    assert.deepEqual(wrap("", 10, () => 0), [""], "no words: one empty line");
+    assert.equal(textMeasurer(null)("bold 10px serif")("abcd"), 4 * 10 * 0.52, "no context: about half an em a letter");
+    assert.equal(withAlpha("#ff8000", 0.5), "rgba(255, 128, 0, 0.5)");
+    assert.equal(withAlpha("rgb(1, 2, 3)", 0.25), "rgba(1, 2, 3, 0.25)");
+    assert.equal(withAlpha("teal", 0.5), "teal", "anything else as it is");
+    const { TILES, TILE_PX } = FILRODENSWMB.EXPORT_FORMATS.ESTIMATE;
+    const samples = ExportScale.samples(4000, 3000);
+    assert.equal(samples.length, TILES);
+    for (const tile of samples) {
+        assert.equal(tile.width, Math.min(TILE_PX, 3000));
+        assert.ok(tile.x >= 0 && tile.y >= 0 && tile.x + tile.width <= 4000 && tile.y + tile.height <= 3000, "inside the image");
+    }
+    assert.deepEqual(ExportScale.samples(100, 50).map((tile) => tile.width), Array(TILES).fill(50), "a small image: tiles its own size");
+    // A settlement map's samples are the same places, as views of its area
+    const area = { x: 0, y: 0, width: 400, height: 300 };
+    const frame = { width: 1000, height: 1000 };
+    const local = LocalExport.samples(area, 2, frame);
+    assert.equal(local.views.length, TILES);
+    assert.equal(local.pixels, 800 * 600);
+    assert.deepEqual(local.views.map((view) => view.widthPx), ExportScale.samples(800, 600).map((tile) => tile.width));
+    assert.deepEqual([ExportArea.fileSlug("  The Age of Ash! "), ExportArea.fileSlug("", "settlement"), ExportArea.fileScale(0.75)], ["the_age_of_ash", "settlement", "0-75x"]);
 });

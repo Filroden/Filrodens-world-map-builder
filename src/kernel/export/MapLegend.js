@@ -1,4 +1,5 @@
 import { FILRODENSWMB } from "../../config.js";
+import { textMeasurer, withAlpha, wrapText } from "./CanvasText.js";
 
 /**
  * A map's legend, as a box in a report's column (see ReportSheet): its heading ("Legend"), then
@@ -54,48 +55,6 @@ export const LEGEND = Object.freeze({
 export const LEGEND_FONTS = Object.freeze({ heading: '"Sora", "Atkinson Hyperlegible", sans-serif', text: '"Atkinson Hyperlegible", sans-serif', figures: '"Barlow Semi Condensed", "Atkinson Hyperlegible", sans-serif' });
 
 const ELLIPSIS = "…";
-/** About half an em a letter, where nothing can measure text (a test's stand-in). */
-const GUESS_EM = 0.52;
-
-/** A measuring function: (font) => (text) => width, from a 2D context, or a guess where there is none. */
-export function legendMeasurer(context = null) {
-    const ctx = context ?? globalThis.document?.createElement?.("canvas")?.getContext?.("2d") ?? null;
-    const guess = (font, text) => String(text).length * (Number.parseFloat(/(\d+(\.\d+)?)px/.exec(font)?.[1]) || 16) * GUESS_EM;
-    return (font) => (text) => {
-        if (!ctx) return guess(font, text);
-        ctx.font = font;
-        const width = ctx.measureText?.(text)?.width;
-        return Number.isFinite(width) ? width : guess(font, text);
-    };
-}
-
-/** The words of a note split to fit a width. */
-function wrap(text, width, measure) {
-    const lines = [];
-    let line = "";
-    for (const word of String(text ?? "").split(/\s+/).filter(Boolean)) {
-        const next = line ? `${line} ${word}` : word;
-        if (line && measure(next) > width) {
-            lines.push(line);
-            line = word;
-        } else line = next;
-    }
-    if (line) lines.push(line);
-    return lines;
-}
-
-/** A colour with alpha: "#rrggbb" or "rgb(…)" as rgba (anything else as it is). */
-function faded(colour, alpha) {
-    const hex = /^#([0-9a-f]{6})$/i.exec(String(colour ?? ""));
-    if (hex) {
-        const n = Number.parseInt(hex[1], 16);
-        return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
-    }
-    const rgb = /^rgba?\(([^)]+)\)$/i.exec(String(colour ?? ""));
-    if (!rgb) return colour;
-    const [r, g, b] = rgb[1].split(",").map((part) => Number.parseFloat(part));
-    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
 
 /** The fonts of a legend's parts, from its families. */
 function fontsOf(fonts) {
@@ -126,11 +85,11 @@ export class MapLegend {
      * @param {string} options.heading - The box's heading ("Legend").
      * @param {number} [options.room] - The box's greatest height (Infinity: in one column).
      * @param {{heading: string, text: string, figures?: string}} [options.fonts] - Font families.
-     * @param {Function} [options.measure] - See legendMeasurer.
+     * @param {Function} [options.measure] - See CanvasText.textMeasurer.
      * @returns {{width: number, height: number, heading: string, fonts: object, columns: {x: number, width: number, items: object[]}[]}|null}
      *     Null when the description is empty.
      */
-    static layout(description, { heading, room = Infinity, fonts = LEGEND_FONTS, measure = legendMeasurer() }) {
+    static layout(description, { heading, room = Infinity, fonts = LEGEND_FONTS, measure = textMeasurer() }) {
         if (MapLegend.isEmpty(description)) return null;
         const { SIDE_PX, PAD_PX } = SHEET();
         const fontSet = fontsOf(fonts);
@@ -206,7 +165,7 @@ export class MapLegend {
     static #heightOf(item, width, measure, fonts) {
         if (item.type !== "note") return item.height;
         const { TYPE } = SHEET();
-        return Math.max(1, wrap(item.text, width, measure(fonts.note)).length) * TYPE.foot * 1.6;
+        return Math.max(1, wrapText(item.text, width, measure(fonts.note)).length) * TYPE.foot * 1.6;
     }
 
     /** The items in one column of a width. */
@@ -221,7 +180,7 @@ export class MapLegend {
         const gap = column.used ? (item.gapBefore ?? 0) : 0;
         const height = MapLegend.#heightOf(item, column.width, measure, fonts);
         const placed = { ...item, y: column.used + gap, height };
-        if (item.type === "note") placed.lines = wrap(item.text, column.width, measure(fonts.note));
+        if (item.type === "note") placed.lines = wrapText(item.text, column.width, measure(fonts.note)).filter(Boolean);
         column.items.push(placed);
         column.used += gap + height;
     }
@@ -264,7 +223,7 @@ export class MapLegend {
         if (item.type === "title") {
             ctx.font = fonts.title;
             ctx.fillText(MapLegend.#fit(ctx, item.text, width), textX(0), y + item.height / 2 - LEGEND.TITLE_GAP / 2);
-            ctx.fillStyle = faded(ink, LEGEND.RULE_ALPHA);
+            ctx.fillStyle = withAlpha(ink, LEGEND.RULE_ALPHA);
             ctx.fillRect(left, y + item.height - LEGEND.TITLE_GAP / 2 - 1, width, 1);
             return;
         }
@@ -289,7 +248,7 @@ export class MapLegend {
         if (entry.kind === "swatch") {
             ctx.fillStyle = entry.colour;
             ctx.fillRect(markLeft, middle - mark / 2, mark, mark);
-            ctx.strokeStyle = faded(ink, LEGEND.OUTLINE_ALPHA);
+            ctx.strokeStyle = withAlpha(ink, LEGEND.OUTLINE_ALPHA);
             ctx.lineWidth = 1;
             ctx.strokeRect(markLeft + 0.5, middle - mark / 2 + 0.5, mark - 1, mark - 1);
         } else if (entry.kind === "symbol") {
@@ -327,7 +286,7 @@ export class MapLegend {
             ctx.fillStyle = gradient;
             ctx.fillRect(left, y, width, LEGEND.RAMP_HEIGHT);
         }
-        ctx.strokeStyle = faded(ink, LEGEND.OUTLINE_ALPHA);
+        ctx.strokeStyle = withAlpha(ink, LEGEND.OUTLINE_ALPHA);
         ctx.lineWidth = 1;
         ctx.strokeRect(left + 0.5, y + 0.5, width - 1, LEGEND.RAMP_HEIGHT - 1);
         ctx.fillStyle = ink;

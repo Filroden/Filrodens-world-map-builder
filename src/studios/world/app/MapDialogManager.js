@@ -708,7 +708,7 @@ export class MapDialogManager {
     // --- DELETE ACTIONS ---
 
     static async onRemoveCustomPinIcon(app, event, target) {
-        const id = target.closest(".fwmb-list-item").dataset.id;
+        const id = target.closest("[data-id]").dataset.id;
         const icon = getCustomPinIconById(id);
         if (!icon) return;
 
@@ -882,7 +882,7 @@ export class MapDialogManager {
     // --- EDIT ACTIONS ---
 
     static async onEditCustomPinIcon(app, event, target) {
-        const id = target.closest(".fwmb-list-item").dataset.id;
+        const id = target.closest("[data-id]").dataset.id;
         const icon = getCustomPinIconById(id);
         if (!icon) return;
 
