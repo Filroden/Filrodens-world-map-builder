@@ -3,7 +3,7 @@ import { ListWindow } from "./ListWindow.js";
 /**
  * The keys of the panel's lists (a `[data-list-nav]` listbox of `[data-list-item]` rows, and the
  * Regions lists, which use the same marks): each list is one tab stop, Up and Down move through its
- * rows (and its add row), Home and End go to the first and last, Enter opens the row (as a click
+ * rows (and its add row), Page Up and Page Down a list's height, Home and End go to the first and last, Enter opens the row (as a click
  * does: its inspector or its dialogue). Moving never opens anything, so the reader can arrow
  * through a list and open what they want. A row's own controls (visibility, Zoom to, its menu…) keep
  * their own tab stops, so Tab goes from the list's row through its controls to the next list.
@@ -56,8 +56,13 @@ export class ListNav {
      * @returns {boolean}
      */
     static handleKey(event) {
-        const item = event.target;
-        if (!item?.matches?.("[data-list-item]") || event.altKey || event.ctrlKey || event.metaKey) return false;
+        if (event.altKey || event.ctrlKey || event.metaKey) return false;
+        // A windowed list holds the focus itself while its focused row is scrolled out of view
+        // (see ListWindow): the keys act on that row, brought back first
+        const held = ListWindow.focused(event.target);
+        if (held) ListWindow.reveal(event.target, held);
+        const item = held ?? event.target;
+        if (!item?.matches?.("[data-list-item]")) return false;
         const list = item.closest("[data-list-nav], .fwmb-region-list");
         if (!list) return false;
         const rows = this.#rowsOf(list);
@@ -73,6 +78,12 @@ export class ListNav {
             case "ArrowUp":
                 if (index > 0) moveTo(index - 1);
                 return true;
+            case "PageDown":
+                moveTo(Math.min(rows.count - 1, index + this.#page(list, item)));
+                return true;
+            case "PageUp":
+                moveTo(Math.max(0, index - this.#page(list, item)));
+                return true;
             case "Home":
                 moveTo(0);
                 return true;
@@ -87,6 +98,12 @@ export class ListNav {
             default:
                 return false;
         }
+    }
+
+    /** How many rows Page Up and Page Down move: one fewer than the list shows, at least one. */
+    static #page(list, item) {
+        const height = ListWindow.rowHeight(list) || item.offsetHeight;
+        return height > 0 ? Math.max(1, Math.floor(list.clientHeight / height) - 1) : 10;
     }
 
     /** Makes an item its list's tab stop and focuses it. */

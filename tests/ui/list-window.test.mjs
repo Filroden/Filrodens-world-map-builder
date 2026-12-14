@@ -86,4 +86,9 @@ test("the keys reach the whole list: End to its last row, Up to the one before, 
     key(document.activeElement, "ArrowDown");
     assert.equal(document.activeElement?.dataset.id, "r1");
     assert.equal(list.querySelectorAll('[data-list-item][tabindex="0"]').length, 1, "one tab stop on the page");
+    // Page Down and Page Up move a page of rows (ten where the list cannot be measured), the focus on a row
+    key(document.activeElement, "PageDown");
+    assert.equal(document.activeElement?.dataset.id, "r11");
+    key(document.activeElement, "PageUp");
+    assert.equal(document.activeElement?.dataset.id, "r1");
 });

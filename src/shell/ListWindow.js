@@ -57,6 +57,21 @@ export class ListWindow {
         return state && index >= 0 && index < state.rows.length ? this.#element(list, state, index) : null;
     }
 
+    /** The height of a row with the gap after it, or 0 before the list can be measured. */
+    static rowHeight(list) {
+        return this.#lists.get(list)?.stride ?? 0;
+    }
+
+    /**
+     * The row that had focus when it was scrolled off the page, while the list holds the focus in
+     * its place (see #keepFocus), or null.
+     * @param {Element} list
+     */
+    static focused(list) {
+        const state = this.#lists.get(list);
+        return state?.focused && list.ownerDocument.activeElement === list ? state.focused : null;
+    }
+
     /** A row's index in its list, or -1. */
     static indexOf(list, row) {
         return this.#lists.get(list)?.rows.indexOf(row) ?? -1;
@@ -160,6 +175,7 @@ export class ListWindow {
             first = Math.max(0, keep - OVERSCAN);
             last = Math.min(count, keep + OVERSCAN + 1);
         }
+        this.#keepFocus(list, state, first, last);
         const drawn = state.last > state.first && typeof state.rows[state.first] !== "string" && state.rows[state.first].parentNode === list;
         if (first !== state.first || last !== state.last || !drawn) {
             for (let index = state.first; index < state.last; index++) if (!drawn || index < first || index >= last) this.#detach(state.rows[index]);
@@ -182,9 +198,27 @@ export class ListWindow {
             state.last = last;
             if (!state.stride && this.#measure(state)) return this.#draw(list, state, scrollTop, keep);
             state.settle(list);
+            // The row that had focus, back on the page while the list still holds it, takes it again
+            if (state.focused?.isConnected && list.ownerDocument.activeElement === list) state.focused.focus({ preventScroll: true });
         }
         this.#pad(list, state);
         if (list.scrollTop !== scrollTop) list.scrollTop = scrollTop;
+    }
+
+    /**
+     * A focused row about to leave the page (scrolled away with the wheel or Page Down) hands the
+     * focus to the list, so the keys stay in it: on a body with nothing focused they would reach
+     * the window (Foundry's canvas zooms on Page Down, and pans on the arrows). ListNav's keys then
+     * act on that row.
+     */
+    static #keepFocus(list, state, first, last) {
+        const active = list.ownerDocument.activeElement;
+        const index = active && active !== list ? state.rows.indexOf(active.closest?.("[data-list-item]") ?? active) : -1;
+        if (index < 0) return;
+        state.focused = state.rows[index];
+        if (index >= first && index < last) return;
+        if (!list.hasAttribute("tabindex")) list.tabIndex = -1;
+        list.focus({ preventScroll: true });
     }
 
     /** The height of a row with the gap after it, from the first two on the page; whether it could be measured. */
