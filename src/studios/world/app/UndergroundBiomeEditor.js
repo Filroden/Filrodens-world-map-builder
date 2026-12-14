@@ -8,6 +8,7 @@ import { typed } from "../data/MapRules.js";
 import { BiomeEditor } from "./BiomeEditor.js";
 import { WorldTables } from "./WorldTables.js";
 import { UNDERGROUND_AXES, UNDERGROUND_AXIS_LABELS, UNDERGROUND_WHERE, UndergroundBiomes } from "../layers/UndergroundBiomes.js";
+import { DeleteWords } from "./DeleteWords.js";
 
 /** Each place's name in the inspector's choice. */
 const WHERE_LABELS = Object.freeze({ floor: "FILRODENSWMB.UI.UndergroundWhereFloor", shore: "FILRODENSWMB.UI.UndergroundWhereShore" });
@@ -91,6 +92,8 @@ export class UndergroundBiomeEditor {
 
     static KIND = Object.freeze({
         id: "undergroundBiome",
+        // Its delete's words at the inspector's foot (FA5c, see DeleteWords)
+        deleteLabel: DeleteWords.undergroundBiome,
         icon: "cave",
         template: TEMPLATE,
         find: (app, { id }) => UndergroundBiomeEditor.find(app, id),

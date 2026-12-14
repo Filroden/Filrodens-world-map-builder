@@ -25,8 +25,8 @@ import { PaintedAreas } from "../app/PaintedAreas.js";
 
 /** The bar's modes, in order, with their icons (the Surface map's Biomes tool's). */
 const MODES = Object.freeze([
-    { value: "paint", icon: "format-paint", label: "FILRODENSWMB.UI.ModePaint", tooltip: "FILRODENSWMB.UI.UndergroundBiomeModePaint" },
-    { value: "erase", icon: "ink-eraser", label: "FILRODENSWMB.UI.ModeErase", tooltip: "FILRODENSWMB.UI.UndergroundBiomeModeErase" },
+    { value: "paint", icon: "format-paint", label: "FILRODENSWMB.UI.ModePaint", tooltip: "FILRODENSWMB.UI.ToolPaint" },
+    { value: "erase", icon: "ink-eraser", label: "FILRODENSWMB.UI.ModeErase", tooltip: "FILRODENSWMB.UI.ToolEraseBiome" },
 ]);
 const MODE_VALUES = Object.freeze(MODES.map((mode) => mode.value));
 /** The places a biome lies, in the order the bar lists them. */
@@ -166,7 +166,7 @@ export class UndergroundBiomeTool {
         const done = map?.endStroke();
         if (!done) return;
         const biome = done.stroke.biome;
-        UndergroundStudio.record(map, done, biome ? "FILRODENSWMB.UI.UndergroundUndoPaint" : "FILRODENSWMB.UI.UndergroundUndoErase", biome ? { biome: this.nameOf(app, biome) } : {}, undefined, PaintStrokes.bounds(done.stroke));
+        UndergroundStudio.record(map, done, biome ? "FILRODENSWMB.UI.UndoStepPaint" : "FILRODENSWMB.UI.UndoStepErase", biome ? { what: this.nameOf(app, biome) } : {}, undefined, PaintStrokes.bounds(done.stroke));
         app.showUnsaved?.();
         app.undergroundChanged();
     }

@@ -35,7 +35,7 @@ const REGION_FIGURES = Object.freeze(["population", "culture", "mix", "rulingCul
 
 /**
  * Writes what a run made of a kept region it built round onto it, as a seat's figures are written
- * onto its pin (see Generation.seats): a region the reader drew gains them as `modelled` (read
+ * onto its pin (see RunSources.seats): a region the reader drew gains them as `modelled` (read
  * only, and the region stays the reader's); a kept generated region (edited or locked) has its
  * generated figures refreshed and joins the run (its run and index in it), keeping its name, look,
  * rank and whether it was edited or locked.

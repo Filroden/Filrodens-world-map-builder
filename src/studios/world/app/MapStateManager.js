@@ -6,6 +6,7 @@ import { BiomeRuleEngine } from "../generation/BiomeRuleEngine.js";
 import { BiomePlacement } from "../generation/BiomePlacement.js";
 import { TerrainVersion } from "../tools/TerrainVersion.js";
 import { FaultThickness } from "../tools/FaultThickness.js";
+import { PAINT_BRUSH } from "../tools/PaintStrokes.js";
 import { platform } from "../../../platform/index.js";
 import { VectorHistory } from "./VectorHistory.js";
 import { TerrainBuffers } from "./TerrainBuffers.js";
@@ -113,7 +114,7 @@ export class MapStateManager {
             biomesBrushTool: "paint",
             sceneBrushTool: "crop",
 
-            brushSize: 20,
+            brushSize: PAINT_BRUSH.DEFAULT_SIZE,
             brushStrength: 0.02,
             brushFeather: 0.4,
             // The Influences tool's kind, mode and brush (see InfluenceView and InfluencePainter)

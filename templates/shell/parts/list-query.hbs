@@ -7,7 +7,7 @@
     naming the kind filter.
 --}}
 <div class="fwmb-list-query">
-    <input type="search" class="fwmb-list-search" name="listSearch-{{query.list}}" value="{{query.search}}" placeholder="{{localize 'FILRODENSWMB.UI.ListSearchPlaceholder'}}" aria-label="{{localize 'FILRODENSWMB.UI.ListSearch'}}" maxlength="{{fwmbTextLimit 'name'}}" data-list-query="{{query.list}}" data-query-field="search" data-panel-ui />
+    <input type="search" class="fwmb-list-search" name="listSearch-{{query.list}}" value="{{query.search}}" placeholder="{{localize 'FILRODENSWMB.UI.ListSearch'}}" aria-label="{{localize 'FILRODENSWMB.UI.ListSearch'}}" maxlength="{{fwmbTextLimit 'name'}}" data-list-query="{{query.list}}" data-query-field="search" data-panel-ui />
     <div class="fwmb-list-filters">
         <select aria-label="{{localize 'FILRODENSWMB.UI.ListOrigin'}}" data-tooltip="{{localize 'FILRODENSWMB.UI.ListOrigin'}}" data-list-query="{{query.list}}" data-query-field="origin" data-panel-ui>
             {{#each query.origins}}

@@ -19,6 +19,7 @@ import { MapDialogManager } from "./MapDialogManager.js";
 import { MAP_TYPES, WorldRecord } from "../../../kernel/worlds/WorldRecord.js";
 import { MapKinds } from "./MapKinds.js";
 import { MapPages } from "./MapPages.js";
+import { Measure } from "../../../kernel/data/Measure.js";
 
 const RESTORE_TEMPLATE = "modules/filrodens-world-map-builder/templates/world/dialogs/restore-backup.hbs";
 const BYTES_PER_MEGABYTE = 1048576;
@@ -64,7 +65,7 @@ export class MapTransfer {
             return;
         }
         const { file, missing } = await MapPackage.prepare({ mapData, owners: await platform.store.loadMapOwners(mapId), modelRun: await platform.store.loadMapModelRun(mapId), name, icons: loaded.settings?.icons?.custom ?? getCustomPinIconEntries(), mode: "embed", read: (src) => platform.assets.read(src) });
-        if (missing > 0) platform.notify.warn(platform.i18n.format("FILRODENSWMB.UI.BackupImagesLeftOut", { count: missing }));
+        if (missing > 0) platform.notify.warn(Measure.counted("FILRODENSWMB.UI.BackupImagesLeftOut", missing));
         // Its link to the world it was cut from, so an import where that world is still saved goes back under it
         const world = loaded.world;
         const parent = world?.parentWorldId ? await Worlds.get(world.parentWorldId) : null;
@@ -144,8 +145,8 @@ export class MapTransfer {
             } finally {
                 overlay.end();
             }
-            platform.notify.info(platform.i18n.format("FILRODENSWMB.UI.BackupDone", { count: backup.maps.length }));
-            if (backup.missing > 0) platform.notify.warn(platform.i18n.format("FILRODENSWMB.UI.BackupImagesLeftOut", { count: backup.missing }));
+            platform.notify.info(Measure.counted("FILRODENSWMB.UI.BackupDone", backup.maps.length));
+            if (backup.missing > 0) platform.notify.warn(Measure.counted("FILRODENSWMB.UI.BackupImagesLeftOut", backup.missing));
         } catch (error) {
             console.error("FWMB | Backup failed:", error);
             platform.notify.error(platform.i18n.localize("FILRODENSWMB.UI.BackupFailed"));
@@ -179,7 +180,7 @@ export class MapTransfer {
         if (!chosen?.length) return false;
 
         const summary = await MapTransfer.#restoreChosen(backup, chosen, saved, overlay);
-        if (summary.released.length) platform.notify.warn(platform.i18n.format("FILRODENSWMB.UI.RestoreReleasedNotice", { count: summary.released.length }));
+        if (summary.released.length) platform.notify.warn(Measure.counted("FILRODENSWMB.UI.RestoreReleasedNotice", summary.released.length));
         await MapTransfer.#showSummary(summary);
         return summary.restored > 0;
     }
@@ -484,10 +485,10 @@ export class MapTransfer {
         const { i18n } = platform;
         const escape = Sanitize.escapeHtml;
         const list = (items) => `<ul class="fwmb-limit-list">${items.map((item) => `<li>${escape(item)}</li>`).join("")}</ul>`;
-        const parts = [`<p>${escape(i18n.format("FILRODENSWMB.UI.RestoreSummaryRestored", { count: restored }))}</p>`];
+        const parts = [`<p>${escape(Measure.counted("FILRODENSWMB.UI.RestoreSummaryRestored", restored))}</p>`];
         if (copies.length) parts.push(`<p>${escape(i18n.localize("FILRODENSWMB.UI.RestoreSummaryCopies"))}</p>`, list(copies.map((entry) => i18n.format("FILRODENSWMB.UI.RestoreSummaryCopy", entry))));
         if (failed.length) parts.push(`<p>${escape(i18n.localize("FILRODENSWMB.UI.RestoreSummaryFailed"))}</p>`, list(failed.map((entry) => i18n.format("FILRODENSWMB.UI.RestoreSummaryFailure", entry))));
-        if (missing > 0) parts.push(`<p>${escape(i18n.format("FILRODENSWMB.UI.RestoreSummaryImages", { count: missing }))}</p>`);
+        if (missing > 0) parts.push(`<p>${escape(Measure.counted("FILRODENSWMB.UI.RestoreSummaryImages", missing))}</p>`);
         if (released.length) parts.push(`<p>${escape(i18n.localize("FILRODENSWMB.UI.RestoreSummaryReleased"))}</p>`, list(released));
         await platform.dialogs.choose({
             classes: ["fwmb"],

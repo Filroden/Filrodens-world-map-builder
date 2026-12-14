@@ -1,6 +1,6 @@
 /**
  * The cultures the map's own regions are given (UC phase 2): a realm, duchy or county the run
- * builds round (see Generation.userRegions) may name one culture or several, in the user's order
+ * builds round (see RunSources.userRegions) may name one culture or several, in the user's order
  * (the first rules), with whole shares (percent) or none. They act in the present age only, as the
  * regions themselves:
  * - the spread seeds each chosen culture in its region, makes others' spread into it dearer by

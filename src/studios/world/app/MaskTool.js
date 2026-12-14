@@ -6,6 +6,8 @@ import { TerrainVersion } from "../tools/TerrainVersion.js";
 import { LandMaskEditor } from "./FeatureEditors.js";
 import { Inspector } from "./Inspector.js";
 import { MapStateManager } from "./MapStateManager.js";
+import { CanvasReach } from "../tools/CanvasReach.js";
+import { Measure } from "../../../kernel/data/Measure.js";
 
 /**
  * A Guided map's land masks on the canvas, in Map setup (the Scene tool; FA4c 3.4, Ken's §10, 7):
@@ -41,10 +43,6 @@ const KINDS = Object.freeze([
     { value: "subtractMask", label: "FILRODENSWMB.UI.ModeOcean", tooltip: "FILRODENSWMB.UI.DrawOceanMaskHint" },
     { value: "coastMask", label: "FILRODENSWMB.UI.ModeCoast", tooltip: "FILRODENSWMB.UI.DrawCoastMaskHint", coast: true },
 ]);
-/** How near the pointer must be to a mask, a point or a side to take it, in screen pixels (as the Caverns tool's). */
-const PICK_PX = 8;
-/** How far a press must travel, in screen pixels, before it is a drag. */
-const DRAG_PX = 3;
 
 /** The tool's state per studio: the draft's flat points, the pointer, a press and a drag under way. */
 const STATE = new WeakMap();
@@ -116,6 +114,7 @@ export class MaskTool {
             // What the kind chosen does, the select's tooltip (Coast only's most of all)
             kindTooltip: localize(KINDS.find((entry) => entry.value === kind).tooltip),
             draftPoints: state.draft ? state.draft.length / 2 : 0,
+            draftLine: state.draft ? Measure.counted("FILRODENSWMB.UI.CavernDraftPoints", state.draft.length / 2) : null,
             chosen: MaskTool.chosenMask(app)?.name ?? null,
         };
     }
@@ -243,7 +242,7 @@ export class MaskTool {
     static #down(app, x, y, event) {
         if (!MaskTool.applies(app)) return;
         const state = MaskTool.#state(app);
-        const reach = PICK_PX / MaskTool.#scale(app);
+        const reach = CanvasReach.pick(app);
         const mode = this.mode(app);
         const ctrl = !!(event?.ctrlKey || event?.metaKey);
         // Editing off, or view only: Select chooses and lets go, Ctrl+click too; nothing is
@@ -327,7 +326,7 @@ export class MaskTool {
     static #move(app, x, y) {
         const state = MaskTool.#state(app);
         if (!state.press) return this.#hover(app, x, y);
-        if (!state.press.moved && Math.hypot(x - state.press.x, y - state.press.y) * MaskTool.#scale(app) >= DRAG_PX) state.press.moved = true;
+        if (!state.press.moved && CanvasReach.dragged(app, state.press, x, y)) state.press.moved = true;
         const drag = state.drag;
         if (!drag) return this.#hover(app, x, y);
         const [low, high] = MaskTool.#limits(app);
@@ -375,7 +374,7 @@ export class MaskTool {
         const canvas = engine?.app?.canvas ?? engine?.app?.view;
         if (!canvas) return;
         const mode = this.mode(app);
-        const over = mode === "draw" ? null : MaskTool.maskAt(app, x, y, PICK_PX / MaskTool.#scale(app));
+        const over = mode === "draw" ? null : MaskTool.maskAt(app, x, y, CanvasReach.pick(app));
         const cursor = mode === "draw" && app.uiState.isEditMode ? "crosshair" : over ? (mode === "move" && app.uiState.isEditMode ? "move" : "pointer") : "default";
         if (canvas.style.cursor !== cursor) canvas.style.cursor = cursor;
     }
@@ -412,10 +411,6 @@ export class MaskTool {
     static #limits() {
         const buffer = FILRODENSWMB.UI.CANVAS_BUFFER;
         return [-buffer, buffer];
-    }
-
-    static #scale(app) {
-        return app.canvasEngine?.stage?.scale?.x || 1;
     }
 
     static #state(app) {

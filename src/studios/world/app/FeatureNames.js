@@ -86,7 +86,7 @@ export class FeatureNames {
     static async run(app) {
         const map = this.inputs(app);
         if (!map) {
-            platform.notify.warn(platform.i18n.localize("FILRODENSWMB.UI.FeatureNamesNotReady"));
+            platform.notify.warn(platform.i18n.localize("FILRODENSWMB.UI.MapNotReady"));
             return null;
         }
         platform.notify.info(platform.i18n.localize("FILRODENSWMB.UI.FeatureNamesWorking"));

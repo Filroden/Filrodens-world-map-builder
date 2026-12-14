@@ -1,0 +1,13 @@
+{{!-- The inspector's one foot (FA5c, FA5a's 2.18): the kind's actions, given as the block, on one
+     line; its one danger act apart after a subtle rule, named for its kind (footDanger, a key of
+     DeleteWords: "Delete pin", never a lone "Delete"); then "Changes apply at once" where the kind
+     applies at once (footHint). footAction is the act's data-inspector-action (delete unless
+     given); footOff, why it cannot be done now (it shows, held, with that as its tooltip);
+     footDisabled, held without a reason (view only). --}}
+{{#if @partial-block}}<div class="fwmb-inspector-actions">{{> @partial-block}}</div>{{/if}}
+{{#if footDanger}}
+<div class="fwmb-foot-danger">
+    <button type="button" class="fwmb-btn fwmb-btn--danger-quiet fwmb-inspector-delete"{{#if footOff}} aria-disabled="true" data-tooltip="{{footOff}}"{{else}} data-inspector-action="{{#if footAction}}{{footAction}}{{else}}delete{{/if}}"{{/if}}{{#if footDisabled}} disabled{{/if}}><span class="fwmb-icon fwmb-icon--delete" aria-hidden="true"></span>{{localize footDanger}}</button>
+</div>
+{{/if}}
+{{#if footHint}}<p class="fwmb-hint fwmb-inspector-hint">{{localize footHint}}</p>{{/if}}

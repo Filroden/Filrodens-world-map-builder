@@ -58,7 +58,7 @@ export const ReportSheet = Object.freeze({
      *     legend box's size at the least size, given the height it may take (Infinity: as it
      *     likes, in one column).
      * @param {boolean} [column.rtl] - The column on the map part's left.
-     * @returns {{factor: number, side: number, width: number, height: number, below: false,
+     * @returns {{factor: number, side: number, width: number, height: number,
      *     map: object, boxes: Object<string, {x: number, y: number, width: number, height: number}>,
      *     legend: {width: number, height: number}|null}} Every box in sheet pixels, and the
      *     legend's size at the least size as it was laid out.
@@ -90,7 +90,6 @@ export const ReportSheet = Object.freeze({
             side: width,
             width: 2 * margin + part.width + gap + width,
             height: 2 * margin + inner,
-            below: false,
             map: { x: mapX, y: margin + Math.round((inner - part.height) / 2), ...part },
             boxes: placed,
             legend: key,

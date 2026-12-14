@@ -76,7 +76,7 @@ export class GenerateGuard {
     /** What the dialogue reads (dialogs/generate-guard.hbs). */
     static context({ target, chain, chainTime = null, onlyTime = null }) {
         return {
-            lede: platform.i18n.format("FILRODENSWMB.UI.GuardLede", { map: target, maps: chain.map((map) => map.name).join(", ") }),
+            lede: platform.i18n.format(chain.length === 1 ? "FILRODENSWMB.UI.GuardLedeOne" : "FILRODENSWMB.UI.GuardLede", { map: target, maps: chain.map((map) => map.name).join(", ") }),
             target,
             chain,
             chainTime,

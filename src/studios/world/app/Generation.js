@@ -9,6 +9,7 @@ import { encodeModelRun } from "../generator/ModelRun.js";
 import { Geology } from "../layers/Geology.js";
 import { effectiveKmPerPx } from "../mesh/Schema.js";
 import { platform } from "../../../platform/index.js";
+import { Measure } from "../../../kernel/data/Measure.js";
 import { RenderTimer } from "../../../kernel/util/RenderTimer.js";
 import { DetailLevel } from "./DetailLevel.js";
 import { FieldSpecs } from "./FieldSpecs.js";
@@ -65,7 +66,7 @@ export class Generation {
             return false;
         }
         if (!this.ready(app)) {
-            platform.notify.warn(platform.i18n.localize("FILRODENSWMB.UI.GenerateNotReady"));
+            platform.notify.warn(platform.i18n.localize("FILRODENSWMB.UI.MapNotReady"));
             return false;
         }
         const settings = panelSettings(app.uiState.generatorSettings);
@@ -117,7 +118,7 @@ export class Generation {
             let mark = performance.now();
             const below = await this.belowReads(app, settings);
             mark = timer.lap("Reading the Geology map", mark, below ? [below.rock && "rock", below.deposits && "deposits"].filter(Boolean).join(" and ") : "not read");
-            const result = await generateInBackground(() => this.payload(app, settings, { revision: GeneratorRevision.CURRENT, userRegions: this.userRegions(app), below }), { signal, stopSignal: stop.signal, onProgress }).catch((error) => {
+            const result = await generateInBackground(() => this.payload(app, settings, { revision: GeneratorRevision.CURRENT, userRegions: RunSources.userRegions(app), below }), { signal, stopSignal: stop.signal, onProgress }).catch((error) => {
                 if (error?.name === "AbortError") return null;
                 throw error;
             });
@@ -150,14 +151,19 @@ export class Generation {
      * be replaced).
      */
     static async #confirmAgain(app) {
-        return this.#confirmReplacing(app, "FILRODENSWMB.UI.GenerateAgainTitle", "FILRODENSWMB.UI.GenerateAgainMessage", "FILRODENSWMB.UI.GenerateAgain");
+        return this.#confirmReplacing(app, "FILRODENSWMB.UI.GenerateAgain", "FILRODENSWMB.UI.GenerateAgainMessage", "FILRODENSWMB.UI.GenerateAgain");
     }
 
     static async #confirmReplacing(app, titleKey, messageKey, actionKey) {
         const { removed, kept } = Regeneration.plan(app);
         if (!removed.realms && !removed.places && !removed.routes) return true;
-        const format = (value) => value.toLocaleString(platform.i18n.lang);
-        const shown = { ...Object.fromEntries(Object.entries(removed).map(([key, value]) => [key, format(value)])), kept: format(kept) };
+        // Each count with its one form (FA5c: "1 realm"), and what is kept said only where there is some
+        const shown = {
+            realms: Measure.counted("FILRODENSWMB.UI.CountRealms", removed.realms),
+            places: Measure.counted("FILRODENSWMB.UI.CountPlaces", removed.places),
+            routes: Measure.counted("FILRODENSWMB.UI.CountRoutes", removed.routes),
+            kept: kept ? Measure.counted("FILRODENSWMB.UI.GenerateKept", kept) : platform.i18n.localize("FILRODENSWMB.UI.GenerateKeptNone"),
+        };
         return MapDialogManager._confirmDialog(platform.i18n.localize(titleKey), platform.i18n.format(messageKey, shown), { confirmLabel: platform.i18n.localize(actionKey) });
     }
 
@@ -173,7 +179,7 @@ export class Generation {
             platform.notify.info(platform.i18n.localize("FILRODENSWMB.UI.RemoveGeneratedNothing"));
             return false;
         }
-        if (!(await this.#confirmReplacing(app, "FILRODENSWMB.UI.RemoveGeneratedTitle", "FILRODENSWMB.UI.RemoveGeneratedMessage", "FILRODENSWMB.UI.ActionRemove"))) return false;
+        if (!(await this.#confirmReplacing(app, "FILRODENSWMB.UI.RemoveGenerated", "FILRODENSWMB.UI.RemoveGeneratedMessage", "FILRODENSWMB.UI.RemoveGenerated"))) return false;
         const before = VectorHistory.snapshot(app);
         const removal = Regeneration.remove(app);
         // What the run gave hand-placed settlement pins goes with it; the pins stay
@@ -234,10 +240,10 @@ export class Generation {
             customBiomes: app.uiState.customBiomes ?? [],
             mapSeed: app.uiState.mapSeed,
             settings: { seed: settings.seed || undefined, nameBase: settings.nameBase, world: settings.world, ages: settings.ages, cultures: app.uiState.cultures ?? [], ...(settings.underground ? { underground: structuredClone(settings.underground) } : {}) },
-            seats: this.seats(app),
+            seats: RunSources.seats(app),
             revision,
             userRegions,
-            routes: this.userRoutes(app),
+            routes: RunSources.userRoutes(app),
             influences: influences ? this.influencePixels(app) : null,
         });
         return below ? withBelow(payload, below) : payload;
@@ -278,16 +284,6 @@ export class Generation {
         return { capacity: session.influences.pixels(session.mesh, "capacity"), security: session.influences.pixels(session.mesh, "security") };
     }
 
-    /** The map's own realms, duchies and counties a run builds round (see RunSources.userRegions). */
-    static userRegions(app) {
-        return RunSources.userRegions(app);
-    }
-
-    /** The cultures the kept regions of the run's Political set are given (see RunSources.regionCultures). */
-    static regionCultures(app) {
-        return RunSources.regionCultures(app);
-    }
-
     /**
      * The user regions on the display mesh, for writing the run (see MaterialiseRegions): each
      * level of the target set by depth, its owners and the keys of the regions it keeps. Called
@@ -297,16 +293,6 @@ export class Generation {
         const levels = RunSources.userLevels(app);
         if (!levels) return null;
         return levels.map((level) => ({ owners: app.meshSession.layer(level.id).owners, keys: new Set(level.regions.map((region) => region.key)) }));
-    }
-
-    /** The map's own routes as the run's trade may use them (see RunSources.userRoutes). */
-    static userRoutes(app) {
-        return RunSources.userRoutes(app);
-    }
-
-    /** The map's settlement pins as seats a run must build on (see RunSources.seats). */
-    static seats(app) {
-        return RunSources.seats(app);
     }
 
     /**
@@ -386,7 +372,7 @@ export class Generation {
     }
 
     /**
-     * What the run gave the places it built on settlement pins (see Generation.seats): a hand-placed
+     * What the run gave the places it built on settlement pins (see RunSources.seats): a hand-placed
      * pin keeps them as `modelled` (it stays the reader's, never moved or removed by a run); a kept
      * generated pin has its generated figures refreshed, keeping its name, place and style.
      */

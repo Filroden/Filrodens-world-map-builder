@@ -8,7 +8,7 @@ const NO_PEOPLE = new Set(["castle", "abandonedCastle", "ruinedCapital", "ruined
  * style says what the place is (its tier, and whether it is a capital, walled or a port); the
  * entered figure says how many live there. An entered figure is the one shown everywhere (the
  * inspector, journal pages, Fill in, the Local studio), and Generate builds the pin's town to it
- * (see Generation.seats, Trade); what the run made stays in the pin's `generated` or `modelled`
+ * (see RunSources.seats, Trade); what the run made stays in the pin's `generated` or `modelled`
  * figures, as what the land and trade support.
  *
  * Only the inspector writes it (and, later, the Local studio's question for a missing population):

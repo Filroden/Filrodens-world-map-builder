@@ -82,7 +82,7 @@ test("the card's kinds: a farmhouse, a widowed head, a woman heading her househo
         ],
     };
     const card = cardOf(t, h, place);
-    assert.equal(card.title, "Brewer's house, on a main street");
+    assert.equal(card.title, "Brewer’s house, on a main street");
     assert.equal(card.line, "6 people · Valefolk.");
     const text = (line) => `${line.before}${line.name}${line.after}`;
     assert.deepEqual(card.family.map(text), ["Ragna Kjerstad, brewer, head, 40", "Eirik Kjerstad, her husband, 42", "Solveig and Brand, their children, 12 and 9"]);
@@ -102,12 +102,12 @@ test("the card's kinds: a farmhouse, a widowed head, a woman heading her househo
 
 test("a house is named by its trade and by what it stands nearest", () => {
     const base = { trade: "cutler", group: "metal", farm: false, dMarket: 1e9, dQuay: 1e9, dWater: 1e9, dGate: 1e9, dWorship: 1e9, dCastle: 1e9, rank: 2, back: false, inside: true };
-    assert.equal(houseName(t, { ...base, dMarket: 20 }), "Cutler's house, on the market");
+    assert.equal(houseName(t, { ...base, dMarket: 20 }), "Cutler’s house, on the market");
     assert.equal(placeOfHouse({ ...base, dMarket: 40, dGate: 10 }), "gate", "the nearest for its distance wins");
-    assert.equal(houseName(t, { ...base, rank: 1 }), "Cutler's house, on a main street");
-    assert.equal(houseName(t, { ...base, back: true }), "Cutler's house, in a back lane");
-    assert.equal(houseName(t, { ...base, inside: false }, { walled: true }), "Cutler's house, outside the walls");
-    assert.equal(houseName(t, { ...base, inside: false }, { walled: false }), "Cutler's house");
+    assert.equal(houseName(t, { ...base, rank: 1 }), "Cutler’s house, on a main street");
+    assert.equal(houseName(t, { ...base, back: true }), "Cutler’s house, in a back lane");
+    assert.equal(houseName(t, { ...base, inside: false }, { walled: true }), "Cutler’s house, outside the walls");
+    assert.equal(houseName(t, { ...base, inside: false }, { walled: false }), "Cutler’s house");
     assert.equal(houseName(t, { ...base, trade: "labourer", group: "labour", rank: 1 }), "A house on a main street", "a laborer's house is not known by the trade");
     assert.equal(houseName(t, { ...base, trade: "labourer", group: "labour" }), "A house");
 });

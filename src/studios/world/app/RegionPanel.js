@@ -10,6 +10,8 @@ import { GeneratedEdits } from "./GeneratedEdits.js";
 import { Generation } from "./Generation.js";
 import { Regeneration } from "./Regeneration.js";
 import { RandomNames } from "./RandomNames.js";
+import { DeleteWords } from "./DeleteWords.js";
+import { Measure } from "../../../kernel/data/Measure.js";
 
 /** Where the dialogue templates live (Merge Into's). */
 const DIALOG_ROOT = "modules/filrodens-world-map-builder/templates/world/dialogs/";
@@ -174,6 +176,7 @@ export class RegionPanel {
             canMoveToPolitical: set.kind !== "political" && level.regions.length > 0,
             deletable: !this.isFixedSet(set),
             problems: level.parentLevelId && app.meshSession ? nestingProblems(app.meshSession, level).length : 0,
+            problemsHint: level.parentLevelId && app.meshSession ? Measure.counted("FILRODENSWMB.UI.NestingProblemsHint", nestingProblems(app.meshSession, level).length) : null,
             unassignedCells: level.parentLevelId && app.meshSession ? unassignedCount(app.meshSession, level) : 0,
             canMassEdit: listed.length + unassigned.length > 0,
             massEdit: massEdit ? result.massEdit : null,
@@ -458,7 +461,7 @@ export class RegionPanel {
         const set = (app.layerSets ?? []).find((candidate) => candidate.id === setId);
         if (!set || !app.meshSession || this.isFixedSet(set)) return;
         const regions = set.levels.reduce((sum, level) => sum + level.regions.length, 0);
-        const confirmed = await MapDialogManager._confirmDialog(platform.i18n.localize("FILRODENSWMB.UI.DeleteLayerSetTitle"), platform.i18n.format("FILRODENSWMB.UI.DeleteLayerSetConfirm", { name: set.name, levels: set.levels.length, regions }));
+        const confirmed = await MapDialogManager._confirmDialog(platform.i18n.format("FILRODENSWMB.UI.DeleteNamedTitle", { name: set.name }), platform.i18n.format("FILRODENSWMB.UI.DeleteLayerSetConfirm", { levels: Measure.counted("FILRODENSWMB.UI.CountTiers", set.levels.length), regions: Measure.counted("FILRODENSWMB.UI.CountRegions", regions) }), { confirmLabel: platform.i18n.localize(DeleteWords.set) });
         if (!confirmed) return;
 
         const before = VectorHistory.snapshot(app);
@@ -570,7 +573,7 @@ export class RegionPanel {
         if (!level || !app.meshSession || this.isFixedSet(owner)) return;
 
         const counts = levelCounts(app.meshSession, app.layerSets, levelId);
-        const confirmed = await MapDialogManager._confirmDialog(platform.i18n.localize("FILRODENSWMB.UI.DeleteLevelTitle"), platform.i18n.format("FILRODENSWMB.UI.DeleteLevelConfirm", { name: level.name, ...counts }));
+        const confirmed = await MapDialogManager._confirmDialog(platform.i18n.format("FILRODENSWMB.UI.DeleteNamedTitle", { name: level.name }), [platform.i18n.format("FILRODENSWMB.UI.DeleteLevelConfirm", { regions: Measure.counted("FILRODENSWMB.UI.CountRegions", counts.regions), cells: Measure.counted("FILRODENSWMB.UI.CountPaintedCells", counts.cells) }), counts.childLevels ? Measure.counted("FILRODENSWMB.UI.DeleteLevelConfirmBelow", counts.childLevels) : ""].filter(Boolean).join(" "), { confirmLabel: platform.i18n.localize(DeleteWords.level) });
         if (!confirmed) return;
 
         const before = VectorHistory.snapshot(app);
@@ -591,7 +594,7 @@ export class RegionPanel {
         const result = await app.runCancellable(platform.i18n.localize("FILRODENSWMB.UI.AutoAssigning"), (signal) => autoAssign(app.meshSession, level, { signal }));
         if (!result) return;
         VectorHistory.push(app, VectorHistory.composite([VectorHistory.owners(level.id, result.patch), this.watersEntry(app, level.id)]));
-        platform.notify.info(platform.i18n.format("FILRODENSWMB.UI.AutoAssigned", { count: result.patch.cells.length, name: level.name }));
+        platform.notify.info(Measure.counted("FILRODENSWMB.UI.AutoAssigned", result.patch.cells.length, { name: level.name }));
         this.#refresh(app);
     }
 
@@ -649,8 +652,9 @@ export class RegionPanel {
      * region and its cells back.
      */
     static async deleteRegion(app, levelId, regionId) {
-        if (!app.meshSession || !app.regionLevels.some((level) => level.id === levelId)) return;
-        const confirmed = await MapDialogManager._confirmDialog();
+        const level = app.meshSession ? app.regionLevels.find((candidate) => candidate.id === levelId) : null;
+        if (!level) return;
+        const confirmed = await MapDialogManager.confirmDelete("region", level.regions.find((region) => region.id === regionId)?.name);
         if (!confirmed) return false;
 
         const before = VectorHistory.snapshot(app);
@@ -757,7 +761,7 @@ export class RegionPanel {
             available: (each) => !target || !!depths[each],
             creates: !target,
             title: platform.i18n.format("FILRODENSWMB.UI.MoveToPoliticalTitle", { name: single ? single.name : level.name }),
-            hint: single ? platform.i18n.format("FILRODENSWMB.UI.MoveToPoliticalHint", { name: single.name }) : platform.i18n.format("FILRODENSWMB.UI.MoveToPoliticalLevelHint", { name: level.name, count: ids.length }),
+            hint: single ? platform.i18n.format("FILRODENSWMB.UI.MoveToPoliticalHint", { name: single.name }) : Measure.counted("FILRODENSWMB.UI.MoveToPoliticalLevelHint", ids.length, { name: level.name }),
         });
         if (depth === null) return false;
 

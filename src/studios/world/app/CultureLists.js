@@ -10,6 +10,7 @@ import { ListNav } from "../../../shell/ListNav.js";
 import { Sanitize } from "../../../kernel/data/Sanitize.js";
 import { uniqueName } from "../mesh/LayerTree.js";
 import { platform } from "../../../platform/index.js";
+import { DeleteWords } from "./DeleteWords.js";
 
 /**
  * The Generate panel's Cultures section: the map's cultures (uiState.cultures; see CultureInput
@@ -164,7 +165,7 @@ export class CultureLists {
         const regions = (app.layerSets ?? []).flatMap((set) => set.levels ?? []).flatMap((level) => level.regions ?? []).filter((region) => (region.cultures ?? []).some((entry) => entry?.culture === id));
         const used = regions.length ? platform.i18n.format(regions.length === 1 ? "FILRODENSWMB.UI.CultureDeleteRegionsOne" : "FILRODENSWMB.UI.CultureDeleteRegions", { count: regions.length }) : null;
         const content = `<p>${Sanitize.escapeHtml(message)}</p>${used ? `<p>${Sanitize.escapeHtml(used)}</p>` : ""}`;
-        const confirmed = await platform.dialogs.confirm({ title: platform.i18n.format("FILRODENSWMB.UI.CultureDeleteTitle", { name: culture.name }), content, confirmLabel: platform.i18n.localize("FILRODENSWMB.UI.Delete") });
+        const confirmed = await platform.dialogs.confirm({ title: platform.i18n.format("FILRODENSWMB.UI.DeleteNamedTitle", { name: culture.name }), content, confirmLabel: platform.i18n.localize(DeleteWords.culture) });
         if (!confirmed) return false;
         if (WorldEditors.readOnly(app)) return false;
         app.uiState.cultures = (app.uiState.cultures ?? []).filter((candidate) => candidate.id !== id);

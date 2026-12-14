@@ -11,6 +11,7 @@ import { uniqueName } from "../mesh/LayerTree.js";
 import { platform } from "../../../platform/index.js";
 import { Sanitize } from "../../../kernel/data/Sanitize.js";
 import { FILRODENSWMB } from "../../../config.js";
+import { DeleteWords } from "./DeleteWords.js";
 
 /** The natural features' label styles, which Name natural features looks up by id (see FEATURE_NAMES). */
 const FEATURE_LABEL_IDS = Object.freeze(new Set(Object.values(FILRODENSWMB.FEATURE_NAMES?.STYLES ?? {})));
@@ -238,7 +239,7 @@ export class StyleLists {
         const key = count === 0 ? "FILRODENSWMB.UI.StyleDeleteUnused" : count === 1 ? "FILRODENSWMB.UI.StyleDeleteUsedOne" : "FILRODENSWMB.UI.StyleDeleteUsed";
         const message = platform.i18n.format(key, { count, name, one: platform.i18n.localize(`${users}One`), many: platform.i18n.localize(users) });
         // The title is set as text; the message is escaped as a whole, the style's name with it
-        const confirmed = await platform.dialogs.confirm({ title: platform.i18n.format("FILRODENSWMB.UI.StyleDeleteTitle", { name }), content: `<p>${Sanitize.escapeHtml(message)}</p>`, confirmLabel: platform.i18n.localize("FILRODENSWMB.UI.Delete") });
+        const confirmed = await platform.dialogs.confirm({ title: platform.i18n.format("FILRODENSWMB.UI.DeleteNamedTitle", { name }), content: `<p>${Sanitize.escapeHtml(message)}</p>`, confirmLabel: platform.i18n.localize(DeleteWords.style) });
         if (!confirmed) return false;
         MapStateManager.pushVectorState(app);
         app.uiState[config.registryKey] = (app.uiState[config.registryKey] ?? []).filter((candidate) => candidate.id !== id);

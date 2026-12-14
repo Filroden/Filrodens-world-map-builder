@@ -4,8 +4,6 @@ import { StyleSeeds } from "./StyleSeeds.js";
 
 const LOOK = FILRODENSWMB.LINKS.LOOK;
 const LABEL_SEED = FILRODENSWMB.LINKS.LABEL_STYLE;
-/** The pin tier B2b3 gave the Link pin style, which a world saved since may hold (see ensure). */
-const RETIRED_PIN_TIER = "link";
 
 /**
  * How links look (Sub B2b3, B2b3b):
@@ -53,22 +51,14 @@ export const LinkStyles = Object.freeze({
     },
 
     /**
-     * Adds the Link label style to a world holding an Underground map that lacks it, and takes
-     * away the Link pin style B2b3 gave such a world (never a pin's: links have a look of their
-     * own since B2b3b). Not on a held regional world, whose styles are its parent's.
-     * @returns {boolean} Whether a style was added or taken away.
+     * Adds the Link label style to a world holding an Underground map that lacks it. Not on a held
+     * regional world, whose styles are its parent's.
+     * @returns {boolean} Whether a style was added.
      */
     ensure(app) {
         if (!app?.uiState || app.world?.held) return false;
-        let changed = false;
-        const pins = app.uiState.customPinStyles;
-        if (Array.isArray(pins) && pins.some((style) => style.tier === RETIRED_PIN_TIER)) {
-            app.uiState.customPinStyles = pins.filter((style) => style.tier !== RETIRED_PIN_TIER);
-            changed = true;
-        }
-        if (!(app.underground?.maps?.length > 0)) return changed;
+        if (!(app.underground?.maps?.length > 0)) return false;
         // From its seed (StyleSeeds; FA3, 8.4), where the world's label styles are made
-        if (Array.isArray(app.uiState.customLabelStyles) && StyleSeeds.ensure(app, { set: "customLabelStyles", seeds: [LABEL_SEED] }).added) changed = true;
-        return changed;
+        return Array.isArray(app.uiState.customLabelStyles) && !!StyleSeeds.ensure(app, { set: "customLabelStyles", seeds: [LABEL_SEED] }).added;
     },
 });

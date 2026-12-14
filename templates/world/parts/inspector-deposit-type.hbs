@@ -53,9 +53,7 @@
     <p class="fwmb-hint">{{@root.onMap}}</p>
 {{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
 
-<div class="fwmb-inspector-actions">
-    <button type="button" class="fwmb-btn fwmb-btn--danger-quiet fwmb-inspector-delete" data-inspector-action="delete"><i class="fwmb-icon fwmb-icon--delete" aria-hidden="true"></i>{{localize "FILRODENSWMB.UI.Delete"}}</button>
-</div>
+{{> "modules/filrodens-world-map-builder/templates/shell/parts/inspector-foot.hbs" footDanger=deleteLabel}}
 </fieldset>
 <p class="fwmb-hint fwmb-inspector-hint">{{localize "FILRODENSWMB.UI.InspectorWorldApplyHint"}}</p>
 {{else}}

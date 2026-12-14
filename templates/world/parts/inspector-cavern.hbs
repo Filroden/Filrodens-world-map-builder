@@ -60,8 +60,7 @@
 
 {{> "modules/filrodens-world-map-builder/templates/world/parts/inspector-generated.hbs" generated=madeRows locked=generated.locked readOnly=readOnly hint="FILRODENSWMB.UI.InspectorGeneratedLayerHint"}}
 
-<div class="fwmb-inspector-actions">
+{{#> "modules/filrodens-world-map-builder/templates/shell/parts/inspector-foot.hbs" footDanger=deleteLabel}}
     <button type="button" class="fwmb-btn fwmb-btn--subtle" data-inspector-action="zoom"><i class="fwmb-icon fwmb-icon--center-focus" aria-hidden="true"></i>{{localize "FILRODENSWMB.UI.ZoomTo"}}</button>
-    {{#unless readOnly}}<button type="button" class="fwmb-btn fwmb-btn--danger-quiet fwmb-inspector-delete" data-inspector-action="delete"><i class="fwmb-icon fwmb-icon--delete" aria-hidden="true"></i>{{localize "FILRODENSWMB.UI.Delete"}}</button>{{/unless}}
-</div>
+{{/"modules/filrodens-world-map-builder/templates/shell/parts/inspector-foot.hbs"}}
 {{#if generated}}<p class="fwmb-hint fwmb-inspector-hint">{{localize "FILRODENSWMB.UI.CavernDeleteGenerated"}}</p>{{/if}}

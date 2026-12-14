@@ -17,7 +17,8 @@ installPlatform({ ...platform, store: createWebStore(new MemoryRecords()), utils
 const { GeologyMap } = await import("../../src/studios/world/layers/GeologyMap.js");
 const { RockStrokes, codeOf } = await import("../../src/studios/world/layers/RockStrokes.js");
 const { Geology, ROCK } = await import("../../src/studios/world/layers/Geology.js");
-const { GeologyFile, MAX_STROKE_POINTS } = await import("../../src/studios/world/layers/GeologyFile.js");
+const { GeologyFile } = await import("../../src/studios/world/layers/GeologyFile.js");
+const { MAX_STROKE_POINTS } = await import("../../src/studios/world/tools/PaintStrokes.js");
 const { DepositEdits } = await import("../../src/studios/world/layers/DepositEdits.js");
 const { DepositThinning } = await import("../../src/studios/world/layers/DepositThinning.js");
 const { LayerHistory } = await import("../../src/studios/world/layers/LayerHistory.js");

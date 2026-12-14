@@ -3,22 +3,17 @@
  * types, the rail's stages and the tools in them, the occasional tools at the rail's foot, each
  * tool's Next footer and what its editing does (its state word).
  *
- * A world has its Surface map and its Geology map. The Surface map's rail holds every stage: Shape,
- * Populate and Finish, then Explore, whose
- * tools (Inspect, History, Travel, the 3D view) read the map rather than change it (`mode: "explore"`, their
- * panels tagged read only). Reference image is an occasional tool (no stage); Worlds has no stage
- * either and opens from the world bar's name menu.
+ * A world has its Surface map, its Geology map and any Underground maps. The Surface map's rail
+ * holds every stage: Shape, Populate and Finish, then Explore, whose tools (Inspect, History,
+ * Travel, the 3D view) read the map rather than change it (`mode: "explore"`, their panels tagged
+ * read only). Reference image is an occasional tool (no stage); Worlds has no stage either and
+ * opens from the world bar's name menu.
  *
- * An Underground map's rail (Sub B2a2) is its Map setup: its band and cavern settings, Refresh from
- * surface and Remove; and Inspect in Explore (Sub B2a2b2b1). Worlds, Reference image and the world's
- * own rail are offered on every map type.
- * Its Show menu holds its caverns, dark water and tunnels, the map aids and the surface beneath, and
- * its legend lists its floor's biomes and dark water (Sub B2a2b2a).
- *
- * The Geology map's rail is its Map setup (what it is made from, and Refresh from surface), Rock and
- * deposits (painting rock and placing, changing and removing deposits), Export, and Inspect in
- * Explore. Worlds, Reference image and the world's own rail are offered on both map types, so they
- * stay where they are when the layer switcher changes map.
+ * A layer map's rail holds the tools its type lists (`mapTypes`): the Geology map its Map setup,
+ * Rock and deposits, Cartography, Export and Inspect; an Underground map its Map setup, Caverns,
+ * Biomes, Routes and pins, Links, Cartography, Export and Inspect. A tool that is the same act as a
+ * Surface tool names it with `sameAs`, so the tool in use stays as the layer switcher changes map.
+ * Worlds, Reference image and the world's own rail are offered on every map type.
  *
  * Each map type registers its map controls (`mapControls`): the Surface map offers Visibility, Show
  * and Thematic views; the Geology map Visibility and Show, its Show menu holding its rock and

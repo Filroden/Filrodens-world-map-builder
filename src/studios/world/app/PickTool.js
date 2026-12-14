@@ -12,12 +12,12 @@ const PLACERS = Object.freeze({
     pin: {
         modeKey: "pinToolMode",
         labels: { select: "FILRODENSWMB.UI.PinModeSelect", place: "FILRODENSWMB.UI.PinModePlace" },
-        icons: { select: "select", place: "add" },
+        icons: { select: "select", place: "add-location-alt" },
     },
     label: {
         modeKey: "labelToolMode",
         labels: { select: "FILRODENSWMB.UI.LabelModeSelect", place: "FILRODENSWMB.UI.LabelModePlace" },
-        icons: { select: "select", place: "insert-text" },
+        icons: { select: "select", place: "add-location-alt" },
     },
 });
 

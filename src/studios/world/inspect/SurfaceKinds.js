@@ -14,6 +14,7 @@ import { SettlementSource } from "../settlement/SettlementSource.js";
 import { LINKS_INSPECT } from "./LinkKinds.js";
 import { InspectEdits } from "./InspectEdits.js";
 import { InspectReads } from "./InspectReads.js";
+import { CanvasReach } from "../tools/CanvasReach.js";
 
 /**
  * What Inspect reads on the Surface map (EX1), registered with the shell in the World studio's
@@ -242,7 +243,7 @@ const ROUTES = Object.freeze({
     icon: "timeline",
     at(app, x, y) {
         if (!layerShown(app, "infrastructure")) return [];
-        const reach = FILRODENSWMB.MESH.ROUTE_HIT_PX / (app.canvasEngine?.stage?.scale?.x || 1);
+        const reach = CanvasReach.pick(app);
         const found = MeshIntegration.routesAt(app, x, y, reach, (visibility) => drawn(app, visibility));
         // A named route keeps its own row; unnamed routes of the same kind and class share one
         const groups = new Map();

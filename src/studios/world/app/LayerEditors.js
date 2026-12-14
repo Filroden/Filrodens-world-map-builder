@@ -8,6 +8,7 @@ import { platform } from "../../../platform/index.js";
 import { typed } from "../data/MapRules.js";
 import { RangeMeasure } from "../../../kernel/util/RangeMeasure.js";
 import { RangeCurve } from "../../../kernel/util/RangeCurve.js";
+import { DeleteWords } from "./DeleteWords.js";
 
 const TEMPLATES = "modules/filrodens-world-map-builder/templates/world/parts/";
 
@@ -40,6 +41,8 @@ export class LayerSetEditor {
 
     static KIND = Object.freeze({
         id: "set",
+        // Its delete's words at the inspector's foot (FA5c, see DeleteWords)
+        deleteLabel: (context) => (context.deletable ? DeleteWords.set : null),
         icon: "layers",
         template: `${TEMPLATES}inspector-set.hbs`,
         find: (app, { id }) => (app.layerSets ?? []).find((set) => set.id === id) ?? null,
@@ -98,6 +101,8 @@ export class LevelEditor {
 
     static KIND = Object.freeze({
         id: "level",
+        // Its delete's words at the inspector's foot (FA5c, see DeleteWords)
+        deleteLabel: (context) => (context.deletable ? DeleteWords.level : null),
         icon: "layers",
         template: `${TEMPLATES}inspector-level.hbs`,
         find: (app, ref) => LevelEditor.#find(app, ref)?.level ?? null,

@@ -8,6 +8,8 @@ import { Inspector } from "./Inspector.js";
 import { ListQuery } from "./ListQuery.js";
 import { LinkStyles } from "./LinkStyles.js";
 import { WorldLinks } from "./WorldLinks.js";
+import { CanvasReach } from "../tools/CanvasReach.js";
+import { DeleteWords } from "./DeleteWords.js";
 
 /**
  * The Links tool (Populate, on the Surface map and every Underground map; Sub B2b3, boards Sb6 and
@@ -16,7 +18,7 @@ import { WorldLinks } from "./WorldLinks.js";
  *
  * Editing is started and stopped with the state block (**Placing**), as on every editing tool.
  * **Select** works with editing off too, as pins' does (FA4c, decision 65): a click chooses a link
- * (within PICK_PX on screen) and opens it in the inspector, a click on empty map lets go. Ctrl+click
+ * (within CanvasReach's reach on screen) and opens it in the inspector, a click on empty map lets go. Ctrl+click
  * on a link removes it in every mode (FA4c §10, 6); Escape never lets go of it (§10, 5). While
  * placing, the bar's modes:
  * - **Select:** as above; Delete removes the chosen link.
@@ -33,14 +35,12 @@ import { WorldLinks } from "./WorldLinks.js";
 /** The bar's modes, in order, with their icons. */
 const MODES = Object.freeze([
     { value: "select", icon: "select", label: "FILRODENSWMB.UI.ModeSelect", tooltip: "FILRODENSWMB.UI.LinkModeSelect" },
-    { value: "place", icon: "add", label: "FILRODENSWMB.UI.LinkPlace", tooltip: "FILRODENSWMB.UI.LinkModePlace" },
+    { value: "place", icon: "add-location-alt", label: "FILRODENSWMB.UI.ModePlace", tooltip: "FILRODENSWMB.UI.LinkModePlace" },
     { value: "move", icon: "open-with", label: "FILRODENSWMB.UI.ModeMove", tooltip: "FILRODENSWMB.UI.LinkModeMove" },
 ]);
 export const LINK_MODES = Object.freeze(MODES.map((mode) => mode.value));
 /** Place's kinds: a cave mouth, a shaft to the map below, a shaft to the map above. */
 export const LINK_PLACE_KINDS = Object.freeze(["caveMouth", "shaftDown", "shaftUp"]);
-/** A press that moves less than this (screen pixels) before it is let go is a click, not a drag. */
-const DRAG_PX = 4;
 /** The links list's name for ListQuery, its rows' template, and its kinds' prefix for the map at the other end. */
 const LIST = "link";
 const ROWS_TEMPLATE = "modules/filrodens-world-map-builder/templates/world/parts/list-rows-link.hbs";
@@ -140,10 +140,9 @@ export class LinkTool {
         const { version } = await ListQuery.html(app, LIST, ROWS_TEMPLATE, { rows: view.rows, noMatches: view.controls.noMatches, readOnly: LinkTool.#readOnly(app) }, (row) => [row.id, row.name, row.icon, row.line, row.visibility, row.generated, row.locked, row.edited, row.stale]);
         const generated = WorldLinks.all(app).filter((link) => link.generated);
         const count = (kind) => generated.filter((link) => link.kind === kind).length;
-        const lang = i18n.lang;
         return {
             list: { ...view, rows: null, version, selected: LinkTool.chosen(app) ?? "" },
-            generated: generated.length ? i18n.format("FILRODENSWMB.UI.LinksGenerated", { mouths: count(LINK_KINDS.CAVE_MOUTH).toLocaleString(lang), shafts: count(LINK_KINDS.SHAFT).toLocaleString(lang) }) : localize("FILRODENSWMB.UI.LinksGeneratedNone"),
+            generated: generated.length ? i18n.format("FILRODENSWMB.UI.LinksGenerated", { mouths: Measure.counted("FILRODENSWMB.UI.CountCaveMouths", count(LINK_KINDS.CAVE_MOUTH)), shafts: Measure.counted("FILRODENSWMB.UI.CountShafts", count(LINK_KINDS.SHAFT)) }) : localize("FILRODENSWMB.UI.LinksGeneratedNone"),
             placeLine: LinkTool.kinds(app).length ? localize(app.mapType === MAP_TYPES.SURFACE ? "FILRODENSWMB.UI.LinksPlaceSurface" : "FILRODENSWMB.UI.LinksPlaceUnderground") : localize("FILRODENSWMB.UI.LinksNoneToJoin"),
             later: localize("FILRODENSWMB.UI.LinkKindsLater"),
             readOnly: LinkTool.#readOnly(app),
@@ -282,7 +281,7 @@ export class LinkTool {
         const link = WorldLinks.find(app, id);
         if (!link || LinkTool.#readOnly(app)) return false;
         const removed = link.generated ? [...new Set([...(app.removedLinks ?? []), link.id])] : undefined;
-        const done = WorldLinks.change(app, WorldLinks.all(app).filter((each) => each.id !== id), { key: "FILRODENSWMB.UI.LinkUndoDelete", values: { name: WorldLinks.nameOf(link) } }, removed);
+        const done = WorldLinks.change(app, WorldLinks.all(app).filter((each) => each.id !== id), { key: "FILRODENSWMB.UI.UndoStepDelete", values: { name: WorldLinks.nameOf(link) } }, removed);
         if (done) LinkTool.choose(app, null);
         return done;
     }
@@ -426,11 +425,10 @@ export class LinkTool {
         return best?.link ?? null;
     }
 
-    /** How near (map pixels) a press must be to a link to take it: its drawn size, or PICK_PX on screen. */
+    /** How near (map pixels) a press must be to a link to take it: its drawn size, or the canvas tools' pick reach (CanvasReach). */
     static #reach(app) {
-        const { PICK_PX } = FILRODENSWMB.LINKS;
         const drawn = (app.canvasEngine?.linkSize?.(LinkStyles.look().scale) ?? 0) / 2;
-        return Math.max(drawn, PICK_PX / LinkTool.#scale(app));
+        return Math.max(drawn, CanvasReach.pick(app));
     }
 
     static #down(app, x, y, event) {
@@ -466,7 +464,7 @@ export class LinkTool {
     static #move(app, x, y) {
         const state = LinkTool.#state(app);
         if (!state?.press) return this.#hover(app, x, y);
-        if (!state.press.moved && Math.hypot(x - state.press.x, y - state.press.y) * LinkTool.#scale(app) >= DRAG_PX) state.press.moved = true;
+        if (!state.press.moved && CanvasReach.dragged(app, state.press, x, y)) state.press.moved = true;
         if (!state.drag) return;
         state.drag.x = x + state.drag.dx;
         state.drag.y = y + state.drag.dy;
@@ -487,7 +485,7 @@ export class LinkTool {
         state.drag = null;
         if (!drag || !press?.moved) return LinkTool.refresh(app);
         const root = WorldLinks.toRoot(app, drag.x, drag.y);
-        LinkTool.update(app, drag.id, { x: root.x, y: root.y }, "FILRODENSWMB.UI.LinkUndoMove");
+        LinkTool.update(app, drag.id, { x: root.x, y: root.y }, "FILRODENSWMB.UI.UndoStepMove");
         if (Inspector.shows(app, LinkEditor.KIND.id, drag.id)) void LinkEditor.open(app, drag.id, { keepFocus: true });
     }
 
@@ -499,11 +497,6 @@ export class LinkTool {
         const over = mode === "place" ? null : LinkTool.linkAt(app, x, y, LinkTool.#reach(app));
         const cursor = mode === "place" ? "crosshair" : over ? (mode === "move" ? "move" : "pointer") : "default";
         if (canvas.style.cursor !== cursor) canvas.style.cursor = cursor;
-    }
-
-    /** The camera's scale (screen pixels per map pixel). */
-    static #scale(app) {
-        return app.canvasEngine?.stage?.scale?.x || 1;
     }
 
     /** Whether the world's links can't be changed here: view only, or a held regional world's (its parent's). */
@@ -574,6 +567,8 @@ export class LinkEditor {
             id: "link",
             icon: "link-vertical",
             template: "modules/filrodens-world-map-builder/templates/world/parts/inspector-link.hbs",
+            // Its delete's words at the inspector's foot (FA5c, see DeleteWords)
+            deleteLabel: (context) => (context.readOnly ? null : DeleteWords.link),
             find: (app, { id }) => (WorldLinks.here(app) ? WorldLinks.find(app, id) : null),
             header: (app, link) => ({ title: WorldLinks.nameOf(link), subtitle: LinkTool.kindName(link) }),
             opened: (app, link) => {

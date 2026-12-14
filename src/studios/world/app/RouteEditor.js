@@ -13,6 +13,8 @@ import { typed } from "../data/MapRules.js";
 import { GeneratedEdits } from "./GeneratedEdits.js";
 import { GeneratedDetails } from "./GeneratedDetails.js";
 import { RandomNames } from "./RandomNames.js";
+import { DeleteWords } from "./DeleteWords.js";
+import { RouteStandIn } from "./RouteStandIn.js";
 
 /** The localisation key of each leg mode, transport, class and stroke. */
 const LEG_MODE_LABELS = Object.freeze({ terrain: "FILRODENSWMB.UI.RouteLegTerrain", direct: "FILRODENSWMB.UI.RouteLegDirect" });
@@ -54,12 +56,16 @@ export class RouteEditor {
     /** The route's kind of inspector. */
     static KIND = Inspector.register(Object.freeze({
         id: "route",
+        // Its delete's words at the inspector's foot (FA5c, see DeleteWords)
+        deleteLabel: DeleteWords.route,
         icon: "timeline",
         template: "modules/filrodens-world-map-builder/templates/world/parts/inspector-route.hbs",
         find: (app, ref) => RouteEditor.#find(app, ref),
         opened: (app, route) => RouteTool.select(app, route),
-        header: (_app, route) => ({
-            title: route.name,
+        header: (app, route) => ({
+            // An unnamed route's stand-in (FA5c), muted as in its list
+            title: route.name || RouteStandIn.of(app, route),
+            standIn: !route.name,
             subtitle: platform.i18n.format("FILRODENSWMB.UI.InspectorSubtitleRoute", { transport: platform.i18n.localize(TRANSPORT_LABELS[route.transport] ?? TRANSPORT_LABELS.road) }),
             swatch: route.color,
         }),
@@ -193,7 +199,7 @@ export class RouteEditor {
      */
     static async delete(app, routeId) {
         const route = this.#find(app, { id: routeId });
-        if (!route || !(await MapDialogManager._confirmDialog())) return;
+        if (!route || !(await MapDialogManager.confirmDelete("route", route.name))) return;
         MapStateManager.pushVectorState(app);
         app.mapRoutes = app.mapRoutes.filter((candidate) => candidate !== route);
         app.meshSession?.forgetRoute(route.id);

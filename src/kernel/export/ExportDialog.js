@@ -52,7 +52,7 @@ const SHORT_BELOW = 760;
  * @property {number} ceiling - The largest scale offered.
  * @property {number} tileLimit - The largest tile drawn at once.
  * @property {(side: number) => HTMLCanvasElement|null|Promise<HTMLCanvasElement|null>} drawPreview - The map as it shows now, its longest side `side` (drawn now, or later).
- * @property {(area: object, scale: number, choice?: {kind: string|null, options: object}) => {tiles: HTMLCanvasElement[], pixels: number}|Promise<object>} samples
+ * @property {(area: object, scale: number, choice?: {kind: string|null}) => {tiles: HTMLCanvasElement[], pixels: number}|Promise<object>} samples
  * @property {(area: object, scale: number, options: {onTile: Function, signal: AbortSignal}) => Promise<HTMLCanvasElement|null>} [draw] - An image export's drawing.
  * @property {(() => string|null)} [cutOff] - Why a regional world cannot be cut (null when it can).
  *
@@ -77,9 +77,6 @@ const SHORT_BELOW = 760;
  *   line under the sheet's small drawing, and whether that drawing shows an inset (a settlement
  *   map's parent map; a World studio map's column has none); shown when there are two or more.
  * @property {string} [kindSetting] - The setting the What chosen is remembered in.
- * @property {Array<{id: string, label: string, hint?: string, setting: string}>} [options] - Checkboxes
- *   under the image (a settlement map's Legend, while a thematic view is on), on by default and
- *   remembered; their values go to draw, samples and fileName as `options`.
  * @property {((area: object) => void)} [cut] - Opens Cut regional world… on the area.
  * @property {((on: boolean) => void)} [hold] - Holds the studio while the export draws, and frees it.
  * @property {{type: string, size: number}} [grid] - A scene's: the map's grid type and size.
@@ -129,7 +126,6 @@ export class ExportDialog {
     #toast = null;
     #resize = null;
     #kindId = null;
-    #options = {};
 
     constructor(source) {
         this.#source = source;
@@ -165,7 +161,6 @@ export class ExportDialog {
             const open = source.kinds.filter((kind) => !kind.off).map((kind) => kind.id);
             this.#kindId = source.kindSetting ? this.#setting(source.kindSetting, open.length ? open : [source.kinds[0].id]) : (open[0] ?? source.kinds[0].id);
         }
-        this.#options = Object.fromEntries((source.options ?? []).map((option) => [option.id, this.#flag(option.setting)]));
         this.#preset = this.#setting(this.#settings.preset, this.#presetIds());
         this.#lastPreset = this.#preset;
         this.#aspect = this.#setting(this.#settings.aspect, ASPECTS.map((aspect) => aspect.id));
@@ -181,7 +176,6 @@ export class ExportDialog {
             kinds: source.kinds?.length > 1 ? source.kinds.map(({ id, label, off = null }) => ({ id, label, off })) : null,
             kindCount: source.kinds?.length ?? 0,
             sheets: !!source.kinds?.some((kind) => kind.sheet),
-            options: (source.options ?? []).map(({ id, label, hint = "" }) => ({ id, label, hint, checked: this.#options[id] })),
             aspects: ASPECTS.map(({ id }) => ({ id, label: i18n.localize(ASPECT_LABELS[id]) })),
             ratio: source.map.width / source.map.height,
             min: SCALE.MIN,
@@ -237,18 +231,10 @@ export class ExportDialog {
         return allowed.includes(value) ? value : allowed[0];
     }
 
-    /** A remembered checkbox (on unless it was turned off). */
-    #flag(key) {
-        try {
-            return platform.settings.get(key) !== false;
-        } catch {
-            return true;
-        }
-    }
 
-    /** The choice drawn: the What and the checkboxes. */
+    /** The choice drawn: the What. */
     #choice() {
-        return { kind: this.#kindId, options: { ...this.#options } };
+        return { kind: this.#kindId };
     }
 
     /** The What row: another kind, the dialogue changed in place (its action, the sheet, the size). */
@@ -352,7 +338,6 @@ export class ExportDialog {
             sheetBox: find("[data-export-sheet-box]"),
             sheetMap: find("[data-export-sheet-map]"),
             sheetHint: find("[data-export-sheet-hint]"),
-            options: [...element.querySelectorAll("[data-export-option]")],
         };
         const parts = this.#parts;
         parts.aspect.value = this.#aspect;
@@ -413,12 +398,6 @@ export class ExportDialog {
         parts.useMade?.addEventListener("click", () => this.#useMade());
         for (const button of parts.kinds) button.addEventListener("click", () => this.#chooseKind(button.dataset.exportKind));
         parts.kinds[0]?.parentElement.addEventListener("keydown", this.#onKindKey);
-        for (const box of parts.options) {
-            box.addEventListener("change", () => {
-                this.#options[box.dataset.exportOption] = box.checked;
-                this.#update({ estimate: true });
-            });
-        }
 
         // Two columns while the studio has room, one below that; the preview shorter on a short studio
         const host = element.parentElement;
@@ -806,7 +785,6 @@ export class ExportDialog {
         parts.sheet.hidden = !sheet;
         if (!sheet) return;
         const layout = sheet(plan.part, this.#area);
-        parts.sheetBox.classList.toggle("fwmb-report-sheet--below", !!layout.below);
         parts.sheetBox.classList.toggle("fwmb-report-sheet--no-inset", this.#kind.inset === false);
         // Each studio's kind says what its sheet holds (FA4d); the kernel has no words of its own for it
         if (parts.sheetHint) {
@@ -897,7 +875,7 @@ export class ExportDialog {
     }
 
     #fileName() {
-        if (this.#source.fileName) return this.#source.fileName({ preset: this.#preset, scale: this.#scale, kind: this.#kindId, options: { ...this.#options } });
+        if (this.#source.fileName) return this.#source.fileName({ preset: this.#preset, scale: this.#scale, kind: this.#kindId });
         return ExportArea.fileName({ name: this.#source.name, preset: this.#preset, scale: this.#scale });
     }
 
@@ -905,7 +883,7 @@ export class ExportDialog {
 
     #estimateKey() {
         const { x, y, width, height } = this.#area;
-        return `${x},${y},${width},${height}@${this.#scale}:${this.#kindId ?? ""}:${JSON.stringify(this.#options)}`;
+        return `${x},${y},${width},${height}@${this.#scale}:${this.#kindId ?? ""}`;
     }
 
     #scheduleEstimate() {
@@ -1119,7 +1097,6 @@ export class ExportDialog {
             await platform.settings.set(this.#settings.preset, this.#lastPreset);
             await platform.settings.set(this.#settings.aspect, this.#aspect);
             if (this.#source.kindSetting && this.#kindId) await platform.settings.set(this.#source.kindSetting, this.#kindId);
-            for (const option of this.#source.options ?? []) await platform.settings.set(option.setting, !!this.#options[option.id]);
         } catch (error) {
             console.warn("FWMB | The export's choices could not be remembered:", error);
         }

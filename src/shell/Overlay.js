@@ -179,13 +179,17 @@ export class Overlay {
      * dialogue shows, and a state mark after them (an inspected pin's Entered). A part left out
      * keeps what it shows; null removes it.
      *
-     * @param {{title?: string, swatch?: string|null, subtitle?: string|null, mark?: {kind: string, icon: string, label: string, tooltip?: string}|null}} parts
+     * `standIn` marks the title as a stand-in for a name the thing has not got (an unnamed route's
+     * kind and ends, FA5c), drawn muted.
+     *
+     * @param {{title?: string, standIn?: boolean, swatch?: string|null, subtitle?: string|null, mark?: {kind: string, icon: string, label: string, tooltip?: string}|null}} parts
      */
-    setHeader({ title, swatch, subtitle, mark }) {
+    setHeader({ title, standIn, swatch, subtitle, mark }) {
         const header = this.#dialog.querySelector(".fwmb-overlay-header");
         const heading = header.querySelector("h2");
         const doc = this.#host.ownerDocument;
         if (title !== undefined) heading.textContent = title ?? "";
+        if (title !== undefined || standIn !== undefined) heading.classList.toggle("fwmb-name--stand-in", standIn === true);
         if (swatch !== undefined) {
             let chip = header.querySelector(".fwmb-chip-swatch");
             if (swatch && !chip) {

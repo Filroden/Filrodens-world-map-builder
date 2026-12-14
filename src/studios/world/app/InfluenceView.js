@@ -84,13 +84,13 @@ export class InfluenceView {
      * confirmation. Does nothing when the kind has nothing painted.
      * @param {object} app
      * @param {string} kind
-     * @param {function(string, string): Promise<boolean>} confirm - Asks the user (title, message).
+     * @param {function(string, string, string): Promise<boolean>} confirm - Asks the user (title, message, the confirm button's words).
      * @returns {Promise<boolean>} Whether anything was cleared.
      */
     static async clear(app, kind, confirm) {
         const influences = app.meshSession?.influences;
         if (!INFLUENCE_KINDS.includes(kind) || !influences?.any(kind)) return false;
-        if (!(await confirm(platform.i18n.localize("FILRODENSWMB.UI.InfluenceClearTitle"), platform.i18n.localize(CLEAR_MESSAGES[kind])))) return false;
+        if (!(await confirm(platform.i18n.localize("FILRODENSWMB.UI.InfluenceClearTitle"), platform.i18n.localize(CLEAR_MESSAGES[kind]), platform.i18n.localize(CLEAR_BUTTONS[kind])))) return false;
         const before = influences.encodeKind(kind);
         influences.restoreKind(kind, null);
         VectorHistory.push(app, VectorHistory.influenceLayer(kind, before, null));
@@ -232,7 +232,9 @@ export class InfluenceView {
 // ------------------------------------------------------------------ strings
 
 const KIND_LABELS = Object.freeze({ capacity: "FILRODENSWMB.UI.InfluenceCapacity", security: "FILRODENSWMB.UI.InfluenceSecurity" });
+// Clear names what it empties (FA5c, Ken's §10, 2): its button and its confirmation's
 const CLEAR_MESSAGES = Object.freeze({ capacity: "FILRODENSWMB.UI.InfluenceClearCapacity", security: "FILRODENSWMB.UI.InfluenceClearSecurity" });
+const CLEAR_BUTTONS = Object.freeze({ capacity: "FILRODENSWMB.UI.InfluenceClearCapacityButton", security: "FILRODENSWMB.UI.InfluenceClearSecurityButton" });
 const KIND_HINTS = Object.freeze({ capacity: "FILRODENSWMB.UI.InfluenceCapacityHint", security: "FILRODENSWMB.UI.InfluenceSecurityHint" });
 const READOUTS = Object.freeze({ capacity: "FILRODENSWMB.UI.InfluenceReadoutCapacity", security: "FILRODENSWMB.UI.InfluenceReadoutSecurity" });
 const SCALE_CAPTIONS = Object.freeze({ capacity: "FILRODENSWMB.UI.InfluenceScaleCapacity", security: "FILRODENSWMB.UI.InfluenceScaleSecurity" });

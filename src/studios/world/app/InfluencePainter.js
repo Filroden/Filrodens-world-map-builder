@@ -1,4 +1,5 @@
 import { FILRODENSWMB } from "../../../config.js";
+import { PaintStrokes } from "../tools/PaintStrokes.js";
 import { INFLUENCE_MODES, InfluenceStroke } from "../mesh/Influences.js";
 import { InfluenceView } from "./InfluenceView.js";
 import { ThematicView } from "./ThematicView.js";
@@ -16,9 +17,6 @@ const MODE_LABELS = Object.freeze({
 const MODE_ICONS = Object.freeze({ raise: "edit-arrow-up", lower: "edit-arrow-down", erase: "ink-eraser" });
 
 const BRUSH = FILRODENSWMB.GENERATOR.INFLUENCES.BRUSH;
-
-/** The brush radius when none has been chosen (the studio's own default brush size). */
-const DEFAULT_BRUSH_RADIUS = 20;
 
 /**
  * The Influences tool's work on the map while editing: the edit toolbar's modes (Raise, Lower,
@@ -174,7 +172,7 @@ export class InfluencePainter {
 
     /** The brush radius in map pixels. */
     static #radius(app) {
-        return Number(app.uiState.brushSize) || DEFAULT_BRUSH_RADIUS;
+        return PaintStrokes.size(app.uiState.brushSize);
     }
 }
 

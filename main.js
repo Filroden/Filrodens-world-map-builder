@@ -110,6 +110,7 @@ Hooks.once("init", async () => {
         "modules/filrodens-world-map-builder/templates/shell/parts/edit-map-tools.hbs",
         "modules/filrodens-world-map-builder/templates/world/parts/face-fields.hbs",
         "modules/filrodens-world-map-builder/templates/world/parts/font-picker.hbs",
+        "modules/filrodens-world-map-builder/templates/shell/parts/inspector-foot.hbs",
         "modules/filrodens-world-map-builder/templates/world/parts/inspector-culture.hbs",
         "modules/filrodens-world-map-builder/templates/world/parts/inspector-age.hbs",
         "modules/filrodens-world-map-builder/templates/world/parts/inspector-decoration.hbs",

@@ -76,11 +76,9 @@
 {{> "modules/filrodens-world-map-builder/templates/world/parts/label-fields.hbs" label=label choices=labelChoices styleName=labelStyleName visibilities=labelVisibilities sectionId="inspectorLabel" sectionTitle="FILRODENSWMB.UI.InspectorLabel" closed=true}}
 {{> "modules/filrodens-world-map-builder/templates/world/parts/inspector-generated.hbs" generated=generated locked=generatedLocked modelled=generatedModelled modelledHint="FILRODENSWMB.UI.InspectorModelledRegionHint"}}
 
-<div class="fwmb-inspector-actions">
+{{#> "modules/filrodens-world-map-builder/templates/shell/parts/inspector-foot.hbs" footDanger=deleteLabel footHint="FILRODENSWMB.UI.InspectorApplyHint"}}
     <button type="button" class="fwmb-btn fwmb-btn--subtle" data-inspector-action="zoom"><i class="fwmb-icon fwmb-icon--center-focus" aria-hidden="true"></i>{{localize "FILRODENSWMB.UI.ZoomTo"}}</button>
     <button type="button" class="fwmb-btn fwmb-btn--subtle" data-inspector-action="merge"><i class="fwmb-icon fwmb-icon--merge" aria-hidden="true"></i>{{localize "FILRODENSWMB.UI.InspectorMergeInto"}}</button>
     {{#if canChangeRank}}<button type="button" class="fwmb-btn fwmb-btn--subtle" data-inspector-action="changeRank" data-tooltip="{{localize 'FILRODENSWMB.UI.ChangeRankTooltip'}}"><i class="fwmb-icon fwmb-icon--palace" aria-hidden="true"></i>{{localize "FILRODENSWMB.UI.ChangeRank"}}</button>{{/if}}
     {{#if canMoveToPolitical}}<button type="button" class="fwmb-btn fwmb-btn--subtle" data-inspector-action="moveToPolitical" data-tooltip="{{localize 'FILRODENSWMB.UI.MoveToPoliticalTooltip'}}"><i class="fwmb-icon fwmb-icon--palace" aria-hidden="true"></i>{{localize "FILRODENSWMB.UI.MoveToPolitical"}}</button>{{/if}}
-    <button type="button" class="fwmb-btn fwmb-btn--danger-quiet fwmb-inspector-delete" data-inspector-action="delete"><i class="fwmb-icon fwmb-icon--delete" aria-hidden="true"></i>{{localize "FILRODENSWMB.UI.Delete"}}</button>
-</div>
-<p class="fwmb-hint fwmb-inspector-hint">{{localize "FILRODENSWMB.UI.InspectorApplyHint"}}</p>
+{{/"modules/filrodens-world-map-builder/templates/shell/parts/inspector-foot.hbs"}}

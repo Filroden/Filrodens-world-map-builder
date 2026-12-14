@@ -34,8 +34,8 @@ const MINE_KINDS = Object.freeze({ ore: "FILRODENSWMB.UI.GenerateResultMinesOre"
 
 /** The notice for the cultures with nowhere to live, by why (U-surface). */
 const UNPLACED_NOTICE = Object.freeze({
-    off: { heading: "FILRODENSWMB.UI.GenerateUnplacedOffHeading", hint: "FILRODENSWMB.UI.GenerateUnplacedOffHint" },
-    noRock: { heading: "FILRODENSWMB.UI.GenerateUnplacedNoRockHeading", hint: "FILRODENSWMB.UI.GenerateUnplacedNoRockHint" },
+    off: { heading: "FILRODENSWMB.UI.GenerateUnplacedHeading", hint: "FILRODENSWMB.UI.GenerateUnplacedOffHint" },
+    noRock: { heading: "FILRODENSWMB.UI.GenerateUnplacedHeading", hint: "FILRODENSWMB.UI.GenerateUnplacedNoRockHint" },
 });
 
 /**

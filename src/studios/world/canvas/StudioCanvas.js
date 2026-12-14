@@ -383,7 +383,7 @@ export class StudioCanvas {
         // the pointer instead (see meshHitTest). Such a hit can be picked (double-clicked) but not
         // dragged: it carries selectOnly.
         if (!closest && this.isEditMode && this.meshHitTest) {
-            closest = this.meshHitTest(x, y, FILRODENSWMB.MESH.ROUTE_HIT_PX / (this.stage.scale.x || 1));
+            closest = this.meshHitTest(x, y, FILRODENSWMB.UI.CANVAS_PICK_PX / (this.stage.scale.x || 1));
         }
         return closest;
     }

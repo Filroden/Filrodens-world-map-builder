@@ -27,7 +27,7 @@ const i18n = { localize: (key) => key, format: (key, data) => `${key} ${JSON.str
 const handlebars = Handlebars.create();
 registerHelpers(handlebars, i18n);
 const templates = createWebTemplates({ handlebars, prefix: "modules/filrodens-world-map-builder/templates/", fetchText: async (path) => readFileSync(join(ROOT, "templates", path), "utf8") });
-await templates.load(["shell/parts/section.hbs", "world/parts/face-fields.hbs", "world/parts/inspector-help.hbs"]);
+await templates.load(["shell/parts/inspector-foot.hbs", "shell/parts/section.hbs", "world/parts/face-fields.hbs", "world/parts/inspector-help.hbs"]);
 
 let host = null;
 const notices = [];

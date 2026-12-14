@@ -23,8 +23,4 @@
     {{/if}}
 </div>
 {{!-- Remove map…: the one danger act, apart at the foot (FA5a, Ken's call 6) --}}
-{{#if map.remove}}
-<div class="fwmb-foot-danger">
-        <button type="button" class="fwmb-btn fwmb-btn--danger-quiet"{{#if map.remove.off}} aria-disabled="true" data-tooltip="{{map.remove.off}}"{{else}} data-inspector-action="removeUnderground"{{/if}}><span class="fwmb-icon fwmb-icon--delete" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.RemoveMap"}}</button>
-</div>
-{{/if}}
+{{> "modules/filrodens-world-map-builder/templates/shell/parts/inspector-foot.hbs" footDanger=deleteLabel footAction="removeUnderground" footOff=map.remove.off}}

@@ -22,6 +22,9 @@ import { RouteTool } from "./RouteTool.js";
  * - `keys(app, event)`: its keys on the canvas, true when it used one (Escape only for a draft
  *   or a stroke under way: Ken, FA4c §10, 5);
  * - `picksWhenOff(app)`: whether the map takes its clicks with editing off (its Select mode);
+ * - `selecting(app)`: whether its Select mode is the one chosen, so the state block reads
+ *   **Editing** rather than what its other modes do ("Placing"; FA5c, the visual audit's sc 15, 92);
+ *   picksWhenOff when not given;
  * - `sheet`: its part of the keyboard shortcuts sheet (`{title, tables: [{caption, context,
  *   keys}]}`: each table the hint context whose actions it lists, then the keys it takes there,
  *   as suffixes of `FILRODENSWMB.UI.Shortcut…` keys).
@@ -62,6 +65,7 @@ export const MAP_TOOLS = Object.freeze({
     worldCut: {
         // Cut regional world…'s crop takes the map's drags
         picksWhenOff: () => true,
+        selecting: () => false,
         sheet: { title: ui("CutRegionalWorld"), tables: [table(null, "crop")] },
     },
     terrain: {
@@ -167,6 +171,7 @@ export const MAP_TOOLS = Object.freeze({
         },
         // No edit toggle: its decorations and scale bar can be moved whenever it is open
         picksWhenOff: () => true,
+        selecting: (app) => app.uiState.cartographyMode !== "move",
         sheet: { title: ui("ToolCartography"), tables: [table("ShortcutsSelect", "cartographySelect"), table("ShortcutsMove", "cartography")] },
     },
     [CavernTool.ID]: {
@@ -202,6 +207,7 @@ export const MAP_TOOLS = Object.freeze({
         brush: (app) => GeologyRockTool.painting(app),
         // Its Select mode picks deposits without editing
         picksWhenOff: () => true,
+        selecting: (app) => GeologyRockTool.mode(app) === "select",
         sheet: {
             title: ui("ToolGeologyRock"),
             tables: [table("ShortcutsSelect", "geologySelect"), table("ShortcutsPaint", "geologyPaint"), table("ShortcutsErase", "geologyErase"), table("ShortcutsPlace", "geologyPlace")],
@@ -274,6 +280,13 @@ export class MapTools {
     static picksWhenOff(app) {
         const entry = MapTools.of(app.activeTool);
         return entry?.picksWhenOff ? !!entry.picksWhenOff(app) : PickTool.selecting(app);
+    }
+
+    /** Whether the active tool's Select mode is chosen (see `selecting`). */
+    static selecting(app) {
+        const entry = MapTools.of(app.activeTool);
+        if (entry?.selecting) return !!entry.selecting(app);
+        return MapTools.picksWhenOff(app);
     }
 
     /** Whether the active tool paints with a brush (its ring shown on the map). */

@@ -37,7 +37,7 @@
     <div class="fwmb-influence-painted">
         <span class="fwmb-flex-1">{{localize this.label}}</span>
         <span class="fwmb-meta">{{#if this.painted}}{{localize "FILRODENSWMB.UI.InfluencePainted"}}{{else}}{{localize "FILRODENSWMB.UI.InfluenceNonePainted"}}{{/if}}</span>
-        <button type="button" class="fwmb-btn fwmb-btn--subtle" data-action="clearInfluences" data-kind="{{this.id}}" data-tooltip="{{localize 'FILRODENSWMB.UI.InfluenceClearHint'}}" {{#unless this.painted}}disabled{{/unless}}>{{localize "FILRODENSWMB.UI.InfluenceClear"}}</button>
+        <button type="button" class="fwmb-btn fwmb-btn--subtle" data-action="clearInfluences" data-kind="{{this.id}}" data-tooltip="{{localize 'FILRODENSWMB.UI.InfluenceClearHint'}}" {{#unless this.painted}}disabled{{/unless}}>{{localize "FILRODENSWMB.UI.InfluenceClearPainting"}}</button>
     </div>
     {{/each}}
 {{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}

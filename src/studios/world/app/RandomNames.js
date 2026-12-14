@@ -8,6 +8,7 @@ import { platform } from "../../../platform/index.js";
 import { MapStateManager } from "./MapStateManager.js";
 import { PinStyles } from "./PinStyles.js";
 import { RunCells } from "./RunCells.js";
+import { Measure } from "../../../kernel/data/Measure.js";
 
 const { PLACE_NAMES } = FILRODENSWMB;
 
@@ -224,12 +225,12 @@ export class RandomNames {
             classes: ["fwmb"],
             title: platform.i18n.localize("FILRODENSWMB.UI.NameAllTitle"),
             content,
-            confirmLabel: platform.i18n.localize("FILRODENSWMB.UI.ActionName"),
+            confirmLabel: platform.i18n.localize("FILRODENSWMB.UI.NameAll"),
             onRender: (element) => {
                 const update = () => {
                     const count = this.nameAllCount(app, read(element));
                     const shown = element.querySelector("[data-name-all-count]");
-                    if (shown) shown.textContent = platform.i18n.format("FILRODENSWMB.UI.NameAllCount", { count });
+                    if (shown) shown.textContent = Measure.counted("FILRODENSWMB.UI.NameAllCount", count);
                     const confirm = element.querySelector('[data-overlay-action="ok"]');
                     if (confirm) confirm.disabled = count === 0;
                 };
@@ -240,7 +241,7 @@ export class RandomNames {
         });
         const named = choice ? this.nameAll(app, choice) : 0;
         if (!named) return 0;
-        platform.notify.info(platform.i18n.format("FILRODENSWMB.UI.NameAllDone", { count: named }));
+        platform.notify.info(Measure.counted("FILRODENSWMB.UI.NameAllDone", named));
         app._repaintVectors?.();
         app.view?.render(["context", "editToolbar"]);
         app.markDirty?.();

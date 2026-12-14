@@ -31,10 +31,13 @@ import { platform } from "../../../platform/index.js";
  * - `template`: the body's template path (`templates/world/parts/inspector-<kind>.hbs`).
  * - `find(app, ref)`: the object, or null once it has gone (deleted, or undone away).
  * - `context(app, object, ref)`: the template's context.
- * - `header(app, object, ref)`: `{ title, subtitle, swatch, mark }` for the header (mark: a state mark, or none).
+ * - `header(app, object, ref)`: `{ title, standIn, subtitle, swatch, mark }` for the header (mark: a state
+ *   mark, or none; standIn: the title stands in for a name the object has not got, drawn muted).
  * - `icon`: the kind's icon name (or `(app, object, ref) => name`), drawn before the title in the
  *   secondary accent, tying the inspector to the selection on the map (FA5a, Ken 2026-12-13); a
  *   kind with an icon shows no swatch in its header, its colour being in the body's Colour row.
+ * - `deleteLabel`: optional; its delete's words at the inspector's foot (FA5c), a key of DeleteWords,
+ *   or `(context) => key|null` choosing from the template's context (none: no danger act).
  * - `opened(app, object, ref)`: optional; makes the object the one being worked on.
  * - `apply(app, object, ref, form, field)`: reads the form and applies what changed as one undo
  *   step, returning whether anything did. `field` is the name of the field committed.
@@ -119,7 +122,7 @@ export class Inspector {
 
         const token = {};
         this.#opening.set(app, token);
-        const content = await platform.templates.render(kind.template, this.#context(app, kind, object, ref));
+        const content = await platform.templates.render(kind.template, this.contextOf(app, kind, object, ref));
         // Another object opened while this one was being drawn: the later one wins
         if (this.#opening.get(app) !== token || !app.root) return false;
         this.#opening.delete(app);
@@ -130,7 +133,7 @@ export class Inspector {
             placement: "docked",
             title: header.title,
             icon: icon ? `fwmb-icon fwmb-icon--${icon}` : null,
-            header: { swatch: icon ? null : (header.swatch ?? null), subtitle: header.subtitle ?? null, mark: header.mark ?? null },
+            header: { standIn: header.standIn === true, swatch: icon ? null : (header.swatch ?? null), subtitle: header.subtitle ?? null, mark: header.mark ?? null },
             content,
             classes: ["fwmb", "fwmb-inspector", `fwmb-inspector--${kind.id}`],
             closeLabel: platform.i18n.localize("FILRODENSWMB.UI.Close"),
@@ -217,7 +220,7 @@ export class Inspector {
             this.close(app);
             return;
         }
-        const content = await platform.templates.render(state.kind.template, this.#context(app, state.kind, object, state.ref));
+        const content = await platform.templates.render(state.kind.template, this.contextOf(app, state.kind, object, state.ref));
         if (this.#open.get(app) !== state || !state.overlay.element) return;
         Idiomorph.morph(state.overlay.body, content, { morphStyle: "innerHTML" });
         // A select the reader has used keeps its own choice when its options' selected attributes
@@ -240,9 +243,12 @@ export class Inspector {
      * closed (shared with the panel's, see MapStudio#rememberSectionState), so a redraw keeps them
      * as they were left.
      */
-    static #context(app, kind, object, ref) {
+    static contextOf(app, kind, object, ref = {}) {
         const keys = (set) => Object.fromEntries([...(set ?? [])].map((key) => [key, true]));
-        return { ...kind.context(app, object, ref), expandedSections: keys(app._expandedSections), collapsedSections: keys(app._collapsedSections) };
+        const context = kind.context(app, object, ref);
+        // The foot's danger act named for its kind (FA5c): a key, or one chosen from the context
+        const deleteLabel = typeof kind.deleteLabel === "function" ? kind.deleteLabel(context) : (kind.deleteLabel ?? null);
+        return { ...context, deleteLabel, expandedSections: keys(app._expandedSections), collapsedSections: keys(app._collapsedSections) };
     }
 
     /** Remembers a section of the inspector opened or closed by the reader (see #context). */

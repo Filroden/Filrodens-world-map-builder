@@ -13,6 +13,7 @@ import { GeneratedEdits } from "./GeneratedEdits.js";
 import { RandomNames } from "./RandomNames.js";
 import { UserFigures } from "./UserFigures.js";
 import { SettlementMaps } from "./SettlementMaps.js";
+import { DeleteWords } from "./DeleteWords.js";
 
 /** The pin's own fields a pin style sets, by their names in the form (the label's size is set by it too). */
 const LOOK_FIELDS = Object.freeze({ pinColor: true, pinScale: true });
@@ -46,6 +47,8 @@ export class PinEditor {
     /** The pin's kind of inspector. */
     static KIND = Object.freeze({
         id: "pin",
+        // Its delete's words at the inspector's foot (FA5c, see DeleteWords)
+        deleteLabel: DeleteWords.pin,
         icon: "place",
         template: "modules/filrodens-world-map-builder/templates/world/parts/inspector-pin.hbs",
         find: (app, ref) => PinEditor.#find(app, ref),

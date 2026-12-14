@@ -323,7 +323,7 @@ export class Sanitize {
         if (refusal.reason === "textTooLong") Object.assign(data, Sanitize.limitParts(data, i18n));
         if (refusal.reason === "image") Object.assign(data, { megabytes: Math.floor(FILRODENSWMB.LIMITS.IMAGE.BYTES / BYTES_PER_MEGABYTE), pixels: FILRODENSWMB.LIMITS.IMAGE.DIMENSION });
         const message = i18n.format(key, data);
-        return data.more > 0 ? `${message} ${i18n.format("FILRODENSWMB.UI.ImportRefusedMore", { count: data.more })}` : message;
+        return data.more > 0 ? `${message} ${i18n.format(data.more === 1 ? "FILRODENSWMB.UI.ImportRefusedMoreOne" : "FILRODENSWMB.UI.ImportRefusedMore", { count: data.more })}` : message;
     }
 
     /**

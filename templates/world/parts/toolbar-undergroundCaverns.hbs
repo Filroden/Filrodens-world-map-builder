@@ -7,5 +7,5 @@
 {{#if cavernBar.drawing}}
     <span class="fwmb-sep"></span>
     {{> "modules/filrodens-world-map-builder/templates/shell/parts/bar-range.hbs" name="cavernDetail" label="FILRODENSWMB.UI.RouteDetail" hint="FILRODENSWMB.UI.CavernDetailHint" icon="gesture" value=cavernBar.detail.value min=cavernBar.detail.min max=cavernBar.detail.max step=1}}
-    {{#if cavernBar.draftPoints}}<span class="fwmb-readout fwmb-cavern-draft">{{localize "FILRODENSWMB.UI.CavernDraftPoints" count=cavernBar.draftPoints}}</span>{{/if}}
+    {{#if cavernBar.draftPoints}}<span class="fwmb-readout fwmb-cavern-draft">{{cavernBar.draftLine}}</span>{{/if}}
 {{/if}}

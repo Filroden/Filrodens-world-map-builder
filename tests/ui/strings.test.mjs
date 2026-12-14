@@ -264,7 +264,7 @@ const BARE_KEYS = new Set([
     "UI.FontMissing", "UI.ThematicCultureValue", "UI.HistoryCapital", "UI.HistoryExportName", "UI.TravelExportName", "UI.TravelExportNameNoPlace",
     "UI.RangeBandFrom", "UI.RangeBandTo", "UI.GenerateRegionMinorityItem", "UI.StyleCopyName", "UI.SaveAsCopyName", "UI.LayerName",
     "UI.LevelTitleTemplateHint", "UI.WorldNameMenuHint", "UI.NotBuiltYet", "UI.GoTo", "UI.GoToOn", "UI.GoToPlace", "UI.UpdateAllTitle", "UI.CutAgainOldName",
-    "JOURNAL.WorldHeldBy", "UI.StandaloneMapName", "UI.CopyMapName", "UI.RegionalMapName", "UI.NumberedMapName", "UI.RestoreSummaryFailure",
+    "JOURNAL.WorldHeldBy", "UI.StandaloneMapName", "UI.RegionalMapName", "UI.NumberedMapName", "UI.RestoreSummaryFailure",
     "UI.EngineVersion", "UI.SettlementMapNamed", "UI.FromPinSettlement", "UI.HouseNamedAt", "UI.HouseAt",
     "UI.MoveAsMissing", "UI.MoveAsCurrent", "UI.LabelOwnerRegionMeta",
     // A deposit's title: its name standing as the title, its richness word after it

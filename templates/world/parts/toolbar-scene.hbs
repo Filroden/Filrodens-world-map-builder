@@ -13,7 +13,7 @@
             {{#each maskBar.kinds}}<option value="{{this.value}}" {{#if this.selected}}selected{{/if}}>{{this.text}}</option>{{/each}}
         </select>
     </label>
-    {{#if maskBar.draftPoints}}<span class="fwmb-readout fwmb-cavern-draft">{{localize "FILRODENSWMB.UI.CavernDraftPoints" count=maskBar.draftPoints}}</span>{{/if}}
+    {{#if maskBar.draftPoints}}<span class="fwmb-readout fwmb-cavern-draft">{{maskBar.draftLine}}</span>{{/if}}
 {{/if}}
 
 {{#if (eq uiState.generationEngine "guided")}}

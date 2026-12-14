@@ -50,8 +50,6 @@ export const GEOLOGY_FILE_VERSION = 1;
 export const MAX_HAND_DEPOSITS = 5000;
 export const MAX_REMOVED_DEPOSITS = 50000;
 export const MAX_DEPOSIT_EDITS = 50000;
-/** The most strokes a map keeps, the most points one stroke keeps, and the most points in all (the shared brush's; see PaintStrokes). */
-export { MAX_POINTS, MAX_STROKE_POINTS, MAX_STROKES } from "../tools/PaintStrokes.js";
 /** A deposit's visibility (as a pin's): everyone, the GM only, or hidden; everyone when absent. */
 export const DEPOSIT_VISIBILITIES = Object.freeze(["all", "gm", "none"]);
 /** A generated deposit's id: its grid cell in the root world (see Geology.deposits). */

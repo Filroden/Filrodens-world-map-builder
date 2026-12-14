@@ -15,6 +15,7 @@ import { GeneratedEdits } from "./GeneratedEdits.js";
 import { FillMemory } from "./FillMemory.js";
 import { RandomNames } from "./RandomNames.js";
 import { RegionCultureCard } from "./RegionCultureCard.js";
+import { DeleteWords } from "./DeleteWords.js";
 
 /** The fill patterns a region can have, with their names. */
 const PATTERNS = Object.freeze({ solid: "FILRODENSWMB.UI.StyleSolid", diagonal: "FILRODENSWMB.UI.StyleDiagonalHatch", crosshatch: "FILRODENSWMB.UI.StyleCrossHatch" });
@@ -50,6 +51,8 @@ export class RegionEditor {
     /** The region's kind of inspector. */
     static KIND = Object.freeze({
         id: "region",
+        // Its delete's words at the inspector's foot (FA5c, see DeleteWords)
+        deleteLabel: DeleteWords.region,
         icon: "pentagon",
         template: "modules/filrodens-world-map-builder/templates/world/parts/inspector-region.hbs",
         find: (app, ref) => RegionEditor.#find(app, ref),

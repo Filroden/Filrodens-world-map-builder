@@ -10,6 +10,8 @@ import { ROUTE_MODES, ROUTE_THICKNESS_STEP } from "../mesh/Schema.js";
 import { uniqueName } from "../mesh/LayerTree.js";
 import { platform } from "../../../platform/index.js";
 import { GeneratedEdits } from "./GeneratedEdits.js";
+import { CanvasReach } from "../tools/CanvasReach.js";
+import { Measure } from "../../../kernel/data/Measure.js";
 
 /** The Routes tool's modes, in toolbar order. */
 export const ROUTE_TOOL_MODES = Object.freeze(["select", "draw", "edit"]);
@@ -335,14 +337,13 @@ export class RouteTool {
     // ------------------------------------------------------------------ draw
 
     /**
-     * A press in Draw mode that moves further than DRAG_PX (at the current zoom) becomes a traced
+     * A press in Draw mode that moves further than a drag (CanvasReach) becomes a traced
      * stroke; while it is traced, the stroke and the waypoints it would keep are drawn.
      */
     static #pressMove(app, state, x, y) {
         const press = state.press;
         if (!press.stroke) {
-            const dragPx = FILRODENSWMB.MESH.ROUTE_DRAW.DRAG_PX / this.#scale(app);
-            if (Math.hypot(x - press.x, y - press.y) < dragPx) return;
+            if (!CanvasReach.dragged(app, press, x, y)) return;
             press.stroke = [press.x, press.y];
         }
         press.stroke.push(x, y);
@@ -374,7 +375,7 @@ export class RouteTool {
         }
         if (added) state.steps.push(added);
         if (skipped && !traced) platform.notify.warn(platform.i18n.localize("FILRODENSWMB.UI.WarnRouteUnreachable"));
-        if (skipped && traced) platform.notify.warn(platform.i18n.format("FILRODENSWMB.UI.WarnRouteStrokeSkipped", { count: skipped }));
+        if (skipped && traced) platform.notify.warn(Measure.counted("FILRODENSWMB.UI.WarnRouteStrokeSkipped", skipped));
         if (!state.draft.route.waypoints.length) state.draft = null;
         this.#drawDraft(app, state, null);
     }
@@ -623,16 +624,12 @@ export class RouteTool {
 
     /** The waypoint of a route under a map point, within the handles' reach at the current zoom, or -1. */
     static #waypointUnder(app, route, x, y) {
-        return waypointAt(app.meshSession, route, x, y, FILRODENSWMB.MESH.ROUTE_HANDLES.REACH_PX / this.#scale(app));
+        return waypointAt(app.meshSession, route, x, y, CanvasReach.toMap(app, FILRODENSWMB.MESH.ROUTE_HANDLES.REACH_PX));
     }
 
     /** How near (in map pixels) a press must be to pick a route's line at the current zoom. */
     static #hitRadius(app) {
-        return FILRODENSWMB.MESH.ROUTE_HIT_PX / this.#scale(app);
-    }
-
-    static #scale(app) {
-        return app.canvasEngine?.stage?.scale?.x || 1;
+        return CanvasReach.pick(app);
     }
 
     static #setCursor(engine, cursor) {

@@ -12,7 +12,7 @@ import { Sanitize } from "../data/Sanitize.js";
  *       formatVersion: 5,
  *       settings: { setup, cultures, ages, nameStyle, styles, biomes, geology, climate, icons },
  *       settingsRevision, settingsSavedAt,   // raised and set by each save that changes the settings
- *       maps: [{ id, type, ...card }],       // the world's maps: its Surface map and its Geology map
+ *       maps: [{ id, type, ...card }],       // the world's maps: its Surface map, its Geology map and its Underground maps
  *                                            // (each with what Worlds shows of it, see mapCard)
  *       datum,                               // the absolute height the surface digest measures
  *                                            // heights from (its sea level when the world's first
@@ -87,9 +87,6 @@ export const MAX_MAP_NAME = 60;
  * hold several of (B2a2's Underground maps) is always found by id.
  */
 export const SINGLE_TYPES = Object.freeze(new Set([MAP_TYPES.SURFACE, MAP_TYPES.GEOLOGY]));
-
-/** A settlement map's type (the Local studio's): part of its world, not one of its `maps`. */
-export const SETTLEMENT_TYPE = "settlement";
 
 /** The parts of a settlement map's input its card keeps a fingerprint of (see the Local studio's OutOfDate). */
 export const SETTLEMENT_PARTS = Object.freeze(["people", "style", "routes", "rivers", "ground", "cultures", "run", "supply"]);

@@ -31,7 +31,7 @@ export const Report = Object.freeze({
     /**
      * The sheet's layout (see ReportSheet, every map's report): the map part, and beside it the
      * inset over the block and, while a household view is on, its legend, in pixels, with the
-     * column's factor. `below` is kept for the dialogue's small drawing (always beside).
+     * column's factor.
      * @param {{width: number, height: number}} part - The map part.
      * @param {number} blockHeight - The information block's height at the least size.
      * @param {((room: number) => object)|null} [legend] - The legend box laid out in a height (see

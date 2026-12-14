@@ -1,5 +1,6 @@
 import { WorldTable } from "./WorldTable.js";
 import { platform } from "../../../platform/index.js";
+import { Measure } from "../../../kernel/data/Measure.js";
 
 const { column, group, action, slot } = WorldTable;
 
@@ -166,7 +167,7 @@ export class WorldTables {
                 cells: [
                     { name: { text: style.name, preview: style.preview } },
                     { badge: reserved ? { text: localize("FILRODENSWMB.UI.SectionReservedStyles"), lock: true, tooltip: "FILRODENSWMB.UI.ReservedStylesHint" } : { text: localize("FILRODENSWMB.UI.Custom") } },
-                    { used: { lock: reserved ? style.reserved : null, text: format(tunnels ? "FILRODENSWMB.UI.StyleUsedTunnels" : "FILRODENSWMB.UI.StyleUsedOnMap", { count: style.usageCount }), tooltip: format(tunnels ? "FILRODENSWMB.UI.QuickStyleUsageTunnelsTooltip" : "FILRODENSWMB.UI.QuickStyleUsageTooltip", { count: style.usageCount }) } },
+                    { used: { lock: reserved ? style.reserved : null, text: tunnels ? Measure.counted("FILRODENSWMB.UI.StyleUsedTunnels", style.usageCount) : format("FILRODENSWMB.UI.StyleUsedOnMap", { count: style.usageCount }), tooltip: tunnels ? Measure.counted("FILRODENSWMB.UI.QuickStyleUsageTunnelsTooltip", style.usageCount) : format("FILRODENSWMB.UI.QuickStyleUsageTooltip", { count: style.usageCount }) } },
                 ],
                 actions: [{ ...rename(style.name), action: "renameStyle" }, { ...duplicate(style.name), action: "duplicateStyle" }, reserved ? slot() : remove("deleteStyle", style.name)],
             };

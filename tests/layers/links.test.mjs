@@ -208,11 +208,11 @@ test("a link's change is one undo step of the map it is made on, its deletions w
     const before = WorldLinks.all(app);
     const gone = before[0];
     app.changes.length = 0;
-    assert.ok(WorldLinks.change(app, before.slice(1), { key: "FILRODENSWMB.UI.LinkUndoDelete" }, [gone.id]));
+    assert.ok(WorldLinks.change(app, before.slice(1), { key: "FILRODENSWMB.UI.UndoStepDelete" }, [gone.id]));
     assert.equal(WorldLinks.change(app, before.slice(1), { key: "again" }, [gone.id]), false, "no change, no step");
     assert.deepEqual(app.surfaceDocument.globalHistoryLedger, [WorldLinks.LEDGER], "on the Surface map's ledger");
     assert.ok(app.changes[0].has("surface") && app.changes[0].has(gone.lower), "the maps at its ends told");
-    assert.deepEqual(WorldLinks.next(app, true), { key: "FILRODENSWMB.UI.LinkUndoDelete" });
+    assert.deepEqual(WorldLinks.next(app, true), { key: "FILRODENSWMB.UI.UndoStepDelete" });
     const redo = [];
     assert.ok(WorldLinks.step(app, true, redo));
     assert.deepEqual(WorldLinks.all(app), before);
@@ -227,7 +227,7 @@ test("a link's change is one undo step of the map it is made on, its deletions w
     assert.equal(underground.document.globalHistoryLedger.at(-1), WorldLinks.LEDGER);
     assert.equal(WorldLinks.next(app, true).key, "clear");
     app.document = app.surfaceDocument;
-    assert.equal(WorldLinks.next(app, true).key, "FILRODENSWMB.UI.LinkUndoDelete", "each map its own steps");
+    assert.equal(WorldLinks.next(app, true).key, "FILRODENSWMB.UI.UndoStepDelete", "each map its own steps");
 });
 
 test("Remake's and Refresh's steps carry the links they placed again; Undo puts them back", { skip: SURFACE_SKIP }, async () => {
@@ -346,7 +346,7 @@ test("a link's visibility (Sub B2b3b): GM only and Hidden kept, Everyone left ou
     assert.ok(FILRODENSWMB.LABELS.PLACEMENT.PIN_TIERS.link.order > Math.max(...Object.entries(FILRODENSWMB.LABELS.PLACEMENT.PIN_TIERS).filter(([tier]) => tier !== "link").map(([, value]) => value.order)), "links' names laid out last");
 });
 
-test("links have a look of their own, not a pin style (Ken, 2026-12-06): never a pin icon, the Link pin style a world held taken away, the Link label style added", async () => {
+test("links have a look of their own, not a pin style (Ken, 2026-12-06): never a pin icon, the Link label style added", async () => {
     const { existsSync } = await import("node:fs");
     const { LinkStyles } = await import("../../src/studios/world/app/LinkStyles.js");
     assert.ok(!Object.hasOwn(FILRODENSWMB.INFRASTRUCTURE_ICONS, "swap_vertical_circle"), "not among the pin icons");
@@ -354,9 +354,9 @@ test("links have a look of their own, not a pin style (Ken, 2026-12-06): never a
     assert.match(look.path, /\/assets\/icons\/swap_vertical_circle\.svg$/, "the interface's icon, with its own licence");
     assert.ok(existsSync(new URL(`../../${FILRODENSWMB.LINKS.LOOK.ICON}`, import.meta.url)));
     assert.ok(!existsSync(new URL("../../assets/pinhead-icons/swap_vertical_circle.svg", import.meta.url)), "no Material icon among the Pinhead icons");
-    const app = { uiState: { customPinStyles: [{ id: "a", tier: "city" }, { id: "b", tier: "link" }], customLabelStyles: [] }, world: null, underground: { maps: [{}] } };
+    const app = { uiState: { customPinStyles: [{ id: "a", tier: "city" }], customLabelStyles: [] }, world: null, underground: { maps: [{}] } };
     assert.ok(LinkStyles.ensure(app));
-    assert.deepEqual(app.uiState.customPinStyles.map((style) => style.tier), ["city"], "B2b3's Link pin style taken away");
+    assert.deepEqual(app.uiState.customPinStyles.map((style) => style.tier), ["city"], "the pin styles left alone");
     assert.deepEqual(app.uiState.customLabelStyles.map((style) => style.id), [LinkStyles.LABEL_ID]);
     assert.equal(LinkStyles.ensure(app), false, "nothing more the second time");
 });

@@ -23,7 +23,7 @@ const i18n = { localize: (key) => key.replace("FILRODENSWMB.UI.", ""), format: (
 const handlebars = Handlebars.create();
 registerHelpers(handlebars, i18n);
 const templates = createWebTemplates({ handlebars, prefix: "modules/filrodens-world-map-builder/templates/", fetchText: async (path) => readFileSync(join(ROOT, "templates", path), "utf8") });
-await templates.load(["world/parts/list-rows-label.hbs", "world/parts/inspector-world-map.hbs", "world/dialogs/update-all.hbs", "shell/parts/notice-block.hbs", "shell/parts/notice-item.hbs"]);
+await templates.load(["shell/parts/inspector-foot.hbs", "world/parts/list-rows-label.hbs", "world/parts/inspector-world-map.hbs", "world/dialogs/update-all.hbs", "shell/parts/notice-block.hbs", "shell/parts/notice-item.hbs"]);
 installPlatform({ i18n, templates, notify: { info: () => {}, warn: () => {}, error: () => {} }, utils: { ...platform.utils } });
 
 const { Inspector } = await import("../../src/studios/world/app/Inspector.js");
@@ -77,7 +77,8 @@ test("every inspector kind names its icon, drawn in the header in the swatch's p
 });
 
 test("Remove map… is the one danger act, apart at the inspector's foot", async () => {
-    const box = await render("world/parts/inspector-world-map.hbs", { map: { id: "m", name: "Geology map", remove: true, removeHint: "" } });
+    const { WorldMapCard } = await import("../../src/studios/world/app/WorldOverview.js");
+    const box = await render("world/parts/inspector-world-map.hbs", Inspector.contextOf({}, { ...WorldMapCard, context: () => ({ map: { id: "m", name: "Geology map", remove: true, removeHint: "" } }) }, null));
     const foot = box.querySelector(".fwmb-foot-danger");
     assert.ok(foot, "the danger act in its own foot");
     assert.equal(foot.parentElement, box, "apart from the card's own groups");

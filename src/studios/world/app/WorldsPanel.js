@@ -6,6 +6,7 @@ import { ListQuery } from "./ListQuery.js";
 import { platform } from "../../../platform/index.js";
 import { MARKS as ALL_MARKS } from "./Marks.js";
 import { MapNotices } from "./MapNotices.js";
+import { DeleteWords } from "./DeleteWords.js";
 
 /**
  * The marks a world's card carries besides how many of its maps need doing (FA4a, decision 69; see
@@ -330,6 +331,8 @@ export const WorldEditor = Object.freeze({
     },
 
     id: "world",
+    // Its delete's words at the inspector's foot (FA5c, see DeleteWords)
+    deleteLabel: DeleteWords.worldAsks,
 
     icon: "public",
     template: "modules/filrodens-world-map-builder/templates/world/parts/inspector-world.hbs",

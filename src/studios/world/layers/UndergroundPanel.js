@@ -1,5 +1,6 @@
 import { RangeCurve } from "../../../kernel/util/RangeCurve.js";
 import { RangeMeasure } from "../../../kernel/util/RangeMeasure.js";
+import { Measure } from "../../../kernel/data/Measure.js";
 import { mapUnitOf } from "../data/MapScale.js";
 import { platform } from "../../../platform/index.js";
 import { BandGauge } from "../app/BandGauge.js";
@@ -137,11 +138,10 @@ export class UndergroundPanel {
         const report = map.report;
         if (!report || !(report.caverns.kept || report.tunnels.kept || report.tunnels.endsInRock.length)) return null;
         const { i18n } = platform;
-        const number = (value) => value.toLocaleString(i18n.lang);
         const ends = report.tunnels.endsInRock.map((id) => map.routes.find((route) => route.id === id)).filter(Boolean);
         return {
             // What it kept; and, only where there were any, the new caverns not made where the reader's stand
-            line: [i18n.format("FILRODENSWMB.UI.UndergroundRemadeReport", { caverns: number(report.caverns.kept), tunnels: number(report.tunnels.kept) }), report.caverns.held ? i18n.format("FILRODENSWMB.UI.UndergroundRemadeHeld", { held: number(report.caverns.held) }) : null].filter(Boolean).join(" "),
+            line: [i18n.format("FILRODENSWMB.UI.UndergroundRemadeReport", { caverns: Measure.counted("FILRODENSWMB.UI.UndergroundEditsCaverns", report.caverns.kept), tunnels: Measure.counted("FILRODENSWMB.UI.UndergroundEditsTunnels", report.tunnels.kept) }), report.caverns.held ? Measure.counted("FILRODENSWMB.UI.UndergroundRemadeHeld", report.caverns.held) : null].filter(Boolean).join(" "),
             ends: ends.map((route) => ({ id: route.id, line: i18n.format("FILRODENSWMB.UI.UndergroundEndsInRock", { name: route.name || i18n.localize(route.class === "main" ? "FILRODENSWMB.UI.UndergroundMainTunnel" : "FILRODENSWMB.UI.UndergroundSideTunnel") }) })),
         };
     }

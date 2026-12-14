@@ -54,7 +54,7 @@
 
 {{#unless undergroundSetup.carried}}
 <div class="fwmb-underground-remove">
-    <button type="button" class="fwmb-btn fwmb-btn--wide"{{#if undergroundSetup.off}} aria-disabled="true" data-tooltip="{{undergroundSetup.off}}"{{else}} data-action="removeUnderground" data-map-id="{{undergroundSetup.id}}"{{/if}}><span class="fwmb-icon fwmb-icon--delete" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.RemoveThisMap"}}</button>
+    <button type="button" class="fwmb-btn fwmb-btn--wide"{{#if undergroundSetup.off}} aria-disabled="true" data-tooltip="{{undergroundSetup.off}}"{{else}} data-action="removeUnderground" data-map-id="{{undergroundSetup.id}}"{{/if}}><span class="fwmb-icon fwmb-icon--delete" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.RemoveMap"}}</button>
     <p class="fwmb-hint">{{undergroundSetup.removeLine}}</p>
 </div>
 {{/unless}}

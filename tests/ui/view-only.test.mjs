@@ -30,7 +30,7 @@ const handlebars = Handlebars.create();
 registerHelpers(handlebars, i18n);
 const PREFIX = "modules/filrodens-world-map-builder/templates/";
 const templates = createWebTemplates({ handlebars, prefix: PREFIX, fetchText: async (path) => readFileSync(join(ROOT, "templates", path), "utf8") });
-await templates.load(["shell/parts/notice-block.hbs", "shell/parts/notice-item.hbs", "world/parts/map-stack.hbs", "world/tools-manage.hbs", "world/parts/inspector-world.hbs", "shell/worldbar.hbs", "shell/parts/page-head.hbs"]);
+await templates.load(["shell/parts/inspector-foot.hbs", "shell/parts/notice-block.hbs", "shell/parts/notice-item.hbs", "world/parts/map-stack.hbs", "world/tools-manage.hbs", "world/parts/inspector-world.hbs", "shell/worldbar.hbs", "shell/parts/page-head.hbs"]);
 
 let next = 0;
 const newId = () => `id${String(++next).padStart(4, "0")}`;
@@ -64,6 +64,7 @@ install(null);
 const { Worlds } = await import("../../src/kernel/worlds/Worlds.js");
 const { WorldAccess } = await import("../../src/kernel/worlds/WorldAccess.js");
 const { WorldsPanel, WorldEditor } = await import("../../src/studios/world/app/WorldsPanel.js");
+const { Inspector } = await import("../../src/studios/world/app/Inspector.js");
 const { WorldEditors } = await import("../../src/studios/world/app/WorldEditors.js");
 const { Generation } = await import("../../src/studios/world/app/Generation.js");
 const { UpdateAll } = await import("../../src/studios/world/app/UpdateAll.js");
@@ -93,7 +94,7 @@ const app = () => ({ root: null, world: null, view: { render: () => {} }, calls:
 async function inspector(studio, worldId) {
     const world = WorldsPanel.find(studio, worldId);
     const box = document.createElement("div");
-    box.innerHTML = await platform.templates.render(`${PREFIX}world/parts/inspector-world.hbs`, WorldEditor.context(studio, world));
+    box.innerHTML = await platform.templates.render(`${PREFIX}world/parts/inspector-world.hbs`, Inspector.contextOf(studio, WorldEditor, world, { id: worldId }));
     return box;
 }
 

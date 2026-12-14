@@ -12,6 +12,7 @@ import { UndergroundFloor } from "../layers/UndergroundFloor.js";
 import { BandGauge } from "./BandGauge.js";
 import { MapMarks } from "./MapMarks.js";
 import { WorldLinks } from "./WorldLinks.js";
+import { Measure } from "../../../kernel/data/Measure.js";
 
 const DIALOGS = "modules/filrodens-world-map-builder/templates/world/dialogs/";
 /** The Underground maps whose Map setup change is being asked about now (see UndergroundStudio.change). */
@@ -124,7 +125,7 @@ export const UndergroundStudio = Object.freeze({
         const gone = UndergroundStudio.placeLinks(app, [map.id]).filter((link) => link.upper !== map.id && link.lower !== map.id);
         if (gone.length) {
             const [upper, lower] = [gone[0].upper, gone[0].lower].map((id) => WorldLinks.mapName(app, id));
-            platform.notify.info(i18n.format("FILRODENSWMB.UI.AddMapShafts", { count: gone.length, upper: `“${upper}”`, lower: `“${lower}”`, map: `“${map.names.full}”` }));
+            platform.notify.info(Measure.counted("FILRODENSWMB.UI.AddMapShafts", gone.length, { upper: `“${upper}”`, lower: `“${lower}”`, map: `“${map.names.full}”` }));
         }
         app.showUnsaved?.();
         app.undergroundChanged();
@@ -300,7 +301,7 @@ export const UndergroundStudio = Object.freeze({
             const shafts = passed.length ? WorldLinks.on(app, map.id).filter((link) => link.kind === "shaft").length : 0;
             const ok = await platform.dialogs.confirm({
                 title: i18n.format("FILRODENSWMB.UI.RemakeCavernsTitle", { map: map.names.full }),
-                content: await platform.templates.render(`${DIALOGS}remake-caverns.hbs`, { keeps: keepsLine(map), reorder: passed.length ? i18n.format("FILRODENSWMB.UI.RemakeCavernsReorder", { maps: passed.map((other) => `“${other.names.full}”`).join(", ") }) : null, shafts: shafts ? i18n.format("FILRODENSWMB.UI.RemakeCavernsShafts", { count: shafts }) : null }),
+                content: await platform.templates.render(`${DIALOGS}remake-caverns.hbs`, { keeps: keepsLine(map), reorder: passed.length ? i18n.format("FILRODENSWMB.UI.RemakeCavernsReorder", { maps: passed.map((other) => `“${other.names.full}”`).join(", ") }) : null, shafts: shafts ? Measure.counted("FILRODENSWMB.UI.RemakeCavernsShafts", shafts) : null }),
                 confirmLabel: i18n.localize("FILRODENSWMB.UI.RemakeCaverns"),
                 confirmIcon: "fwmb-icon fwmb-icon--sync",
                 destructive: false,
@@ -411,8 +412,7 @@ function isRoot(app) {
 export function keepsLine(map) {
     const own = map?.summary?.own;
     if (!own || !(own.caverns || own.tunnels)) return null;
-    const number = (value) => value.toLocaleString(platform.i18n.lang);
-    return platform.i18n.format("FILRODENSWMB.UI.UndergroundKeeps", { caverns: number(own.caverns), tunnels: number(own.tunnels) });
+    return platform.i18n.format("FILRODENSWMB.UI.UndergroundKeeps", { caverns: Measure.counted("FILRODENSWMB.UI.UndergroundEditsCaverns", own.caverns), tunnels: Measure.counted("FILRODENSWMB.UI.UndergroundEditsTunnels", own.tunnels) });
 }
 
 export function passedMaps(app, map, band) {

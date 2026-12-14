@@ -11,6 +11,7 @@ import { platform } from "../../../platform/index.js";
 import { typed } from "../data/MapRules.js";
 import { RuleEditorDialog } from "./RuleEditorDialog.js";
 import { WorldTables } from "./WorldTables.js";
+import { DeleteWords } from "./DeleteWords.js";
 
 const TEMPLATE = "modules/filrodens-world-map-builder/templates/world/parts/inspector-biome.hbs";
 const TEMPLATE_BUILT_IN = "modules/filrodens-world-map-builder/templates/world/parts/inspector-biome-builtin.hbs";
@@ -131,6 +132,8 @@ export class BiomeEditor {
 
     static KIND = Object.freeze({
         id: "biome",
+        // Its delete's words at the inspector's foot (FA5c, see DeleteWords)
+        deleteLabel: DeleteWords.biome,
         icon: "forest",
         template: TEMPLATE,
         find: (app, { id }) => BiomeEditor.find(app, id),
@@ -338,9 +341,9 @@ export class BiomeEditor {
         const biome = BiomeEditor.find(app, id, table);
         if (!biome || WorldEditors.readOnly(app)) return false;
         const confirmed = await platform.dialogs.confirm({
-            title: platform.i18n.localize("FILRODENSWMB.UI.Warning"),
+            title: biome.name ? platform.i18n.format("FILRODENSWMB.UI.DeleteNamedTitle", { name: biome.name }) : platform.i18n.localize(DeleteWords.biome),
             content: `<p>${Sanitize.escapeHtml(platform.i18n.localize(table.deleteConfirm))}</p>`,
-            confirmLabel: platform.i18n.localize("FILRODENSWMB.UI.Delete"),
+            confirmLabel: platform.i18n.localize(DeleteWords.biome),
         });
         if (!confirmed) return false;
         table.deleted(app, biome);

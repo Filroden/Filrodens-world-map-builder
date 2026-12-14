@@ -58,8 +58,5 @@
 {{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
 {{#if custom}}
 <p class="fwmb-hint">{{localize "FILRODENSWMB.UI.UndergroundBiomeRunLater"}}</p>
-<div class="fwmb-btn-row">
-    <button type="button" class="fwmb-btn fwmb-btn--danger-quiet fwmb-inspector-delete" data-inspector-action="delete"{{#if readOnly}} disabled{{/if}}><i class="fwmb-icon fwmb-icon--delete" aria-hidden="true"></i>{{localize "FILRODENSWMB.UI.Delete"}}</button>
-</div>
 {{/if}}
-<p class="fwmb-hint fwmb-inspector-hint">{{localize "FILRODENSWMB.UI.InspectorApplyHint"}}</p>
+{{> "modules/filrodens-world-map-builder/templates/shell/parts/inspector-foot.hbs" footDanger=deleteLabel footDisabled=readOnly footHint="FILRODENSWMB.UI.InspectorApplyHint"}}

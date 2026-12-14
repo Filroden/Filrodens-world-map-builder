@@ -30,7 +30,7 @@ const i18n = { localize: (key) => key, format: (key, data) => `${key} ${JSON.str
 const handlebars = Handlebars.create();
 registerHelpers(handlebars, i18n);
 const templates = createWebTemplates({ handlebars, prefix: "modules/filrodens-world-map-builder/templates/", fetchText: async (path) => readFileSync(join(ROOT, "templates", path), "utf8") });
-await templates.load(["shell/parts/section.hbs", "shell/parts/shared-range.hbs", "world/parts/style-picker.hbs", "world/parts/font-picker.hbs", "world/parts/face-fields.hbs", "world/parts/label-fields.hbs", "world/parts/inspector-generated.hbs", "world/parts/inspector-pin.hbs", "world/parts/inspector-settlement.hbs", "world/parts/inspector-settlement-map.hbs", "world/parts/inspector-cultures.hbs", "world/parts/inspector-label.hbs", "world/parts/inspector-region.hbs", "world/parts/inspector-route.hbs", "world/parts/inspector-river.hbs", "world/parts/inspector-fault.hbs", "world/parts/inspector-decoration.hbs", "world/parts/inspector-land-mask.hbs", "world/parts/inspector-level.hbs", "world/parts/inspector-set.hbs", "world/parts/inspector-biome.hbs"]);
+await templates.load(["shell/parts/inspector-foot.hbs", "shell/parts/section.hbs", "shell/parts/shared-range.hbs", "world/parts/style-picker.hbs", "world/parts/font-picker.hbs", "world/parts/face-fields.hbs", "world/parts/label-fields.hbs", "world/parts/inspector-generated.hbs", "world/parts/inspector-pin.hbs", "world/parts/inspector-settlement.hbs", "world/parts/inspector-settlement-map.hbs", "world/parts/inspector-cultures.hbs", "world/parts/inspector-label.hbs", "world/parts/inspector-region.hbs", "world/parts/inspector-route.hbs", "world/parts/inspector-river.hbs", "world/parts/inspector-fault.hbs", "world/parts/inspector-decoration.hbs", "world/parts/inspector-land-mask.hbs", "world/parts/inspector-level.hbs", "world/parts/inspector-set.hbs", "world/parts/inspector-biome.hbs"]);
 
 /** What the next prompt (Save as…'s name) answers. */
 const answers = { prompt: null };
@@ -67,7 +67,7 @@ const { DecorationEditor, FaultEditor, LandMaskEditor, RiverEditor } = await imp
 const { LayerSetEditor, LevelEditor } = await import("../../src/studios/world/app/LayerEditors.js");
 const { BiomeEditor } = await import("../../src/studios/world/app/BiomeEditor.js");
 const { isKept } = await import("../../src/studios/world/app/Regeneration.js");
-const { Generation } = await import("../../src/studios/world/app/Generation.js");
+const { RunSources } = await import("../../src/studios/world/app/RunSources.js");
 const { VectorHistory } = await import("../../src/studios/world/app/VectorHistory.js");
 const { addRegion, createLayerSet, createLevel } = await import("../../src/studios/world/mesh/Schema.js");
 const { allLevels } = await import("../../src/studios/world/mesh/LayerTree.js");
@@ -490,7 +490,7 @@ function pickable(app) {
 test("pins and labels have Select (the default) and Place; Select picks without editing, Place edits", () => {
     const { app } = { app: { activeTool: "labels", uiState: { activeInfraMode: "pin" } } };
     assert.equal(PickTool.mode(app), "select");
-    assert.deepEqual(PickTool.toolbarModes(app).map((entry) => [entry.value, entry.active, entry.icon]), [["select", true, "select"], ["place", false, "insert-text"]]);
+    assert.deepEqual(PickTool.toolbarModes(app).map((entry) => [entry.value, entry.active, entry.icon]), [["select", true, "select"], ["place", false, "add-location-alt"]], "Place has one icon on every tool (FA5c)");
     assert.equal(PickTool.setMode(app, "place"), true);
     assert.equal(PickTool.mode(app), "place");
     assert.equal(PickTool.tool(app), null, "Place leaves the map to placing and moving");
@@ -971,7 +971,7 @@ test("seats carry an entered population; a pin with none, or a castle's, carries
             { id: "f", pinStyle: "hamlet", x: 3, y: 0 },
         ],
     };
-    const seats = Object.fromEntries(Generation.seats(app).map((seat) => [seat.pin, seat]));
+    const seats = Object.fromEntries(RunSources.seats(app).map((seat) => [seat.pin, seat]));
     assert.ok(!("target" in seats.a), "no figure, no target: the seats (and the run's fingerprint) of a map without entered figures are as they were");
     assert.equal(seats.b.target, 5000);
     assert.ok(!("target" in seats.c), "a castle carries none");
@@ -1400,9 +1400,9 @@ test("region cultures are what the run's fingerprint reads, and change it only w
     const { app } = await cultureStudio();
     const region = app.layerSets[0].levels[0].regions[0];
     const none = RunInputs.of(app).cultures;
-    assert.deepEqual(Generation.regionCultures(app), []);
+    assert.deepEqual(RunSources.regionCultures(app), []);
     region.cultures = [{ culture: "west", share: null }];
-    assert.deepEqual(Generation.regionCultures(app), [[0, region.key, [{ culture: "west", share: null }]]]);
+    assert.deepEqual(RunSources.regionCultures(app), [[0, region.key, [{ culture: "west", share: null }]]]);
     assert.notEqual(RunInputs.of(app).cultures, none, "a change marks the run out of date");
     delete region.cultures;
     assert.equal(RunInputs.of(app).cultures, none);

@@ -6,7 +6,7 @@ import { absorbEnclaves, applyRealmEvents, countyEntry, cultureBarrier, keepReal
 
 /**
  * Realms built round the map's own realms, duchies and counties (the user regions of its
- * Political set; see Generation.userRegions): Generate fills what the user left empty, inside and
+ * Political set; see RunSources.userRegions): Generate fills what the user left empty, inside and
  * round what they drew, never across it.
  *
  * The user's units arrive as model cells (each model cell given to the user region holding most of
@@ -46,7 +46,7 @@ export const BARRIER = 1e6;
 const NONE = -1;
 
 /**
- * The user's units by model cell, from a payload's `userRegions` (see Generation.userRegions).
+ * The user's units by model cell, from a payload's `userRegions` (see RunSources.userRegions).
  * Null when there are none.
  * @param {{realms?: {key: number, cells: number[]}[], duchies?: {key: number, cells: number[], independent?: boolean}[], counties?: {key: number, cells: number[], independent?: boolean}[]}|null|undefined} given
  * @param {{count: number, water: Uint8Array, landKm2: Float64Array}} cells - The model cells.

@@ -636,7 +636,7 @@ test("text past its limit refuses an import, naming where, and an export lists e
         },
     );
     const message = Sanitize.refusalMessage(refusal, i18n);
-    assert.equal(message, `This file can't be imported: the map unit of the map is ${FILRODENSWMB.LIMITS.TEXT.NAME + 1} characters long, and the limit is ${FILRODENSWMB.LIMITS.TEXT.NAME}. 2 more texts are over their limits too.`);
+    assert.equal(message, `This file can’t be imported: the map unit of the map is ${FILRODENSWMB.LIMITS.TEXT.NAME + 1} characters long, and the limit is ${FILRODENSWMB.LIMITS.TEXT.NAME}. 2 more texts are over their limits too.`);
 
     // Raising the limit (as for testing) lets the same file in
     withLimit("TEXT", "DESCRIPTION", 1e6, () => withLimit("TEXT", "LABEL", 1e6, () => assert.ok(MapImport.read(v4Map()))));

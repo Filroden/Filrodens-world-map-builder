@@ -1,4 +1,5 @@
 import { FILRODENSWMB } from "../../../config.js";
+import { PaintStrokes } from "../tools/PaintStrokes.js";
 import { MeshIntegration } from "./MeshIntegration.js";
 import { Inspector } from "./Inspector.js";
 import { RegionEditor } from "./RegionEditor.js";
@@ -9,6 +10,7 @@ import { BRUSH_MODES, PAINT_MODES, RegionStroke, STROKE_REFUSALS, fillExtent } f
 import { UNCLAIMED, regionFillColor } from "../mesh/Schema.js";
 import { platform } from "../../../platform/index.js";
 import { GeneratedEdits } from "./GeneratedEdits.js";
+import { Measure } from "../../../kernel/data/Measure.js";
 
 /** What each refusal to start a stroke tells the user (see RegionStroke.begin). */
 const REFUSAL_MESSAGES = Object.freeze({
@@ -28,10 +30,8 @@ const MODE_LABELS = Object.freeze({
 });
 
 /** The toolbar icon for each mode. */
-const MODE_ICONS = Object.freeze({ select: "select", paint: "brush", erase: "ink-eraser", fill: "format-paint" });
-
-/** The brush radius when none has been chosen (the studio's own default brush size). */
-const DEFAULT_BRUSH_RADIUS = 20;
+// One icon per act across the studio (FA5c, Ken's §10, 3): Paint format-paint, Fill format-color-fill
+const MODE_ICONS = Object.freeze({ select: "select", paint: "format-paint", erase: "ink-eraser", fill: "format-color-fill" });
 
 /**
  * The Regions tool's work on the map while editing: the edit toolbar's modes (Select, Paint,
@@ -265,7 +265,7 @@ export class RegionPainter {
         app.markDirty();
         app._repaintVectors();
         app.view?.render(["context"]);
-        if (result.cleared) platform.notify.info(platform.i18n.format("FILRODENSWMB.UI.ChildCellsCleared", { count: result.cleared }));
+        if (result.cleared) platform.notify.info(Measure.counted("FILRODENSWMB.UI.ChildCellsCleared", result.cleared));
     }
 
     // ------------------------------------------------------------------ the fill preview
@@ -335,7 +335,7 @@ export class RegionPainter {
 
     /** The brush radius in map pixels. */
     static #radius(app) {
-        return Number(app.uiState.brushSize) || DEFAULT_BRUSH_RADIUS;
+        return PaintStrokes.size(app.uiState.brushSize);
     }
 
     static #setCursor(engine, cursor) {

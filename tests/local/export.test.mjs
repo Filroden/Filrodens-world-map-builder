@@ -186,7 +186,6 @@ test("the sheet: the inset over the block beside the map part, the column growin
     // A town's map part: the column at its least
     const town = Report.layout({ width: 1720, height: 1290 }, 700);
     assert.equal(town.factor, 1);
-    assert.equal(town.below, false);
     assert.deepEqual([town.width, town.height], [MARGIN_PX + 1720 + GAP_PX + SIDE_PX + MARGIN_PX, 2 * MARGIN_PX + Math.max(1290, INSET_PX + GAP_PX + 700)]);
     assert.equal(town.block.y, town.inset.y + INSET_PX + GAP_PX);
     assert.equal(town.inset.x, MARGIN_PX + 1720 + GAP_PX);

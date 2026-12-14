@@ -7,6 +7,8 @@ import { UndergroundStudio } from "../app/UndergroundStudio.js";
 import { Caverns } from "./Caverns.js";
 import { CavernRemake } from "./CavernRemake.js";
 import { MIN_POLYGON_NODES, PolygonNodes } from "./PolygonNodes.js";
+import { CanvasReach } from "../tools/CanvasReach.js";
+import { DeleteWords } from "../app/DeleteWords.js";
 
 /**
  * The Caverns tool, an Underground map's (Shape, after Map setup; Sub B2b2, boards Sb7 and Sb7c):
@@ -15,7 +17,7 @@ import { MIN_POLYGON_NODES, PolygonNodes } from "./PolygonNodes.js";
  *
  * Editing is started and stopped with the state block (**Shaping**), as on every editing tool, so a
  * pan or a click to read a cavern never moves its points. **Select** works with editing off too, as
- * pins' does (FA4c, decision 65): a click chooses a cavern (within PICK_PX on screen, so one a pixel
+ * pins' does (FA4c, decision 65): a click chooses a cavern (within CanvasReach's reach on screen, so one a pixel
  * across can be chosen at world zoom) and opens it in the inspector, a click on empty map lets go.
  * While shaping, the bar's modes:
  * - **Select:** the chosen cavern's points show as handles. Drag a point to move it, Shift+click
@@ -45,10 +47,6 @@ const MODES = Object.freeze([
     { value: "resize", icon: "fullscreen", label: "FILRODENSWMB.UI.ModeResize", tooltip: "FILRODENSWMB.UI.CavernModeResize" },
 ]);
 export const CAVERN_MODES = Object.freeze(MODES.map((mode) => mode.value));
-/** How near the pointer must be to a cavern, a point or a side to take it, in screen pixels. */
-const PICK_PX = 8;
-/** A press that moves less than this (screen pixels) before it is let go is a click, not a stroke or a drag. */
-const DRAG_PX = 4;
 /** A stroke keeps a bend this far (in screen pixels a Detail step) from the line between its neighbours. */
 const DETAIL_PX = 4;
 /** Draw's Detail: its range and default (as a route's stroke). */
@@ -107,6 +105,7 @@ export class CavernTool {
             detail: { value: this.detail(app), min: CAVERN_DETAIL.MIN, max: CAVERN_DETAIL.MAX },
             chosen: chosen ? CavernTool.nameOf(chosen) : null,
             draftPoints: state?.draft ? state.draft.length / 2 : 0,
+            draftLine: state?.draft ? Measure.counted("FILRODENSWMB.UI.CavernDraftPoints", state.draft.length / 2) : null,
         };
     }
 
@@ -178,7 +177,7 @@ export class CavernTool {
         if (!record) return false;
         const done = await map.removeCavern(id);
         if (!done) return false;
-        CavernTool.#record(app, map, done, "FILRODENSWMB.UI.CavernUndoDelete", record);
+        CavernTool.#record(app, map, done, "FILRODENSWMB.UI.UndoStepDelete", record);
         CavernTool.choose(app, null);
         return true;
     }
@@ -293,7 +292,7 @@ export class CavernTool {
         const map = app.undergroundShown;
         const state = CavernTool.#state(app);
         if (!map?.exists || !state) return;
-        const reach = PICK_PX / CavernTool.#scale(app);
+        const reach = CanvasReach.pick(app);
         const mode = this.mode(app);
         const ctrl = !!(event?.ctrlKey || event?.metaKey);
         // Its caverns can't be changed: view only, busy, or its parent's (a regional world)
@@ -381,12 +380,11 @@ export class CavernTool {
     static #move(app, x, y) {
         const state = CavernTool.#state(app);
         if (!state?.press) return this.#hover(app, x, y);
-        const scale = CavernTool.#scale(app);
-        if (!state.press.moved && Math.hypot(x - state.press.x, y - state.press.y) * scale >= DRAG_PX) state.press.moved = true;
+        if (!state.press.moved && CanvasReach.dragged(app, state.press, x, y)) state.press.moved = true;
         const drag = state.drag;
         if (state.stroke && state.press.moved && !state.draft) {
             const last = state.stroke.slice(-2);
-            if (Math.hypot(x - last[0], y - last[1]) * scale >= STROKE_STEP_PX) state.stroke.push(x, y);
+            if (Math.hypot(x - last[0], y - last[1]) * CanvasReach.scale(app) >= STROKE_STEP_PX) state.stroke.push(x, y);
             CavernTool.refresh(app);
             return;
         }
@@ -417,7 +415,7 @@ export class CavernTool {
             if (!press) return;
             // A stroke drawn in one go becomes a cavern; a click adds a point to the draft
             if (press?.moved && stroke && !state.draft) {
-                const tolerance = (CavernTool.detail(app) * DETAIL_PX) / CavernTool.#scale(app);
+                const tolerance = (CavernTool.detail(app) * DETAIL_PX) / CanvasReach.scale(app);
                 const points = PolygonNodes.fromStroke(stroke, tolerance);
                 if (points.length >= 2 * MIN_POLYGON_NODES) await CavernTool.#add(app, points);
                 else CavernTool.refresh(app);
@@ -433,8 +431,8 @@ export class CavernTool {
         if (!drag) return CavernTool.refresh(app);
         const record = map.cavern(drag.id);
         if (!record || (!press?.moved && !drag.inserted)) return CavernTool.refresh(app);
-        if (drag.kind === "node") await CavernTool.#reshape(app, record, drag.points, {}, drag.inserted ? "FILRODENSWMB.UI.CavernUndoReshape" : "FILRODENSWMB.UI.CavernUndoReshape");
-        else if (drag.kind === "move") await CavernTool.#reshape(app, record, drag.points, { dx: drag.dx, dy: drag.dy }, "FILRODENSWMB.UI.CavernUndoMove");
+        if (drag.kind === "node") await CavernTool.#reshape(app, record, drag.points, {}, "FILRODENSWMB.UI.CavernUndoReshape");
+        else if (drag.kind === "move") await CavernTool.#reshape(app, record, drag.points, { dx: drag.dx, dy: drag.dy }, "FILRODENSWMB.UI.UndoStepMove");
         else if (drag.kind === "resize") await CavernTool.#reshape(app, record, drag.points, { scale: drag.factor }, "FILRODENSWMB.UI.CavernUndoResize");
     }
 
@@ -448,7 +446,7 @@ export class CavernTool {
         }
         if (!canvas) return;
         const mode = this.mode(app);
-        const over = mode === "draw" ? null : CavernTool.cavernAt(app, x, y, PICK_PX / CavernTool.#scale(app));
+        const over = mode === "draw" ? null : CavernTool.cavernAt(app, x, y, CanvasReach.pick(app));
         const cursor = mode === "draw" ? "crosshair" : over ? (mode === "move" ? "move" : "pointer") : "default";
         if (canvas.style.cursor !== cursor) canvas.style.cursor = cursor;
     }
@@ -473,11 +471,6 @@ export class CavernTool {
         const rx = frame.originX + x / frame.zoom;
         const ry = frame.originY + y / frame.zoom;
         return CavernRemake.cavernAt(map.caverns, rx, ry, reach / frame.zoom);
-    }
-
-    /** The camera's scale (screen pixels per map pixel). */
-    static #scale(app) {
-        return app.canvasEngine?.stage?.scale?.x || 1;
     }
 
     /** The tool's state on the map in view (made on first use), or null off an Underground map. */
@@ -519,7 +512,7 @@ export class CavernTool {
             edit.heart = drag?.kind === "move" ? [heart[0] + drag.dx, heart[1] + drag.dy] : heart;
             // A cavern too small to see at this zoom is ringed
             const [x0, y0, x1, y1] = PolygonNodes.bounds(edit.outline);
-            if (Math.max(x1 - x0, y1 - y0) * CavernTool.#scale(app) < 2 * PICK_PX) edit.ring = edit.heart;
+            if (Math.max(x1 - x0, y1 - y0) * CanvasReach.scale(app) < 2 * CanvasReach.PICK_PX) edit.ring = edit.heart;
         }
         if (state.draft) {
             edit.draft = state.draft;
@@ -548,6 +541,8 @@ export class CavernEditor {
             id: "cavern",
             icon: "cave",
             template: "modules/filrodens-world-map-builder/templates/world/parts/inspector-cavern.hbs",
+            // Its delete's words at the inspector's foot (FA5c, see DeleteWords)
+            deleteLabel: (context) => (context.readOnly ? null : DeleteWords.cavern),
             find: (app, { id }) => app.undergroundShown?.cavern(id) ?? null,
             header: (app, record) => ({ title: CavernTool.nameOf(record), subtitle: CavernEditor.#kindLine(app, record) }),
             opened: (app, record) => {
@@ -649,7 +644,7 @@ export class CavernEditor {
         const map = app.undergroundShown;
         const done = await map?.changeCavern(record.id, fields);
         if (!done) return false;
-        const key = fields.areaKm2 ? "FILRODENSWMB.UI.CavernUndoResize" : fields.locked !== undefined && Object.keys(fields).length === 1 ? "FILRODENSWMB.UI.CavernUndoLock" : "FILRODENSWMB.UI.CavernUndoChange";
+        const key = fields.areaKm2 ? "FILRODENSWMB.UI.CavernUndoResize" : fields.locked !== undefined && Object.keys(fields).length === 1 ? "FILRODENSWMB.UI.CavernUndoLock" : "FILRODENSWMB.UI.UndoStepChange";
         UndergroundStudio.record(map, done, key, { name: CavernTool.nameOf(record) }, undefined, CavernTool.stepBounds(map, done, record.id));
         app.showUnsaved?.();
         app.undergroundChanged();

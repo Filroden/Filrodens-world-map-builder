@@ -6,7 +6,7 @@ import { EDGE } from "./CellGraph.js";
  * GeneratorRevision.rules).
  *
  * Each route arrives as the model cells its drawn line passes through, in order (see
- * Generation.userRoutes). Each step between two of them becomes the model edge joining them, or,
+ * RunSources.userRoutes). Each step between two of them becomes the model edge joining them, or,
  * where two cells in a row are not neighbours (the drawn line clips a third cell's corner too
  * thinly to enter it), the two edges through the neighbour they share with the shortest way. What
  * an edge becomes is decided by the route's transport and the edge's kind:

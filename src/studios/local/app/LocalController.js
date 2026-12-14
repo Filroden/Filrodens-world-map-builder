@@ -121,7 +121,7 @@ export class LocalController {
     #building = null;
     /** Each settlement map's Out of date state, by id (see OutOfDate), or null until worked out. */
     #states = null;
-    /** Each settlement map's undo and redo this session, by id: { undo: [], redo: [] } of { input, parts, name }. */
+    /** Each settlement map's undo and redo this session, by id: { undo: [], redo: [] } of { input, parts, name, label }, `label` the step's words (FA5c). */
     #history = new Map();
     /** The world that owns the open settlement map when it is not this one's (a held world's parent's): { worldId, name }. */
     #owner = null;
@@ -224,6 +224,11 @@ export class LocalController {
     /** A settlement map made from its pin as it is now. */
     #fresh(id) {
         this.#states?.set(id, { changed: [], pinGone: false, people: null });
+    }
+
+    /** The open settlement map's name, as its pin or record gives it (Undo and Redo name it, FA5c). */
+    get title() {
+        return this.#settlementName();
     }
 
     /** The open settlement map's card, or null. */
@@ -460,10 +465,13 @@ export class LocalController {
         return this.canChange && !this.exportWait() && (this.#history.get(this.#record.id)?.redo.length ?? 0) > 0;
     }
 
-    /** How many steps the open settlement map can undo and redo, and why they wait (its export drawing), or null. */
+    /**
+     * How many steps the open settlement map can undo and redo, the words of each next step (FA5c:
+     * Undo names its step on every map), and why they wait (its export drawing), or null.
+     */
     get historyCounts() {
         const history = this.canChange ? this.#history.get(this.#record.id) : null;
-        const counts = { undo: history?.undo.length ?? 0, redo: history?.redo.length ?? 0 };
+        const counts = { undo: history?.undo.length ?? 0, redo: history?.redo.length ?? 0, undoLabel: history?.undo.at(-1)?.label ?? null, redoLabel: history?.redo.at(-1)?.label ?? null };
         const waiting = this.canChange ? this.exportWait() : null;
         return waiting ? { ...counts, waiting } : counts;
     }
@@ -484,7 +492,7 @@ export class LocalController {
         const history = this.#history.get(id);
         const entry = history?.[from].pop();
         if (!entry) return false;
-        history[to].push(this.#snapshot(this.#record));
+        history[to].push({ ...this.#snapshot(this.#record), label: entry.label });
         const sameInput = JSON.stringify(entry.input) === JSON.stringify(this.#record.input);
         this.#apply(id, entry, this.#record);
         // A look undone or redone: only the pictures are drawn again (the view stays where it is)
@@ -521,7 +529,8 @@ export class LocalController {
         const confirmed = await platform.dialogs.confirm({
             title: i18n.format("FILRODENSWMB.UI.DeleteSettlementMapTitle", { name }),
             content: `<p>${escape(lines[0])}</p>${lines[1] ? `<p class="fwmb-hint">${escape(lines[1])}</p>` : ""}`,
-            confirmLabel: i18n.localize("FILRODENSWMB.UI.Delete"),
+            // Named for its thing, as the world studio's deletes are (FA5c; DeleteWords.settlementMap)
+            confirmLabel: i18n.localize("FILRODENSWMB.UI.DeleteSettlementMap"),
             confirmIcon: "fwmb-icon fwmb-icon--delete",
             destructive: true,
         });
@@ -568,9 +577,11 @@ export class LocalController {
      * One undo step: the record's input replaced (it joins the world's changes), and its settings,
      * look or keeping time where given (step 4); its state made fresh where the input came from its pin.
      */
-    #step(id, input, record = this.#record, { settings = record.settings, look = record.look, keptAt = record.keptAt, fresh = true } = {}) {
+    #step(id, input, record = this.#record, { settings = record.settings, look = record.look, keptAt = record.keptAt, fresh = true, label = "FILRODENSWMB.UI.UndoLocalGenerate" } = {}) {
         const history = this.#history.get(id) ?? { undo: [], redo: [] };
-        history.undo.push(this.#snapshot(record));
+        history.undo.push({ ...this.#snapshot(record), label });
+        // Capped as every world map's history is (FA1 14.4)
+        if (history.undo.length > FILRODENSWMB.LIMITS.HISTORY_MAX) history.undo.shift();
         history.redo = [];
         this.#history.set(id, history);
         const pin = this.#host.pinOf(record.pinId);
@@ -1104,7 +1115,7 @@ export class LocalController {
     async setWalls(value) {
         if (!this.canChange || this.exportWait() || !["auto", "on", "off"].includes(value) || value === this.walls) return false;
         const record = this.#record;
-        this.#step(record.id, withWalls(record.input, value), record, { settings: { ...record.settings, walls: value }, fresh: false });
+        this.#step(record.id, withWalls(record.input, value), record, { settings: { ...record.settings, walls: value }, fresh: false, label: "FILRODENSWMB.UI.UndoLocalWalls" });
         await this.#showRecord(this.#record);
         return true;
     }
@@ -1116,7 +1127,7 @@ export class LocalController {
     async setLook(value) {
         if (!this.canChange || this.exportWait() || !["atlas", "theme"].includes(value) || value === this.look) return false;
         const record = this.#record;
-        this.#step(record.id, record.input, record, { look: value, fresh: false });
+        this.#step(record.id, record.input, record, { look: value, fresh: false, label: "FILRODENSWMB.UI.UndoLocalLook" });
         await this.#showLook();
         this.#host.render(["context", "editToolbar"]);
         return true;
@@ -1290,7 +1301,7 @@ export class LocalController {
             return;
         }
         // Another seed becomes the map's (one undo step); the kept seed drawn again changes nothing
-        if (slot.seed !== record.seed) this.#step(record.id, slot.input, record, { keptAt: new Date().toISOString(), fresh: false });
+        if (slot.seed !== record.seed) this.#step(record.id, slot.input, record, { keptAt: new Date().toISOString(), fresh: false, label: "FILRODENSWMB.UI.UndoLocalKeep" });
         const next = this.#record;
         this.mode = "building";
         this.#building = { startedAt: performance.now(), population: next.input.population, keeping: true };

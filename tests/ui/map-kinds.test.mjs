@@ -379,7 +379,7 @@ const SCANNED = [
     // FA4d: each map's Cartography and its export's What, read through each kind's cartography and export
     { file: "src/studios/world/app/MapCartography.js" },
     { file: "src/studios/world/app/MapStudio.js", methods: ["markDirty", "cartographySettings", "mapDecorations", "#decorationHolder", "decorationStep", "#drawCartography", "#updateCartography", "#syncScaleBarFields", "_onExportPng"] },
-    { file: "src/studios/world/app/MapStudio.js", methods: ["#saveWorld", "#cutWorld", "#mapCard", "#layerInView", "#layerStepNext", "#ledgerStepName", "#layerStepName", "#updateLayerHistoryButtons", "#stepLayerHistory", "#stepHistoryAction", "#processHistoryStep", "#drawMissingThumbnail", "#drawLayerThumbnails", "#writeThumbnails", "#writeThumbnailsNow"] },
+    { file: "src/studios/world/app/MapStudio.js", methods: ["#saveWorld", "#cutWorld", "#mapCard", "#layerInView", "#layerStepNext", "#stepName", "#historyMapName", "#layerStepName", "#updateLayerHistoryButtons", "#stepLayerHistory", "#stepHistoryAction", "#processHistoryStep", "#drawMissingThumbnail", "#drawLayerThumbnails", "#writeThumbnails", "#writeThumbnailsNow"] },
 ];
 const REASONS = [
     // The map inspector's acts, each named by its action (the cards' `go` and `remove` name them too)

@@ -11,6 +11,7 @@ import { PaintPick } from "../tools/PaintPick.js";
 import { PaintPointer } from "../tools/PaintPointer.js";
 import { PaintStrokes } from "../tools/PaintStrokes.js";
 import { PaintedAreas } from "../app/PaintedAreas.js";
+import { DeleteWords } from "../app/DeleteWords.js";
 
 /**
  * Rock and deposits, the Geology map's tool (Shape, after Map setup): its bar, its panel, its
@@ -36,7 +37,7 @@ const MODES = Object.freeze([
     { value: "select", icon: "select", label: "FILRODENSWMB.UI.ModeSelect", tooltip: "FILRODENSWMB.UI.GeologyModeSelect" },
     { value: "paint", icon: "format-paint", label: "FILRODENSWMB.UI.ModePaint", tooltip: "FILRODENSWMB.UI.GeologyModePaint" },
     { value: "erase", icon: "ink-eraser", label: "FILRODENSWMB.UI.ModeErase", tooltip: "FILRODENSWMB.UI.GeologyModeErase" },
-    { value: "place", icon: "place", label: "FILRODENSWMB.UI.GeologyModePlaceShort", tooltip: "FILRODENSWMB.UI.GeologyModePlace" },
+    { value: "place", icon: "add-location-alt", label: "FILRODENSWMB.UI.ModePlace", tooltip: "FILRODENSWMB.UI.GeologyModePlace" },
 ]);
 export const GEOLOGY_MODES = Object.freeze(MODES.map((mode) => mode.value));
 /** The modes that paint with the brush. */
@@ -102,8 +103,6 @@ export class GeologyRockTool {
         const kind = this.kind(app);
         const rocks = GeologyTypes.current.rocks.map((type) => ({ id: type.key, name: type.name, selected: type.key === rock }));
         return {
-            brush: BRUSH_MODES.has(mode),
-            painting: mode === "paint",
             placing: mode === "place",
             paint: {
                 brush: BRUSH_MODES.has(mode),
@@ -119,7 +118,6 @@ export class GeologyRockTool {
                     : null,
                 pick: PaintPick.bar(app, mode === "paint", "FILRODENSWMB.UI.PickRockHint"),
             },
-            rocks,
             kinds: GeologyTypes.current.deposits.map((type) => ({ id: type.key, name: type.name, symbol: type.symbol, selected: type.key === kind })),
         };
     }
@@ -306,7 +304,7 @@ export class GeologyRockTool {
         const geology = app.geology;
         const done = geology.endStroke();
         if (!done) return;
-        const label = done.stroke.rock ? { key: "FILRODENSWMB.UI.GeologyUndoPaint", values: { rock: DepositText.rockName(done.stroke.rock) } } : { key: "FILRODENSWMB.UI.GeologyUndoErase", values: {} };
+        const label = done.stroke.rock ? { key: "FILRODENSWMB.UI.UndoStepPaint", values: { what: DepositText.rockName(done.stroke.rock) } } : { key: "FILRODENSWMB.UI.UndoStepErase", values: {} };
         LayerHistory.push(geology, { type: "strokes", before: done.before, after: done.after, label, bounds: RockStrokes.bounds(done.stroke) });
         app.geologyEdited();
     }
@@ -353,6 +351,8 @@ export class DepositEditor {
             id: "deposit",
             icon: "scatter-plot",
             template: "modules/filrodens-world-map-builder/templates/world/parts/inspector-deposit.hbs",
+            // Its delete's words at the inspector's foot (FA5c, see DeleteWords)
+            deleteLabel: DeleteWords.deposit,
             find: (app, { id }) => app.geology?.deposit(id) ?? null,
             header: (_app, deposit) => ({
                 title: DepositText.title(deposit),
@@ -399,7 +399,7 @@ export class DepositEditor {
         const before = app.geology.depositEdits;
         app.geology.setDepositEdits(after);
         const bounds = GeologyRockTool.bounds(deposit);
-        LayerHistory.push(app.geology, { type: "deposits", before, after, label: { key: "FILRODENSWMB.UI.GeologyUndoChange", values: { name: DepositText.name(deposit) } }, ...(bounds ? { bounds } : {}) });
+        LayerHistory.push(app.geology, { type: "deposits", before, after, label: { key: "FILRODENSWMB.UI.UndoStepChange", values: { name: DepositText.name(deposit) } }, ...(bounds ? { bounds } : {}) });
         app.geologyEdited({ inspector: false });
         return true;
     }

@@ -228,7 +228,7 @@ function belowStanding(cultures) {
 }
 
 /**
- * The cultures the map's own regions are given (UC phase 2; see Generation.userRegions), as the
+ * The cultures the map's own regions are given (UC phase 2; see RunSources.userRegions), as the
  * spread reads them, for the present age only. `regions` lists them outer first (realms, then
  * duchies, then counties), each its model cells and its cultures by index in `cultures`, in the
  * user's order (the first the ruling one), with whole shares (percent) or none.

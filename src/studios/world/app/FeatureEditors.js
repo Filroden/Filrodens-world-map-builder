@@ -20,6 +20,7 @@ import { CompassFields } from "./CompassFields.js";
 import { nameInset } from "../canvas/MapBorder.js";
 import { Measure } from "../../../kernel/data/Measure.js";
 import { stepPlaces } from "../../../kernel/data/MapUnit.js";
+import { DeleteWords } from "./DeleteWords.js";
 
 const TEMPLATES = "modules/filrodens-world-map-builder/templates/world/parts/";
 
@@ -113,6 +114,8 @@ export class RiverEditor {
 
     static KIND = Object.freeze({
         id: "river",
+        // Its delete's words at the inspector's foot (FA5c, see DeleteWords)
+        deleteLabel: DeleteWords.river,
         icon: "water",
         template: `${TEMPLATES}inspector-river.hbs`,
         find: (app, { id }) => app.manualRivers?.find((river) => river.id === id) ?? null,
@@ -157,6 +160,8 @@ export class FaultEditor {
 
     static KIND = Object.freeze({
         id: "fault",
+        // Its delete's words at the inspector's foot (FA5c, see DeleteWords)
+        deleteLabel: DeleteWords.fault,
         icon: "landslide",
         template: `${TEMPLATES}inspector-fault.hbs`,
         find: (app, { id }) => app.tectonicFaults?.find((fault) => fault.id === id) ?? null,
@@ -307,6 +312,8 @@ export class DecorationEditor {
 
     static KIND = Object.freeze({
         id: "decoration",
+        // Its delete's words at the inspector's foot (FA5c, see DeleteWords)
+        deleteLabel: DeleteWords.decoration,
         icon: "image",
         template: `${TEMPLATES}inspector-decoration.hbs`,
         find: (app, { id }) => app.mapDecorations?.find((decoration) => decoration.id === id) ?? null,
@@ -421,6 +428,8 @@ export class LandMaskEditor {
 
     static KIND = Object.freeze({
         id: "landMask",
+        // Its delete's words at the inspector's foot (FA5c, see DeleteWords)
+        deleteLabel: DeleteWords.landMask,
         icon: "landscape",
         template: `${TEMPLATES}inspector-land-mask.hbs`,
         find: (app, { id }) => app.landMasks?.find((mask) => mask.id === id) ?? null,

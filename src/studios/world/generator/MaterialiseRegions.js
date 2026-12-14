@@ -43,7 +43,7 @@ import { cultureId, cultureMix } from "./CultureIds.js";
  *     below Realms the set holds (the counties are laid out either way, since the levels above are
  *     made from them), and whether the regions' names are shown.
  * @param {{owners: ArrayLike<number>, keys: Set<number>}[]|null} [options.userRegions] - The map's own
- *     regions the run was built round (see Generation.userRegions), by depth (realms, duchies,
+ *     regions the run was built round (see RunSources.userRegions), by depth (realms, duchies,
  *     counties): each level's owners and which of its keys are the user's. The counties are then
  *     kept to the exact painted borders (see keepToZones).
  * @returns {{set: object, owners: Object<string, Int32Array>}}

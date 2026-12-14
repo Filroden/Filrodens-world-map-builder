@@ -240,7 +240,7 @@ export class RuleEditorDialog {
         const render = () =>
             RuleEditorDialog.#preserveScroll(host, () => {
                 host.replaceChildren(RuleEditorDialog.#buildCustomGroup(working, 0, [working], seaLevel, render, { ranked: false, landOnly: true }));
-                countEl.textContent = platform.i18n.format("FILRODENSWMB.UI.CultureZonesCount", { count: working.rules.length });
+                countEl.textContent = Measure.counted("FILRODENSWMB.UI.CultureZonesCount", working.rules.length);
             });
         render();
         RuleEditorDialog.#renderDefaults(root.querySelector("#fwmb-rule-default-rows"), defaultBiomes, seaLevel);
@@ -292,8 +292,8 @@ export class RuleEditorDialog {
 
         const totalCustomRules = customBiomes.reduce((sum, biome) => sum + (biome.rules?.length || 0), 0);
         countEl.textContent = platform.i18n.format("FILRODENSWMB.UI.RuleEditorCustomCount", {
-            biomes: customBiomes.length,
-            rules: totalCustomRules,
+            biomes: Measure.counted("FILRODENSWMB.UI.RuleEditorCustomBiomes", customBiomes.length),
+            rules: Measure.counted("FILRODENSWMB.UI.RuleEditorCustomRules", totalCustomRules),
         });
 
         customBiomes.forEach((biome, index) => {

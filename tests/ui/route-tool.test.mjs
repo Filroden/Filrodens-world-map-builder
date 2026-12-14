@@ -414,3 +414,18 @@ test("deleting a route from its editor is one undo step, and lets go of it", asy
     VectorHistory.step(app, true);
     assert.equal(app.mapRoutes.length, 1);
 });
+
+test("an unnamed route stands in by its kind and the named places at its ends, never as a name of its own", async () => {
+    const { RouteStandIn } = await import("../../src/studios/world/app/RouteStandIn.js");
+    const line = [10, 10, 50, 10, 90, 10];
+    const app = { mapWidth: 100, mapHeight: 100, meshSession: { routeLine: () => line }, mapPins: [] };
+    const route = { id: "r", transport: "sea" };
+    assert.equal(RouteStandIn.of(app, route), 'FILRODENSWMB.UI.RouteStandInUnnamed {"kind":"FILRODENSWMB.UI.RouteStandInSea"}', "no named place at either end");
+    app.mapPins = [{ name: "Ashby", x: 11, y: 10 }, { name: "Midway", x: 50, y: 12 }];
+    assert.match(RouteStandIn.of(app, route), /RouteStandInNear .*"place":"Ashby"/, "one end named");
+    app.mapPins.push({ name: "Castford", x: 90, y: 11 }, { name: "", x: 90, y: 10 });
+    assert.match(RouteStandIn.of(app, route), /RouteStandInFromTo .*"start":"Ashby","end":"Castford"/, "both ends, by the nearest named pin");
+    assert.match(RouteStandIn.of(app, { ...route, transport: "road", generated: { oldRoad: true } }), /RouteStyleOldRoad/, "an old road says so");
+    assert.match(RouteStandIn.of({ ...app, meshSession: null }, route), /RouteStandInUnnamed/, "no line yet");
+    assert.equal(route.name, undefined, "the route keeps no name");
+});

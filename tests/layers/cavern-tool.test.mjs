@@ -63,7 +63,7 @@ test("Select chooses with editing off; Escape never lets go; Select never remove
     assert.equal(map.caverns.length, count - 1, "Ctrl+click in Move removed it");
     assert.equal(map.cavern(cavern.id), null);
     assert.equal(CavernTool.chosen(app), null);
-    assert.equal(LayerHistory.next(map, true)?.label?.key, "FILRODENSWMB.UI.CavernUndoDelete", "one undo step");
+    assert.equal(LayerHistory.next(map, true)?.label?.key, "FILRODENSWMB.UI.UndoStepDelete", "one undo step");
 });
 
 test("view only: Select still chooses, Ctrl+click removes nothing", { skip: SURFACE_SKIP }, async () => {

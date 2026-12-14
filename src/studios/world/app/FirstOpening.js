@@ -34,8 +34,8 @@ export class FirstOpening {
             const groups = [...new Set((migration.changed ?? []).map((group) => FirstOpening.GROUP_KEYS[group]).filter(Boolean))].map((key) => i18n.localize(key));
             if (groups.length) items.push(i18n.format("FILRODENSWMB.UI.FirstOpeningHeldChanged", { source, groups: list(groups, i18n) }));
             const added = [];
-            if (migration.addedStyles > 0) added.push(i18n.format("FILRODENSWMB.UI.FirstOpeningStyles", { count: migration.addedStyles }));
-            if (migration.addedBiomes > 0) added.push(i18n.format("FILRODENSWMB.UI.FirstOpeningBiomes", { count: migration.addedBiomes }));
+            if (migration.addedStyles > 0) added.push(i18n.format(migration.addedStyles === 1 ? "FILRODENSWMB.UI.FirstOpeningStylesOne" : "FILRODENSWMB.UI.FirstOpeningStyles", { count: migration.addedStyles }));
+            if (migration.addedBiomes > 0) added.push(i18n.format(migration.addedBiomes === 1 ? "FILRODENSWMB.UI.FirstOpeningBiomesOne" : "FILRODENSWMB.UI.FirstOpeningBiomes", { count: migration.addedBiomes }));
             if (added.length) items.push(i18n.format("FILRODENSWMB.UI.FirstOpeningAdded", { source, added: list(added, i18n) }));
         } else {
             items.push(i18n.localize("FILRODENSWMB.UI.FirstOpeningSettings"));

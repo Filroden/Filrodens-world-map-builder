@@ -10,6 +10,7 @@ import { UndergroundStudio } from "./UndergroundStudio.js";
 import { MapKinds } from "./MapKinds.js";
 import { MapPages } from "./MapPages.js";
 import { MapStack } from "./MapStack.js";
+import { DeleteWords } from "./DeleteWords.js";
 
 /** The engines' short names, as World setup and Worlds name them. */
 const ENGINES = Object.freeze({
@@ -221,6 +222,8 @@ export class WorldOverview {
  */
 export const WorldMapCard = Object.freeze({
     id: "worldMap",
+    // Its delete's words at the inspector's foot (FA5c, see DeleteWords)
+    deleteLabel: (context) => (context.map?.remove ? DeleteWords.mapAsks : null),
     icon: (_app, map) => map.icon,
     template: "modules/filrodens-world-map-builder/templates/world/parts/inspector-world-map.hbs",
     // By the map's id in the world (Sub B2a1), or its type when chosen before its first save

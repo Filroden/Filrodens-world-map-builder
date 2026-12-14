@@ -1,7 +1,8 @@
-import { PAINT_BRUSH, PaintStrokes } from "../tools/PaintStrokes.js";
+import { PaintStrokes } from "../tools/PaintStrokes.js";
 import { PaintSession } from "../tools/PaintSession.js";
 import { CLASSES, ROCK } from "./Geology.js";
 import { BUILT_IN_BEHAVES, GeologyKeys } from "./GeologyKeys.js";
+import { PaintedAreas } from "../app/PaintedAreas.js";
 
 /**
  * The Geology map's painted rock, kept as strokes (as the Surface map keeps its biome paint): each
@@ -27,11 +28,8 @@ import { BUILT_IN_BEHAVES, GeologyKeys } from "./GeologyKeys.js";
  * are not shown (see compose), so the type's ground shows the generated rock again, and shows the
  * paint once more if the type comes back (Revert changes).
  *
- * Pure: strokes and buffers in, buffers changed in place.
+ * Pure: strokes and buffers in, buffers changed in place (a painted area's box is PaintedAreas.grow).
  */
-
-/** A stroke's radius limits, in map pixels (the shared brush's; see PaintStrokes). */
-export const ROCK_BRUSH = PAINT_BRUSH;
 
 /** The built-in rock classes a stroke may paint: every class but water. */
 export const PAINTABLE = Object.freeze(CLASSES.filter((name) => name !== "water"));
@@ -74,14 +72,6 @@ export class RockStrokes {
     }
 
     /**
-     * Paints one whole stroke into the paint (see PaintStrokes.apply).
-     * @returns {{minX: number, minY: number, maxX: number, maxY: number}|null} The pixels it may have changed, or null for none.
-     */
-    static apply(stroke, paint, width, height) {
-        return PaintStrokes.apply(stroke, codeOf(stroke?.rock), paint, width, height);
-    }
-
-    /**
      * Paints a stroke under way on to its newest point, as the brush moves (see PaintStrokes.stampTo).
      * @param {object} stroke - Its points already ending with (x, y).
      * @param {{x: number, y: number}|null} cursor - The last stamp placed, or null before the first.
@@ -89,11 +79,6 @@ export class RockStrokes {
      */
     static stampTo(stroke, cursor, x, y, paint, width, height) {
         return PaintStrokes.stampTo(stroke, codeOf(stroke.rock), cursor, x, y, paint, width, height);
-    }
-
-    /** One stamp (see PaintStrokes.stamp). */
-    static stamp(paint, width, height, cx, cy, size, code, bounds) {
-        return PaintStrokes.stamp(paint, width, height, cx, cy, size, code, bounds);
     }
 
     /**
@@ -148,26 +133,11 @@ export class RockStrokes {
             if (generated[pixel] === 0) continue;
             land++;
             const code = paint[pixel];
-            if (behaves[code]) RockStrokes.#grow(areas, code, pixel % width, Math.floor(pixel / width));
+            if (behaves[code]) PaintedAreas.grow(areas, code, pixel % width, Math.floor(pixel / width));
         }
         return [...areas]
             .sort(([a], [b]) => a - b)
             .map(([code, area]) => ({ rock: rockOfCode(code), pixels: area.pixels, share: area.pixels / land, bounds: area.bounds }))
             .filter((area) => area.rock);
-    }
-
-    /** Adds a pixel to a rock's painted area. */
-    static #grow(areas, code, x, y) {
-        const area = areas.get(code);
-        if (!area) {
-            areas.set(code, { pixels: 1, bounds: { minX: x, minY: y, maxX: x, maxY: y } });
-            return;
-        }
-        area.pixels++;
-        const { bounds } = area;
-        if (x < bounds.minX) bounds.minX = x;
-        if (x > bounds.maxX) bounds.maxX = x;
-        if (y < bounds.minY) bounds.minY = y;
-        if (y > bounds.maxY) bounds.maxY = y;
     }
 }

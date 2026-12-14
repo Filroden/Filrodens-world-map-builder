@@ -30,7 +30,7 @@
         <dd class="fwmb-readout">{{featureReport.gone}}</dd>
     </dl>
     {{#if featureReport.gone}}<p class="fwmb-hint">{{localize "FILRODENSWMB.UI.FeatureNamesGoneHint"}}</p>{{/if}}
-    {{#if featureReport.retired}}<p class="fwmb-hint">{{localize "FILRODENSWMB.UI.FeatureNamesRetired" count=featureReport.retired}}</p>{{/if}}
+    {{#if featureReport.retired}}<p class="fwmb-hint">{{featureReport.retiredLine}}</p>{{/if}}
     {{/if}}
 {{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
 

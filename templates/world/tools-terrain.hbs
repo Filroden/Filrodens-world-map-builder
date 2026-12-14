@@ -13,7 +13,7 @@
 
     <!-- 2. Standard Engine Settings -->
     {{#if (eq uiState.generationEngine "standard")}}
-        {{> "modules/filrodens-world-map-builder/templates/shell/parts/shared-range.hbs" name="noise.elevation.octaves" label="FILRODENSWMB.UI.TopographicalDetail" value=(lookup uiState 'noise.elevation.octaves') min=1 max=10 step=1}}
+        {{> "modules/filrodens-world-map-builder/templates/shell/parts/shared-range.hbs" name="noise.elevation.octaves" label="FILRODENSWMB.UI.TopographicalDetail" hint="FILRODENSWMB.UI.TopographicalDetailHint" value=(lookup uiState 'noise.elevation.octaves') min=1 max=10 step=1}}
 
         {{> "modules/filrodens-world-map-builder/templates/shell/parts/shared-range.hbs" name="noise.elevation.stretch" label="FILRODENSWMB.UI.LandmassStretch" hint="FILRODENSWMB.UI.StretchTooltip" value=(lookup uiState 'noise.elevation.stretch') min=0.5 max=3.0 step=0.1}}
 
@@ -135,13 +135,13 @@
 {{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
 
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="shading" title="FILRODENSWMB.UI.SectionShading" badge="FILRODENSWMB.UI.BadgeInstant" instant=true}}
-    {{> "modules/filrodens-world-map-builder/templates/shell/parts/shared-range.hbs" name="contourInterval" label="FILRODENSWMB.UI.ContourInterval" value=heights.contourInterval.value min=heights.contourInterval.min max=heights.contourInterval.max step=heights.contourInterval.step display=heights.contourInterval.display measure=heights.contourInterval.measure unitText=heights.unit}}
+    {{> "modules/filrodens-world-map-builder/templates/shell/parts/shared-range.hbs" name="contourInterval" label="FILRODENSWMB.UI.ContourInterval" hint="FILRODENSWMB.UI.ContourIntervalHint" value=heights.contourInterval.value min=heights.contourInterval.min max=heights.contourInterval.max step=heights.contourInterval.step display=heights.contourInterval.display measure=heights.contourInterval.measure unitText=heights.unit}}
     {{> "modules/filrodens-world-map-builder/templates/shell/parts/shared-range.hbs" name="reliefShading" label="FILRODENSWMB.UI.ReliefShading" hint="FILRODENSWMB.UI.ReliefShadingHint" value=(lookup uiState 'reliefShading') min=0 max=1 step=0.05}}
     {{> "modules/filrodens-world-map-builder/templates/shell/parts/shared-range.hbs" name="seabedRelief" label="FILRODENSWMB.UI.SeabedRelief" hint="FILRODENSWMB.UI.SeabedReliefHint" value=(lookup uiState 'seabedRelief') min=0 max=1 step=0.05}}
 {{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
 
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="water" title="FILRODENSWMB.UI.SettingsWater" badge="FILRODENSWMB.UI.BadgeInstant" instant=true closed=true}}
     {{> "modules/filrodens-world-map-builder/templates/shell/parts/shared-range.hbs" name="waterHue" label="FILRODENSWMB.UI.WaterHue" hint="FILRODENSWMB.UI.WaterHueHint" value=(lookup uiState 'waterHue') min=config.DISPLAY.WATER.HUE_MIN max=config.DISPLAY.WATER.HUE_MAX step=1}}
-    {{> "modules/filrodens-world-map-builder/templates/shell/parts/shared-range.hbs" name="waterSaturation" label="FILRODENSWMB.UI.WaterSaturation" value=(lookup uiState 'waterSaturation') min=0 max=1.5 step=0.05}}
+    {{> "modules/filrodens-world-map-builder/templates/shell/parts/shared-range.hbs" name="waterSaturation" label="FILRODENSWMB.UI.WaterSaturation" hint="FILRODENSWMB.UI.WaterSaturationHint" value=(lookup uiState 'waterSaturation') min=0 max=1.5 step=0.05}}
     {{> "modules/filrodens-world-map-builder/templates/shell/parts/shared-range.hbs" name="waterClarity" label="FILRODENSWMB.UI.WaterClarity" hint="FILRODENSWMB.UI.WaterClarityHint" value=(lookup uiState 'waterClarity') min=0.5 max=2 step=0.05}}
 {{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}

@@ -1,4 +1,4 @@
-// The map's own regions and Generate (RegionPanel.moveToPolitical, Generation.userRegions,
+// The map's own regions and Generate (RegionPanel.moveToPolitical, RunSources.userRegions,
 // MaterialiseRegions, Regeneration.merge), on the synthetic island: Move to Political set makes a
 // Political set when the map has none and moves a region into it as one undo step; a moved region
 // wins its land there, clears what lay below it and takes the parent holding most of it, or none (a
@@ -24,6 +24,7 @@ installPlatform({
 });
 
 const { Generation } = await import("../../src/studios/world/app/Generation.js");
+const { RunSources } = await import("../../src/studios/world/app/RunSources.js");
 const { Regeneration } = await import("../../src/studios/world/app/Regeneration.js");
 const { RegionPanel } = await import("../../src/studios/world/app/RegionPanel.js");
 const { RegionEditor } = await import("../../src/studios/world/app/RegionEditor.js");
@@ -95,7 +96,7 @@ const sorted = (list) => [...list].sort((a, b) => a - b);
 
 /** Generates the island with the map's own regions, as Generate does, and writes the run onto it. */
 async function generate(app, output = {}) {
-    const userRegions = Generation.userRegions(app);
+    const userRegions = RunSources.userRegions(app);
     const payload = syntheticMap().makePayload();
     const result = await runGenerator({ ...payload, settings: { ...payload.settings, output }, userRegions }, quick);
     Generation.apply(app, result, output);
@@ -302,7 +303,7 @@ test("a drawn realm's cultures reach the run: its first rules, a minority is rep
     ];
     app.uiState.cultures = cultures;
     realm.cultures = typed("region", { cultures: [{ culture: "sand", share: null }] }, realm).cultures;
-    const userRegions = Generation.userRegions(app);
+    const userRegions = RunSources.userRegions(app);
     assert.deepEqual(userRegions.realms[0].cultures, [{ culture: "sand", share: null }], "the payload carries them");
     const result = await runGenerator({ ...syntheticMap().makePayload({ cultures }), userRegions }, quick);
     Generation.apply(app, result);
@@ -330,7 +331,7 @@ test("the duchies and counties a run made inside a drawn realm are the run's: Re
     const kept = Regeneration.keptKeys(set);
     assert.ok(kept[0].has(realm.key), "the drawn realm is kept");
     assert.ok(inside.every((each) => !kept[1].has(each.key)), "its generated duchies are not");
-    assert.equal(Generation.userRegions(app).duchies.length, 0, "so the next run is not built round them");
+    assert.equal(RunSources.userRegions(app).duchies.length, 0, "so the next run is not built round them");
 
     await Generation.removeGenerated(app);
     assert.ok(political(app).levels[0].regions.some((each) => each.id === west.id), "the drawn realm stays");

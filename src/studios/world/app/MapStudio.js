@@ -11,6 +11,7 @@ import { ListReorder } from "../../../shell/ListReorder.js";
 import { ProceduralEngine } from "../generation/ProceduralEngine.js";
 import { BiomePlacement } from "../generation/BiomePlacement.js";
 import { BrushEngine } from "../tools/BrushEngine.js";
+import { PaintStrokes } from "../tools/PaintStrokes.js";
 import { RenderTimer } from "../../../kernel/util/RenderTimer.js";
 import { MapImport } from "../data/MapImport.js";
 import { MapTransfer } from "./MapTransfer.js";
@@ -160,7 +161,9 @@ import { Blobs } from "../../../kernel/data/Blobs.js";
 import { WorldMaps } from "../data/WorldMaps.js";
 import { WorldMigration } from "../data/WorldMigration.js";
 import { SettlementMaps } from "./SettlementMaps.js";
+import { RouteStandIn } from "./RouteStandIn.js";
 import { PaintedAreas } from "./PaintedAreas.js";
+import { DeleteWords } from "./DeleteWords.js";
 
 // Turns a fraction into a percentage for the timing summary
 const PERCENT = 100;
@@ -179,6 +182,39 @@ const DEFAULT_STROKE_PREVIEW_SIZE = 20;
 // Margin (in map pixels) around a vector entity's points in an Undo/Redo preview, so a single
 // pin or a thin line still gets a visible outline
 const VECTOR_PREVIEW_PADDING = 50;
+
+// Undo's words for a Surface terrain stroke, by its brush (FA5c)
+const TERRAIN_STROKE_WORDS = Object.freeze({
+    raise: "FILRODENSWMB.UI.UndoTerrainRaise",
+    lower: "FILRODENSWMB.UI.UndoTerrainLower",
+    smooth: "FILRODENSWMB.UI.UndoTerrainSmooth",
+    roughen: "FILRODENSWMB.UI.UndoTerrainRoughen",
+    slopeUp: "FILRODENSWMB.UI.UndoTerrainSlopeUp",
+    level: "FILRODENSWMB.UI.UndoTerrainLevel",
+    slopeDown: "FILRODENSWMB.UI.UndoTerrainSlopeDown",
+});
+
+// Undo's words for what a vector step did, with the thing's name and with its kind (FA5c)
+const STEP_WORDS = Object.freeze({
+    add: ["FILRODENSWMB.UI.UndoStepAdd", "FILRODENSWMB.UI.UndoStepAddKind"],
+    delete: ["FILRODENSWMB.UI.UndoStepDelete", "FILRODENSWMB.UI.UndoStepDeleteKind"],
+    move: ["FILRODENSWMB.UI.UndoStepMove", "FILRODENSWMB.UI.UndoStepMoveKind"],
+    change: ["FILRODENSWMB.UI.UndoStepChange", "FILRODENSWMB.UI.UndoStepChangeKind"],
+});
+
+// Undo's words for a vector step's thing with no name, by its snapshot list (FA5c)
+const STEP_KINDS = Object.freeze({
+    pins: "FILRODENSWMB.UI.UndoKindPin",
+    routes: "FILRODENSWMB.UI.UndoKindRoute",
+    layerSets: "FILRODENSWMB.UI.UndoKindRegion",
+    influences: "FILRODENSWMB.UI.UndoKindInfluences",
+    mapLabels: "FILRODENSWMB.UI.UndoKindLabel",
+    manualRivers: "FILRODENSWMB.UI.UndoKindRiver",
+    tectonicFaults: "FILRODENSWMB.UI.UndoKindFault",
+    landMasks: "FILRODENSWMB.UI.UndoKindLandMask",
+    mapDecorations: "FILRODENSWMB.UI.UndoKindDecoration",
+    scaleBar: "FILRODENSWMB.UI.UndoKindScaleBar",
+});
 
 /** Where the module's templates are served from (they are named by this path). */
 const TEMPLATE_ROOT = "modules/filrodens-world-map-builder/templates/";
@@ -316,7 +352,7 @@ export class MapStudio {
         moveLevelToPolitical(_e, t) { RegionPanel.moveToPolitical(this, RegionPanel.levelIdOf(t), null); },
         // --- INFLUENCES (see InfluenceView, InfluencePainter) ---
         chooseInfluenceKind(_e, t)  { InfluenceView.chooseKind(this, t.dataset.kind); },
-        clearInfluences(_e, t)      { InfluenceView.clear(this, t.dataset.kind, (title, message) => MapDialogManager._confirmDialog(title, message, { confirmLabel: platform.i18n.localize("FILRODENSWMB.UI.ActionClear") })); },
+        clearInfluences(_e, t)      { InfluenceView.clear(this, t.dataset.kind, (title, message, confirmLabel) => MapDialogManager._confirmDialog(title, message, { confirmLabel })); },
         // --- GENERATE ---
         generateWorld()             { GeneratePanel.generate(this); },
         // Update all… (FA4a, decision 69): the world overview's Needs doing heading and the world's rail
@@ -1392,7 +1428,7 @@ export class MapStudio {
         this.#updateHistoryButtons();
     }
 
-    /** Whether a key is going into a field. */
+    /** Whether a key is going into a field: the one test of every map's shortcuts and Undo (FA1 3.10). */
     static #isTyping(target) {
         return !!target?.closest?.("input, textarea, select, [contenteditable='true']");
     }
@@ -1632,7 +1668,7 @@ export class MapStudio {
             stack,
             // Never the world's name, which the menu head's capitals would change (FA5a, 4.17)
             stackTitle: i18n.localize("FILRODENSWMB.UI.StackTitle"),
-            stackLabel: i18n.localize("FILRODENSWMB.UI.StackButtonHint"),
+            stackLabel: i18n.localize("FILRODENSWMB.UI.StackLabel"),
             // Nothing to switch to with no world open, nor while one is being made
             stackOff: noWorld || creating ? i18n.localize(noWorld ? "FILRODENSWMB.UI.NoWorldOpenHint" : "FILRODENSWMB.UI.CreatingWorldHint") : null,
             folded: { map: mapInView, current: mapInView === current && current !== world && !inWorlds && !inSettlement },
@@ -1709,6 +1745,15 @@ export class MapStudio {
     });
 
     /**
+     * A tool's lede for the map in view: its map type's, else its own. Export's offers a scene only
+     * where one can be made (Foundry, on the Surface map; FA5c, the audit's sc 57).
+     */
+    #ledeKey(entry) {
+        if (entry?.id === "export" && !(platform.scene.available && this.mapType === MAP_TYPES.SURFACE)) return "FILRODENSWMB.UI.LedeExportImage";
+        return entry?.ledes?.[this.mapType] ?? entry?.lede ?? null;
+    }
+
+    /**
      * The state word of what the active tool's editing does now (its registered stateWord), as the key
      * its strings are named by ("Terraforming"), or null for a tool that cannot edit the map.
      */
@@ -1716,6 +1761,10 @@ export class MapStudio {
         const { STATE_WORDS } = FILRODENSWMB.STUDIO;
         const entry = this.definition.tool(this.activeTool)?.stateWord;
         if (!entry) return null;
+        // Select chosen while editing (Cartography, whose editing is always on, or a tool whose Select
+        // keeps editing on): nothing is being placed, drawn or painted (FA5c, the audit's sc 15, 92).
+        // With editing off, the start button keeps the tool's own word, as starting leaves Select for it.
+        if (MapTools.selecting(this) && (this.uiState.isEditMode || this.activeTool === "cartography")) return STATE_WORDS.editing;
         if (typeof entry === "string") return STATE_WORDS[entry];
         const mode = {
             scene: this.#sceneModeKey(),
@@ -1799,7 +1848,7 @@ export class MapStudio {
         return {
             title: i18n.localize(entry?.label ?? ""),
             // What the tool does on this map, under its title (Appearance › Tool descriptions hides it)
-            lede: (entry?.ledes?.[this.mapType] ?? entry?.lede) ? i18n.localize(entry.ledes?.[this.mapType] ?? entry.lede) : null,
+            lede: this.#ledeKey(entry) ? i18n.localize(this.#ledeKey(entry)) : null,
             // A fact that is not a map's state, at the head of every panel (FA4a, §10, 2): a browser
             // that can't draw maps, Worlds included; a world open view only (WL)
             notice: this.drawingUnavailable ? MapStudio.#noDrawingNotice() : this.viewOnly ? this.viewOnlyNotice() : null,
@@ -2343,6 +2392,7 @@ export class MapStudio {
             if (this.activeTool === "labels") {
                 context.labelList = await this.#listContext("label", context);
                 context.featureReport = FeatureNames.lastReport(this);
+                if (context.featureReport?.retired) context.featureReport = { ...context.featureReport, retiredLine: Measure.counted("FILRODENSWMB.UI.FeatureNamesRetired", context.featureReport.retired) };
             }
             // Each row shows what kind of decoration it is: an image of the user's, or one the module draws
             context.mapDecorations = [...(this.mapDecorations || [])].sort(alphaSort).map((decoration) => ({ ...decoration, kindIcon: DECORATION_ICONS[decoration.kind] ?? DECORATION_ICONS.image, kindLabel: DECORATION_LABELS[decoration.kind] ?? DECORATION_LABELS.image }));
@@ -2500,7 +2550,7 @@ export class MapStudio {
      */
     static #LISTS = Object.freeze({
         pin: { kinds: MapStudio.#PIN_KINDS, kept: true, template: "world/parts/list-rows-pin.hbs", shown: (row) => [row.id, row.name, row.icon, row.color, row.visibility, row.generated, row.locked, row.edited] },
-        route: { kinds: MapStudio.#ROUTE_KINDS, kept: true, template: "world/parts/list-rows-route.hbs", shown: (row) => [row.id, row.name, row.color, row.thickness, row.style, row.visibility, row.generated, row.locked, row.edited] },
+        route: { kinds: MapStudio.#ROUTE_KINDS, kept: true, template: "world/parts/list-rows-route.hbs", shown: (row) => [row.id, row.name, row.unnamed, row.color, row.thickness, row.style, row.visibility, row.generated, row.locked, row.edited] },
         label: { kinds: MapStudio.#LABEL_KINDS, template: "world/parts/list-rows-label.hbs", shown: (row) => [row.id, row.name, row.type, row.layerId, row.meta, row.visibility, row.noRoom] },
     });
 
@@ -2537,14 +2587,15 @@ export class MapStudio {
         if (type === "route") {
             // A tunnel with no name of its own is listed by its class (Sub B2b1), so its row is never blank
             const tunnelName = { main: platform.i18n.localize("FILRODENSWMB.UI.UndergroundMainTunnel"), side: platform.i18n.localize("FILRODENSWMB.UI.UndergroundSideTunnel") };
-            const nameOf = (route) => route.name || (route.transport === "tunnel" ? tunnelName[route.class === "main" ? "main" : "side"] : route.name);
+            // Any other with no name is listed by its kind and its ends, muted (FA5c: never a blank row)
+            const nameOf = (route) => route.name || (route.transport === "tunnel" ? tunnelName[route.class === "main" ? "main" : "side"] : RouteStandIn.of(this, route));
             // A tunnel's swatch is its line as drawn (its Tunnel style's; see TunnelStyles.lineOf)
             const lineOf = (route) => {
                 if (route.transport !== "tunnel") return {};
                 const line = TunnelStyles.lineOf(this, route);
                 return { color: line.color, thickness: line.thickness, style: line.style };
             };
-            return (this.mapRoutes || []).map((route) => ({ ...route, name: nameOf(route), ...lineOf(route), ...lockOf(route), kind: route.transport ?? "road", massEditSelected: selected.has(route.id) })).sort(byName);
+            return (this.mapRoutes || []).map((route) => ({ ...route, name: nameOf(route), ...lineOf(route), ...lockOf(route), kind: route.transport ?? "road", massEditSelected: selected.has(route.id), unnamed: !route.name })).sort(byName);
         }
         return this.#labelRows(selected).sort(byName);
     }
@@ -2740,7 +2791,7 @@ export class MapStudio {
         if (this.inSettlement) {
             const ctrl = event.ctrlKey || event.metaKey;
             const key = event.key.toLowerCase();
-            if (ctrl && !event.altKey && (key === "z" || key === "y") && !MapStudio.#isTyping(event.target)) {
+            if (ctrl && !event.altKey && (key === "z" || key === "y") && !MapStudio.#isTyping(document.activeElement)) {
                 event.preventDefault();
                 this.#settlementHistory(key === "y" || event.shiftKey ? "redo" : "undo");
                 return;
@@ -2761,10 +2812,8 @@ export class MapStudio {
             return;
         }
 
-        // Shortcuts only fire while the user is not typing into a field
-        const activeElement = document.activeElement;
-        const isInputFocused = activeElement && (activeElement.tagName === "INPUT" || activeElement.tagName === "TEXTAREA");
-        if (isInputFocused) return;
+        // Shortcuts only fire while the user is not typing into a field (one test on every map, FA5c)
+        if (MapStudio.#isTyping(document.activeElement)) return;
 
         // The active tool's keys, by its registration (MapTools, FA4c): Escape only for a draft or
         // a stroke under way, never to let go of what is chosen or to leave the tool (Ken, FA4c §10, 5)
@@ -3046,34 +3095,65 @@ export class MapStudio {
             undoBtn.disabled = (undoCount === 0 && !drafting) || !!waiting;
             if (drafting) undoBtn.dataset.tooltip = platform.i18n.localize("FILRODENSWMB.UI.UndoWaypoint");
             else if (waiting && undoCount > 0) undoBtn.dataset.tooltip = waiting;
-            else undoBtn.dataset.tooltip = this.#ledgerStepName(layer, "undo") ?? (undoCount > 0 ? platform.i18n.format("FILRODENSWMB.UI.UndoCount", { count: undoCount }) : platform.i18n.localize("FILRODENSWMB.UI.Undo"));
+            else undoBtn.dataset.tooltip = undoCount > 0 ? this.#stepName(layer, "undo") : platform.i18n.localize("FILRODENSWMB.UI.Undo");
         }
         for (const redoBtn of this.root.querySelectorAll('[data-action="redoBrush"]')) {
             redoBtn.disabled = redoCount === 0 || !!waiting;
             if (waiting && redoCount > 0) redoBtn.dataset.tooltip = waiting;
-            else redoBtn.dataset.tooltip = this.#ledgerStepName(layer, "redo") ?? (redoCount > 0 ? platform.i18n.format("FILRODENSWMB.UI.RedoCount", { count: redoCount }) : platform.i18n.localize("FILRODENSWMB.UI.Redo"));
+            else redoBtn.dataset.tooltip = redoCount > 0 ? this.#stepName(layer, "redo") : platform.i18n.localize("FILRODENSWMB.UI.Redo");
         }
     }
 
     /**
-     * Undo or Redo named for its next step when that step is a layer map's own (an Underground
-     * map's Refresh from surface, Remake caverns, Cavern fracture, as B2a2 named them) or a link's;
-     * null otherwise, the Routes tool's steps counted as the Surface map's are.
+     * Undo or Redo named for the step it would take, on every map (FA5c, FA1 14.2: one pair,
+     * "Undo on “{map}”: {what}", decision 73's outline saying the same words): a layer map's own
+     * step, a link's ("Undo a link: …"), a settlement map's, or the Surface map's or an Underground
+     * map's stroke or vector edit, named from what its outline finds. A step nothing names says
+     * which map it is on.
      * @param {{kind: object, map: object}|null} layer - The layer map in view (see #layerInView).
      * @param {"undo"|"redo"} direction
-     * @returns {string|null}
+     * @returns {string}
      */
-    #ledgerStepName(layer, direction) {
+    #stepName(layer, direction) {
+        const i18n = platform.i18n;
         const ledger = direction === "undo" ? this.globalHistoryLedger : this.globalRedoLedger;
         // A link's step (Sub B2b3), named on whichever map it was made on
-        if (ledger?.at(-1) === WorldLinks.LEDGER) {
+        if (!this.inSettlement && ledger?.at(-1) === WorldLinks.LEDGER) {
             const label = WorldLinks.next(this, direction === "undo");
-            if (!label) return null;
-            const what = platform.i18n.format(label.key, label.values ?? {});
-            return platform.i18n.format(direction === "undo" ? "FILRODENSWMB.UI.LinkUndoNamed" : "FILRODENSWMB.UI.LinkRedoNamed", { what });
+            if (label) return i18n.format(direction === "undo" ? "FILRODENSWMB.UI.LinkUndoNamed" : "FILRODENSWMB.UI.LinkRedoNamed", { what: i18n.format(label.key, label.values ?? {}) });
         }
-        if (!this.#layerStepNext(layer, direction)) return null;
-        return this.#layerStepName(layer, direction, LayerHistory.next(layer.map, direction === "undo"));
+        if (!this.inSettlement && this.#layerStepNext(layer, direction)) {
+            const named = this.#layerStepName(layer, direction, LayerHistory.next(layer.map, direction === "undo"));
+            if (named) return named;
+        }
+        const map = this.#historyMapName(layer);
+        const what = this.#nextStep(direction)?.what ?? null;
+        if (what) return i18n.format(direction === "undo" ? "FILRODENSWMB.UI.UndoOnMap" : "FILRODENSWMB.UI.RedoOnMap", { map, what });
+        return i18n.format(direction === "undo" ? "FILRODENSWMB.UI.UndoOnMapStep" : "FILRODENSWMB.UI.RedoOnMapStep", { map });
+    }
+
+    /** The map Undo and Redo act on: a settlement map, the layer map in view, else the Surface map. */
+    #historyMapName(layer) {
+        if (this.inSettlement) return SettlementMaps.existing(this)?.title ?? "";
+        if (layer) return layer.kind.title(this, layer.map);
+        return MapKinds.of(MAP_TYPES.SURFACE).title(this);
+    }
+
+    /**
+     * The step the next Undo or Redo would take that is not a layer map's or a link's: a settlement
+     * map's (its controller names it), a brush stroke's or a vector edit's (its area and words, as
+     * the outline shows them), or null.
+     * @returns {{bounds: object|null, what: string}|null}
+     */
+    #nextStep(direction) {
+        if (this.inSettlement) {
+            const key = SettlementMaps.existing(this)?.historyCounts?.[direction === "undo" ? "undoLabel" : "redoLabel"];
+            return key ? { bounds: null, what: platform.i18n.localize(key) } : null;
+        }
+        const actionType = (direction === "undo" ? this.globalHistoryLedger : this.globalRedoLedger)?.at(-1);
+        if (actionType === "raster") return this.#rasterActionPreview(direction);
+        if (actionType === "vector") return this.#vectorActionPreview(direction);
+        return null;
     }
 
     /**
@@ -3084,7 +3164,7 @@ export class MapStudio {
         if (!step) return null;
         const i18n = platform.i18n;
         const what = i18n.format(step.label.key, step.label.values ?? {});
-        return i18n.format(direction === "undo" ? "FILRODENSWMB.UI.LayerUndoNamed" : "FILRODENSWMB.UI.LayerRedoNamed", { map: layer.kind.title(this, layer.map), what });
+        return i18n.format(direction === "undo" ? "FILRODENSWMB.UI.UndoOnMap" : "FILRODENSWMB.UI.RedoOnMap", { map: layer.kind.title(this, layer.map), what });
     }
 
     /**
@@ -4005,7 +4085,7 @@ export class MapStudio {
         const stateKey = `${this.activeTool}BrushTool`;
         const tool = this.uiState[stateKey] || "raise";
 
-        const size = this.uiState.brushSize || 20;
+        const size = PaintStrokes.size(this.uiState.brushSize);
         const strength = this.uiState.brushStrength || 0.02;
         const feather = this.uiState.brushFeather || 0.4;
         // Strict nullish check, not `||`: the Eraser Biome's paint value is a genuine 0, which
@@ -5467,7 +5547,7 @@ export class MapStudio {
         // reference icon ids this world never registered. They still render (as the protected
         // default), so this is a heads-up rather than a blocker.
         if (unresolvedPins > 0) {
-            platform.notify.warn(platform.i18n.format("FILRODENSWMB.UI.UnresolvedPinIconsWarning", { count: unresolvedPins }));
+            platform.notify.warn(Measure.counted("FILRODENSWMB.UI.UnresolvedPinIconsWarning", unresolvedPins));
         }
         // The last Name natural features report was the map before's
         FeatureNames.forget(this);
@@ -6084,47 +6164,29 @@ export class MapStudio {
     }
 
     /**
-     * Outlines on the canvas the area the next Undo or Redo would change, labelled with what it
-     * would undo or redo.
+     * Outlines on the canvas the area the next Undo or Redo would change, labelled with the words
+     * its button says (FA5c: one source, so the two never differ).
      */
     #previewActionBounds(direction) {
         if (!this.canvasEngine) return;
-        // A layer map's own step (FA4b: every layer map's alike): a stroke's or a cavern's area,
-        // named as the button names it (Sub B2b4); Remake, Refresh and the Terrain card's settings
-        // cover the whole map, so nothing
         const layer = this.#layerInView();
+        const label = this.#stepName(layer, direction);
+        // A layer map's own step (FA4b: every layer map's alike): a stroke's or a cavern's area;
+        // Remake, Refresh and the Terrain card's settings cover the whole map, so nothing
         if (this.#layerStepNext(layer, direction)) {
             const step = LayerHistory.next(layer.map, direction === "undo");
             // A decorations step (FA4d) is outlined as the Surface map's vector steps are: the
             // decoration, or the scale bar, it would put back (Ken's FA4d tests, 7)
-            if (step?.type === "decorations") {
-                const preview = this.#decorationsPreview(step);
-                if (!preview?.bounds) return;
-                const prefix = platform.i18n.localize(direction === "undo" ? "FILRODENSWMB.UI.ActionUndo" : "FILRODENSWMB.UI.ActionRedo");
-                this.canvasEngine.showActionPreview(preview.bounds, `${prefix} ${preview.label}`);
-                return;
-            }
-            if (!step?.bounds) return;
-            const prefix = platform.i18n.localize(direction === "undo" ? "FILRODENSWMB.UI.ActionUndo" : "FILRODENSWMB.UI.ActionRedo");
-            this.canvasEngine.showActionPreview(step.bounds, `${prefix} ${platform.i18n.format(step.label.key, step.label.values ?? {})}`);
+            const bounds = step?.type === "decorations" ? this.#decorationsPreview(step)?.bounds : step?.bounds;
+            if (bounds) this.canvasEngine.showActionPreview(bounds, label);
             return;
         }
         // A link's step is one point: nothing to outline (Sub B2b3)
         if ((direction === "undo" ? this.globalHistoryLedger : this.globalRedoLedger)?.at(-1) === WorldLinks.LEDGER) return;
         // Undo while a route is being placed takes back its last waypoint, which the draft shows
         if (direction === "undo" && RouteTool.drafting(this)) return;
-
-        const ledger = direction === "undo" ? this.globalHistoryLedger : this.globalRedoLedger;
-        const actionType = ledger.at(-1);
-
-        let preview = null;
-        if (actionType === "raster") preview = this.#rasterActionPreview(direction);
-        else if (actionType === "vector") preview = this.#vectorActionPreview(direction);
-        if (!preview?.bounds) return;
-
-        const prefixKey = direction === "undo" ? "FILRODENSWMB.UI.ActionUndo" : "FILRODENSWMB.UI.ActionRedo";
-        const prefix = platform.i18n.localize(prefixKey);
-        this.canvasEngine.showActionPreview(preview.bounds, `${prefix} ${preview.label}`);
+        const bounds = this.#nextStep(direction)?.bounds;
+        if (bounds) this.canvasEngine.showActionPreview(bounds, label);
     }
 
     /**
@@ -6137,21 +6199,29 @@ export class MapStudio {
         const targetStroke = stack.at(-1);
         if (!targetStroke?.points?.length) return null;
 
-        // Map the raster layer to its localisation key
-        const isBiome = targetStroke.layer === "biome";
-        const locKey = isBiome ? "FILRODENSWMB.UI.ActionBiomeBrush" : "FILRODENSWMB.UI.ActionTerrainBrush";
-
         return {
             bounds: this.#calculatePointBounds(targetStroke.points, targetStroke.size || DEFAULT_STROKE_PREVIEW_SIZE),
-            label: platform.i18n.localize(locKey),
+            what: this.#strokeWords(targetStroke),
         };
     }
 
+    /** A Surface brush stroke's words (FA5c): what its terrain brush did, or the biome it painted. */
+    #strokeWords(stroke) {
+        const i18n = platform.i18n;
+        if (stroke.layer === "biome") {
+            if (stroke.paintValue === 0) return i18n.localize("FILRODENSWMB.UI.UndoStepEraseBiomes");
+            const name = GroundReading.biomeName(this, stroke.paintValue);
+            return name ? i18n.format("FILRODENSWMB.UI.UndoStepPaint", { what: name }) : i18n.localize("FILRODENSWMB.UI.UndoStepPaintBiomes");
+        }
+        const key = TERRAIN_STROKE_WORDS[stroke.tool] ?? "FILRODENSWMB.UI.UndoTerrainStroke";
+        return i18n.localize(key);
+    }
+
     /**
-     * The area and label of the vector edit the next Undo or Redo would restore, found by
+     * The area and words of the vector edit the next Undo or Redo would restore, found by
      * comparing the map's current vector state with the snapshot it would restore.
      *
-     * @returns {{bounds: object|null, label: string}|null} Null when there is no snapshot to restore or nothing differs.
+     * @returns {{bounds: object|null, what: string}|null} Null when there is no snapshot to restore or nothing differs.
      */
     #vectorActionPreview(direction) {
         const stack = direction === "undo" ? this.pinHistory : this.pinRedoStack;
@@ -6160,38 +6230,44 @@ export class MapStudio {
 
         // Painted cells: their bounds, labelled as a region edit
         const painted = VectorHistory.patchBounds(this, entry);
-        if (painted) return { bounds: this.#calculatePointBounds([{ x: painted.minX, y: painted.minY }, { x: painted.maxX, y: painted.maxY }], VECTOR_PREVIEW_PADDING), label: this.#getActionLabel(VectorHistory.touchesInfluences(entry) ? "influences" : "layerSets") };
+        if (painted) {
+            const kind = platform.i18n.localize(VectorHistory.touchesInfluences(entry) ? "FILRODENSWMB.UI.UndoKindInfluences" : "FILRODENSWMB.UI.UndoKindRegions");
+            return { bounds: this.#calculatePointBounds([{ x: painted.minX, y: painted.minY }, { x: painted.maxX, y: painted.maxY }], VECTOR_PREVIEW_PADDING), what: platform.i18n.format("FILRODENSWMB.UI.UndoStepPaint", { what: kind }) };
+        }
 
         const targetSnapshot = VectorHistory.snapshotOf(entry);
         if (!targetSnapshot) return null;
-        return this.#diffVectorSnapshots(VectorHistory.getVectorStateSnapshot(this), targetSnapshot);
+        return this.#diffVectorSnapshots(VectorHistory.getVectorStateSnapshot(this), targetSnapshot, direction);
     }
 
     /**
      * What a layer map's decorations step would change (FA4d): its decorations and scale bar as
      * they are against those the step holds, compared as the vector snapshots are.
-     * @returns {{bounds: object|null, label: string}|null}
+     * @returns {{bounds: object|null, what: string}|null}
      */
     #decorationsPreview(step) {
         const now = { mapDecorations: this.mapDecorations ?? [], scaleBar: VectorHistory.scaleBarOf(this) ?? [] };
         const then = { mapDecorations: step.decorations ?? [], scaleBar: step.scaleBar ? [{ id: "scaleBar", ...step.scaleBar }] : now.scaleBar };
-        return this.#diffVectorSnapshots(now, then);
+        return this.#diffVectorSnapshots(now, then, "undo");
     }
 
     /**
      * Compares two global state snapshots to find the specific entity that changed.
      *
-     * @returns {{bounds: object|null, label: string}|null} The changed entity's padded bounds and its label, or null when nothing differs.
+     * @param {"undo"|"redo"} direction - Which way the step goes: undoing, `target` is before it.
+     * @returns {{bounds: object|null, what: string}|null} The changed entity's padded bounds and the step's words, or null when nothing differs.
      */
-    #diffVectorSnapshots(current, target) {
+    #diffVectorSnapshots(current, target, direction) {
         const change = MapStudio.#firstChangedEntity(current, target);
         if (!change) return null;
 
         // Regions and routes on the display mesh have no points: their cells' bounds stand in
         const points = MapStudio.#entityPoints(change.entity);
+        // The step's own before and after: undoing, the target is what it was before the step
+        const [before, after] = direction === "undo" ? [change.targetItem, change.currentItem] : [change.currentItem, change.targetItem];
         return {
             bounds: this.#calculatePointBounds(points.length ? points : MeshIntegration.outlinePoints(this, change.entity), VECTOR_PREVIEW_PADDING),
-            label: this.#getActionLabel(change.key, change.entity),
+            what: MapStudio.#stepWords(change.key, change.entity, before, after),
         };
     }
 
@@ -6207,7 +6283,11 @@ export class MapStudio {
             if (!Array.isArray(current[key]) || !Array.isArray(target[key])) continue;
 
             const change = MapStudio.#firstChangedItem(current[key], target[key]);
-            if (change) return { key, entity: MapStudio.#narrowToRegion(change) };
+            if (change) {
+                const entity = MapStudio.#narrowToRegion(change);
+                // Narrowed to a region inside a set, the step changed that region
+                return entity === change.item ? { key, entity, currentItem: change.currentItem, targetItem: change.targetItem } : { key, entity, currentItem: entity, targetItem: entity, inside: true };
+            }
         }
         return null;
     }
@@ -6270,30 +6350,30 @@ export class MapStudio {
     }
 
     /**
-     * Resolves the localised UI label for a modified vector entity.
+     * A vector step's words (FA5c, Ken's §10, 1): what the step did to the first thing it changed,
+     * "add", "delete", "move" or "change", and that thing by its name or else its kind ("move
+     * “Castford”", "delete a route").
+     * @param {string} key - The snapshot's list (pins, routes, layerSets and so on).
+     * @param {object} entity - The thing changed.
+     * @param {object|undefined} before - It before the step (none when the step made it).
+     * @param {object|undefined} after - It after the step (none when the step deleted it).
      */
-    #getActionLabel(key, entity) {
-        if (!key) return platform.i18n.localize("FILRODENSWMB.UI.ActionVectorEdit");
+    static #stepWords(key, entity, before, after) {
+        const i18n = platform.i18n;
+        const how = !before ? "add" : !after ? "delete" : MapStudio.#onlyMoved(before, after) ? "move" : "change";
+        const name = typeof entity?.name === "string" ? entity.name.trim() : "";
+        const [named, unnamed] = STEP_WORDS[how];
+        if (name) return i18n.format(named, { name });
+        const isSpring = key === "pins" && (entity?.type === "spring" || entity?.type === "block_spring");
+        const kind = isSpring ? "FILRODENSWMB.UI.UndoKindSpring" : (STEP_KINDS[key] ?? "FILRODENSWMB.UI.UndoKindItem");
+        return i18n.format(unnamed, { kind: i18n.localize(kind) });
+    }
 
-        if (key === "pins") {
-            const isSpring = entity?.type === "spring" || entity?.type === "block_spring";
-            const pinKey = isSpring ? "FILRODENSWMB.UI.ActionRiverSpring" : "FILRODENSWMB.UI.ActionInfrastructurePin";
-            return platform.i18n.localize(pinKey);
-        }
-
-        const labelKeys = {
-            tectonicFaults: "FILRODENSWMB.UI.ActionTectonicFault",
-            manualRivers: "FILRODENSWMB.UI.ActionCustomRiver",
-            routes: "FILRODENSWMB.UI.ActionRoute",
-            layerSets: "FILRODENSWMB.UI.ActionRegion",
-            influences: "FILRODENSWMB.UI.ActionInfluence",
-            landMasks: "FILRODENSWMB.UI.ActionLandMask",
-            mapLabels: "FILRODENSWMB.UI.ActionLabel",
-            mapDecorations: "FILRODENSWMB.UI.ActionDecoration",
-            scaleBar: "FILRODENSWMB.UI.ActionScaleBar",
-        };
-
-        return platform.i18n.localize(labelKeys[key] ?? "FILRODENSWMB.UI.ActionVectorEdit");
+    /** Whether a thing only moved: everything but its place (x and y, or its points) the same. */
+    static #onlyMoved(before, after) {
+        const rest = ({ x, y, points, ...others }) => others;
+        if (JSON.stringify(rest(before)) !== JSON.stringify(rest(after))) return false;
+        return before.x !== after.x || before.y !== after.y || JSON.stringify(before.points) !== JSON.stringify(after.points);
     }
 
     /**
@@ -8525,10 +8605,10 @@ export class MapStudio {
             platform.notify.info(platform.i18n.format("FILRODENSWMB.UI.ImportSuccess", { name }));
             // A held regional world whose parent is not saved here arrives as a world of its own
             if (released) platform.notify.info(platform.i18n.format("FILRODENSWMB.UI.ImportReleased", { name }));
-            if (corrected > 0) platform.notify.warn(platform.i18n.format("FILRODENSWMB.UI.ImportCorrected", { count: corrected }));
-            if (missing > 0) platform.notify.warn(platform.i18n.format("FILRODENSWMB.UI.ImportImagesLeftOut", { count: missing }));
+            if (corrected > 0) platform.notify.warn(Measure.counted("FILRODENSWMB.UI.ImportCorrected", corrected));
+            if (missing > 0) platform.notify.warn(Measure.counted("FILRODENSWMB.UI.ImportImagesLeftOut", missing));
             // Pins on a custom icon the file did not carry (from an older export) fall back to the default
-            if (unresolvedIcons > 0) platform.notify.warn(platform.i18n.format("FILRODENSWMB.UI.UnresolvedPinIconsWarning", { count: unresolvedIcons }));
+            if (unresolvedIcons > 0) platform.notify.warn(Measure.counted("FILRODENSWMB.UI.UnresolvedPinIconsWarning", unresolvedIcons));
             this.view?.render(["toolbar", "context"]);
         } catch (err) {
             console.error("FWMB | Import Failed:", err);
@@ -8600,7 +8680,7 @@ export class MapStudio {
             classes: ["fwmb"],
             title: platform.i18n.localize("FILRODENSWMB.UI.ExportSettings"),
             content: content,
-            confirmLabel: platform.i18n.localize("FILRODENSWMB.UI.ActionExport"),
+            confirmLabel: platform.i18n.localize("FILRODENSWMB.UI.ExportSettings"),
             confirmIcon: "fwmb-icon fwmb-icon--file-export",
             onSubmit: (form) => MapStudio.STYLE_LIBRARY_CATEGORIES.map(({ key }) => key).filter((key) => form.elements[key]?.checked),
         });
@@ -8666,7 +8746,7 @@ export class MapStudio {
             try {
                 // The file goes through the same rules as a map's own styles and biomes (see MapImport)
                 const { categories, corrected } = MapImport.readStyles(MapImport.parse(await MapImport.readText(file), "notStyles"));
-                if (corrected > 0) platform.notify.warn(platform.i18n.format("FILRODENSWMB.UI.ImportCorrected", { count: corrected }));
+                if (corrected > 0) platform.notify.warn(Measure.counted("FILRODENSWMB.UI.ImportCorrected", corrected));
 
                 const { importedCount, duplicateCount, customBiomesImported } = this.#importStyleLibraryCategories(categories);
 
@@ -8689,8 +8769,8 @@ export class MapStudio {
 
                 const successMessage =
                     duplicateCount > 0
-                        ? platform.i18n.format("FILRODENSWMB.UI.ImportSettingsSuccessWithDuplicates", { count: importedCount, duplicates: duplicateCount })
-                        : platform.i18n.format("FILRODENSWMB.UI.ImportSettingsSuccess", { count: importedCount });
+                        ? Measure.counted("FILRODENSWMB.UI.ImportSettingsSuccessWithDuplicates", importedCount, { duplicates: Measure.count(duplicateCount) })
+                        : Measure.counted("FILRODENSWMB.UI.ImportSettingsSuccess", importedCount);
                 platform.notify.info(successMessage);
             } catch (err) {
                 console.error("FWMB | Style Library Import Failed:", err);
@@ -8799,7 +8879,7 @@ export class MapStudio {
     async worldAction(action, mapId, name, value, worldId = null) {
         const handlers = {
             load: () => (mapId ? this.#handleMapLoad(mapId, name) : this.#handleMaplessLoad(worldId)),
-            delete: () => this.#handleMapDelete(mapId, worldId),
+            delete: () => this.#handleMapDelete(mapId, worldId, name),
             rename: () => this.#handleMapRename(mapId, name, value, worldId),
             duplicate: () => this.#handleMapDuplicate(mapId, name, worldId),
             promote: () => this.#handleMapPromote(mapId, name, worldId),
@@ -9382,7 +9462,7 @@ export class MapStudio {
      * move up to its parent when it is held itself, and are otherwise released as worlds of their
      * own with a copy of the settings they read (see Worlds.delete). The confirmation names them.
      */
-    async #handleMapDelete(mapId, knownWorldId = null) {
+    async #handleMapDelete(mapId, knownWorldId = null, name = "") {
         const worldId = knownWorldId ?? (await MapStudio.#worldIdOf(mapId));
         const plan = worldId ? await Worlds.deletePlan(worldId) : { movedUp: [], released: [], unlinked: [] };
         // Refused while it, or a world the delete rewrites, is open for editing elsewhere (WL)
@@ -9393,7 +9473,9 @@ export class MapStudio {
         if (plan.movedUp.length) notes.push(platform.i18n.format("FILRODENSWMB.UI.DeleteWorldMovesUp", { names: names(plan.movedUp) }));
         // Plain text: the dialogue escapes it (see MapDialogManager._confirmDialog)
         const content = notes.length ? [platform.i18n.localize("FILRODENSWMB.UI.DeleteConfirm"), ...notes].join(" ") : undefined;
-        const confirmed = await MapDialogManager._confirmDialog(undefined, content, { confirmLabel: platform.i18n.localize("FILRODENSWMB.UI.ActionDeleteWorld") });
+        // Its title names the world (FA5c, Ken's §10, 2), its button the act
+        const title = name ? platform.i18n.format("FILRODENSWMB.UI.DeleteNamedTitle", { name }) : undefined;
+        const confirmed = await MapDialogManager._confirmDialog(title, content, { confirmLabel: platform.i18n.localize(DeleteWords.world) });
         if (!confirmed) return;
 
         // Deleting the world the inspector shows (Ken, 2026-11-20): the inspector stays open, on
@@ -9444,7 +9526,7 @@ export class MapStudio {
     }
 
     async #handleMapDuplicate(mapId, name, knownWorldId = null) {
-        const copyName = platform.i18n.format("FILRODENSWMB.UI.CopyMapName", { name });
+        const copyName = platform.i18n.format("FILRODENSWMB.UI.SaveAsCopyName", { name });
         // The world and its maps, not its regional worlds (see Worlds.copy)
         const worldId = knownWorldId ?? (await MapStudio.#worldIdOf(mapId));
         const copy = worldId ? await Worlds.copy(worldId, copyName) : await platform.store.duplicateSavedMap(mapId, copyName);

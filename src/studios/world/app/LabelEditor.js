@@ -12,6 +12,7 @@ import { RiverLabels } from "./RiverLabels.js";
 import { RouteEditor } from "./RouteEditor.js";
 import { platform } from "../../../platform/index.js";
 import { typed } from "../data/MapRules.js";
+import { DeleteWords } from "./DeleteWords.js";
 
 /** What a label can belong to: its localisation key, its icon, and the tool its own inspector is opened in. */
 const OWNERS = Object.freeze({
@@ -64,6 +65,8 @@ export class LabelEditor {
     /** The label's kind of inspector. */
     static KIND = Object.freeze({
         id: "label",
+        // Its delete's words at the inspector's foot (FA5c, see DeleteWords)
+        deleteLabel: (context) => (context.standalone ? DeleteWords.label : null),
         icon: "insert-text",
         template: "modules/filrodens-world-map-builder/templates/world/parts/inspector-label.hbs",
         find: (app, ref) => LabelEditor.#find(app, ref),

@@ -149,7 +149,7 @@ export const GEOLOGY_KIND = Object.freeze({
         const marks = MapMarks.geology(app);
         if (entry.leftOut) return { meta: i18n.localize("FILRODENSWMB.UI.OverviewLeftOut"), marks };
         const madeAt = Date.parse(entry.map.file?.madeAt ?? "");
-        return { go: "showGeology", meta: Number.isFinite(madeAt) ? i18n.format("FILRODENSWMB.UI.OverviewGeologyMade", { when: WorldsPanel.savedLabel(madeAt) }) : i18n.localize("FILRODENSWMB.UI.OverviewGeologyMadeNow"), marks };
+        return { go: "showGeology", meta: Number.isFinite(madeAt) ? i18n.format("FILRODENSWMB.UI.OverviewMadeFromSurface", { when: WorldsPanel.savedLabel(madeAt) }) : i18n.localize("FILRODENSWMB.UI.OverviewGeologyMadeNow"), marks };
     },
 
     /** What it was made from (FA4c, 5.1): its seed, the Surface map on a date, its faults and its plates (an Advanced map's only). */
@@ -184,7 +184,7 @@ export const GEOLOGY_KIND = Object.freeze({
         can: (geology) => !!geology.refreshable,
         line: "FILRODENSWMB.UI.GeologyRefreshLine",
         working: "FILRODENSWMB.UI.GeologyRefreshing",
-        undo: "FILRODENSWMB.UI.GeologyUndoRefresh",
+        undo: "FILRODENSWMB.UI.UndoStepRefresh",
         keeps: () => ["FILRODENSWMB.UI.GeologyRefreshKeptPaint", "FILRODENSWMB.UI.GeologyRefreshKeptPlaced", "FILRODENSWMB.UI.GeologyRefreshKeptRemoved"].map((key) => platform.i18n.localize(key)),
         run: (_app, geology) => geology.refresh(),
         after: (app) => app.geologyChanged(),

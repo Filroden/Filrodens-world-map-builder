@@ -422,6 +422,9 @@ export const WORLD_CONFIG = {
         // half of a double-click - is a click and must not move the item, record an undo step or
         // trigger a terrain regeneration.
         NODE_DRAG_THRESHOLD_PX: 4,
+        // How near (in screen pixels) the pointer must be to a shape, a point, a side or a route's
+        // line to take it, for every canvas tool (see CanvasReach; FA5c)
+        CANVAS_PICK_PX: 8,
         WHEEL: {
             ROTATION_STEP: 5,
             CAMERA_FACTOR: 1.1,
@@ -521,9 +524,9 @@ export const WORLD_CONFIG = {
                 geologyErase: ["EraseRock"],
                 geologyPlace: ["PlaceDeposit", "DeleteDeposit"],
                 // The Caverns tool on an Underground map, by mode (see CavernTool)
-                cavernsSelect: ["SelectCavern", "MoveCavernPoint", "AddCavernPoint", "RemoveCavernPoint"],
+                cavernsSelect: ["SelectCavern", "MovePoint", "AddCavernPoint", "RemoveCavernPoint"],
                 cavernsSelectOff: ["SelectCavern"],
-                cavernsDraw: ["DrawCavernPoint", "DrawCavernStroke", "FinishCavern", "UndoCavernPoint", "RemoveCavernPoint", "CancelCavern"],
+                cavernsDraw: ["AddPoint", "DrawCavernStroke", "FinishCavern", "UndoMaskPoint", "RemoveCavernPoint", "CancelCavern"],
                 cavernsMove: ["MoveCavern", "RemoveCavern", "DeleteCavern"],
                 cavernsResize: ["ResizeCavern", "RemoveCavern", "DeleteCavern"],
                 // The Biomes tool on an Underground map, by mode (see UndergroundBiomeTool)
@@ -920,8 +923,6 @@ export const WORLD_CONFIG = {
         NEAREST_KM: 40,
         NEAREST_PLACES: 3,
         DOWNHILL_STEP_KM: 2,
-        // Picking a link on the map: within this many screen pixels
-        PICK_PX: 10,
         // How every link is drawn (see LinkStyles; Sub B2b3b: not a pin style, so never a pin's):
         // interface icons (Material Symbols, Apache 2.0, with the others), tinted a pale gold, at a
         // pin's size 1. On a map, the way the link leads from it (Ken, 2026-12-06): Arrow circle
@@ -2010,13 +2011,11 @@ export const WORLD_CONFIG = {
         // The cell raster cache in the browser's IndexedDB (see MeshCache): rebuilding the mesh of
         // a large map takes about a second, reading it back a fraction of that.
         CACHE: { DATABASE: "fwmb-mesh", STORE: "rasters", MAX_ENTRIES: 8 },
-        // How close (in screen pixels) a click must be to a route's line to pick the route
-        ROUTE_HIT_PX: 8,
         // The waypoint handles of the route being edited (see RouteOverlays), in screen pixels:
         // a handle's radius, the held one's, their outline, and how near a press must be to take
         // hold of one
         ROUTE_HANDLES: { HANDLE_PX: 5, HANDLE_HELD_PX: 7, HANDLE_LINE_PX: 1.5, REACH_PX: 10 },
-        // Drawing routes (see RouteTool): a press that moves further than DRAG_PX screen pixels is a
+        // Drawing routes (see RouteTool): a press that moves further than a drag (CanvasReach) is a
         // traced stroke rather than a click; the stroke is thinned to its bends with a tolerance of
         // the toolbar's Detail setting in mesh cell spacings, offered from DETAIL.MIN to DETAIL.MAX
         // cells (1 keeps every bend the mesh can hold; at the usual 4 px spacing the top of the
@@ -2024,7 +2023,7 @@ export const WORLD_CONFIG = {
         // stroke's ends) and starting at DETAIL.DEFAULT. A run of stroke longer than GAP_FACTOR
         // times the tolerance gains waypoints along it (see RouteEdits.fillGaps), so a long straight
         // stroke still holds a terrain-found route near itself.
-        ROUTE_DRAW: { DRAG_PX: 4, DETAIL: { MIN: 1, MAX: 60, DEFAULT: 6, GAP_FACTOR: 10 } },
+        ROUTE_DRAW: { DETAIL: { MIN: 1, MAX: 60, DEFAULT: 6, GAP_FACTOR: 10 } },
         // Territorial waters (see RegionEdits.claimWaters): a level's water cells go to the nearest
         // of its regions by sea distance from that region's coast, up to the level's own limit, in
         // map pixels (the map's own measure; the scale bar can name it in the map's units). A new

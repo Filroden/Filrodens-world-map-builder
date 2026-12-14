@@ -9,6 +9,7 @@ import { ROCK_CLASSES } from "../layers/GeologyKeys.js";
 import { Inspector } from "./Inspector.js";
 import { WorldEditors } from "./WorldEditors.js";
 import { WorldTables } from "./WorldTables.js";
+import { DeleteWords } from "./DeleteWords.js";
 
 /**
  * World › Rocks and deposits: the world's rock and deposit types, built-in beside its own, as the
@@ -188,7 +189,7 @@ export class GeologyTypeEditor {
             localize("FILRODENSWMB.UI.GeologyDeleteRockAgain"),
             localize("FILRODENSWMB.UI.GeologyDeleteRevert"),
         ];
-        if (!(await GeologyTypeEditor.#confirm(format("FILRODENSWMB.UI.GeologyDeleteRockTitle", { name: rock.name }), lines, localize("FILRODENSWMB.UI.Delete")))) return false;
+        if (!(await GeologyTypeEditor.#confirm(format("FILRODENSWMB.UI.GeologyDeleteRockTitle", { name: rock.name }), lines, localize(DeleteWords.rockType)))) return false;
         app.uiState.customRocks = (app.uiState.customRocks ?? []).filter((each) => each?.id !== rock.id);
         if (app.uiState.geologyRock === key) app.uiState.geologyRock = "granite";
         if (Inspector.current(app)?.ref.key === key) Inspector.close(app);
@@ -210,7 +211,7 @@ export class GeologyTypeEditor {
             placed ? format(placed === 1 ? "FILRODENSWMB.UI.GeologyDeleteDepositPlacedOne" : "FILRODENSWMB.UI.GeologyDeleteDepositPlaced", { count }) : localize("FILRODENSWMB.UI.GeologyDeleteDepositUnused"),
             localize(placed ? "FILRODENSWMB.UI.GeologyDeleteDepositRevert" : "FILRODENSWMB.UI.GeologyDeleteRevert"),
         ];
-        let label = localize("FILRODENSWMB.UI.Delete");
+        let label = localize(DeleteWords.depositType);
         if (placed) label = format(placed === 1 ? "FILRODENSWMB.UI.GeologyDeleteTypeAndOne" : "FILRODENSWMB.UI.GeologyDeleteTypeAnd", { count });
         if (!(await GeologyTypeEditor.#confirm(format("FILRODENSWMB.UI.GeologyDeleteDepositTitle", { name: deposit.name }), lines, label))) return false;
         app.uiState.customDeposits = (app.uiState.customDeposits ?? []).filter((each) => each?.id !== deposit.id);
@@ -332,6 +333,8 @@ const DEPOSIT_TEMPLATE = "modules/filrodens-world-map-builder/templates/world/pa
 const ROCK_TYPE = Inspector.register(
     Object.freeze({
         id: "rockType",
+        // Its delete's words at the inspector's foot (FA5c, see DeleteWords)
+        deleteLabel: DeleteWords.rockType,
         icon: "strata",
         template: ROCK_TEMPLATE,
         find: (_app, { key }) => {
@@ -366,6 +369,8 @@ const BUILT_IN_ROCK = Inspector.register(
 const DEPOSIT_TYPE = Inspector.register(
     Object.freeze({
         id: "depositType",
+        // Its delete's words at the inspector's foot (FA5c, see DeleteWords)
+        deleteLabel: DeleteWords.depositType,
         icon: "scatter-plot",
         template: DEPOSIT_TEMPLATE,
         find: (_app, { key }) => {

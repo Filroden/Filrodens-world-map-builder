@@ -17,6 +17,8 @@ import { TunnelStyles } from "./TunnelStyles.js";
 import { positionPopoverMenu } from "../../../shell/dropdowns.js";
 import { platform } from "../../../platform/index.js";
 import { Sanitize } from "../../../kernel/data/Sanitize.js";
+import { DeleteWords } from "./DeleteWords.js";
+import { Measure } from "../../../kernel/data/Measure.js";
 
 /** How many over-limit texts the export's refusal lists before counting the rest. */
 const OVER_LIMIT_SHOWN = 20;
@@ -29,12 +31,13 @@ export class MapDialogManager {
      * escaped before it becomes the dialogue's markup, and no message carries markup of its own.
      */
     static async _confirmDialog(title, content, { confirmLabel, destructive = true } = {}) {
+        // A confirmation names its action and its thing (S0 step 8a; FA5c: never a lone "Delete")
+        if (!confirmLabel) throw new Error("A confirmation names its action: give confirmLabel");
         const message = Sanitize.escapeHtml(content || platform.i18n.localize("FILRODENSWMB.UI.DeleteConfirm"));
         return platform.dialogs.confirm({
             title: title || platform.i18n.localize("FILRODENSWMB.UI.Warning"),
             content: `<p>${message}</p>`,
-            // A confirmation names its action (S0 step 8a): Delete unless the caller says otherwise
-            confirmLabel: confirmLabel ?? platform.i18n.localize("FILRODENSWMB.UI.Delete"),
+            confirmLabel,
             destructive,
         });
     }
@@ -52,7 +55,7 @@ export class MapDialogManager {
         const line = (entry) => (entry.map ? i18n.format("FILRODENSWMB.UI.LimitLineInMap", { map: entry.map, line: Sanitize.limitLine(entry, i18n) }) : Sanitize.limitLine(entry, i18n));
         const shown = entries.slice(0, OVER_LIMIT_SHOWN).map((entry) => `<li>${escape(line(entry))}</li>`);
         const rest = entries.length - shown.length;
-        const more = rest > 0 ? `<p>${escape(i18n.format("FILRODENSWMB.UI.ImportRefusedMore", { count: rest }))}</p>` : "";
+        const more = rest > 0 ? `<p>${escape(Measure.counted("FILRODENSWMB.UI.ImportRefusedMore", rest))}</p>` : "";
         await platform.dialogs.choose({
             classes: ["fwmb"],
             title: i18n.localize("FILRODENSWMB.UI.ExportRefusedTitle"),
@@ -665,7 +668,7 @@ export class MapDialogManager {
             classes: ["fwmb"],
             title: platform.i18n.localize("FILRODENSWMB.UI.AddDecoration"),
             content: content,
-            confirmLabel: platform.i18n.localize("FILRODENSWMB.UI.ActionAdd"),
+            confirmLabel: platform.i18n.localize("FILRODENSWMB.UI.AddDecoration"),
             confirmIcon: "fwmb-icon fwmb-icon--add",
             onSubmit: (form) => ({
                 name: Sanitize.typedText(form.elements["fwmb-dec-name"].value.trim() || defaultName, "name"),
@@ -720,10 +723,10 @@ export class MapDialogManager {
 
         const content =
             usage.totalCount > 0
-                ? platform.i18n.format("FILRODENSWMB.UI.RemovePinIconInUseWarning", { name: icon.name, count: usage.totalCount })
+                ? Measure.counted("FILRODENSWMB.UI.RemovePinIconInUseWarning", usage.totalCount, { name: icon.name })
                 : platform.i18n.format("FILRODENSWMB.UI.RemovePinIconConfirm", { name: icon.name });
 
-        const confirmed = await this._confirmDialog(platform.i18n.localize("FILRODENSWMB.UI.RemovePinIcon"), content, { confirmLabel: platform.i18n.localize("FILRODENSWMB.UI.ActionRemove") });
+        const confirmed = await this._confirmDialog(platform.i18n.localize("FILRODENSWMB.UI.RemovePinIcon"), content, { confirmLabel: platform.i18n.localize("FILRODENSWMB.UI.RemoveIcon") });
         if (!confirmed) return;
 
         if (usage.totalCount > 0) {
@@ -768,16 +771,31 @@ export class MapDialogManager {
      * @param {string} type - "pin", "route", "label" or "river" (whose terrain is shaped again).
      * @returns {Promise<boolean>} Whether anything was deleted.
      */
+    /**
+     * Asks before a thing is deleted (FA5c, Ken's §10, 2): the title names the thing itself
+     * ("Delete “Castford”?"), or its kind where it has no name; the button names its kind
+     * ("Delete pin", from DeleteWords).
+     * @param {string} thing - A key of DeleteWords.
+     * @param {string} [name] - The thing's own name, if it has one.
+     * @param {string} [content] - The message, plain text (a general question if none).
+     * @returns {Promise<boolean>}
+     */
+    static confirmDelete(thing, name, content) {
+        const i18n = platform.i18n;
+        const label = i18n.localize(DeleteWords[thing]);
+        const shown = typeof name === "string" ? name.trim() : "";
+        return this._confirmDialog(shown ? i18n.format("FILRODENSWMB.UI.DeleteNamedTitle", { name: shown }) : label, content, { confirmLabel: label });
+    }
+
     static async massDelete(app, type) {
         const config = FILRODENSWMB.ENTITY_CONFIG[type];
         const selection = app.massEditSelection?.[type];
         if (!config || !this.#MASS_DELETE[type] || !selection?.size) return false;
-        const count = selection.size.toLocaleString(platform.i18n.lang);
-        let content = platform.i18n.format(this.#MASS_DELETE[type], { count });
+        let content = Measure.counted(this.#MASS_DELETE[type], selection.size);
         // Pins with settlement maps: the maps are kept, without their pins (L-surface)
         const mapped = type === "pin" ? [...selection].filter((id) => app.settlementPinIds?.().has(id)).length : 0;
-        if (mapped) content = `${content} ${platform.i18n.format("FILRODENSWMB.UI.PinsDeleteKeepSettlementMaps", { count: mapped.toLocaleString(platform.i18n.lang) })}`;
-        const confirmed = await this._confirmDialog(platform.i18n.localize("FILRODENSWMB.UI.MassDeleteTitle"), content);
+        if (mapped) content = `${content} ${Measure.counted("FILRODENSWMB.UI.PinsDeleteKeepSettlementMaps", mapped)}`;
+        const confirmed = await this._confirmDialog(platform.i18n.localize("FILRODENSWMB.UI.MassDeleteTitle"), content, { confirmLabel: platform.i18n.localize("FILRODENSWMB.UI.DeleteChosen") });
         if (!confirmed) return false;
 
         MapStateManager.pushVectorState(app);
@@ -803,11 +821,12 @@ export class MapDialogManager {
      */
     static async deleteEntityById(app, entityType, id) {
         const config = FILRODENSWMB.ENTITY_CONFIG[entityType];
-        if (!config || !app[config.stateKey]?.some((item) => item.id === id)) return false;
+        const item = config ? app[config.stateKey]?.find((candidate) => candidate.id === id) : null;
+        if (!item) return false;
 
         // A pin with a settlement map: the map is kept, without its pin (L-surface)
         const mapped = entityType === "pin" && app.settlementPinIds?.().has(id);
-        const confirmed = await this._confirmDialog(undefined, mapped ? `${platform.i18n.localize("FILRODENSWMB.UI.DeleteConfirm")} ${platform.i18n.localize("FILRODENSWMB.UI.PinDeleteKeepsSettlementMap")}` : undefined);
+        const confirmed = await this.confirmDelete(entityType, item.name ?? item.text, mapped ? `${platform.i18n.localize("FILRODENSWMB.UI.DeleteConfirm")} ${platform.i18n.localize("FILRODENSWMB.UI.PinDeleteKeepsSettlementMap")}` : undefined);
         if (!confirmed) return false;
 
         MapStateManager.pushVectorState(app);
@@ -836,8 +855,9 @@ export class MapDialogManager {
      * @returns {Promise<boolean>} Whether it was deleted.
      */
     static async deleteLandMaskById(app, id) {
-        if (!app.landMasks.some((mask) => mask.id === id)) return false;
-        const confirmed = await this._confirmDialog();
+        const mask = app.landMasks.find((candidate) => candidate.id === id);
+        if (!mask) return false;
+        const confirmed = await this.confirmDelete("landMask", mask.name);
         if (!confirmed) return false;
 
         MapStateManager.pushVectorState(app);
@@ -864,7 +884,8 @@ export class MapDialogManager {
 
         const confirmed = await this._confirmDialog(
             platform.i18n.localize("FILRODENSWMB.UI.DeleteAllLandMasksTitle"),
-            platform.i18n.format("FILRODENSWMB.UI.DeleteAllLandMasksConfirm", { count: app.landMasks.length }),
+            Measure.counted("FILRODENSWMB.UI.DeleteAllLandMasksConfirm", app.landMasks.length),
+            { confirmLabel: platform.i18n.localize("FILRODENSWMB.UI.DeleteAllLandMasksTitle") },
         );
         if (!confirmed) return;
 

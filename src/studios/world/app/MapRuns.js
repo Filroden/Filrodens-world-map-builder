@@ -102,7 +102,7 @@ const goTo = (tool, label, { section = null, map = "surface" } = {}) => ({
 });
 
 /** Why an act is off in a world open view only (WL), or null. */
-const viewOnlyOff = (app) => (app.viewOnly ? (app.viewOnlyHint?.() ?? platform.i18n.localize("FILRODENSWMB.UI.GeologyRefreshViewOnly")) : null);
+const viewOnlyOff = (app) => (app.viewOnly ? app.viewOnlyHint() : null);
 
 /** A left-out map's reason (FA2): why it can't be opened, and what can be done. */
 const leftOutReason = (leftOut) => {
@@ -315,7 +315,7 @@ export const UNDERGROUND_RUN = Object.freeze({
             // Its refresh line (Sub B2b2): what of the reader's it kept, where there was any
             const report = app.underground?.find(chosen.id)?.report;
             if (report && (report.caverns.kept || report.tunnels.kept)) {
-                platform.notify.info(platform.i18n.format("FILRODENSWMB.UI.UpdateAllUndergroundKept", { name: chosen.name, caverns: Measure.count(report.caverns.kept), tunnels: Measure.count(report.tunnels.kept) }));
+                platform.notify.info(platform.i18n.format("FILRODENSWMB.UI.UpdateAllUndergroundKept", { name: chosen.name, caverns: Measure.counted("FILRODENSWMB.UI.UndergroundEditsCaverns", report.caverns.kept), tunnels: Measure.counted("FILRODENSWMB.UI.UndergroundEditsTunnels", report.tunnels.kept) }));
             }
         }
         return { ran, stop: false };

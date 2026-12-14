@@ -91,7 +91,7 @@ test("Results below ground (board M4): places by tier, people and gates clear; m
     ]);
     // The people below by culture, as the surface's shares: each place's mix weighted by its people
     assert.deepEqual(below.cultures.map(({ name, color, share }) => [name, color, share]), [["Deepfolk", "#806040", 'FILRODENSWMB.UI.GeneratePercent {"value":88}'], ["Humans", null, 'FILRODENSWMB.UI.GeneratePercent {"value":13}']]);
-    const unplaced = notices.find((notice) => notice.text === "FILRODENSWMB.UI.GenerateUnplacedNoRockHeading");
+    const unplaced = notices.find((notice) => notice.text === "FILRODENSWMB.UI.GenerateUnplacedHeading");
     assert.deepEqual(unplaced.items, ["Deepfolk"], "named as the culture is named now");
     // A run with nothing below has none of it
     assert.equal(GeneratePanel.results({ ...app, mapPins: [], modelRun: { run: "r", stats: {} } }).below, null);

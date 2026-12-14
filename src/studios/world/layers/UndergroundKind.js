@@ -179,7 +179,7 @@ export const UNDERGROUND_KIND = Object.freeze({
         return {
             go: "showLayer",
             meta,
-            detail: map.carried ? i18n.localize("FILRODENSWMB.UI.OverviewUndergroundCarried") : Number.isFinite(madeAt) ? i18n.format("FILRODENSWMB.UI.OverviewUndergroundMade", { when: WorldsPanel.savedLabel(madeAt) }) : null,
+            detail: map.carried ? i18n.localize("FILRODENSWMB.UI.OverviewUndergroundCarried") : Number.isFinite(madeAt) ? i18n.format("FILRODENSWMB.UI.OverviewMadeFromSurface", { when: WorldsPanel.savedLabel(madeAt) }) : null,
             marks: MapMarks.forMap(app, map.id),
             band: map.band,
             remove,
@@ -194,7 +194,7 @@ export const UNDERGROUND_KIND = Object.freeze({
         return MapPages.made(map.file, [
             MapPages.row(i18n.localize("FILRODENSWMB.UI.UndergroundBand"), i18n.format("FILRODENSWMB.UI.UndergroundBandValue", { top: bandDepth(unit, map.file.band.top), bottom: bandDepth(unit, map.file.band.bottom), unit: unit.name })),
             // The reader's own records (hand-made, edited or locked), which a remake keeps
-            MapPages.row(i18n.localize("FILRODENSWMB.UI.UndergroundEdits"), own && (own.caverns || own.tunnels) ? i18n.format("FILRODENSWMB.UI.UndergroundEditsValue", { caverns: Measure.count(own.caverns), tunnels: Measure.count(own.tunnels) }) : i18n.localize("FILRODENSWMB.UI.UndergroundEditsNone")),
+            MapPages.row(i18n.localize("FILRODENSWMB.UI.UndergroundEdits"), own && (own.caverns || own.tunnels) ? i18n.format("FILRODENSWMB.UI.UndergroundEditsValue", { caverns: Measure.counted("FILRODENSWMB.UI.UndergroundEditsCaverns", own.caverns), tunnels: Measure.counted("FILRODENSWMB.UI.UndergroundEditsTunnels", own.tunnels) }) : i18n.localize("FILRODENSWMB.UI.UndergroundEditsNone")),
         ], map.carried ? i18n.localize("FILRODENSWMB.UI.UndergroundMadeFromParent") : null);
     },
 
@@ -229,10 +229,10 @@ export const UNDERGROUND_KIND = Object.freeze({
         can: (map) => !!map.stale,
         line: "FILRODENSWMB.UI.UndergroundRefreshLine",
         working: "FILRODENSWMB.UI.UndergroundRefreshing",
-        undo: "FILRODENSWMB.UI.UndergroundUndoRefresh",
+        undo: "FILRODENSWMB.UI.UndoStepRefresh",
         keeps: (_app, map) => {
             const own = map.summary?.own;
-            return own && (own.caverns || own.tunnels) ? [platform.i18n.format("FILRODENSWMB.UI.UndergroundEditsValue", { caverns: Measure.count(own.caverns), tunnels: Measure.count(own.tunnels) })] : [];
+            return own && (own.caverns || own.tunnels) ? [platform.i18n.format("FILRODENSWMB.UI.UndergroundEditsValue", { caverns: Measure.counted("FILRODENSWMB.UI.UndergroundEditsCaverns", own.caverns), tunnels: Measure.counted("FILRODENSWMB.UI.UndergroundEditsTunnels", own.tunnels) })] : [];
         },
         async run(app, map) {
             const before = WorldLinks.all(app);

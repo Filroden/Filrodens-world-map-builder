@@ -9,7 +9,7 @@
  * - **The scale** goes from the dialogue's least to **Finest** (the canvas's finest detail), read
  *   in metres a pixel; 1× is recommended (Ken, 2026-11-25).
  * - **The drawing:** the version's worker draws the area in tiles without the labels; the tiles are
- *   joined here, and the map's title, scale bar and north arrow (and the legend, when asked) drawn
+ *   joined here, and the map's title, scale bar and north arrow (and the legend, while a household view is on) drawn
  *   once over the whole image at its size, as the canvas draws them over its view.
  * - **The report** (5b) lays the map part out on a sheet with the inset and the information block
  *   (Report.js).

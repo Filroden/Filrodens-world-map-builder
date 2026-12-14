@@ -18,6 +18,7 @@ installPlatform({
 });
 
 const { Generation } = await import("../../src/studios/world/app/Generation.js");
+const { RunSources } = await import("../../src/studios/world/app/RunSources.js");
 const { GeneratePanel } = await import("../../src/studios/world/app/GeneratePanel.js");
 const { GeneratedDetails } = await import("../../src/studios/world/app/GeneratedDetails.js");
 const { Regeneration } = await import("../../src/studios/world/app/Regeneration.js");
@@ -158,7 +159,7 @@ test("settlement pins are seats: a hand-placed one gains the run's figures and s
     const ruin = { id: "my-ruin", name: "Old", icon: "x", x: 1, y: 1, pinStyle: styleOf("ruin")?.id ?? null };
     app.mapPins.push(mine, ruin);
 
-    const seats = Generation.seats(app);
+    const seats = RunSources.seats(app);
     assert.deepEqual(seats.find((seat) => seat.pin === "my-city"), { cell: empty, kind: "city", pin: "my-city", x: mine.x, y: mine.y, land: true });
     assert.ok(seats.some((seat) => seat.pin === kept.id), "a kept generated settlement is a seat");
     assert.ok(!seats.some((seat) => seat.pin === "my-ruin" || seat.pin === "own-pin"), "a ruin and a pin of no settlement style are not");
@@ -204,7 +205,7 @@ test("the map's own routes go to the run's trade: those drawn by hand and genera
     const lone = { id: "short", transport: "sea", waypoints: [line[0]], legs: [] };
     app.mapRoutes.push(mine, lone);
 
-    const routes = Generation.userRoutes(app);
+    const routes = RunSources.userRoutes(app);
     const expected = [];
     for (const cell of line) if (expected.at(-1) !== mesh.parentOf[cell]) expected.push(mesh.parentOf[cell]);
     assert.deepEqual(routes.at(-1), { transport: "road", cells: expected }, "a hand-drawn road by the model cells its line passes, repeats dropped");

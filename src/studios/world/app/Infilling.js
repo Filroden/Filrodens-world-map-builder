@@ -7,6 +7,7 @@ import { buildRoutes } from "../generator/MaterialiseRoutes.js";
 import { stageRandom } from "../../../kernel/random/Random.js";
 import { clampAreaFactor } from "../mesh/Schema.js";
 import { platform } from "../../../platform/index.js";
+import { Measure } from "../../../kernel/data/Measure.js";
 import { DetailLevel } from "./DetailLevel.js";
 import { Generation } from "./Generation.js";
 import { InfillInput } from "./InfillInput.js";
@@ -127,7 +128,7 @@ export class Infilling {
      */
     static async run(app, { ask = true } = {}) {
         if (!app.meshSession?.aggregates || !app.currentElevationData || !InfillInput.offered(app)) {
-            platform.notify.warn(platform.i18n.localize("FILRODENSWMB.UI.InfillNotReady"));
+            platform.notify.warn(platform.i18n.localize("FILRODENSWMB.UI.MapNotReady"));
             return false;
         }
         if (ask && !(await this.#confirmAgain(app))) return false;
@@ -140,7 +141,7 @@ export class Infilling {
             return false;
         }
         if (!made) return false;
-        platform.notify.info(platform.i18n.format("FILRODENSWMB.UI.InfillDone", { markets: made.markets.toLocaleString(platform.i18n.lang), villages: made.villages.toLocaleString(platform.i18n.lang) }));
+        platform.notify.info(platform.i18n.format("FILRODENSWMB.UI.InfillDone", { markets: Measure.counted("FILRODENSWMB.UI.CountMarketTowns", made.markets), villages: Measure.counted("FILRODENSWMB.UI.CountVillages", made.villages) }));
         return true;
     }
 
@@ -148,7 +149,7 @@ export class Infilling {
     static async #confirmAgain(app) {
         const replaced = [...(app.mapPins ?? []), ...(app.mapRoutes ?? [])].filter((item) => this.isInfill(item) && !isKept(item)).length;
         if (!replaced) return true;
-        return MapDialogManager._confirmDialog(platform.i18n.localize("FILRODENSWMB.UI.InfillAgainTitle"), platform.i18n.format("FILRODENSWMB.UI.InfillAgainMessage", { count: replaced.toLocaleString(platform.i18n.lang) }), { confirmLabel: platform.i18n.localize("FILRODENSWMB.UI.InfillAgain") });
+        return MapDialogManager._confirmDialog(platform.i18n.localize("FILRODENSWMB.UI.InfillAgain"), platform.i18n.format("FILRODENSWMB.UI.InfillAgainMessage", { count: replaced.toLocaleString(platform.i18n.lang) }), { confirmLabel: platform.i18n.localize("FILRODENSWMB.UI.InfillAgain") });
     }
 
     static async #work(app, signal) {

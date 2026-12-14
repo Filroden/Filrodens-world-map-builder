@@ -142,7 +142,7 @@ const GENERATED = obj(
 );
 
 /**
- * What the last run gave a hand-placed settlement pin it built on as a seat (see Generation.seats):
+ * What the last run gave a hand-placed settlement pin it built on as a seat (see RunSources.seats):
  * the run, the place's index in it, its pin style tier, people, culture and mix, its past with
  * several ages, and whether it was a realm's seat, walled or a port. Read only: the pin stays the
  * reader's.

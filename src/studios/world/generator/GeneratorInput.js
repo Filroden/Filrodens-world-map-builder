@@ -31,10 +31,10 @@ import { FILRODENSWMB } from "../../../config.js";
  * @property {number} revision - The generator rules to follow (see GeneratorRevision): the current
  *   ones for a run, the map's own for what is worked out live from the map (Travel, Fill in).
  * @property {{realms: object[], duchies: object[], counties: object[]}|null} userRegions - The map's
- *   own realms, duchies and counties a run builds round (see Generation.userRegions and
+ *   own realms, duchies and counties a run builds round (see RunSources.userRegions and
  *   UserRealms), each `{ key, cells, independent? }` by model cell; null for none.
  * @property {{transport: string, cells: number[]}[]} routes - The map's own routes the run's trade
- *   may use (see Generation.userRoutes and UserRoutes), each by its transport and the model cells
+ *   may use (see RunSources.userRoutes and UserRoutes), each by its transport and the model cells
  *   its drawn line passes through, in order.
  * @property {{capacity: Int8Array|null, security: Int8Array|null}|null} influences - The values
  *   painted on the map's land (see InfluenceLevels), one per pixel for each kind painted; null for none.

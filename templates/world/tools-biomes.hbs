@@ -28,8 +28,8 @@
 {{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
 
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="biomeDisplay" title="FILRODENSWMB.UI.SectionDisplay" badge="FILRODENSWMB.UI.BadgeInstant" instant=true closed=true}}
-    {{> "modules/filrodens-world-map-builder/templates/shell/parts/shared-range.hbs" name="biomeAlphaActive" label="FILRODENSWMB.UI.ActiveBiomeOpacity" value=(lookup uiState 'biomeAlphaActive') min=0 max=1 step=0.05}}
-    {{> "modules/filrodens-world-map-builder/templates/shell/parts/shared-range.hbs" name="biomeAlphaInactive" label="FILRODENSWMB.UI.InactiveBiomeOpacity" value=(lookup uiState 'biomeAlphaInactive') min=0 max=1 step=0.05}}
+    {{> "modules/filrodens-world-map-builder/templates/shell/parts/shared-range.hbs" name="biomeAlphaActive" label="FILRODENSWMB.UI.ActiveBiomeOpacity" hint="FILRODENSWMB.UI.ActiveBiomeOpacityHint" value=(lookup uiState 'biomeAlphaActive') min=0 max=1 step=0.05}}
+    {{> "modules/filrodens-world-map-builder/templates/shell/parts/shared-range.hbs" name="biomeAlphaInactive" label="FILRODENSWMB.UI.InactiveBiomeOpacity" hint="FILRODENSWMB.UI.InactiveBiomeOpacityHint" value=(lookup uiState 'biomeAlphaInactive') min=0 max=1 step=0.05}}
 {{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
 
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="biomeLegend" title="FILRODENSWMB.UI.BiomeLegend" closed=true}}

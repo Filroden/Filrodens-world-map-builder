@@ -26,6 +26,8 @@ export const SHELL_CONFIG = {
             drawing: "Drawing",
             placing: "Placing",
             shaping: "Shaping",
+            // A tool's Select mode (FA5c): choosing and changing, nothing placed or drawn
+            editing: "Editing",
         },
         // The bar's modes that fold into More when the bar runs short (see BarFold), per tool and
         // group, least used first. Modes not listed stay on the bar at every width, as does the

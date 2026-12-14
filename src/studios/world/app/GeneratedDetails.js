@@ -41,7 +41,7 @@ const STUDIO_ONLY = new Set(["FILRODENSWMB.UI.GeneratedShownFrom", "FILRODENSWMB
 export class GeneratedDetails {
     /**
      * A generated pin's rows, or a hand-placed settlement pin's from what the last run gave it as a
-     * seat (`modelled`, see Generation.seats); null for a pin no run made or built on.
+     * seat (`modelled`, see RunSources.seats); null for a pin no run made or built on.
      *
      * With an entered population (see UserFigures) the inspector's row for what the run made reads
      * Land and trade support (the entered figure is in the Settlement card above it), and a

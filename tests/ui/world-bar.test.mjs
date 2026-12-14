@@ -63,7 +63,7 @@ test("a held regional world is told where its settings come from, and what was t
     assert.equal(held.items.length, 4);
     assert.match(held.items[1], /held by “Aethoria”/);
     assert.match(held.items[2], /those of “Aethoria” are used now: Styles and icons and Climate|those of “Aethoria” are used now: Climate and Styles and icons/);
-    assert.match(held.items[3], /2 styles and 1 custom biomes it had of its own were added to “Aethoria”/);
+    assert.match(held.items[3], /2 styles and 1 custom biome it had of its own were added to “Aethoria”/);
     const unchanged = FirstOpening.context({ held: true, migration: { from: "4.3", changed: [] } }, { source: "Aethoria", link: "" }, i18n);
     assert.equal(unchanged.items.length, 2);
 });

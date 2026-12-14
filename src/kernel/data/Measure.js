@@ -186,6 +186,19 @@ export const Measure = Object.freeze({
     },
 
     /**
+     * A string with a count in it, in the count's form (FA5c): `${key}One` when there is one ("1
+     * tunnel"), `key` otherwise ("2 tunnels"), the count written with the language's grouping.
+     * Every key read this way has its One form in en.json (tests/ui/strings.test.mjs).
+     * @param {string} key
+     * @param {number} count
+     * @param {object} [values] - The string's other placeholders.
+     * @returns {string}
+     */
+    counted(key, count, values = {}) {
+        return platform.i18n.format(count === 1 ? `${key}One` : key, { ...values, count: written(count, 0) });
+    },
+
+    /**
      * A distance on a settlement map, in the world's smaller unit ("350 m", "1,600 m").
      * @param {object} unit
      * @param {number} km

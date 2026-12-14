@@ -13,8 +13,8 @@ import { SURFACE_SKIP, loadP0Surface, p0Studio } from "./helpers.mjs";
 
 installPlatform({ ...platform, worldLocks: undefined, store: createWebStore(new MemoryRecords()), i18n: { localize: (key) => key, format: (key) => key, lang: "en" }, templates: { render: async () => "<p>page</p>" } });
 
-const { PaintStrokes, PAINT_BRUSH } = await import("../../src/studios/world/tools/PaintStrokes.js");
-const { RockStrokes, ROCK_BRUSH } = await import("../../src/studios/world/layers/RockStrokes.js");
+const { PaintStrokes } = await import("../../src/studios/world/tools/PaintStrokes.js");
+const { RockStrokes } = await import("../../src/studios/world/layers/RockStrokes.js");
 const { UndergroundFile } = await import("../../src/studios/world/layers/UndergroundFile.js");
 const { UndergroundPaint } = await import("../../src/studios/world/layers/UndergroundPaint.js");
 const { UndergroundBiomeTool } = await import("../../src/studios/world/layers/UndergroundBiomeTool.js");
@@ -35,7 +35,6 @@ async function made() {
 }
 
 test("the shared brush: the Geology map's rock painted through it as before (its limits, its saved strokes), a stroke painted live as replayed", () => {
-    assert.equal(ROCK_BRUSH, PAINT_BRUSH, "one brush");
     const stroke = { rock: "granite", size: 4, points: [] };
     const live = new Uint8Array(40 * 30);
     let cursor = null;
