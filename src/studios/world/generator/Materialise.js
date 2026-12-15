@@ -62,6 +62,8 @@ export function materialise(session, result, options) {
     const pins = buildPins(session, result, { ...options, output });
     // The places below ground and the mines of their own (U-surface's case B)
     pins.push(...buildBelowPins(session, result, { ...options, output }));
+    // An Underground map's mines of its own (B3b), as case B's
+    if (result.band?.mines?.own?.length) pins.push(...buildBelowPins(session, { underground: { places: [], ownMines: result.band.mines.own } }, { ...options, output }));
     const seated = [...seatedFigures(result, options.runId), ...seatedBelow(result, options.runId)];
     // What the age before the present left: its ruins, abandoned castles and old roads
     if (output.history) {
@@ -106,23 +108,22 @@ function placeWanted(place, places) {
  * (see DetailLevel.ofName), so only a run with names switched off hides labels. Each keeps its
  * place's index in the run as its sourceId.
  */
-function buildPins(session, result, { runId, idFactory, names, pinStyleFor, applyPinStyle, output }) {
-    const { mesh } = session;
+function buildPins(session, result, { runId, idFactory, names, pinStyleFor, applyPinStyle, output, tierOf = placeTier }) {
     const pins = [];
     result.places.forEach((place, index) => {
         // A place built on a seat is the settlement pin already there (see seatedFigures)
         if (Array.isArray(place.seat) || !placeWanted(place, output.places)) return;
-        const tier = placeTier(place);
+        const tier = tierOf(place);
         // A former capital keeps its own style, and says what it was after its name
         const former = Number.isInteger(place.formerCapital) && output.history;
-        const cell = standingCell(session, place);
+        const { x, y, cell } = standingPoint(session, place);
         const pin = {
             id: idFactory(),
             name: former ? formerCapitalName(placeName(place, names), names) : placeName(place, names),
             description: "",
             icon: FILRODENSWMB.PINS.DEFAULT_ICON,
-            x: mesh.siteX(cell),
-            y: mesh.siteY(cell),
+            x,
+            y,
             scale: FILRODENSWMB.PINS.DEFAULT_SCALE,
             color: FILRODENSWMB.PINS.DEFAULT_COLOR,
             visibility: "all",
@@ -235,6 +236,23 @@ function buildBelowPins(session, result, { runId, idFactory, names, pinStyleFor,
 const VISIBILITY = new Set(["all", "gm", "none"]);
 
 /**
+ * Where a place's pin stands: the point the run gave it on open floor (`stand`, an Underground
+ * map's place, whose cell's site may lie in rock; B3b), on the display cell there; else on its
+ * standing cell's site (see standingCell).
+ * @returns {{x: number, y: number, cell: number}}
+ */
+function standingPoint(session, place) {
+    const { mesh } = session;
+    if (Array.isArray(place.stand) && Number.isFinite(place.stand[0]) && Number.isFinite(place.stand[1])) {
+        const [x, y] = place.stand;
+        const cell = session.cellAt?.(x, y);
+        return { x, y, cell: Number.isInteger(cell) && cell >= 0 ? cell : place.cell };
+    }
+    const cell = standingCell(session, place);
+    return { x: mesh.siteX(cell), y: mesh.siteY(cell), cell };
+}
+
+/**
  * The display cell a place's pin stands on: for a place the run gave a pixel to stand at (a port's
  * shore, a river town's river; see Pipeline.placeShore), the land display cell of its model cell
  * nearest that pixel, the one under it when that is land; else the model cell's own site.
@@ -290,17 +308,18 @@ export function ruinTier(ruin) {
  * ruinTier). Their names show as their styles say, unless names are switched off. Each keeps its
  * index among its kind as its sourceId.
  */
-function buildFormerPins(session, result, { runId, idFactory, names, pinStyleFor, applyPinStyle, output }) {
+function buildFormerPins(session, result, { runId, idFactory, names, pinStyleFor, applyPinStyle, output, ruinTierOf = ruinTier, abandonedTier = FILRODENSWMB.GENERATOR.PIN_TIERS.abandonedCastle }) {
     const { mesh } = session;
-    const T = FILRODENSWMB.GENERATOR.PIN_TIERS;
     const pin = (place, index, kind, tier, name, extra) => {
+        // An Underground map's on the open floor the run gave it (B3b), else on its cell's site
+        const stand = Array.isArray(place.stand) ? place.stand : null;
         const made = {
             id: idFactory(),
             name,
             description: "",
             icon: FILRODENSWMB.PINS.DEFAULT_ICON,
-            x: mesh.siteX(place.cell),
-            y: mesh.siteY(place.cell),
+            x: stand ? stand[0] : mesh.siteX(place.cell),
+            y: stand ? stand[1] : mesh.siteY(place.cell),
             scale: FILRODENSWMB.PINS.DEFAULT_SCALE,
             color: FILRODENSWMB.PINS.DEFAULT_COLOR,
             visibility: "all",
@@ -315,13 +334,13 @@ function buildFormerPins(session, result, { runId, idFactory, names, pinStyleFor
         if (!output.labels) made.label.visibility = "none";
         return made;
     };
-    const ruins = (result.ruins ?? []).map((ruin, index) => pin(ruin, index, "ruin", ruinTier(ruin), ruin.name, {
+    const ruins = (result.ruins ?? []).map((ruin, index) => pin(ruin, index, "ruin", ruinTierOf(ruin), ruin.name, {
         formerTier: ruin.formerTier,
         formerPopulation: ruin.population,
         ages: ruin.ages,
         ...(Number.isInteger(ruin.formerCapital) ? { formerCapital: ruin.formerCapital } : {}),
     }));
-    const castles = (result.abandonedCastles ?? []).map((castle, index) => pin(castle, index, "abandonedCastle", T.abandonedCastle, placeName({ ...castle, kind: "castle" }, names), {}));
+    const castles = (result.abandonedCastles ?? []).map((castle, index) => pin(castle, index, "abandonedCastle", abandonedTier, placeName({ ...castle, kind: "castle" }, names), {}));
     return [...ruins, ...castles];
 }
 

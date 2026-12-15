@@ -106,6 +106,11 @@ const BELOW_FIELDS = Object.freeze({
     gateClearKm: num(RANGE.SIZE, { nullable: true }),
     surfaceSetAside: num(RANGE.COUNT),
     mine: MINE,
+    // An Underground map's place (B3b): the cavern it stands in, and a near-surface place's gate
+    // (the link's id) and the gate's point in root-world pixels
+    cavern: { ...key, nullable: true },
+    gate: { ...key, nullable: true },
+    gateAt: obj({ x: num(RANGE.COORD), y: num(RANGE.COORD) }, { nullable: true }),
 });
 
 const GENERATED = obj(
@@ -625,13 +630,15 @@ const CUSTOM_BIOME = obj({
 });
 
 // A world's own underground biome (Sub B2b2; see UndergroundBiomes): its rules' rows on the three
-// underground axes, each a list of ranges as a custom biome's; where it lies; the run's numbers come with B3
+// underground axes, each a list of ranges as a custom biome's; where it lies; the built-in biome whose
+// numbers an Underground map's run reads of it (B3b; null: Bare floor's, see UndergroundBiomes.behavesLike)
 const UNDERGROUND_RULE_ROW = obj({ depth: list({ t: "segment" }), wetness: list({ t: "segment" }), height: list({ t: "segment" }) });
 const UNDERGROUND_BIOME = obj({
     id: int(1, FILRODENSWMB.UNDERGROUND.MAX_CUSTOM_BIOMES),
     name: name("FILRODENSWMB.UI.LimitKindBiome"),
     color: { t: "rgb" },
     where: enumOf(["floor", "shore"]),
+    behavesLike: enumOf(FILRODENSWMB.UNDERGROUND.BIOMES.map((biome) => biome.key), { nullable: true }),
     rules: list(UNDERGROUND_RULE_ROW),
 });
 
@@ -991,7 +998,8 @@ const MODEL_RUN = obj({
     ages: obj({ asked: int(1, 100), run: int(1, 100) }),
     // The settlement pins the run built on (see Pipeline.markSeatPlaces): how many, and each it could not honour
     // A fingerprint of the map's own items the run read, as it left them (see RunInputs)
-    inputs: obj({ routes: key, seats: key, regions: key, cultures: key, rivers: key, features: key, influences: key, geology: key }, { nullable: true }),
+    // An Underground map's run's own kinds besides (B3b; see RunInputs' UNDERGROUND_INPUTS)
+    inputs: obj({ routes: key, seats: key, regions: key, cultures: key, rivers: key, features: key, influences: key, geology: key, caverns: key, homelands: key, settings: key, surfaceRun: key, above: key }, { nullable: true }),
     seats: obj(
         {
             used: int(0, 1e6),
@@ -1024,6 +1032,20 @@ const MODEL_RUN = obj({
     // Each age before the last, in brief (see ModelRun); MapImport checks that its names run with
     // its places, castles and seats, and its arrays with the run's cells
     history: list(RUN_AGE),
+    // An Underground map's run (B3b; see BandGeneration): the band rules it followed, and its report
+    bandRevision: int(1, 1000),
+    band: obj(
+        {
+            events: obj({ kept: int(0, 1e6), dropped: list(obj({ age: int(0, 100), kind: key, why: key })) }),
+            mines: obj({ own: int(0, 1e6), demand: obj({ ore: num(RANGE.COUNT), stone: num(RANGE.COUNT), salt: num(RANGE.COUNT), gems: num(RANGE.COUNT) }), worked: obj({ ore: num(RANGE.COUNT), stone: num(RANGE.COUNT), salt: num(RANGE.COUNT), gems: num(RANGE.COUNT) }) }, { nullable: true }),
+            people: num(RANGE.COUNT),
+            openKm2: num(RANGE.COUNT),
+            nodes: int(0, FILRODENSWMB.MESH.MAX_CELLS),
+            top: bool,
+            gates: int(0, 1e6),
+        },
+        { nullable: true },
+    ),
 });
 
 /** The rules, by kind. `map` is a whole saved map; the rest are the objects inside it. */
@@ -1054,6 +1076,8 @@ export const RULES = Object.freeze({
     pinStyle: PIN_STYLE,
     params: PARAMS,
     modelRun: MODEL_RUN,
+    // Peoples and realms' settings as a map keeps them (an Underground map's own, B3b)
+    generatorPanel: GENERATOR_PANEL,
 });
 
 /** The style lists of a map, each with the rule of its entries. */

@@ -1,4 +1,5 @@
 import { GeneratorRevision } from "../generator/GeneratorRevision.js";
+import { FILRODENSWMB } from "../../../config.js";
 import { GEOLOGY_VERSION } from "../layers/Geology.js";
 
 /**
@@ -10,7 +11,8 @@ import { GEOLOGY_VERSION } from "../layers/Geology.js";
  * - The Geology map: its Geology rules (`GEOLOGY_VERSION`; its file's `rules` stamp, 1 when absent).
  * - A settlement map: the Local studio's engine (`engineRevision` on its record and card), read from
  *   the Local studio's registration, as the World studio never imports it.
- * - An Underground map: none until its run comes with B3, which registers its revision here.
+ * - An Underground map: its run's band rules (GENERATOR.BAND.REVISION; `bandRevision` on its run,
+ *   B3b), none while it has no run.
  *
  * Each entry: `current(app)`, today's revision; `of(source)`, the one a map was made with, from what
  * the map type keeps it in (a uiState, a Geology file, a settlement card), or null when unknown.
@@ -24,6 +26,10 @@ export const RUN_REVISIONS = Object.freeze({
     geology: Object.freeze({
         current: () => GEOLOGY_VERSION,
         of: (file) => (file ? (Number.isInteger(file.rules) ? file.rules : 1) : null),
+    }),
+    underground: Object.freeze({
+        current: () => FILRODENSWMB.GENERATOR.BAND.REVISION,
+        of: (modelRun) => (modelRun ? (Number.isInteger(modelRun.bandRevision) ? modelRun.bandRevision : 1) : null),
     }),
     settlement: Object.freeze({
         current: (app) => app?.shell?.registry?.get?.("local")?.engineRevision ?? null,

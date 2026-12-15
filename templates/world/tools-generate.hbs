@@ -8,6 +8,9 @@
     the settlements, routes and realms are made with, what the last run made, and Remove generated
     content. Fields are named
     "generator.<path>" and kept with the map. The estimate and the notices come from GeneratePanel.
+    On an Underground map (generate.band, B3b) the same panel, its sections chosen by map type: no
+    Underground section or Fill in, Output's switches the band's, Results its own rows, and a quiet
+    line when no culture lives below.
 --}}
 {{#unless generate.held}}
 <div class="fwmb-generate-action">
@@ -18,6 +21,7 @@
 {{/unless}}
 
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="generateRun" title="FILRODENSWMB.UI.SectionGenerateRun" badge=generate.runBadge}}
+    {{#if generate.quiet}}<p class="fwmb-hint fwmb-underground-quiet">{{localize generate.quiet}}</p>{{/if}}
     {{#if generate.held}}
     <p class="fwmb-hint fwmb-generate-notice">{{localize "FILRODENSWMB.UI.GenerateHeldNotice"}}</p>
     {{else}}
@@ -139,6 +143,7 @@
 
 {{!-- Underground (U-surface, boards M2 and M2b): where underground settlements and mines are made;
      each Off or On, following its default until set. Both are choices, never a warning --}}
+{{#if generate.underground}}
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="generateUnderground" title="FILRODENSWMB.UI.SectionUnderground" badge="FILRODENSWMB.UI.BadgeReadsGeology"}}
     <div class="fwmb-form-group fwmb-underground-row">
         <span class="fwmb-label" id="fwmb-underground-settlements">{{localize "FILRODENSWMB.UI.UndergroundSettlements"}}</span>
@@ -161,6 +166,7 @@
     </div>
     <p class="fwmb-hint">{{localize generate.underground.mines.line}}</p>
 {{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
+{{/if}}
 
 {{#unless generate.held}}
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="generateOutput" title="FILRODENSWMB.UI.SectionGenerateOutput"}}

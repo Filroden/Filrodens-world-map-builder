@@ -3,7 +3,11 @@ import { MapNotices } from "./MapNotices.js";
 import { GenerateGuard } from "./GenerateGuard.js";
 import { WorldEditors } from "./WorldEditors.js";
 import { FILRODENSWMB } from "../../../config.js";
+import { MAP_TYPES } from "../../../kernel/worlds/WorldRecord.js";
 import { GeneratorRevision } from "../generator/GeneratorRevision.js";
+import { BandGeneration } from "./BandGeneration.js";
+import { BandReads } from "./BandReads.js";
+import { RunRevisions } from "./RunRevisions.js";
 import { culturesBelow, dwellingOf, panelSettings, resolveUnderground } from "../generator/GeneratorSettings.js";
 import { nameBaseNames } from "../generator/Names.js";
 import { AgeEditor } from "./AgeEditor.js";
@@ -14,7 +18,7 @@ import { mapUnitOf } from "../data/MapScale.js";
 import { Generation } from "./Generation.js";
 import { Inspector } from "./Inspector.js";
 import { Regeneration, isKept } from "./Regeneration.js";
-import { RunInputs } from "./RunInputs.js";
+import { RunInputs, UNDERGROUND_INPUTS } from "./RunInputs.js";
 import { WorldTables } from "./WorldTables.js";
 
 /** Why a run could not build on a settlement pin as its style asked (see Pipeline.markSeatPlaces), in the order the notices list them. */
@@ -65,16 +69,56 @@ const WORLD_FIELDS = Object.freeze([
 /** The Output section's switches: the settlement tiers and the kinds of route, each with its name. */
 const PLACE_FIELDS = Object.freeze({ city: "FILRODENSWMB.UI.GeneratePlacesCity", largeTown: "FILRODENSWMB.UI.GeneratePlacesLargeTown", town: "FILRODENSWMB.UI.GeneratePlacesTown", castle: "FILRODENSWMB.UI.GeneratePlacesCastle", underground: "FILRODENSWMB.UI.GeneratePlacesUnderground", ownMines: "FILRODENSWMB.UI.GeneratePlacesOwnMines" });
 const ROUTE_FIELDS = Object.freeze({ road: "FILRODENSWMB.UI.GenerateRoutesRoad", river: "FILRODENSWMB.UI.GenerateRoutesRiver", sea: "FILRODENSWMB.UI.GenerateRoutesSea" });
+/** The Output switches an Underground map's run reads (B3b): its places by tier, and roads on its floors (no rivers, sea or places below a band). */
+const BAND_PLACE_FIELDS = Object.freeze(["city", "largeTown", "town", "castle"]);
+const BAND_ROUTE_FIELDS = Object.freeze(["road"]);
 
 const SECONDS_PER_MINUTE = 60;
 const SLIDER_STEP = 0.05;
 
 
 export class GeneratePanel {
-    /** The map's Generate settings, valid and complete (written back so the panel and a run agree). */
+    /**
+     * The Underground map in view whose Peoples and realms this is (B3b), or null on the Surface map.
+     * One panel serves both: its sections are chosen by map type (b3-plan.md §3).
+     */
+    static band(app) {
+        return BandReads.bandIn(app);
+    }
+
+    /**
+     * The map's Generate settings, valid and complete (written back so the panel and a run agree):
+     * the Surface map's in the UI state; an Underground map's its own over the Surface map's (see
+     * BandGeneration.settings), a copy, written back by store.
+     */
     static settings(app) {
+        const band = this.band(app);
+        if (band) return BandGeneration.settings(app, band);
         app.uiState.generatorSettings = panelSettings(app.uiState.generatorSettings);
         return app.uiState.generatorSettings;
+    }
+
+    /**
+     * Keeps the map's settings as changed: the Surface map's in the UI state; an Underground map's
+     * own (its seed, name style, Society and Output) in its file, the ages always the world's.
+     * @returns {object} The settings kept.
+     */
+    static store(app, settings) {
+        const checked = panelSettings(settings);
+        const band = this.band(app);
+        if (!band) {
+            app.uiState.generatorSettings = checked;
+            return checked;
+        }
+        BandGeneration.keepSettings(band, checked);
+        app.uiState.generatorSettings = panelSettings({ ...app.uiState.generatorSettings, ages: checked.ages });
+        return checked;
+    }
+
+    /** The seed a run follows when it is given none: the map's (an Underground map's its own). */
+    static mapSeed(app) {
+        const band = this.band(app);
+        return String((band ? band.file?.seed : app.uiState.mapSeed) ?? "");
     }
 
     /**
@@ -84,20 +128,28 @@ export class GeneratePanel {
     static context(app) {
         const settings = this.settings(app);
         const hasRun = !!app.modelRun;
+        const band = this.band(app);
         // Out of date: what the run read has changed, the map's own routes, pins, regions and rivers included
-        const stale = RunInputs.stale(app);
+        const stale = band ? RunInputs.stale(app, UNDERGROUND_INPUTS) : RunInputs.stale(app);
         // A map made with an older generator keeps its rules (in Travel and Fill in too) until it
         // is generated again: one notice for every change since (see GeneratorRevision)
-        const older = GeneratorRevision.isOlder(app.uiState);
+        const older = band ? RunRevisions.isOlder("underground", app, app.modelRun) : GeneratorRevision.isOlder(app.uiState);
         // On a regional map holding its parent's run, Fill in only: the settings carried from the
-        // parent are shown read only, for when the map leaves its parent (see Generation.heldByParent)
-        const held = Generation.heldByParent(app);
+        // parent are shown read only, for when the map leaves its parent (see Generation.heldByParent);
+        // a held regional world's band shows its parent's run, read only too
+        const held = band ? !!band.carried : Generation.heldByParent(app);
+        const mapSeed = this.mapSeed(app);
+        const placeFields = band ? Object.entries(PLACE_FIELDS).filter(([field]) => BAND_PLACE_FIELDS.includes(field)) : Object.entries(PLACE_FIELDS);
+        const routeFields = band ? Object.entries(ROUTE_FIELDS).filter(([field]) => BAND_ROUTE_FIELDS.includes(field)) : Object.entries(ROUTE_FIELDS);
         return {
             held,
+            band: !!band,
+            // An Underground map with no people living below has nothing to run: said quietly (could be done, never counted)
+            quiet: band && !BandGeneration.cultures(app).length ? "FILRODENSWMB.UI.BandNoCulturesLine" : null,
             // The seed the run uses reads as a value (FA5a, Ken's call 16): its own, or the map's
             // when it has none, which it follows; the placeholder only once the field is emptied
-            seed: settings.seed || String(app.uiState.mapSeed ?? ""),
-            mapSeed: String(app.uiState.mapSeed ?? ""),
+            seed: settings.seed || mapSeed,
+            mapSeed,
             nameBases: this.nameBaseChoices(settings.nameBase),
             estimate: this.#estimate(app),
             stale,
@@ -106,7 +158,7 @@ export class GeneratePanel {
             // carries no marks: the Run section's notice block just below says the run's state, with
             // its reason (FA5a, 2.10)
             runBadge: held ? "FILRODENSWMB.UI.GenerateHeldBadge" : null,
-            notices: this.#notices(app),
+            notices: band ? this.#bandNotices(app) : this.#notices(app),
             // The Run section's notice block (FA4a, decision 69): this map's items (Generate is their
             // act), then each map the run reads that is out of date (U-surface, board M2; FA3, 8.2)
             runNotices: held ? null : this.runNotices(app),
@@ -123,12 +175,13 @@ export class GeneratePanel {
                 history: settings.output.history,
                 showHistory: settings.ages.length > 1,
                 defaultStyles: settings.output.defaultStyles ?? Generation.stylesLookOlder(app),
-                places: Object.entries(PLACE_FIELDS).map(([field, label]) => ({ name: `${FIELD_PREFIX}output.places.${field}`, label, checked: settings.output.places[field] })),
-                routes: Object.entries(ROUTE_FIELDS).map(([field, label]) => ({ name: `${FIELD_PREFIX}output.routes.${field}`, label, checked: settings.output.routes[field] })),
+                places: placeFields.map(([field, label]) => ({ name: `${FIELD_PREFIX}output.places.${field}`, label, checked: settings.output.places[field] })),
+                routes: routeFields.map(([field, label]) => ({ name: `${FIELD_PREFIX}output.routes.${field}`, label, checked: settings.output.routes[field] })),
             },
             ages: this.#ages(app, settings.ages, held),
-            underground: this.#underground(app, settings, held),
-            results: hasRun ? this.results(app) : null,
+            // The Surface map's Underground section; a band's run is its own (b3-plan.md §3)
+            underground: band ? null : this.#underground(app, settings, held),
+            results: hasRun ? (band ? this.bandResults(app) : this.results(app)) : null,
             // Remove generated content, while anything a run made is on the map
             canRemove: Object.values(Generation.counts(app)).some((count) => count > 0),
         };
@@ -174,7 +227,7 @@ export class GeneratePanel {
         const cultures = app.uiState.cultures ?? [];
         const before = resolveUnderground(settings.underground, cultures)[key];
         settings.underground = { ...settings.underground, [key]: !!on };
-        app.uiState.generatorSettings = panelSettings(settings);
+        this.store(app, settings);
         app.markDirty();
         if (before !== !!on) app.markGeneratorStale?.();
         app.view?.render(["context"]);
@@ -236,7 +289,7 @@ export class GeneratePanel {
         } else return;
         if (WorldEditors.readOnly(app)) return false;
         settings.ages = ages;
-        app.uiState.generatorSettings = panelSettings(settings);
+        this.store(app, settings);
         app.markGeneratorStale?.();
         app.markDirty();
         app.view?.render(["context"]);
@@ -292,9 +345,10 @@ export class GeneratePanel {
      */
     static runNotices(app) {
         const entries = MapNotices.entries(app);
-        const own = MapNotices.items(app, { scope: "map", mapId: app.mapId, tool: "generate", at: "panel", others: false, entries });
+        const band = this.band(app);
+        const own = MapNotices.items(app, { scope: "map", mapId: band ? band.id : app.mapId, tool: "generate", at: "panel", others: false, entries });
         const strip = (list) => (list ?? []).map((item) => ({ ...item, act: null }));
-        const stale = new Set(GenerateGuard.readsOf(app).filter((read) => read.state === "stale").map((read) => read.id));
+        const stale = new Set(GenerateGuard.readsOf(app, band ? MAP_TYPES.UNDERGROUND : MAP_TYPES.SURFACE).filter((read) => read.state === "stale" && read.id !== band?.id).map((read) => read.id));
         const first = platform.i18n.localize("FILRODENSWMB.UI.NoticeReadFirst");
         const reads = entries
             .filter((map) => stale.has(map.id))
@@ -475,6 +529,89 @@ export class GeneratePanel {
     }
 
     /**
+     * The notices an Underground map's panel shows after its run: the ages it stopped at, and each
+     * culture whose homelands on the band were not all on open floor.
+     */
+    static #bandNotices(app) {
+        const notices = [];
+        const ages = app.modelRun?.ages;
+        if (ages && ages.run < ages.asked) notices.push({ text: platform.i18n.format("FILRODENSWMB.UI.GenerateAgesStoppedNotice", { run: ages.run, asked: ages.asked }) });
+        for (const culture of app.modelRun?.cultures ?? []) {
+            if (!(culture.homelandsLeftOut > 0)) continue;
+            const key = culture.homelandsAuto ? "FILRODENSWMB.UI.GenerateHomelandsPlacedNotice" : "FILRODENSWMB.UI.GenerateHomelandsLeftOutNotice";
+            notices.push({ text: platform.i18n.format(key, { name: culture.name, count: culture.homelandsLeftOut }) });
+        }
+        return notices;
+    }
+
+    /**
+     * What an Underground map's last run left on it (B3b; Ken on board Sb8), following the Surface
+     * map's Results: its realms, duchies and counties; places by the band's tiers; its main and side
+     * tunnels and the roads on its floors; what the age before left; the pins it built on; its people
+     * and people per the world's unit squared of open floor; each culture's share; with the band's
+     * own rows (near the surface, their ways up and those clear of the surface's settlements, the
+     * mines of its own against the demand left). Items deleted since are not counted.
+     * @param {object} app
+     */
+    static bandResults(app) {
+        const run = app.modelRun?.run;
+        const report = app.modelRun?.band ?? {};
+        const ofRun = (item) => item?.generated?.run === run;
+        const regions = (app.layerSets ?? []).flatMap((set) => set.levels ?? []).flatMap((level) => level.regions ?? []).filter(ofRun);
+        const pins = (app.mapPins ?? []).filter(ofRun);
+        const routes = (app.mapRoutes ?? []).filter(ofRun);
+        const tunnels = (app.mapRoutes ?? []).filter((route) => route.transport === FILRODENSWMB.ROUTES.TUNNEL_TRANSPORT);
+        const count = (list, test) => list.filter(test).length;
+        const T = FILRODENSWMB.GENERATOR.BAND.PIN_TIERS;
+        const lang = platform.i18n.lang;
+        const rows = [
+            ["FILRODENSWMB.UI.GenerateResultRealms", count(regions, (region) => region.generated.kind === "realm")],
+            ["FILRODENSWMB.UI.GenerateResultDuchies", count(regions, (region) => region.generated.kind === "duchy")],
+            ["FILRODENSWMB.UI.GenerateResultCounties", count(regions, (region) => region.generated.kind === "county")],
+            ["FILRODENSWMB.UI.GenerateResultCapitals", count(pins, (pin) => pin.generated.tier === T.capital)],
+            ["FILRODENSWMB.UI.GenerateResultUndergroundCities", count(pins, (pin) => pin.generated.tier === T.sizes[0])],
+            ["FILRODENSWMB.UI.GenerateResultUndergroundLargeTowns", count(pins, (pin) => pin.generated.tier === T.sizes[1])],
+            ["FILRODENSWMB.UI.GenerateResultUndergroundTowns", count(pins, (pin) => pin.generated.tier === T.sizes[2])],
+            ["FILRODENSWMB.UI.GenerateResultCastles", count(pins, (pin) => pin.generated.kind === "castle")],
+            ["FILRODENSWMB.UI.GenerateResultMainTunnels", count(tunnels, (route) => route.class === "main")],
+            ["FILRODENSWMB.UI.GenerateResultSideTunnels", count(tunnels, (route) => route.class !== "main")],
+            ["FILRODENSWMB.UI.GenerateResultFloorRoads", count(routes, (route) => route.transport === "road" && !route.generated.oldRoad)],
+        ];
+        const former = [
+            ["FILRODENSWMB.UI.GenerateResultAbandonedHolds", count(pins, (pin) => pin.generated.tier === T.former)],
+            ["FILRODENSWMB.UI.GenerateResultOldRoads", count(routes, (route) => route.generated.oldRoad === true)],
+        ];
+        if (former.some(([, value]) => value > 0)) rows.push(...former);
+        const seats = (app.mapPins ?? []).filter((pin) => pin.modelled?.run === run || (pin.generated?.run === run && isKept(pin))).length;
+        if (seats > 0) rows.push(["FILRODENSWMB.UI.GenerateResultSeats", seats]);
+        // The band's own: its places near the surface and their ways up (the top band's)
+        if (report.top) {
+            const near = pins.filter((pin) => pin.generated.nearSurface);
+            const clearKm = FILRODENSWMB.GENERATOR.BAND.GATE_CLEAR_KM;
+            rows.push(["FILRODENSWMB.UI.GenerateResultNearSurface", near.length]);
+            rows.push(["FILRODENSWMB.UI.GenerateResultCaveMouths", near.filter((pin) => String(pin.generated.gate ?? "").startsWith("m")).length]);
+            rows.push(["FILRODENSWMB.UI.GenerateResultGatesClearCount", near.filter((pin) => !(pin.generated.gateClearKm < clearKm)).length]);
+        }
+        const mines = report.mines
+            ? [
+                  ...Object.entries(MINE_KINDS).map(([kind, label]) => ({ label, value: platform.i18n.format("FILRODENSWMB.UI.GenerateResultMinesValue", { worked: Math.round(report.mines.worked?.[kind] ?? 0).toLocaleString(lang), demand: Math.round(report.mines.demand?.[kind] ?? 0).toLocaleString(lang) }) })),
+                  { label: "FILRODENSWMB.UI.GenerateResultMinesOwn", value: count(pins, (pin) => pin.generated.kind === "mine").toLocaleString(lang) },
+              ]
+            : null;
+        const population = Number(app.modelRun?.stats?.population) || Number(report.people) || 0;
+        return {
+            rows: rows.map(([label, value]) => ({ label, value: value.toLocaleString(lang) })),
+            population: population.toLocaleString(lang),
+            density: this.#density(app, population, Number(report.openKm2) || 0),
+            densityLabel: platform.i18n.format("FILRODENSWMB.UI.GenerateResultDensityBelow", { unit: mapUnitOf(app.uiState).name }),
+            densityFrance: Measure.density(mapUnitOf(app.uiState), FRANCE_PER_KM2),
+            cultures: this.#cultureShares(app, regions),
+            below: mines ? { places: null, cultures: [], mines, notices: [] } : null,
+            notices: [...this.#seatNotices(app), ...this.#regionNotices(app)],
+        };
+    }
+
+    /**
      * What the last run made below ground (U-surface's case B; board M4), when it had anything to do
      * there: its underground places on the map by tier, their people, the share of gates clear of
      * the surface's settlements and the people below by culture; with Mines on, each kind's stopes worked against the world's
@@ -593,9 +730,9 @@ export class GeneratePanel {
         if (target.type === "checkbox") value = target.checked;
         else if (target.type === "range" || target.type === "number") value = Number(target.value);
         // The map's seed shown in the run's field is kept as none, so the run goes on following it
-        if (name === `${FIELD_PREFIX}seed` && value === String(app.uiState.mapSeed ?? "")) value = "";
+        if (name === `${FIELD_PREFIX}seed` && value === this.mapSeed(app)) value = "";
         setPath(settings, path, value);
-        app.uiState.generatorSettings = panelSettings(settings);
+        this.store(app, settings);
         app.markDirty();
         // Turning duchies off takes counties with them, which the panel shows; an age's change
         // changes what a run makes
@@ -606,8 +743,10 @@ export class GeneratePanel {
 
     /** Randomise: a new seed for the next run. */
     static randomizeSeed(app) {
-        if (Generation.heldByParent(app)) return;
-        this.settings(app).seed = platform.utils.randomID();
+        if (Generation.heldByParent(app) || this.band(app)?.carried) return;
+        const settings = this.settings(app);
+        settings.seed = platform.utils.randomID();
+        this.store(app, settings);
         app.markDirty();
         app.view?.render(["context"]);
     }
@@ -621,6 +760,17 @@ export class GeneratePanel {
 
     /** Generate (or Generate again): the run, then the panel redrawn with its results. */
     static async generate(app) {
+        // An Underground map's own run (B3b): its guard reads what it reads (the maps above it)
+        const band = this.band(app);
+        if (band) {
+            const name = band.names?.full ?? platform.i18n.localize("FILRODENSWMB.UI.LayerUndergroundFull");
+            const first = await GenerateGuard.before(app, name, MAP_TYPES.UNDERGROUND);
+            if (first === null) return false;
+            if (first.length) await UpdateAll.runMaps(app, first, { follow: false });
+            const done = await BandGeneration.run(app, band);
+            if (done) app.view?.render(["context"]);
+            return done;
+        }
         // The guard: a run that reads another map out of date asks first (the Surface map's run's reads; see GenerateGuard)
         const first = await GenerateGuard.before(app, platform.i18n.localize("FILRODENSWMB.UI.LayerSurfaceFull"), "surface");
         if (first === null) return false;

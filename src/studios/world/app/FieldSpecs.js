@@ -97,7 +97,7 @@ export class FieldSpecs {
             style: { type: "Pin", key: "pinStyle", none: null, write: (app, style) => ({ pinStyle: style.id, ...PinStyles.fields(app, style) }) },
             perItem: ["pinName", "pinDesc", "labelRotation"],
             fields: [
-                { key: "pinStyle", store: "item", type: "style", styleType: "Pin", label: "FILRODENSWMB.UI.InspectorStyle", inspector: ["pinStyle"], options: styleOptions("customPinStyles") },
+                { key: "pinStyle", store: "item", type: "style", styleType: "Pin", label: "FILRODENSWMB.UI.InspectorStyle", inspector: ["pinStyle"], options: (app) => [{ value: "custom", label: "FILRODENSWMB.UI.Custom" }, ...PinStyles.offered(app).sort((a, b) => a.name.localeCompare(b.name)).map((style) => ({ value: style.id, name: style.name }))] },
                 { key: "visibility", store: "item", type: "visibility", label: "FILRODENSWMB.UI.Visibility", inspector: ["pinVisibility"] },
                 { key: "icon", store: "item", type: "icon", label: "FILRODENSWMB.UI.InspectorIcon", inspector: [], styled: true },
                 { key: "color", store: "item", type: "color", label: "FILRODENSWMB.UI.InspectorColor", inspector: ["pinColor"], styled: true },

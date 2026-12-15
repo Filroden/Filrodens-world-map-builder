@@ -63,7 +63,7 @@ function kindsFor(table) {
     const kind = (entry, group) => Object.freeze({ ...entry, group, rgb: Object.freeze(ColorMath.hexToRgb(entry.colour)) });
     const kinds = Object.freeze([
         kind({ key: "rock", label: null, colour: config.ROCK }, "rock"),
-        ...table.map((row) => kind({ key: row.key, label: row.label, name: row.name, colour: row.colour, where: row.where, custom: row.custom }, "floor")),
+        ...table.map((row) => kind({ key: row.key, label: row.label, name: row.name, colour: row.colour, where: row.where, custom: row.custom, numbers: row.numbers }, "floor")),
         kind(config.WATER.lake, "water"),
         kind(config.WATER.sea, "water"),
         kind(config.WATER.drowned, "water"),

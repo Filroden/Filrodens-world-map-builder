@@ -97,6 +97,39 @@ export class MapImport {
     }
 
     /**
+     * A layer map's content as its file holds it (an Underground map's run, B3b; see UndergroundFile),
+     * made safe by the same rules as a map's: its pins, roads (any transport but a tunnel), labels,
+     * region sets and their owner arrays, and its run, kept only when it holds together with the
+     * map's model cells (`cellCount`). Each absent or failing field reads as none.
+     * @param {object} raw - The file's fields (pins, roads, labels, layerSets, owners, run).
+     * @param {{cellCount?: number|null, newId?: Function}} [options]
+     * @returns {{pins: object[], roads: object[], labels: object[], layerSets: object[], owners: Object<string, string>, run: object|null}}
+     */
+    static layerContent(raw, { cellCount = null, newId = randomId } = {}) {
+        const context = cleanContext(newId);
+        const listOf = (value, rule) => (Array.isArray(value) ? (clean(value, { t: "list", of: rule }, context) ?? []) : []);
+        // A pin with no point on the map has nowhere to be drawn: left out
+        const placed = (pin) => Number.isFinite(pin?.x) && Number.isFinite(pin?.y);
+        const content = {
+            mapPins: listOf(raw?.pins, RULES.pin).filter(placed),
+            mapRoutes: listOf(raw?.roads, RULES.route).filter((route) => route.transport !== FILRODENSWMB.ROUTES.TUNNEL_TRANSPORT),
+            mapLabels: listOf(raw?.labels, RULES.label),
+            layerSets: listOf(raw?.layerSets, RULES.layerSet),
+        };
+        try {
+            checkUniqueIds(content, newId);
+        } catch {
+            // Sets that repeat an id or key leave their owners ambiguous: none kept
+            content.layerSets = [];
+        }
+        settleLevels(content);
+        const owners = cleanOwners(raw?.owners, content, context);
+        let run = raw?.run ? cleanModelRun(raw.run, context) : null;
+        if (run && Number.isInteger(cellCount) && run.cellCount !== cellCount) run = null;
+        return { pins: content.mapPins, roads: content.mapRoutes, labels: content.mapLabels, layerSets: content.layerSets, owners, run };
+    }
+
+    /**
      * A parsed styles file (Styles and icons' Export settings) made safe: its categories, each a
      * list of entries checked by the same rules as a map's own styles and custom biomes. Entries
      * come back without ids: the caller gives each a new one as it adds it.

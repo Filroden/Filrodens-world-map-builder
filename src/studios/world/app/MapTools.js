@@ -1,5 +1,4 @@
 import { FILRODENSWMB } from "../../../config.js";
-import { MAP_TYPES } from "../../../kernel/worlds/WorldRecord.js";
 import { CavernTool } from "../layers/CavernTool.js";
 import { GeologyRockTool } from "../layers/GeologyRockTool.js";
 import { UndergroundBiomeTool } from "../layers/UndergroundBiomeTool.js";
@@ -135,8 +134,8 @@ export const MAP_TOOLS = Object.freeze({
     infrastructure: {
         modes(app, group, mode) {
             const s = app.uiState;
-            // An Underground map has tunnels only until its places come with its run (Sub B2b1)
-            const pins = app.mapType === MAP_TYPES.UNDERGROUND ? [] : [mode("setInfraMode", "mode", "pin", ui("ModePinShort"), ui("ModePin"), "place", s.activeInfraMode === "pin")];
+            // Pins on every map that has them: an Underground map's places too (B3b; decision 65)
+            const pins = [mode("setInfraMode", "mode", "pin", ui("ModePinShort"), ui("ModePin"), "place", s.activeInfraMode === "pin")];
             const groups = [group(ui("ModesPlace"), "place", [...pins, mode("setInfraMode", "mode", "route", ui("ModeRouteShort"), ui("ModeRoute"), "timeline", s.activeInfraMode === "route")])];
             if (isRouteMode(app)) {
                 const labels = { select: "ModeSelect", draw: "ModeDraw", edit: "ModeWaypoints" };

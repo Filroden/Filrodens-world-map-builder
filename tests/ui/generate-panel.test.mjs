@@ -339,3 +339,39 @@ test("the Underground section: each Off or On following its default until set, i
     assert.ok(!("underground" in (held.uiState.generatorSettings ?? {})));
     assert.ok(GeneratePanel.context(held).underground.held, "read only");
 });
+
+// ------------------------------------------------------------------ on an Underground map (B3b)
+
+/** A studio stand-in with an Underground map in view: its document the band's, its file its own. */
+function bandStudio({ cultures = [] } = {}) {
+    const document = { mapPins: [], mapRoutes: [], layerSets: [], modelRun: null };
+    const band = { id: "u1", document, file: { seed: "BANDSEED", number: 1, band: { top: 0.5, bottom: 2 } }, names: { full: "Underground 1" }, changed: false };
+    const app = studio({ mapType: "underground", underground: { ordered: [band] }, document });
+    app.uiState.cultures = cultures;
+    app.uiState.generatorSettings = panelSettings({ seed: "surface seed", world: { density: 1.4 } });
+    return { app, band };
+}
+
+test("on an Underground map: its own sections, its settings its own over the Surface map's, the ages the world's, and the quiet line with no one below", () => {
+    const { app, band } = bandStudio();
+    const context = GeneratePanel.context(app);
+    assert.equal(context.band, true);
+    assert.equal(context.underground, null, "no Underground section below ground");
+    assert.equal(context.quiet, "FILRODENSWMB.UI.BandNoCulturesLine", "nothing to run, said quietly");
+    assert.deepEqual(context.output.places.map((place) => place.name), ["generator.output.places.city", "generator.output.places.largeTown", "generator.output.places.town", "generator.output.places.castle"]);
+    assert.deepEqual(context.output.routes.map((route) => route.name), ["generator.output.routes.road"]);
+    assert.equal(context.mapSeed, "BANDSEED", "the band's own seed followed");
+    assert.equal(GeneratePanel.settings(app).world.density, 1.4, "the Surface map's until changed");
+    // A field changed: kept in the band's file, the Surface map's settings untouched
+    GeneratePanel.handleInput(app, fieldEvent("change", { name: "generator.world.density", type: "range", value: "0.6" }));
+    assert.equal(band.file.runSettings.world.density, 0.6);
+    assert.equal(band.changed, true);
+    assert.equal(app.uiState.generatorSettings.world.density, 1.4);
+    assert.equal(GeneratePanel.settings(app).world.density, 0.6);
+    // An age added from the band's panel is the world's
+    GeneratePanel.editAges(app, "add");
+    assert.equal(app.uiState.generatorSettings.ages.length, 2);
+    assert.equal(band.file.runSettings.ages, undefined, "never kept with the band");
+    const { app: peopled } = bandStudio({ cultures: [{ id: "c1", name: "Stonefolk", dwelling: "underground" }] });
+    assert.equal(GeneratePanel.context(peopled).quiet, null);
+});

@@ -91,7 +91,7 @@ export class PinEditor {
         return {
             pin: { ...pin, scale: pin.scale ?? FILRODENSWMB.PINS.DEFAULT_SCALE, color: pin.color ?? FILRODENSWMB.PINS.DEFAULT_STYLE_COLOR },
             visibilities: RegionPanel.visibilityChoices(pin.visibility),
-            pinStyles: InspectorFields.styleChoices(PinStyles.list(app), pinStyle?.id ?? null),
+            pinStyles: InspectorFields.styleChoices(PinStyles.offered(app, pinStyle?.id ?? null), pinStyle?.id ?? null),
             pinStyleName: pinStyle?.name ?? null,
             icons,
             // A pin with no icon (a river's source, drawn on no map) says so, never a blank square (FA5a, 3.10)

@@ -175,9 +175,10 @@ export class StudioCanvas {
         this.layers.underground.visible = false;
 
         // Region levels drawn from the display mesh (see renderRegionLevels): fills read their land
-        // mask from the terrain's packed texture
+        // mask from the terrain's packed texture; an Underground map's realms (B3b) hold their
+        // rock under sea and land alike, so they read none
         this.regionLevels = new RegionLevelLayers(PIXI, this.layers.regions, {
-            auxProvider: () => this.terrainCompositor.auxTexture,
+            auxProvider: () => (this.#underground ? null : this.terrainCompositor.auxTexture),
             maxTextureSize: () => {
                 const gl = this.app.renderer.gl;
                 return gl ? gl.getParameter(gl.MAX_TEXTURE_SIZE) : MIN_GUARANTEED_TEXTURE_SIZE;
@@ -2078,9 +2079,13 @@ export class StudioCanvas {
     #coverSurface() {
         const covered = !!this.#geology || !!this.#underground;
         // The cartography layer is the map in view's own (FA4d): a layer map draws its scale bar,
-        // border and decorations there (see MapCartography), so it is never covered
+        // border and decorations there (see MapCartography), so it is never covered. An Underground
+        // map's regions, pins, roads and labels are its own document's (B3b), drawn on the same
+        // layers as the Surface map's, so they are shown over it
         const { terrain, biomeFallback, contours, thematic, landMasks, features, regions, infrastructure, travel, labels } = this.layers;
-        for (const layer of [biomeFallback, contours, thematic, landMasks, features, regions, infrastructure, travel, labels]) layer.renderable = !covered;
+        for (const layer of [biomeFallback, contours, thematic, landMasks, features, travel]) layer.renderable = !covered;
+        const own = !!this.#underground || !covered;
+        for (const layer of [regions, infrastructure, labels]) layer.renderable = own;
         if (!covered) {
             terrain.renderable = true;
             terrain.alpha = 1;

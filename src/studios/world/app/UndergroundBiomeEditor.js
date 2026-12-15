@@ -33,7 +33,7 @@ export const UNDERGROUND_BIOMES = Object.freeze({
     },
     blank: (_app, number) => ({ name: platform.i18n.format("FILRODENSWMB.UI.NewUndergroundBiomeName", { number }), color: [128, 128, 128], where: "floor", rules: [] }),
     deleteConfirm: "FILRODENSWMB.UI.DeleteUndergroundBiomeConfirm",
-    // Nothing the run reads of them yet (B3)
+    // An Underground map's run reads their numbers through its caverns' fingerprint (UNDERGROUND_INPUTS), so nothing to mark here
     changed: () => {},
     deleted: () => {},
     // The Underground map in view reads its floor again, and the page is drawn again
@@ -42,8 +42,11 @@ export const UNDERGROUND_BIOMES = Object.freeze({
         app.view?.render(["context"]);
     },
     open: (app, id) => UndergroundBiomeEditor.open(app, id),
-    numbers: null,
+    numbers: FILRODENSWMB.GENERATOR.BIOME_PROPERTIES,
 });
+
+/** A number as the table shows it (BiomeEditor's rule). */
+const shown = (value) => (Number.isFinite(value) ? String(Math.round(value * 100) / 100) : "–");
 
 /**
  * World › Biomes' Underground group (Sub B2b2; board Sb7b): the world's underground biome table,
@@ -55,8 +58,10 @@ export const UNDERGROUND_BIOMES = Object.freeze({
  * - **A built-in biome:** its colour, the one thing of it the world changes, kept in
  *   `undergroundBiomeColors`; where it lies and its rules read only.
  * - **A biome of the world's own:** its name, colour and where it lies, and Delete; its rules in
- *   the rule editor (see RuleEditorDialog.openUnderground). The numbers the run reads of it (food,
- *   cover, travel) come with B3.
+ *   the rule editor (see RuleEditorDialog.openUnderground), and the built-in biome it behaves like.
+ * - **Its numbers** (B3b): what an Underground map's run reads of a biome (the Surface table's
+ *   farming, cover, travel and raiders), a built-in one's own, one of the world's own those of the
+ *   built-in biome it behaves like, shown in the table and the inspector, read only.
  *
  * The biomes are the world's, so a change is not an undo step of the map: Revert changes puts them
  * back (see WorldEditors). Each change replaces the world's list or colours, so an Underground map
@@ -104,6 +109,8 @@ export class UndergroundBiomeEditor {
             readOnly: WorldEditors.readOnly(app),
             palette: FILRODENSWMB.LABELS?.PRESETS || [],
             places: UNDERGROUND_WHERE.map((value) => ({ value, label: WHERE_LABELS[value], selected: value === biome.where })),
+            behaves: UndergroundBiomeEditor.behavesChoices(biome.behavesLike),
+            numbers: UndergroundBiomeEditor.numbersOf({ numbers: UndergroundBiomes.numbersOf(UndergroundBiomes.behavesLike(biome)) }),
         }),
         apply: (app, biome, _ref, form) => UndergroundBiomeEditor.#apply(app, biome, form.elements),
         // The inspector's own action, as the surface biomes' (a [data-action] in a dialogue is not taken)
@@ -119,7 +126,7 @@ export class UndergroundBiomeEditor {
         template: TEMPLATE,
         find: (app, { key }) => UndergroundBiomeEditor.builtIn(app, key),
         header: (_app, biome) => ({ title: biome.name, subtitle: platform.i18n.localize("FILRODENSWMB.UI.InspectorSubtitleBuiltInUndergroundBiome"), swatch: biome.hex }),
-        context: (app, biome) => ({ biome, custom: false, readOnly: WorldEditors.readOnly(app), palette: FILRODENSWMB.LABELS?.PRESETS || [] }),
+        context: (app, biome) => ({ biome, custom: false, readOnly: WorldEditors.readOnly(app), palette: FILRODENSWMB.LABELS?.PRESETS || [], numbers: UndergroundBiomeEditor.numbersOf({ numbers: UndergroundBiomes.numbersOf(biome.key) }) }),
         apply: (app, biome, _ref, form) => UndergroundBiomeEditor.#applyBuiltIn(app, biome, form.elements),
         actions: {},
     });
@@ -169,13 +176,37 @@ export class UndergroundBiomeEditor {
             where: UndergroundBiomeEditor.whereText(row),
             // The surface table's mark for a biome of the world's own with rules (its rules in the inspector and the rule editor)
             hasRules: row.custom && row.rules.length > 0,
+            numbers: UndergroundBiomeEditor.numbersOf(row).map((entry) => entry.value),
+            behaves: row.custom ? i18n.format("FILRODENSWMB.UI.BiomeBehavesLikeRow", { name: UndergroundBiomeEditor.nameOf(row.behavesLike) }) : null,
             selected: row.custom ? shownNow?.kind === UndergroundBiomeEditor.KIND && shownNow.ref.id === row.id : shownNow?.kind === UndergroundBiomeEditor.BUILT_IN && shownNow.ref.key === row.key,
         }));
         const custom = rows.filter((row) => row.isCustom).length;
-        const context = { rows, builtIn: rows.length - custom, custom, full: custom >= FILRODENSWMB.UNDERGROUND.MAX_CUSTOM_BIOMES };
+        const properties = FILRODENSWMB.GENERATOR.BIOME_PROPERTIES.map((property) => ({ label: property.label, hint: property.hint }));
+        const context = { rows, properties, builtIn: rows.length - custom, custom, full: custom >= FILRODENSWMB.UNDERGROUND.MAX_CUSTOM_BIOMES };
         // The page's second table, the one world table (FA5b), its widths shared with the surface biomes'
         context.table = WorldTables.undergroundBiomes(context);
         return context;
+    }
+
+    /** A built-in underground biome's name by its key. */
+    static nameOf(key) {
+        const row = FILRODENSWMB.UNDERGROUND.BIOMES.find((biome) => biome.key === key);
+        return row ? platform.i18n.localize(row.label) : "";
+    }
+
+    /**
+     * The numbers an Underground map's run reads of a table row (UndergroundBiomes.table's), each
+     * with its label and hint, as shown.
+     * @returns {{label: string, hint: string, value: string}[]}
+     */
+    static numbersOf(row) {
+        return FILRODENSWMB.GENERATOR.BIOME_PROPERTIES.map((property) => ({ label: property.label, hint: property.hint, value: shown(row?.numbers?.[property.key]) }));
+    }
+
+    /** The built-in biomes a world's own may behave like, with the one chosen marked. */
+    static behavesChoices(chosen) {
+        const key = UndergroundBiomes.behavesLike({ behavesLike: chosen });
+        return FILRODENSWMB.UNDERGROUND.BIOMES.map((biome) => ({ value: biome.key, label: biome.label, selected: biome.key === key }));
     }
 
     /** A built-in biome's colour, as the world's. */
@@ -196,6 +227,7 @@ export class UndergroundBiomeEditor {
                 name: elements.undergroundBiomeName?.value.trim() || biome.name,
                 color: ColorMath.hexToRgb(elements.undergroundBiomeColor?.value ?? ColorMath.rgbToHex(biome.color)),
                 where: elements.undergroundBiomeWhere?.value ?? biome.where,
+                behavesLike: elements.undergroundBiomeBehaves?.value ?? biome.behavesLike ?? null,
             },
             biome,
         );

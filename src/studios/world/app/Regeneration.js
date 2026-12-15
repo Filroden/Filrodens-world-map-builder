@@ -30,6 +30,14 @@ export function isKept(item) {
     return !!item && (!item.generated || item.generated.edited === true || item.generated.locked === true || UserFigures.has(item) || (Array.isArray(item.cultures) && item.cultures.length > 0));
 }
 
+/**
+ * Whether a route is a run's to replace: generated, and not an Underground map's tunnel, which the
+ * map's caverns made (B2b) and its run reads but never replaces (B3b).
+ */
+export function isRunRoute(route) {
+    return !!route?.generated && route.transport !== "tunnel";
+}
+
 /** What a run made of a region, as written onto a kept one: its figures, not its look, name or rank. */
 const REGION_FIGURES = Object.freeze(["population", "culture", "mix", "rulingCulture"]);
 
@@ -78,7 +86,7 @@ export class Regeneration {
             });
         }
         for (const pin of app.mapPins ?? []) if (pin.generated) isKept(pin) ? kept++ : removed.places++;
-        for (const route of app.mapRoutes ?? []) if (route.generated) isKept(route) ? kept++ : removed.routes++;
+        for (const route of app.mapRoutes ?? []) if (isRunRoute(route)) isKept(route) ? kept++ : removed.routes++;
         return { removed, kept };
     }
 
@@ -135,7 +143,7 @@ export class Regeneration {
         app.layerSets = (app.layerSets ?? []).filter((set) => !emptied.has(set));
         session?.setLayerSets(app.layerSets);
         app.mapPins = (app.mapPins ?? []).filter(isKept);
-        app.mapRoutes = (app.mapRoutes ?? []).filter(isKept);
+        app.mapRoutes = (app.mapRoutes ?? []).filter((route) => !isRunRoute(route) || isKept(route));
         return { owners, target: politicalSets(app).at(-1) ?? null };
     }
 

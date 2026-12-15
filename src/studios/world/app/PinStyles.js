@@ -1,4 +1,5 @@
 import { FILRODENSWMB } from "../../../config.js";
+import { MAP_TYPES } from "../../../kernel/worlds/WorldRecord.js";
 import { VISIBILITIES } from "../mesh/Schema.js";
 import { platform } from "../../../platform/index.js";
 
@@ -45,6 +46,35 @@ export class PinStyles {
             label: { fontSize: tier.labelSize, visibility: "all", quickStyle: tier.labelStyle ?? this.NONE, detailLevel: tier.labelDetailLevel ?? tier.detailLevel },
             detailLevel: tier.detailLevel,
         }));
+    }
+
+    /**
+     * The tiers each kind of map's places take (B3b; Ken, b3-plan.md §10, 3): an Underground
+     * map's are its run's (GENERATOR.BAND.PIN_TIERS) and landmarks; the Surface map's are its
+     * defaults' (its own run's, and the Underground city, large town and town its run shows for
+     * peoples living below, U-surface's case B). A style with no tier (the reader's own) is
+     * offered on every map.
+     * @param {string} mapType
+     * @returns {Set<string>}
+     */
+    static tiersOf(mapType) {
+        if (mapType === MAP_TYPES.UNDERGROUND) {
+            const { capital, sizes, castle, former, mine } = FILRODENSWMB.GENERATOR.BAND.PIN_TIERS;
+            return new Set([capital, ...sizes, castle, former, mine, "landmark"]);
+        }
+        return new Set(FILRODENSWMB.PINS.DEFAULT_STYLES.map((style) => style.tier));
+    }
+
+    /**
+     * The styles offered on the map in view: those of its tiers and those with none, and the one
+     * already chosen (a pin keeps its style shown even where it isn't offered).
+     * @param {object} app
+     * @param {string|null} [selected] - A style id to keep offered.
+     * @returns {object[]}
+     */
+    static offered(app, selected = null) {
+        const tiers = this.tiersOf(app.mapType ?? MAP_TYPES.SURFACE);
+        return this.list(app).filter((style) => !style.tier || tiers.has(style.tier) || style.id === selected);
     }
 
     /** The map's styles (an empty list before ensure has run). */
@@ -115,7 +145,7 @@ export class PinStyles {
 
     /** The choices a style select offers: "no style" first, then the map's styles by name. */
     static choices(app, selected) {
-        const styles = [...this.list(app)].sort((a, b) => a.name.localeCompare(b.name));
+        const styles = this.offered(app, selected).sort((a, b) => a.name.localeCompare(b.name));
         return styles.map((style) => ({ id: style.id, name: style.name, selected: style.id === selected }));
     }
 

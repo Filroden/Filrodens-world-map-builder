@@ -92,7 +92,8 @@ export const WORLD_DEFINITION = defineStudio({
         // Select starts editing in River (see PickTool.settleForEditing)
         tool("features", "shape", "ssid-chart", "FILRODENSWMB.UI.ToolFeatures", { next: next("influences", "FILRODENSWMB.UI.NextReasonFeatures"), stateWord: { select: "drawing", spring: "placing", river: "drawing", fault: "drawing" } }),
         tool("influences", "populate", "tune", "FILRODENSWMB.UI.ToolInfluences", { next: next("generate", "FILRODENSWMB.UI.NextReasonInfluences"), stateWord: "painting" }),
-        tool("generate", "populate", "generate", "FILRODENSWMB.UI.ToolGenerate", { next: next("regions", "FILRODENSWMB.UI.NextReasonGenerate") }),
+        // Also on an Underground map (B3b): the band's own run, its sections chosen by map type (GeneratePanel)
+        tool("generate", "populate", "generate", "FILRODENSWMB.UI.ToolGenerate", { mapTypes: ["surface", "underground"], ledes: { underground: "FILRODENSWMB.UI.LedeGenerateUnderground" }, next: next("regions", "FILRODENSWMB.UI.NextReasonGenerate"), nexts: { underground: next("infrastructure", "FILRODENSWMB.UI.NextReasonGenerateUnderground") } }),
         tool("regions", "populate", "pentagon", "FILRODENSWMB.UI.ToolRegions", { next: next("infrastructure", "FILRODENSWMB.UI.NextReasonRegions"), stateWord: "painting" }),
         // Also on an Underground map (Sub B2b1): its tunnels, in Route mode only until its places (B3)
         tool("infrastructure", "populate", "location-city", "FILRODENSWMB.UI.ToolInfrastructure", { mapTypes: ["surface", "underground"], ledes: { underground: "FILRODENSWMB.UI.LedeInfrastructureUnderground" }, next: next("links", "FILRODENSWMB.UI.NextReasonInfrastructure"), stateWord: { pin: "placing", route: "drawing" } }),
@@ -114,7 +115,7 @@ export const WORLD_DEFINITION = defineStudio({
         tool("undergroundCaverns", "shape", "landscape", "FILRODENSWMB.UI.ToolCaverns", { mapTypes: UNDERGROUND, sameAs: "terrain", lede: "FILRODENSWMB.UI.LedeCaverns", next: next("undergroundBiomes", "FILRODENSWMB.UI.NextReasonUndergroundCaverns"), stateWord: "shaping" }),
         // The Biomes tool on an Underground map (Sub B2b4; see UndergroundBiomeTool): its floor's
         // biomes painted over the world's rules, laid out as the Surface map's Biomes tool, its icon too
-        tool("undergroundBiomes", "shape", "forest", "FILRODENSWMB.UI.ToolBiomes", { mapTypes: UNDERGROUND, sameAs: "biomes", lede: "FILRODENSWMB.UI.LedeUndergroundBiomes", next: next("infrastructure", "FILRODENSWMB.UI.NextReasonUndergroundBiomes"), stateWord: "painting" }),
+        tool("undergroundBiomes", "shape", "forest", "FILRODENSWMB.UI.ToolBiomes", { mapTypes: UNDERGROUND, sameAs: "biomes", lede: "FILRODENSWMB.UI.LedeUndergroundBiomes", next: next("generate", "FILRODENSWMB.UI.NextReasonUndergroundBiomes"), stateWord: "painting" }),
         tool("inspect", "explore", "info", "FILRODENSWMB.UI.ToolInspect", { mode: "explore", mapTypes: ALL }),
         tool("history", "explore", "history", "FILRODENSWMB.UI.ToolHistory", { mode: "explore" }),
         tool("travel", "explore", "travel-explore", "FILRODENSWMB.UI.ToolTravel", { mode: "explore" }),

@@ -112,7 +112,7 @@ test("one biome editor for both tables: added, changed and deleted as new lists,
     BiomeEditor.store(app, SURFACE_BIOMES, BiomeEditor.find(app, id), { ...BiomeEditor.find(app, id), behavesLike: "DESERT" });
     assert.equal(app.marks.stale, 1);
     assert.ok(SURFACE_BIOMES.numbers.length > 0);
-    assert.equal(UNDERGROUND_BIOMES.numbers, null, "until B3 gives them");
+    assert.equal(UNDERGROUND_BIOMES.numbers, SURFACE_BIOMES.numbers, "the Surface table's numbers, read by an Underground map's run (B3b)");
     // The Underground table's limit
     const full = studio();
     full.uiState.undergroundBiomes = Array.from({ length: FILRODENSWMB.UNDERGROUND.MAX_CUSTOM_BIOMES }, (_, index) => ({ id: index + 1, name: `B${index}`, color: [0, 0, 0], where: "floor", rules: [] }));
@@ -138,4 +138,25 @@ test("in view only, neither table's biomes are added, changed or deleted (FA3, 9
     const elements = { biomeName: { value: "Changed" }, biomeCode: { value: "" }, biomeColor: { value: "#010203" }, biomePlacement: { value: FILRODENSWMB.BIOME_PLACEMENT.LAND }, biomeBehavesLike: { value: "" } };
     assert.equal(BiomeEditor.KIND.apply(app, app.uiState.customBiomes[0], null, { elements }), false);
     assert.equal(app.uiState.customBiomes[0].name, "Kept");
+});
+
+test("an Underground map's run (B3b): no run is could be done where a people lives below, Out of date by its caverns or by what its run read, Older by its revision; its steps and acts follow", () => {
+    const UNDERGROUND_RUN = WORLD_DEFINITION.runFor("underground");
+    const band = (extra = {}) => ({ id: "u1", names: { full: "Underground 1" }, document: { modelRun: null }, stale: false, carried: false, ...extra });
+    const app = (maps, cultures = []) => ({ uiState: { cultures }, underground: { made: maps, ordered: maps, leftOut: [] }, document: null });
+    const below = [{ id: "c1", dwelling: "underground" }];
+    assert.equal(UNDERGROUND_RUN.maps(app([band()]))[0].state, "current", "no one lives below: nothing to do");
+    const could = UNDERGROUND_RUN.maps(app([band()], below))[0];
+    assert.equal(could.state, "noRun", "could be done, never counted");
+    assert.deepEqual(UNDERGROUND_RUN.steps(could), ["run"]);
+    assert.equal(UNDERGROUND_RUN.act(could, app([band()], below), "noRun").action, "goToMapTool", "a Go to its Peoples and realms");
+    const caverns = UNDERGROUND_RUN.maps(app([band({ stale: true })], below))[0];
+    assert.equal(caverns.state, "stale");
+    assert.deepEqual(UNDERGROUND_RUN.steps(caverns), ["refresh"], "with no run yet, its caverns refreshed only");
+    assert.deepEqual(UNDERGROUND_RUN.steps({ ...caverns, run: true }), ["refresh", "run"], "with one, refreshed first, then run again");
+    assert.equal(UNDERGROUND_RUN.act(caverns, app([]), "needs").action, "refreshFromSurface");
+    assert.equal(UNDERGROUND_RUN.maps(app([band({ carried: true })], below))[0].state, "current", "a held regional world's band is never run");
+    assert.equal(UNDERGROUND_RUN.revision.of(null), null);
+    assert.equal(UNDERGROUND_RUN.revision.of({}), 1, "a run before bandRevision was kept is the first");
+    assert.equal(UNDERGROUND_RUN.revision.current(), FILRODENSWMB.GENERATOR.BAND.REVISION);
 });

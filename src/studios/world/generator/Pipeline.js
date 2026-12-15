@@ -3,6 +3,7 @@ import { ageEvents } from "./AgeEvents.js";
 import { buildModelCells } from "./CellValues.js";
 import { CellGraph, EDGE } from "./CellGraph.js";
 import { biomeZones } from "./CultureClimate.js";
+import { runBand } from "./BandRun.js";
 import { engineCultures, engineZones, modelCellAt } from "./CultureInput.js";
 import { resolveCultures, sharesOf, spreadCultures, townMix } from "./Cultures.js";
 import { feedbackPass } from "./Feedback.js";
@@ -76,9 +77,18 @@ export class GenerationCancelled extends Error {
  * @param {number} [options.breathMs] - Longest stretch of work between pauses (BREATH_MS).
  * @param {object} [options.rules] - The model's rules (see GeneratorRevision.rules) in place of the
  *     payload's revision's, for checks that a rule's legacy setting gives the older run.
+ * An Underground map's run (B3b, case A) is this run on its band's cells (`payload.band`; see
+ * BandRun), which take the place of the cells read from terrain: no case B of its own, the
+ * people-below rule, each tunnel an edge at its winding length.
+ *
  * @returns {Promise<object>} The run's result (see assembleResult).
  */
-export async function runGenerator(payload, { onProgress = null, isCancelled = () => false, isStopping = () => false, pause = defaultPause, breathMs = BREATH_MS, rules = null } = {}) {
+export function runGenerator(payload, options = {}) {
+    return payload?.band && !payload.band.pass ? runBand(payload, options, runGenerator) : runModel(payload, options);
+}
+
+/** The run itself (see runGenerator), on the Surface map's cells or a band's. */
+async function runModel(payload, { onProgress = null, isCancelled = () => false, isStopping = () => false, pause = defaultPause, breathMs = BREATH_MS, rules = null } = {}) {
     const settings = resolveSettings(payload.settings, payload.mapSeed);
     const ages = settings.ages;
     const driver = new StageDriver({ onProgress, isCancelled, isStopping, pause, breathMs, ages: ages.length });
@@ -90,11 +100,13 @@ export async function runGenerator(payload, { onProgress = null, isCancelled = (
 
     // Which cultures live where (U-surface's case B, from REVISION_3): the surface run takes every
     // culture but those living only underground; the underground run, before it, those living below
-    const plan = undergroundPlan(payload, settings, run.rules);
+    // A band's run has no case B of its own
+    const plan = payload.band ? null : undergroundPlan(payload, settings, run.rules);
     const people = cultureList(plan ? { ...settings, cultures: plan.surface } : settings, payload);
     // The biome each pixel shows, read in the same pass only when a culture's climate is its chosen biomes
-    const shown = people.some((culture) => culture.habitat?.biomes) ? new Uint8Array(payload.elevation.length) : null;
-    run.cells = await driver.step("values", () => buildModelCells({ ...payload, biome: modelBiomeRaster(payload, shown) }, settings.world, run.rules), run);
+    const shown = !payload.band && people.some((culture) => culture.habitat?.biomes) ? new Uint8Array(payload.elevation.length) : null;
+    // A band's cells are given (BandCells), read from its caverns, not from terrain
+    run.cells = await driver.step("values", () => (payload.band ? payload.band.cells : buildModelCells({ ...payload, biome: modelBiomeRaster(payload, shown) }, settings.world, run.rules)), run);
     if (shown) attachBiomeZones(people, shown, payload);
     markWetCells(run.cells, run.rules);
     // Settlement pins the run must build on, in every age
@@ -107,6 +119,11 @@ export async function runGenerator(payload, { onProgress = null, isCancelled = (
     // And the cultures they are given (see RegionCultures), read with the zones
     run.userRegions = run.userZones ? payload.userRegions : null;
     run.graph = new CellGraph(run.cells);
+    // On a band, each tunnel an edge at its winding length and cost (see BandCells)
+    if (payload.band) for (const { a, b, km } of payload.band.tunnelEdges) {
+        const edge = run.graph.edge(a, b);
+        if (edge >= 0) run.graph.edgeKm[edge] = km;
+    }
     // The map's own routes, which the run's trade may use in every age (see UserRoutes)
     run.userRoutes = run.rules.userRoutes ? userRoutes(payload.routes, run.graph) : null;
     if (run.userRoutes) applyUserRivers(run.graph, run.userRoutes.rivers);
@@ -124,7 +141,8 @@ export async function runGenerator(payload, { onProgress = null, isCancelled = (
     for (let index = 0; index < ages.length; index++) {
         if (index > 0 && isStopping()) break;
         driver.setAge(index);
-        const finished = await runAge(run, driver, { settings, people, ages, index, previous }).catch((error) => {
+        // A band's peoples spread by the people-below rule (see Cultures.spreadCultures)
+        const finished = await runAge(run, driver, { settings, people, ages, index, previous, below: !!payload.band }).catch((error) => {
             if (error instanceof AgeStopped) return null;
             throw error;
         });

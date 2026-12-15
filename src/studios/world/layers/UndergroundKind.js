@@ -283,7 +283,10 @@ function cutPrint(app, plan) {
         const caverns = taken.caverns.filter(own);
         const routes = taken.routes.map(({ route }) => route).filter(own);
         const { removed, strokes } = taken;
-        if (!caverns.length && !routes.length && !removed.length && !strokes.length) continue;
+        // The reader's own pins and labels below in the crop (B3b), by what a cut carries of them
+        const pins = taken.pins.filter(own).map((pin) => ({ id: pin.id, x: pin.x, y: pin.y, name: pin.name ?? null, pinStyle: pin.pinStyle ?? null }));
+        const labels = taken.labels.filter(own).map((label) => ({ id: label.id, x: label.x, y: label.y, name: label.name ?? null }));
+        if (!caverns.length && !routes.length && !removed.length && !strokes.length && !pins.length && !labels.length) continue;
         parts.push({
             number: map.file.number,
             band: map.file.band,
@@ -292,6 +295,8 @@ function cutPrint(app, plan) {
             removed,
             routes: routes.map((route) => ({ id: route.id, waypoints: route.waypoints, class: route.class ?? null, quickStyle: route.quickStyle ?? null, name: route.name ?? null })),
             ...(strokes.length ? { strokes } : {}),
+            ...(pins.length ? { pins } : {}),
+            ...(labels.length ? { labels } : {}),
         });
     }
     return parts.length ? parts : null;

@@ -3,8 +3,9 @@ import { Measure } from "../../../kernel/data/Measure.js";
 import { WorldRecord } from "../../../kernel/worlds/WorldRecord.js";
 import { culturesBelow, panelSettings, resolveUnderground } from "../generator/GeneratorSettings.js";
 import { UndergroundFile } from "../layers/UndergroundFile.js";
+import { BandGeneration } from "./BandGeneration.js";
 import { Generation } from "./Generation.js";
-import { RunInputs, SURFACE_INPUTS } from "./RunInputs.js";
+import { RunInputs, SURFACE_INPUTS, UNDERGROUND_INPUTS } from "./RunInputs.js";
 import { RUN_REVISIONS, RunRevisions } from "./RunRevisions.js";
 import { RunSources } from "./RunSources.js";
 import { SettlementMaps } from "./SettlementMaps.js";
@@ -69,7 +70,24 @@ const CHANGED_KINDS = Object.freeze({
     features: "FILRODENSWMB.UI.GenerateChangedFeatures",
     influences: "FILRODENSWMB.UI.GenerateChangedInfluences",
     geology: "FILRODENSWMB.UI.GenerateChangedGeology",
+    // An Underground map's run's own (B3b; see UNDERGROUND_INPUTS)
+    tunnels: "FILRODENSWMB.UI.GenerateChangedTunnels",
+    caverns: "FILRODENSWMB.UI.GenerateChangedCaverns",
+    homelands: "FILRODENSWMB.UI.GenerateChangedHomelands",
+    belowCultures: "FILRODENSWMB.UI.GenerateChangedBelowCultures",
+    settings: "FILRODENSWMB.UI.GenerateChangedSettings",
+    surfaceRun: "FILRODENSWMB.UI.GenerateChangedSurfaceRun",
+    above: "FILRODENSWMB.UI.GenerateChangedAbove",
 });
+
+/**
+ * Whether a band's caverns are out of date (refreshed from the surface first): its entry says so,
+ * or, where it does not (a saved world's card), an Out of date band with no run.
+ */
+const cavernsOut = (map) => map?.state === "stale" && (map.caverns ?? !map.run);
+
+/** An Underground map's changed kinds as its reason names them: its routes are its tunnels, its cultures those living below. */
+const BAND_KIND_NAMES = Object.freeze({ routes: "tunnels", cultures: "belowCultures" });
 
 /** A list in the reader's language ("a, b and c"). */
 const listOf = (items) => {
@@ -294,11 +312,29 @@ export const SURFACE_RUN = Object.freeze({
     revision: RUN_REVISIONS.surface,
 });
 
-/** An Underground map: its caverns refreshed from the surface (UndergroundStudio). Its run comes with B3. */
+/**
+ * An Underground map: its caverns refreshed from the surface (UndergroundStudio), and its run
+ * (B3b; BandGeneration), top band first. Out of date when its caverns are (the Surface map's terrain
+ * changed) or what its run read has changed (UNDERGROUND_INPUTS); Update all refreshes its caverns
+ * first, then runs it again where it has a run (or one was asked for). A band with no run, in a world
+ * with peoples living below, could be done; a held regional world's band shows its parent's.
+ */
 export const UNDERGROUND_RUN = Object.freeze({
     maps(app) {
         const underground = app.underground;
-        const made = (underground?.made ?? []).map((map) => ({ id: map.id, type: "underground", name: map.names.full, short: map.names.full, state: map.stale ? "stale" : "current", also: [], offers: [] }));
+        const below = BandGeneration.cultures(app).length > 0;
+        const made = (underground?.made ?? []).map((map) => {
+            const base = { id: map.id, type: "underground", name: map.names.full, short: map.names.full, also: [], offers: [] };
+            const run = map.document?.modelRun ?? null;
+            // A held regional world's band shows its parent's run, never run here (b3-plan.md §1, Out)
+            if (map.carried) return { ...base, state: "current", caverns: false, run: !!run };
+            const caverns = !!map.stale;
+            if (!run) return { ...base, state: caverns ? "stale" : below && !map.carried ? "noRun" : "current", caverns, run: false };
+            const older = RunRevisions.isOlder("underground", app, run);
+            const changed = BandGeneration.onBand(app, map, () => RunInputs.changed(app, UNDERGROUND_INPUTS));
+            if (caverns || changed.length) return { ...base, state: "stale", also: older ? ["older"] : [], caverns, run: true, changed };
+            return { ...base, state: older ? "older" : "current", caverns: false, run: true, changed: [] };
+        });
         const format = (key, values) => platform.i18n.format(key, values);
         const leftOut = (underground?.leftOut ?? []).map((held) => {
             const name = UndergroundFile.names(held, format).full;
@@ -306,33 +342,101 @@ export const UNDERGROUND_RUN = Object.freeze({
         });
         return [...made, ...leftOut];
     },
-    steps: () => ["refresh"],
+    steps: (map) => [cavernsOut(map) ? "refresh" : null, map?.run || map?.state === "noRun" ? "run" : null].filter(Boolean),
+    /**
+     * Each chosen band, top first: its caverns refreshed from the surface where they are out of
+     * date, then its run where it has one or one was asked for (a band with no run ticked), unless
+     * it is only refreshed (a guard's chain before its own run; `refreshOnly`). A run cancelled stops.
+     */
     async run(app, maps) {
         let ran = false;
-        for (const chosen of maps) {
-            if (!(await app.refreshLayerNow?.("underground", chosen.id))) continue;
-            ran = true;
-            // Its refresh line (Sub B2b2): what of the reader's it kept, where there was any
-            const report = app.underground?.find(chosen.id)?.report;
-            if (report && (report.caverns.kept || report.tunnels.kept)) {
-                platform.notify.info(platform.i18n.format("FILRODENSWMB.UI.UpdateAllUndergroundKept", { name: chosen.name, caverns: Measure.counted("FILRODENSWMB.UI.UndergroundEditsCaverns", report.caverns.kept), tunnels: Measure.counted("FILRODENSWMB.UI.UndergroundEditsTunnels", report.tunnels.kept) }));
+        const bands = app.underground?.ordered ?? [];
+        const ordered = [...maps].sort((a, b) => bands.findIndex((map) => map.id === a.id) - bands.findIndex((map) => map.id === b.id));
+        for (const chosen of ordered) {
+            const band = app.underground?.find(chosen.id);
+            if (!band) continue;
+            if (band.stale) {
+                if (!(await app.refreshLayerNow?.("underground", chosen.id))) continue;
+                ran = true;
+                // Its refresh line (Sub B2b2): what of the reader's it kept, where there was any
+                const report = band.report;
+                if (report && (report.caverns.kept || report.tunnels.kept)) {
+                    platform.notify.info(platform.i18n.format("FILRODENSWMB.UI.UpdateAllUndergroundKept", { name: chosen.name, caverns: Measure.counted("FILRODENSWMB.UI.UndergroundEditsCaverns", report.caverns.kept), tunnels: Measure.counted("FILRODENSWMB.UI.UndergroundEditsTunnels", report.tunnels.kept) }));
+                }
             }
+            const wanted = !chosen.refreshOnly && (!!band.document?.modelRun || chosen.state === "noRun");
+            if (!wanted || !BandGeneration.cultures(app).length) continue;
+            const done = await BandGeneration.run(app, band, { confirmed: true });
+            if (!done) return { ran, stop: true };
+            ran = true;
         }
         return { ran, stop: false };
     },
     reason(map, state) {
+        const { i18n } = platform;
         if (state === "leftOut") return leftOutReason(map.leftOut);
-        return platform.i18n.localize("FILRODENSWMB.UI.NoticeUndergroundStale");
+        if (state === "noRun") return i18n.localize("FILRODENSWMB.UI.NoticeBandNoRun");
+        if (state === "older") return i18n.localize("FILRODENSWMB.UI.NoticeOlderBand");
+        const lines = [];
+        if (cavernsOut(map)) lines.push(i18n.localize("FILRODENSWMB.UI.NoticeUndergroundStale"));
+        else if (map.run) {
+            const kinds = (map.changed ?? []).map((kind) => BAND_KIND_NAMES[kind] ?? kind).filter((kind) => CHANGED_KINDS[kind]);
+            lines.push(kinds.length ? i18n.format("FILRODENSWMB.UI.NoticeSurfaceStale", { changes: listOf(kinds.map((kind) => i18n.localize(CHANGED_KINDS[kind]))) }) : i18n.localize("FILRODENSWMB.UI.NoticeSurfaceStaleAny"));
+        }
+        // A saved world's card (Worlds) knows only its state
+        return lines.length ? lines.join(" ") : i18n.localize("FILRODENSWMB.UI.NoticeUndergroundStale");
     },
-    act(map, app) {
+    tooltip(_map, state) {
+        if (state === "older") return platform.i18n.localize("FILRODENSWMB.UI.NoticeOlderBandHint");
+        return null;
+    },
+    /** Refresh from surface… while its caverns are out of date; else a Go to its Peoples and realms. */
+    act(map, app, key) {
         if (map.state === "leftOut") return makeAgain(app, "remakeUnderground", map.id);
-        return act("FILRODENSWMB.UI.RefreshFromSurface", "sync", "refreshFromSurface", { mapType: "underground", mapId: map.id }, { off: viewOnlyOff(app), busy: !!app.underground?.find?.(map.id)?.busy });
+        if (key === "needs" && cavernsOut(map)) return act("FILRODENSWMB.UI.RefreshFromSurface", "sync", "refreshFromSurface", { mapType: "underground", mapId: map.id }, { off: viewOnlyOff(app), busy: !!app.underground?.find?.(map.id)?.busy });
+        return goTo("generate", "FILRODENSWMB.UI.ToolGenerate", { map: map.id });
     },
-    shows: () => "every",
+    // Out of date caverns at every tool's head (as before B3b); its run's states where its run is read
+    shows(key, map) {
+        if (key === "needs") return cavernsOut(map) ? "every" : ["generate", "inspect"];
+        return "overview";
+    },
     effect(map) {
-        return platform.i18n.localize(map.state === "leftOut" ? "FILRODENSWMB.UI.UpdateAllRemakeElsewhere" : "FILRODENSWMB.UI.UpdateAllCaverns");
+        const { i18n } = platform;
+        if (map.state === "leftOut") return i18n.localize("FILRODENSWMB.UI.UpdateAllRemakeElsewhere");
+        if (map.state === "noRun") return i18n.localize("FILRODENSWMB.UI.UpdateAllFirstRun");
+        if (cavernsOut(map)) return i18n.localize(map.run ? "FILRODENSWMB.UI.UpdateAllCavernsThenRun" : "FILRODENSWMB.UI.UpdateAllCaverns");
+        return i18n.localize(map.state === "older" || map.also?.includes("older") ? "FILRODENSWMB.UI.UpdateAllGeneratedOlder" : "FILRODENSWMB.UI.UpdateAllGenerated");
     },
-    reads: () => [],
+    /**
+     * What a band's run reads (its guard; FA3, 8.2): the Geology map when it reads its deposits
+     * (refreshed first), the Surface map's run, the bands above it, and its own caverns (refreshed
+     * first, never asked about, as the Geology map is).
+     * @param {object} app
+     * @param {object} [band] - The band about to run (the one in view when left out).
+     */
+    reads(app, band = app.undergroundShown) {
+        if (!band) return [];
+        const reads = [];
+        const geology = app.geology;
+        if (geology?.exists && BandGeneration.readsDeposits(app, BandGeneration.settings(app, band))) {
+            reads.push({ id: WorldRecord.openId("geology", geology.mapId ?? null), type: "geology", name: platform.i18n.localize("FILRODENSWMB.UI.LayerGeologyFull"), state: geology.stale ? "stale" : "current", refreshFirst: true });
+        }
+        const surface = SURFACE_RUN.maps(app)[0];
+        if (surface && surface.state !== "regionalStale") reads.push(surface);
+        for (const map of UNDERGROUND_RUN.maps(app)) {
+            if (map.state === "leftOut") continue;
+            if (map.id === band.id) {
+                if (map.caverns) reads.push({ ...map, state: "stale", refreshOnly: true, refreshFirst: true });
+                break;
+            }
+            reads.push(map.state === "noRun" ? { ...map, state: "current" } : map);
+        }
+        return reads;
+    },
+    ready: (app, band = app.undergroundShown) => BandGeneration.ready(band),
+    inputs: UNDERGROUND_INPUTS,
+    revision: RUN_REVISIONS.underground,
 });
 
 /** Settlement maps: each made again from its pin as it is now (SettlementMaps, LocalController.regenerate). */

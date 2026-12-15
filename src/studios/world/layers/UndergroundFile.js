@@ -1,5 +1,6 @@
 import { BAND_LIMITS, MAX_MAP_NAME, MAX_UNDERGROUND, WorldRecord } from "../../../kernel/worlds/WorldRecord.js";
 import { RULES, clean, cleanContext } from "../data/MapRules.js";
+import { MapImport } from "../data/MapImport.js";
 import { createRoute } from "../mesh/Schema.js";
 import { LayerFile } from "./LayerFile.js";
 import { FRACTURE } from "./Caverns.js";
@@ -34,6 +35,15 @@ import { WATER_CHOICES, WATER_DEFAULTS, Water } from "./Water.js";
  *                                      // map pixels: {biome: key | null (Erase), size, points}; absent while none
  *       cartography: {},               // its scale bar and border, when it has its own (FA4d; see LayerFile)
  *       decorations: [],               // its decorations, when it has any (FA4d)
+ *       // Its run's content and settings (B3b; see BandGeneration), each absent while it has none:
+ *       pins: [pin, …],                // its places, mines and the reader's own pins (MapRules' pin)
+ *       roads: [route, …],             // the run's roads across its floors and the reader's own (not tunnels)
+ *       labels: [label, …],
+ *       layerSets: [set, …],           // its region sets (the run's Political set), and
+ *       owners: { levelId: base64 },   // each level's owner array on the band's mesh, as the Surface map's
+ *       run: modelRun,                 // its run (ModelRun), with its fingerprint, band revision and report
+ *       homelands: { cultureId: [{x, y}, …] },  // its homelands by culture, in map pixels
+ *       runSettings: {},               // its own Peoples and realms settings over the Surface map's
  *     }
  *
  * **Still version 1** (Ken, 2026-12-04): no Underground map was released, so the file took its new
@@ -90,6 +100,10 @@ const BIOME_KEY = /^[a-zA-Z][a-zA-Z0-9]{0,31}$/;
 /** A generated cavern's id is its grid cell (see Realm); a hand-drawn one's is "h" and its own id. */
 const CAVERN_ID = /^(c\d{1,7}_\d{1,7}|h[0-9A-Za-z_-]{1,40})$/;
 const UINT32 = 0xffffffff;
+/** A culture's id, as a homeland's key (see Sanitize.isId). */
+const CULTURE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+/** A culture's homelands on one map, at most. */
+const MAX_HOMELANDS = 50;
 /** The mesh block's numbers that must be positive (the rest whole numbers of zero or more). */
 const MESH_POSITIVE = Object.freeze(["spacing", "modelSpacingKm", "modelSpacingPx", "width", "height"]);
 const MESH_WHOLE = Object.freeze(["seed", "cells", "version"]);
@@ -173,7 +187,51 @@ export class UndergroundFile {
         if (strokes.length) out.strokes = strokes;
         // Its Cartography (FA4d), absent while it has none, as its strokes are
         Object.assign(out, LayerFile.cartographyOf(raw));
+        // Its run's content (B3b), each field absent while it has none, so a band never run reads and saves as before
+        if (made) Object.assign(out, UndergroundFile.content(raw));
         return { file: out };
+    }
+
+    /**
+     * Its run's content and settings read safely (B3b): its pins, roads, labels, region sets and
+     * owners and its run by the rules a map's are read by (MapImport.layerContent), its homelands
+     * (points by culture id) and its own Peoples and realms settings; only those it has.
+     * @param {*} raw
+     * @returns {object}
+     */
+    static content(raw) {
+        const out = {};
+        const content = MapImport.layerContent(raw);
+        for (const field of ["pins", "roads", "labels", "layerSets"]) if (content[field].length) out[field] = content[field];
+        if (Object.keys(content.owners).length) out.owners = content.owners;
+        if (content.run) out.run = content.run;
+        const homelands = UndergroundFile.homelands(raw.homelands);
+        if (Object.keys(homelands).length) out.homelands = homelands;
+        if (raw.runSettings && typeof raw.runSettings === "object") {
+            const settings = clean({ seed: raw.runSettings.seed, nameBase: raw.runSettings.nameBase, world: raw.runSettings.world, output: raw.runSettings.output }, RULES.generatorPanel, cleanContext(() => null));
+            const kept = Object.fromEntries(Object.entries(settings ?? {}).filter(([, value]) => value !== undefined));
+            if (Object.keys(kept).length) out.runSettings = kept;
+        }
+        return out;
+    }
+
+    /**
+     * Its homelands read safely: by culture id, each a list of map points (at most MAX_HOMELANDS a culture).
+     * @param {*} raw
+     * @returns {Object<string, {x: number, y: number}[]>}
+     */
+    static homelands(raw) {
+        const out = {};
+        if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+        for (const [id, points] of Object.entries(raw)) {
+            if (!CULTURE_ID.test(id) || !Array.isArray(points)) continue;
+            const kept = points
+                .filter((point) => point && Number.isFinite(point.x) && Number.isFinite(point.y) && Math.abs(point.x) <= MAX_COORDINATE && Math.abs(point.y) <= MAX_COORDINATE)
+                .slice(0, MAX_HOMELANDS)
+                .map((point) => ({ x: point.x, y: point.y }));
+            if (kept.length) out[id] = kept;
+        }
+        return out;
     }
 
     /**
@@ -195,7 +253,9 @@ export class UndergroundFile {
     static write(file) {
         const checked = UndergroundFile.read(file);
         if (!checked) throw new Error("not an Underground map's file");
-        return { ...structuredClone(checked), routes: checked.routes.map((route) => UndergroundFile.#lean(route)) };
+        const out = { ...structuredClone(checked), routes: checked.routes.map((route) => UndergroundFile.#lean(route)) };
+        if (checked.roads) out.roads = checked.roads.map((route) => UndergroundFile.#lean(route));
+        return out;
     }
 
     /** A route with each field equal to createRoute's default left out (its id kept). */

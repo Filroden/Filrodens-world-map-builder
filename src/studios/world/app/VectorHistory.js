@@ -30,6 +30,9 @@ import { NoiseTransform } from "./NoiseTransform.js";
  *   Influences) that changed step, as an OwnerLayer patch; applied as an owners entry is.
  * - `{ kind: "influenceLayer", influence, before, after }`: one kind's whole steps, encoded (or null
  *   for none), before and after a change across the map (Clear, or the steps moved with the noise).
+ * - `{ kind: "links", before, after }`: the world's links before and after a step of this map that
+ *   placed them again (an Underground map's run giving its gates; B3b). Undo puts `before` back,
+ *   redo `after`.
  * - `{ kind: "composite", entries }`: several of the above made by one action (deleting a region
  *   changes the layer sets and its cells). Undo steps its entries backwards, redo forwards.
  *
@@ -38,7 +41,7 @@ import { NoiseTransform } from "./NoiseTransform.js";
  * many entries it holds. HISTORY_MAX counts entries, as it always has.
  */
 export class VectorHistory {
-    static KIND = Object.freeze({ VECTOR: "vector", OWNERS: "owners", LEVEL_OWNERS: "levelOwners", NOISE: "noise", MODEL_RUN: "modelRun", EDITED: "edited", INFLUENCE: "influence", INFLUENCE_LAYER: "influenceLayer", COMPOSITE: "composite" });
+    static KIND = Object.freeze({ VECTOR: "vector", OWNERS: "owners", LEVEL_OWNERS: "levelOwners", NOISE: "noise", MODEL_RUN: "modelRun", EDITED: "edited", INFLUENCE: "influence", INFLUENCE_LAYER: "influenceLayer", LINKS: "links", COMPOSITE: "composite" });
 
     /**
      * Generates a deep-cloned snapshot of the current vector state.
@@ -182,6 +185,11 @@ export class VectorHistory {
         return revision ? { kind: this.KIND.MODEL_RUN, before, after, revision } : { kind: this.KIND.MODEL_RUN, before, after };
     }
 
+    /** An entry putting the world's links back (see WorldLinks); null when they did not change. */
+    static links(before, after) {
+        return JSON.stringify(before) === JSON.stringify(after) ? null : { kind: this.KIND.LINKS, before, after };
+    }
+
     /** Generated regions a change marked edited (see GeneratedEdits.markPatched), by id; null when none. */
     static edited(regionIds) {
         return regionIds?.length ? { kind: this.KIND.EDITED, regionIds } : null;
@@ -247,6 +255,13 @@ export class VectorHistory {
             case this.KIND.EDITED:
                 this.#applyEdited(app, entry, isUndo);
                 return entry;
+            case this.KIND.LINKS: {
+                app.worldLinks = isUndo ? entry.before : entry.after;
+                // The maps at their ends are written again at the next save
+                const ends = new Set([...entry.before, ...entry.after].flatMap((link) => [link.upper, link.lower]));
+                app.linksChanged?.(ends);
+                return entry;
+            }
             case this.KIND.INFLUENCE:
                 this.#applyInfluence(app, entry, isUndo);
                 return entry;

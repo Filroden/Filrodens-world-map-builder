@@ -51,11 +51,30 @@ export const UndergroundBiomes = Object.freeze({
     },
 
     /**
+     * The built-in biome a world's own underground biome behaves like for the run (B3b): its
+     * `behavesLike` when that names a built-in one, else the fallback biome (Bare floor).
+     * @param {object} biome - A world's own biome (undergroundBiomes).
+     * @returns {string}
+     */
+    behavesLike(biome) {
+        const key = biome?.behavesLike;
+        return FILRODENSWMB.UNDERGROUND.BIOMES.some((row) => row.key === key) ? key : FILRODENSWMB.UNDERGROUND.FALLBACK_BIOME;
+    },
+
+    /** The numbers an Underground map's run reads of a built-in biome by key (the fallback's for one it doesn't know). */
+    numbersOf(key) {
+        const rows = FILRODENSWMB.UNDERGROUND.BIOMES;
+        return (rows.find((row) => row.key === key) ?? rows.find((row) => row.key === FILRODENSWMB.UNDERGROUND.FALLBACK_BIOME)).numbers;
+    },
+
+    /**
      * The world's underground biome table, in the order its rows are tried: the world's own, then
      * the built-in ones with their changed colours.
      * @param {{custom?: object[], colors?: object}} [world] - `undergroundBiomes` and `undergroundBiomeColors`.
-     * @returns {Array<{key: string, name: string|null, label: string|null, colour: string, where: string, beside: string|null, rules: object[], custom: boolean, id?: number}>}
-     *     `name` a world's own biome's name, `label` a built-in's string key.
+     * @returns {Array<{key: string, name: string|null, label: string|null, colour: string, where: string, beside: string|null, rules: object[], custom: boolean, id?: number, numbers: object, behavesLike?: string}>}
+     *     `name` a world's own biome's name, `label` a built-in's string key; `numbers` what an
+     *     Underground map's run reads of it (B3b): a built-in's own, a world's own biome's those of
+     *     the built-in biome it behaves like (`behavesLike`, Bare floor's until chosen).
      */
     table({ custom = [], colors = {} } = {}) {
         const own = (Array.isArray(custom) ? custom : []).map((biome) => ({
@@ -68,6 +87,8 @@ export const UndergroundBiomes = Object.freeze({
             beside: null,
             rules: Array.isArray(biome.rules) ? biome.rules : [],
             custom: true,
+            behavesLike: UndergroundBiomes.behavesLike(biome),
+            numbers: UndergroundBiomes.numbersOf(UndergroundBiomes.behavesLike(biome)),
         }));
         const builtIn = FILRODENSWMB.UNDERGROUND.BIOMES.map((biome) => ({
             key: biome.key,
@@ -79,6 +100,7 @@ export const UndergroundBiomes = Object.freeze({
             beside: biome.beside ?? null,
             rules: biome.rules,
             custom: false,
+            numbers: biome.numbers,
         }));
         return [...own, ...builtIn];
     },

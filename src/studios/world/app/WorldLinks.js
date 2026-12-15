@@ -367,6 +367,21 @@ export const WorldLinks = Object.freeze({
                 const link = { ...mouth, upper: ids.surface, lower: top.id, place: null };
                 made.push({ ...link, reading: WorldLinks.readingOf(app, link, surface) });
             }
+            // The gates of the top band's run (B3b; see BandGeneration.gates): each a cave mouth naming
+            // its place, the cavern's own mouth where the world gave it one, else one at the gate
+            for (const pin of top.document?.mapPins ?? []) {
+                const gate = pin.generated?.nearSurface ? pin.generated.gate : null;
+                if (!gate) continue;
+                const mouth = made.find((link) => link.id === gate);
+                if (mouth) {
+                    mouth.place = pin.id;
+                    continue;
+                }
+                const at = pin.generated.gateAt;
+                if (!at || !Number.isFinite(at.x) || !Number.isFinite(at.y)) continue;
+                const link = { id: gate, kind: LINK_KINDS.CAVE_MOUTH, x: at.x, y: at.y, upper: ids.surface, lower: top.id, place: pin.id, generated: { kind: "link", key: gate, edited: false, locked: false } };
+                made.push({ ...link, reading: WorldLinks.readingOf(app, link, surface) });
+            }
         }
         for (let k = 0; k + 1 < ids.bands.length; k++) {
             const upper = byId.get(ids.bands[k]);

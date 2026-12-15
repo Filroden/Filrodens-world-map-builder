@@ -94,12 +94,12 @@ test("the Geology map's rail is its Map setup, Rock and deposits, Cartography (F
     assert.equal(WORLD_DEFINITION.toolForMapType("biomes", "geology"), "geologySetup", "no Biomes there: its stage's first");
 });
 
-test("an Underground map's rail is its Map setup (Sub B2a2a), Caverns (Sub B2b2), Biomes (Sub B2b4), Routes and pins (Sub B2b1), Links (Sub B2b3), Cartography (FA4d), Export (Sub B2a2b2b2) and Inspect (Sub B2a2b2b1); switching to one keeps Worlds and the world's tools", () => {
+test("an Underground map's rail is its Map setup (Sub B2a2a), Caverns (Sub B2b2), Biomes (Sub B2b4), Peoples and realms (B3b), Routes and pins (Sub B2b1), Links (Sub B2b3), Cartography (FA4d), Export (Sub B2a2b2b2) and Inspect (Sub B2a2b2b1); switching to one keeps Worlds and the world's tools", () => {
     assert.deepEqual(
         railOf("underground").map((stage) => [stage.id, stage.tools]),
         [
             ["shape", ["undergroundSetup", "undergroundCaverns", "undergroundBiomes"]],
-            ["populate", ["infrastructure", "links"]],
+            ["populate", ["generate", "infrastructure", "links"]],
             ["finish", ["cartography", "export"]],
             ["explore", ["inspect"]],
         ],

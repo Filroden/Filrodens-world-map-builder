@@ -71,10 +71,13 @@ test("row actions are always drawn; a delete is the row delete; a row without on
     assert.equal(box.querySelectorAll("th.fwmb-table-actions").length, 1, "one actions column");
 });
 
-test("Biomes' two tables share their widths; a custom biome taking another's spans the numbers", async () => {
+test("Biomes' two tables share their widths and numbers (B3b); a custom biome taking another's spans the numbers", async () => {
     const table = WorldTables.surfaceBiomes(biomes([biome("Moor", true, { numbers: undefined, behaves: "Behaves like taiga" })]));
-    const under = WorldTables.undergroundBiomes({ rows: [biome("Fungus", false)], full: false });
+    const under = WorldTables.undergroundBiomes({ ...biomes([biome("Fungus", false), biome("Glow", true, { numbers: undefined, behaves: "Behaves like “Fungus”" })]), full: false });
     assert.deepEqual([table.widths, under.widths], ["biomes", "biomes"]);
+    assert.deepEqual([table.columns.length, under.columns.length], [7, 7], "the same columns, the four numbers the runs read last");
+    const below = await render(under);
+    assert.equal(below.querySelector('tr[data-list-item] td[colspan="4"]').textContent.trim(), "Behaves like “Fungus”");
     const box = await render(table);
     assert.ok(box.querySelector("table.fwmb-world-table--biomes colgroup col.fwmb-col--name"));
     assert.equal(box.querySelector('tr[data-list-item] td[colspan="4"]').textContent.trim(), "Behaves like taiga");

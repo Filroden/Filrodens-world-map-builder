@@ -110,13 +110,14 @@ export class WorldTables {
             selected: biome.selected,
             data: biome.isCustom ? { id: biome.id } : { "biome-key": biome.key },
             action: biome.isCustom ? "editUndergroundBiome" : "editBuiltInUndergroundBiome",
-            cells: [{ name: { text: biome.name, swatch: biome.hex, rules: biome.hasRules } }, { badge: { text: biome.kind } }, { text: biome.where }],
+            // Its numbers (B3b), as the surface table's: a world's own reads as the built-in one it behaves like
+            cells: [{ name: { text: biome.name, swatch: biome.hex, rules: biome.hasRules } }, { badge: { text: biome.kind } }, { text: biome.where }, ...(biome.behaves ? [{ text: biome.behaves, wrap: true, span: table.properties.length }] : biome.numbers.map((value) => ({ num: String(value) })))],
             actions: biome.isCustom ? [remove("deleteUndergroundBiome", biome.name)] : [slot()],
         });
         return WorldTable.of({
             label: "FILRODENSWMB.UI.UndergroundBiomesHeading",
             widths: "biomes",
-            columns: [column("FILRODENSWMB.UI.BiomeColumn", { width: "name" }), column("FILRODENSWMB.UI.KindColumn", { width: "kind" }), column("FILRODENSWMB.UI.WhereColumn")],
+            columns: [column("FILRODENSWMB.UI.BiomeColumn", { width: "name" }), column("FILRODENSWMB.UI.KindColumn", { width: "kind" }), column("FILRODENSWMB.UI.WhereColumn", { width: "where" }), ...table.properties.map((property) => column(property.label, { num: true, hint: property.hint }))],
             groups: WorldTables.#ownAndBuiltIn(own.map(row), rest.map(row), { title: "FILRODENSWMB.UI.WorldTableOwnBiomes", add: { action: "addUndergroundBiome", label: "FILRODENSWMB.UI.AddABiome", disabled: table.full, tooltip: table.full ? "FILRODENSWMB.UI.GeologyTypesFull" : null } }),
         });
     }

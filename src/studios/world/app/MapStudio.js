@@ -2083,6 +2083,10 @@ export class MapStudio {
 
     markDirty() {
         this.isDirty = true;
+        // A change on a layer map's own document (an Underground map's pins, regions, homelands and
+        // run; B3b) is that map's, so a save writes its file: the map whose Undo steps these are
+        const owner = this.inWorld || this.inSettlement ? null : MapKinds.of(this.mapType)?.history?.owner?.(this);
+        if (owner?.document && owner.document === this.document) owner.changed = true;
         // A change made with the Cartography tool on a layer map is that map's too (FA4d), so a save writes it
         if (this.activeTool === "cartography" && !this.inWorld && !this.inSettlement && this.mapType !== MAP_TYPES.SURFACE) {
             MapKinds.of(this.mapType)?.cartography?.changed?.(this);
@@ -2384,9 +2388,8 @@ export class MapStudio {
 
             // The long lists, searched and filtered, their rows rendered only when they change (see ListQuery)
             if (this.activeTool === "infrastructure") {
-                // An Underground map has tunnels and no pins (Sub B2b1)
-                context.tunnelsOnly = this.mapType === MAP_TYPES.UNDERGROUND;
-                if (!context.tunnelsOnly) context.pinList = await this.#listContext("pin", context);
+                // Every map's pins (an Underground map's since B3b: its run's and the reader's own)
+                context.pinList = await this.#listContext("pin", context);
                 context.routeList = await this.#listContext("route", context);
             }
             if (this.activeTool === "labels") {
@@ -2429,7 +2432,9 @@ export class MapStudio {
             // The climate is the world's: a held regional world reads its parent's, read only
             if (this.activeTool === "climate" && this.world?.held) context.climateHeld = platform.i18n.format("FILRODENSWMB.UI.ClimateHeld", { name: (await this.#heldSourceName()) ?? "" });
             if (this.activeTool === "generate") {
-                context.generate = { ...GeneratePanel.context(this), infill: Infilling.context(this), fromWorld: this.#readFromWorld(), homelands: CultureMarkers.rows(this) };
+                // On an Underground map (B3b) no Fill in: in-fill below is not offered in v5.0
+                const onBand = this.mapType === MAP_TYPES.UNDERGROUND;
+                context.generate = { ...GeneratePanel.context(this), infill: onBand ? null : Infilling.context(this), fromWorld: this.#readFromWorld(), homelands: CultureMarkers.rows(this) };
             }
             // The world's cultures and ages (S0 step 4b), as Peoples and realms drew them before
             if (this.activeTool === "worldCultures") context.cultureList = CultureLists.context(this);
@@ -4120,6 +4125,8 @@ export class MapStudio {
     }
 
     #handleBrushEnd() {
+        // A pointer let go on a map with no brush strokes of its own (an Underground map: a pin placed there, B3b)
+        if (!this.brushEngine) return;
         const prevLength = this.brushEngine?.history?.length || 0;
         this.brushEngine.endStroke();
 
@@ -7051,17 +7058,23 @@ export class MapStudio {
         return this.switchTool(tool, { force: true }).then(() => this.view?.render(["worldbar", "toolbar"]));
     }
 
+    /** The document whose vectors the canvas last drew on a change of map (see #setMapType). */
+    #vectorsDrawnFor = null;
+
     /** Sets the map type in view, and shows it on the canvas (the Geology map over the faded surface, or the Surface map). */
     #setMapType(type) {
         this.mapType = type;
         // The map document in view (decision 60): an Underground map's own (its tunnels, its band's
         // mesh, its undo; Sub B2b1), else the Surface map's, which the Geology map is drawn over
         const document = (type === MAP_TYPES.UNDERGROUND ? this.undergroundShown?.document : null) ?? this.#surface;
-        // Routes and pins on an Underground map is in Route mode: tunnels only, until its places (B3)
-        if (type === MAP_TYPES.UNDERGROUND) this.uiState.activeInfraMode = "route";
         if (document !== this.document) {
             RouteTool.cancel(this);
             this.document = document;
+        }
+        // Its pins, routes, regions and labels drawn, whenever the document drawn last was another
+        // (showLayer swaps the document before it gets here; B3b: a band's own run is drawn)
+        if (document !== this.#vectorsDrawnFor) {
+            this.#vectorsDrawnFor = document;
             this._repaintVectors();
         }
         this.#drawGeology();
@@ -7512,14 +7525,17 @@ export class MapStudio {
      */
     async goToMapTool(tool, section = null, map = null) {
         const entry = this.definition.tool(tool);
-        // On an Underground map (Sub B2b2: the underground biomes' Read by): the one last in view, else the first
-        if (map === MAP_TYPES.UNDERGROUND) {
-            const target = this.undergroundShown ?? this.underground?.ordered?.[0];
+        // On an Underground map (Sub B2b2: the underground biomes' Read by): the one named (a band's
+        // notice, B3b), else the one last in view, else the first
+        const band = map && map !== MAP_TYPES.UNDERGROUND ? (this.underground?.find?.(map) ?? null) : null;
+        if (map === MAP_TYPES.UNDERGROUND || band) {
+            const target = band ?? this.undergroundShown ?? this.underground?.ordered?.[0];
             if (!entry || !target || !this.definition.offers(tool, MAP_TYPES.UNDERGROUND)) return;
             Inspector.close(this);
             await this.showLayer(target.id);
             await this.switchTool(tool, { force: true });
             await this.view?.render(["worldbar", "toolbar", "context"]);
+            this.#openSection(section);
             return;
         }
         // On the map named (a Read by chip of a page the Geology map reads), else the map in view
@@ -7532,6 +7548,11 @@ export class MapStudio {
         if (type !== this.mapType) this.#setMapType(type);
         await this.switchTool(tool, { force: true });
         await this.view?.render(["worldbar", "toolbar", "context"]);
+        this.#openSection(section);
+    }
+
+    /** Opens a section of the panel by its name and brings it into view (Go to's section). */
+    #openSection(section) {
         if (!section) return;
         const details = this.root?.querySelector(`.fwmb-context-panel details[data-section="${section}"]`);
         if (!details) return;
@@ -9700,7 +9721,6 @@ export class MapStudio {
      * Handles manual switching between Point and Route modes via the edit toolbar.
      */
     _onSetInfraMode(event, target) {
-        if (this.mapType === MAP_TYPES.UNDERGROUND && target.dataset.mode !== "route") return;
         this.uiState.activeInfraMode = target.dataset.mode;
         this.#leaveRouteMode();
         // Switching between Pin and Route keeps editing as it was: while editing, the other one

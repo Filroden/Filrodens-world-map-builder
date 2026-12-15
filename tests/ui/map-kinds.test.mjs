@@ -437,3 +437,24 @@ test("the code a map's save, cut, Undo, thumbnails, transfer, cards, refresh and
     }
     assert.deepEqual(named, []);
 });
+
+test("given a run, as the Underground map's is (B3b), the pretend kind's run is read by its map type beside the World studio's, with its revision and inputs", () => {
+    const run = {
+        maps: (app) => (app.test?.file ? [{ id: "t1", type: "test", state: app.test.file.marks.length ? "current" : "noRun" }] : []),
+        run: async () => ({ ran: true }),
+        reads: () => [],
+        reason: () => null,
+        act: () => null,
+        shows: () => "overview",
+        effect: () => null,
+        steps: () => ["run"],
+        revision: { current: () => 1, of: (modelRun) => (modelRun ? 1 : null) },
+        inputs: [],
+    };
+    const studio = defineStudio({ id: "hold-run", label: "l", mapTypes: ["surface", "geology", "underground", "test"], stages: [{ id: "shape", label: "s" }], tools: [], maps: KINDS, runs: { test: run } });
+    const registered = studio.runFor("test");
+    assert.equal(typeof registered.maps, "function");
+    assert.deepEqual(registered.maps({ test: testMap(TestFile.create()) }).map((map) => map.state), ["noRun"], "no run yet: could be done");
+    assert.equal(registered.revision.current(), 1);
+    assert.equal(studio.runFor("surface"), null, "the pretend studio registered no other run");
+});

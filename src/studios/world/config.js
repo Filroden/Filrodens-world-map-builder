@@ -951,20 +951,23 @@ export const WORLD_CONFIG = {
         // The built-in underground biomes, in the order they are tried. `where` is floor (dry floor
         // away from water) or shore (beside dark water; `beside` narrows a built-in shore to a dark
         // lake or the underground sea). An axis a rule leaves out holds every value
+        // `numbers`: what an Underground map's run reads of each (B3b; Y8, Ken at B3a's checkpoint), in
+        // the Surface table's form (GENERATOR.BIOME_PROPERTIES): farming (people fed a km² of dry floor
+        // as a share of the surface's best land), cover, travel (off-road cost a km) and raiders
         BIOMES: Object.freeze([
-            Object.freeze({ key: "hotSprings", label: "FILRODENSWMB.UI.UndergroundBiomeHotSprings", colour: "#c98b4e", where: "shore", beside: "lake", rules: Object.freeze([{ depth: [[0.4, 1, false, true]] }]) }),
+            Object.freeze({ key: "hotSprings", label: "FILRODENSWMB.UI.UndergroundBiomeHotSprings", colour: "#c98b4e", where: "shore", beside: "lake", rules: Object.freeze([{ depth: [[0.4, 1, false, true]] }]), numbers: Object.freeze({ farming: 2, cover: 1, travel: 1.2, raiders: 0.8 }) }),
             // One shore for both waters (Ken, 2026-12-06: as dark lake and sea share one colour, their shores are one biome)
-            Object.freeze({ key: "shore", label: "FILRODENSWMB.UI.UndergroundBiomeShore", colour: "#8fa3c0", where: "shore", rules: Object.freeze([{}]) }),
-            Object.freeze({ key: "ventField", label: "FILRODENSWMB.UI.UndergroundBiomeVentField", colour: "#b5a35b", where: "floor", rules: Object.freeze([{ depth: [[0.5, 1, false, true]], wetness: [[0, 0.3, true, false]], height: [[0.45, 1, false, true]] }]) }),
-            Object.freeze({ key: "scree", label: "FILRODENSWMB.UI.UndergroundBiomeScree", colour: "#857a6c", where: "floor", rules: Object.freeze([{ height: [[0.9, 1, false, true]] }]) }),
-            Object.freeze({ key: "mudFlats", label: "FILRODENSWMB.UI.UndergroundBiomeMudFlats", colour: "#6f5c45", where: "floor", rules: Object.freeze([{ height: [[0, 0.22, true, false]], wetness: [[0.55, 1, false, true]] }]) }),
-            Object.freeze({ key: "flowstone", label: "FILRODENSWMB.UI.UndergroundBiomeFlowstone", colour: "#e0cfaa", where: "floor", rules: Object.freeze([{ wetness: [[0.3, 0.6, false, false]], height: [[0.6, 1, false, true]] }]) }),
-            Object.freeze({ key: "crystalCavern", label: "FILRODENSWMB.UI.UndergroundBiomeCrystalCavern", colour: "#9cc3cf", where: "floor", rules: Object.freeze([{ wetness: [[0, 0.25, true, false]], height: [[0.5, 1, false, true]] }]) }),
-            Object.freeze({ key: "rootHollow", label: "FILRODENSWMB.UI.UndergroundBiomeRootHollow", colour: "#8a7a3e", where: "floor", rules: Object.freeze([{ depth: [[0, 0.08, true, false]], wetness: [[0.45, 1, false, true]] }]) }),
-            Object.freeze({ key: "glowcapForest", label: "FILRODENSWMB.UI.UndergroundBiomeGlowcapForest", colour: "#5fae9a", where: "floor", rules: Object.freeze([{ depth: [[0.3, 1, false, true]], wetness: [[0.6, 1, false, true]] }]) }),
-            Object.freeze({ key: "fungusForest", label: "FILRODENSWMB.UI.UndergroundBiomeFungusForest", colour: "#8f7bb8", where: "floor", rules: Object.freeze([{ wetness: [[0.6, 1, false, true]] }]) }),
-            Object.freeze({ key: "lichenFloor", label: "FILRODENSWMB.UI.UndergroundBiomeLichenFloor", colour: "#a9a27a", where: "floor", rules: Object.freeze([{ wetness: [[0.35, 1, false, true]] }]) }),
-            Object.freeze({ key: "bareFloor", label: "FILRODENSWMB.UI.UndergroundBiomeBareFloor", colour: "#b6a892", where: "floor", rules: Object.freeze([{}]) }),
+            Object.freeze({ key: "shore", label: "FILRODENSWMB.UI.UndergroundBiomeShore", colour: "#8fa3c0", where: "shore", rules: Object.freeze([{}]), numbers: Object.freeze({ farming: 2, cover: 1, travel: 1.2, raiders: 1 }) }),
+            Object.freeze({ key: "ventField", label: "FILRODENSWMB.UI.UndergroundBiomeVentField", colour: "#b5a35b", where: "floor", rules: Object.freeze([{ depth: [[0.5, 1, false, true]], wetness: [[0, 0.3, true, false]], height: [[0.45, 1, false, true]] }]), numbers: Object.freeze({ farming: 0.4, cover: 1, travel: 2, raiders: 1.5 }) }),
+            Object.freeze({ key: "scree", label: "FILRODENSWMB.UI.UndergroundBiomeScree", colour: "#857a6c", where: "floor", rules: Object.freeze([{ height: [[0.9, 1, false, true]] }]), numbers: Object.freeze({ farming: 0.1, cover: 1, travel: 3, raiders: 1.2 }) }),
+            Object.freeze({ key: "mudFlats", label: "FILRODENSWMB.UI.UndergroundBiomeMudFlats", colour: "#6f5c45", where: "floor", rules: Object.freeze([{ height: [[0, 0.22, true, false]], wetness: [[0.55, 1, false, true]] }]), numbers: Object.freeze({ farming: 1.5, cover: 1, travel: 2, raiders: 0.8 }) }),
+            Object.freeze({ key: "flowstone", label: "FILRODENSWMB.UI.UndergroundBiomeFlowstone", colour: "#e0cfaa", where: "floor", rules: Object.freeze([{ wetness: [[0.3, 0.6, false, false]], height: [[0.6, 1, false, true]] }]), numbers: Object.freeze({ farming: 0.4, cover: 1, travel: 1.6, raiders: 1 }) }),
+            Object.freeze({ key: "crystalCavern", label: "FILRODENSWMB.UI.UndergroundBiomeCrystalCavern", colour: "#9cc3cf", where: "floor", rules: Object.freeze([{ wetness: [[0, 0.25, true, false]], height: [[0.5, 1, false, true]] }]), numbers: Object.freeze({ farming: 0.3, cover: 1, travel: 1.5, raiders: 1 }) }),
+            Object.freeze({ key: "rootHollow", label: "FILRODENSWMB.UI.UndergroundBiomeRootHollow", colour: "#8a7a3e", where: "floor", rules: Object.freeze([{ depth: [[0, 0.08, true, false]], wetness: [[0.45, 1, false, true]] }]), numbers: Object.freeze({ farming: 1.5, cover: 0.85, travel: 1.4, raiders: 1 }) }),
+            Object.freeze({ key: "glowcapForest", label: "FILRODENSWMB.UI.UndergroundBiomeGlowcapForest", colour: "#5fae9a", where: "floor", rules: Object.freeze([{ depth: [[0.3, 1, false, true]], wetness: [[0.6, 1, false, true]] }]), numbers: Object.freeze({ farming: 2.5, cover: 0.8, travel: 1.6, raiders: 1.2 }) }),
+            Object.freeze({ key: "fungusForest", label: "FILRODENSWMB.UI.UndergroundBiomeFungusForest", colour: "#8f7bb8", where: "floor", rules: Object.freeze([{ wetness: [[0.6, 1, false, true]] }]), numbers: Object.freeze({ farming: 2.5, cover: 0.8, travel: 1.6, raiders: 1 }) }),
+            Object.freeze({ key: "lichenFloor", label: "FILRODENSWMB.UI.UndergroundBiomeLichenFloor", colour: "#a9a27a", where: "floor", rules: Object.freeze([{ wetness: [[0.35, 1, false, true]] }]), numbers: Object.freeze({ farming: 1, cover: 1, travel: 1.2, raiders: 1 }) }),
+            Object.freeze({ key: "bareFloor", label: "FILRODENSWMB.UI.UndergroundBiomeBareFloor", colour: "#b6a892", where: "floor", rules: Object.freeze([{}]), numbers: Object.freeze({ farming: 0.3, cover: 1, travel: 1.2, raiders: 1 }) }),
         ]),
         // Where nothing fits, and the floor of a cavern whose chosen biome the world no longer has
         FALLBACK_BIOME: "bareFloor",
@@ -1484,6 +1487,8 @@ export const WORLD_CONFIG = {
                 marketTown: Object.freeze({ order: 5, weight: 1.2 }),
                 largeVillage: Object.freeze({ order: 5, weight: 1.1 }),
                 village: Object.freeze({ order: 5, weight: 1 }),
+                undergroundCapital: Object.freeze({ order: 0, weight: 40 }),
+                abandonedHold: Object.freeze({ order: 5, weight: 1 }),
                 undergroundCity: Object.freeze({ order: 1, weight: 15 }),
                 undergroundLargeTown: Object.freeze({ order: 5, weight: 2.5 }),
                 undergroundTown: Object.freeze({ order: 5, weight: 1.2 }),
@@ -2349,6 +2354,80 @@ export const WORLD_CONFIG = {
             BELOW: Object.freeze({ SPREAD: 0.6, BOTH_SHARE: 0.5 }),
             // The underground places' tiers (0 city, 1 large town, 2 town) as pin style tiers
             TIERS: Object.freeze(["undergroundCity", "undergroundLargeTown", "undergroundTown"]),
+        }),
+        // An Underground map's own run (B3b, case A; Y8 as Ken signed it off at B3a): its cells (see
+        // BandCells), the world's ages as a band takes them (EVENTS), its realms' rock, its places near
+        // the surface and their gates, and its tiers
+        BAND: Object.freeze({
+            // The surface's best land feeds PEAK_DENSITY a km² at farming 1; a tunnel costs
+            // TUNNEL_OVER_FLOOR a km against a cavern floor (Y2: 1.6 against 1.2); a floor's relief;
+            // heat by depth (HEAT_AT_TOP at the datum, HEAT_PER_KM warmer a km deeper); the built-in
+            // surface biome a cell behaves as for what the stages read by id; a cell is water when
+            // WATER_SHARE of its open pixels are dark water, a landing keeps LANDING_SHARE dry; a
+            // shore cell's shelter; each dark water's kind (1 lake, 2 the band's water)
+            CELLS: Object.freeze({
+                PEAK_DENSITY: 60,
+                TUNNEL_OVER_FLOOR: 1.6 / 1.2,
+                RELIEF_M: 120,
+                HEAT_AT_TOP: 0.5,
+                HEAT_PER_KM: 0.05,
+                BEHAVES_AS: 6,
+                WATER_SHARE: 0.5,
+                LANDING_SHARE: 0.5,
+                SHELTER: 0.8,
+                WATER_KEYS: Object.freeze({ darkLake: 1, darkSea: 2, drowned: 2 }),
+            }),
+            // A realm below claims the rock within ROCK_REACH_KM of its open floor (Y2's claimRock)
+            ROCK_REACH_KM: 60,
+            // Whether each event kind of the world's ages reaches a band (Ken, b3-plan.md §10, 4): culture,
+            // when its people lives below; below, when it lives only below; always; never; placed,
+            // when its place lies within reach of the band's open floor through rock; held, when a
+            // realm of the band holds its place (found by a pass without it first)
+            EVENTS: Object.freeze({
+                invasion: "below",
+                arrival: "culture",
+                migration: "below",
+                colonisation: "below",
+                plague: "always",
+                famine: "never",
+                disaster: "placed",
+                collapse: "held",
+                civilWar: "held",
+                union: "held",
+                tradeBoom: "always",
+                tradeWar: "held",
+            }),
+            // The top band's places near the surface (b3-plan.md §1), each gated, its gate clear of
+            // the Surface map's settlements and case B's gates by GATE_CLEAR_KM
+            NEAR_SURFACE_SHARE: 0.12,
+            GATE_CLEAR_KM: 25,
+            // A place's pin stands on its cell's open floor within OPEN_RINGS pixels of its site
+            OPEN_RINGS: 40,
+            // The band's run's revision (RUN_REVISIONS.underground), and the Surface map's rules
+            // (GENERATOR.REVISION) each of its revisions follows, so a later surface revision never
+            // changes a band's run without its own
+            REVISION: 1,
+            SURFACE_RULES: Object.freeze({ 1: 3 }),
+            // The pin style tiers a band's places take (Ken, b3-plan.md §10, 3), registered for the
+            // Underground map's run, never added to the Surface map's: a realm's seat, the size tiers
+            // (0 city, 1 large town, 2 town; a port keeps its size with a port mark), a castle, what an
+            // earlier age left (a ruin or an abandoned castle) and a mine of its own
+            PIN_TIERS: Object.freeze({
+                capital: "undergroundCapital",
+                sizes: Object.freeze(["undergroundCity", "undergroundLargeTown", "undergroundTown"]),
+                castle: "castle",
+                former: "abandonedHold",
+                mine: "mine",
+            }),
+            // The two tiers' styles only a band uses, seeded as they are first needed (StyleSeeds;
+            // the others are PINS.DEFAULT_STYLES'), so a world with no band's run keeps its styles as before
+            PIN_STYLES: Object.freeze([
+                Object.freeze({ tier: "undergroundCapital", icon: "cave", scale: 1.6, labelSize: 1.6, labelStyle: "label-style-capital", detailLevel: 0, labelDetailLevel: 0, name: "FILRODENSWMB.UI.PinStyleUndergroundCapital" }),
+                Object.freeze({ tier: "abandonedHold", icon: "cave", scale: 0.7, labelSize: 0.7, labelStyle: "label-style-settlement", detailLevel: 2, labelDetailLevel: 3, color: "#ff6464", name: "FILRODENSWMB.UI.PinStyleAbandonedHold" }),
+            ]),
+            // A band's roads are the run's routes across its cavern floors: a step along a tunnel is the
+            // tunnel's own, so a road is cut there, and a piece shorter than MIN_ROAD_CELLS cells is left out
+            MIN_ROAD_CELLS: 3,
         }),
         // Cultures. With the single default culture every culture effect is neutral.
         CULTURES: Object.freeze({

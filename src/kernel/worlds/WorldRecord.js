@@ -431,7 +431,8 @@ export class WorldRecord {
         if (description) out.description = description;
         // Who sees it (Sub B2b3b): GM only or hidden kept, everyone (the default) left out
         if (raw.visibility === "gm" || raw.visibility === "none") out.visibility = raw.visibility;
-        out.place = null;
+        // The place a run's gate leads to (B3b): its pin's id on the lower map, else none
+        out.place = typeof raw.place === "string" && LINK_ID.test(raw.place) ? raw.place : null;
         const reading = raw.kind === LINK_KINDS.CAVE_MOUTH ? WorldRecord.#linkReading(raw.reading) : null;
         out.reading = reading;
         const generated = raw.generated;

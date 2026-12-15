@@ -16,7 +16,7 @@ import { FieldSpecs } from "./FieldSpecs.js";
 import { MapDialogManager } from "./MapDialogManager.js";
 import { MapStateManager } from "./MapStateManager.js";
 import { PinStyles } from "./PinStyles.js";
-import { Regeneration } from "./Regeneration.js";
+import { Regeneration, isRunRoute } from "./Regeneration.js";
 import { RunInputs } from "./RunInputs.js";
 import { RunSources } from "./RunSources.js";
 import { VectorHistory } from "./VectorHistory.js";
@@ -73,10 +73,10 @@ export class Generation {
         // Use the default styles, when the reader has not chosen, follows whether the map's styles are an older set
         settings.output.defaultStyles ??= this.stylesLookOlder(app);
         // Generate all has asked already, for every map it runs
-        if (!confirmed && !(await this.#confirmAgain(app))) return false;
+        if (!confirmed && !(await this.confirmAgain(app))) return false;
         let result;
         try {
-            result = await app.runCancellable(this.#stageText(STAGES[0].id, 0), (signal, overlay) => this.#runWork(app, settings, signal, overlay));
+            result = await app.runCancellable(this.stageText(STAGES[0].id, 0), (signal, overlay) => this.#runWork(app, settings, signal, overlay));
         } catch (error) {
             console.error("FWMB | Generation failed:", error);
             platform.notify.error(platform.i18n.localize("FILRODENSWMB.UI.GenerateFailed"));
@@ -95,7 +95,7 @@ export class Generation {
 
     /** The run under the overlay: the generator in the background, then the result written onto the map. */
     static async #runWork(app, settings, signal, overlay) {
-        const progress = new RunProgress(overlay, (stage, pct, age, ages) => this.#stageText(stage, pct, age, ages));
+        const progress = new RunProgress(overlay, (stage, pct, age, ages) => this.stageText(stage, pct, age, ages));
         // Once an age has finished, the run can end keeping the ages finished
         const stop = new AbortController();
         let offered = 0;
@@ -140,7 +140,7 @@ export class Generation {
     }
 
     /** The progress line: the age (when there are several), the stage's name and how far the run has come. */
-    static #stageText(stage, pct, age = null, ages = null) {
+    static stageText(stage, pct, age = null, ages = null) {
         const line = platform.i18n.format("FILRODENSWMB.UI.GenerateProgress", { stage: platform.i18n.localize(`FILRODENSWMB.UI.GenerateStage${stage.charAt(0).toUpperCase()}${stage.slice(1)}`), pct: Math.round(pct) });
         return ages > 1 ? platform.i18n.format("FILRODENSWMB.UI.GenerateProgressAge", { age, ages, line }) : line;
     }
@@ -150,7 +150,7 @@ export class Generation {
      * run replaces and how much is kept (see Regeneration). True to go ahead (or when nothing would
      * be replaced).
      */
-    static async #confirmAgain(app) {
+    static async confirmAgain(app) {
         return this.#confirmReplacing(app, "FILRODENSWMB.UI.GenerateAgain", "FILRODENSWMB.UI.GenerateAgainMessage", "FILRODENSWMB.UI.GenerateAgain");
     }
 
@@ -211,7 +211,7 @@ export class Generation {
         return {
             realms: regions.filter((region) => region.generated?.kind === "realm").length,
             places: (app.mapPins ?? []).filter(generated).length,
-            routes: (app.mapRoutes ?? []).filter(generated).length,
+            routes: (app.mapRoutes ?? []).filter(isRunRoute).length,
         };
     }
 
@@ -303,12 +303,15 @@ export class Generation {
      * @param {object} app
      * @param {object} result - A generator run.
      * @param {object} [output] - What to write (see GeneratorSettings.resolveOutput); all of it when left out.
-     * @param {{geology?: boolean}} [read] - geology: the run read the Geology map (see belowReads), so its fingerprint keeps it.
+     * @param {{geology?: boolean, band?: object|null}} [read] - geology: the run read the Geology map (see belowReads), so its
+     *     fingerprint keeps it; band: an Underground map's run (B3b; see BandGeneration.apply), which writes
+     *     its pins by its own tiers and styles, gives them their records and gates (`placed`), keeps its
+     *     own fingerprint (`inputs`) and revision (`written`), and leaves the Surface map's rules alone.
      */
-    static apply(app, result, output = {}, { geology = false } = {}) {
+    static apply(app, result, output = {}, { geology = false, band = null } = {}) {
         const before = VectorHistory.snapshot(app);
         if (output.defaultStyles) this.resetStyles(app);
-        this.#ensureLabelStyles(app);
+        this.ensureLabelStyles(app);
         const pinsBefore = app.mapPins ?? [];
         const removal = Regeneration.remove(app);
         const replaced = pinsBefore.filter((pin) => !app.mapPins.includes(pin));
@@ -320,17 +323,19 @@ export class Generation {
             runId,
             idFactory: () => platform.utils.randomID(),
             layerSets: app.layerSets ?? [],
-            names: this.#names(),
-            watersPx: this.#watersPx(session.mesh.kmPerPx),
+            names: this.names(),
+            watersPx: this.watersPx(session.mesh.kmPerPx),
             routeStyleFor: this.routeStyleFinder(app),
             routeStyleFields: (style) => MapDialogManager.routeStyleFields(style),
-            pinStyleFor: this.pinStyleFinder(app),
+            pinStyleFor: band?.pinStyleFor ?? this.pinStyleFinder(app),
             applyPinStyle: (pin, style) => PinStyles.apply(app, pin, style),
-            regionLabel: this.#regionLabels(app),
+            regionLabel: this.regionLabels(app),
             output,
             userRegions,
             // A mine of its own takes its deposit's visibility (U-surface)
             depositVisibility: (id) => app.geology?.deposit?.(id)?.visibility ?? "all",
+            // An Underground map's tiers (B3b), registered with its run
+            ...(band?.tiers ?? {}),
         });
         const owners = removal.owners.map((entry) => VectorHistory.levelOwners(entry.levelId, entry.before, entry.after));
         const merged = removal.target ? Regeneration.merge(app, removal.target, made.set) : null;
@@ -349,21 +354,29 @@ export class Generation {
         app.mapRoutes.push(...made.routes);
         this.#writeSeats(app, made.seated ?? []);
         const placed = Regeneration.placesBeside(app, made.pins);
+        if (band) band.placed?.(placed, result);
         // A settlement map follows its place: the new pin for it takes the old pin's id (L-surface)
-        SettlementPins.follow(app, replaced, placed, app.settlementPinIds?.() ?? new Set());
+        else SettlementPins.follow(app, replaced, placed, app.settlementPinIds?.() ?? new Set());
         app.mapPins.push(...placed);
         const modelRunBefore = app.modelRun ?? null;
-        const revisionBefore = GeneratorRevision.of(app.uiState);
+        const revisionBefore = band ? null : GeneratorRevision.of(app.uiState);
         app.modelRun = encodeModelRun(result, runId);
-        // From now on the map follows the rules it was generated with (see GeneratorRevision)
-        app.uiState.generatorRevision = GeneratorRevision.ofPayload(result);
-        app.uiState.generatorStale = false;
+        if (band) band.written?.(app.modelRun, result);
+        else {
+            // From now on the map follows the rules it was generated with (see GeneratorRevision)
+            app.uiState.generatorRevision = GeneratorRevision.ofPayload(result);
+            app.uiState.generatorStale = false;
+        }
         app.activeLayerSetId = set.id;
         app.activeLevelId = set.levels[0].id;
         // The map's own items the run read, as the run leaves them, so a later change shows it out of date
-        app.modelRun.inputs = RunInputs.of(app, { geology });
+        app.modelRun.inputs = band ? RunInputs.of(app, { inputs: band.inputs }) : RunInputs.of(app, { geology });
+        // The links an Underground map's run gives its gates (B3b), undone with it
+        const links = band?.links?.() ?? null;
 
-        VectorHistory.push(app, VectorHistory.composite([before, ...owners, VectorHistory.modelRun(modelRunBefore, app.modelRun, { before: revisionBefore, after: app.uiState.generatorRevision })]));
+        VectorHistory.push(app, VectorHistory.composite([before, ...owners, band ? VectorHistory.modelRun(modelRunBefore, app.modelRun) : VectorHistory.modelRun(modelRunBefore, app.modelRun, { before: revisionBefore, after: app.uiState.generatorRevision }), links ? VectorHistory.links(links.before, links.after) : null]));
+        // An Underground map's run written while another map is in view draws nothing here (see BandGeneration.apply)
+        if (band?.quiet) return;
         // The map is shown at the detail its scale leaves room for (a view setting, so not undone with the run)
         app.setDetailLevel?.(DetailLevel.forScale(session.mesh.kmPerPx), { repaint: false });
         app._repaintVectors();
@@ -402,10 +415,10 @@ export class Generation {
      * @returns {object}
      */
     static newPoliticalSet(app) {
-        this.#ensureLabelStyles(app);
+        this.ensureLabelStyles(app);
         // A new map's set is made before its mesh is built: its scale from the map's frame
         const kmPerPx = app.meshSession?.mesh?.kmPerPx ?? effectiveKmPerPx({ mapHeight: app.mapHeight, params: { latTop: app.uiState?.latTop, latBottom: app.uiState?.latBottom }, world: app.uiState?.world });
-        return createPoliticalSet({ names: this.#names(), watersPx: this.#watersPx(kmPerPx), idFactory: () => platform.utils.randomID() });
+        return createPoliticalSet({ names: this.names(), watersPx: this.watersPx(kmPerPx), idFactory: () => platform.utils.randomID() });
     }
 
     /** Removes a set and its levels' owner arrays; returns the undo entries that bring them back. */
@@ -418,7 +431,7 @@ export class Generation {
     }
 
     /** The localised words generated content is named with (title and castle name templates hold "{name}"). */
-    static #names() {
+    static names() {
         const word = (key) => platform.i18n.localize(key);
         return {
             set: word("FILRODENSWMB.UI.GeneratedPoliticalSet"),
@@ -431,7 +444,7 @@ export class Generation {
     }
 
     /** The realms' territorial waters: MESH.CLAIM_KM in map pixels, on the level editor's step. */
-    static #watersPx(kmPerPx) {
+    static watersPx(kmPerPx) {
         const { STEP_PX, MAX_PX } = FILRODENSWMB.MESH.WATERS;
         const px = FILRODENSWMB.MESH.CLAIM_KM / kmPerPx;
         return Math.min(MAX_PX, Math.max(STEP_PX, Math.round(px / STEP_PX) * STEP_PX));
@@ -441,14 +454,14 @@ export class Generation {
      * Adds the label styles generated content uses (the political levels' and the settlement tiers')
      * from the defaults when the map lacks them, so pin styles that name them take their look.
      */
-    static #ensureLabelStyles(app) {
+    static ensureLabelStyles(app) {
         const wanted = new Set([...Object.values(FILRODENSWMB.GENERATOR.REGION_LABEL_STYLES), ...FILRODENSWMB.PINS.DEFAULT_STYLES.map((tier) => tier.labelStyle).filter(Boolean)]);
         // From their seeds (StyleSeeds; FA3, 8.4)
         StyleSeeds.ensure(app, { set: "customLabelStyles", seeds: FILRODENSWMB.LABELS.DEFAULT_STYLES.filter((seed) => wanted.has(seed.id)) });
     }
 
     /** The label look of each political level's regions: its label style's fields, by kind. */
-    static #regionLabels(app) {
+    static regionLabels(app) {
         const styles = app.uiState.customLabelStyles ?? [];
         return (kind) => {
             const style = styles.find((candidate) => candidate.id === FILRODENSWMB.GENERATOR.REGION_LABEL_STYLES[kind]);
@@ -582,7 +595,7 @@ function nextPaint() {
  * The overlay while a run works: the stage and percentage as its title, a bar showing how far it
  * has come, and a light-hearted line under it that changes every QUIP_MS (see GENERATOR.QUIPS).
  */
-class RunProgress {
+export class RunProgress {
     #overlay;
     #format;
     #timer = null;

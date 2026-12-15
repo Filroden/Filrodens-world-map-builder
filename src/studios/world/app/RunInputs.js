@@ -3,6 +3,8 @@ import { GeologyTypes } from "../layers/GeologyTypes.js";
 import { MaskSettings } from "../generation/MaskSettings.js";
 import { riverList } from "../generator/GeneratorInput.js";
 import { INFLUENCE_KINDS, NO_INFLUENCE } from "../mesh/Influences.js";
+import { culturesBelow, panelSettings, resolveUnderground } from "../generator/GeneratorSettings.js";
+import { BandReads } from "./BandReads.js";
 import { Regeneration } from "./Regeneration.js";
 import { RunSources } from "./RunSources.js";
 
@@ -65,6 +67,59 @@ export const SURFACE_INPUTS = Object.freeze({
     saved: (app) => app.modelRun?.inputs ?? null,
 });
 
+/**
+ * An Underground map's run's fingerprint (B3b; b3-plan.md §2), read on the band whose document is
+ * the studio's (BandReads.bandIn), each kind hashed on its own:
+ * - routes: its tunnels as the run's cells read them (their ends, length, class and whether flooded);
+ * - seats: the settlement pins of its own the run builds on (an Underground tier or a castle);
+ * - caverns: its caverns' records, its water (Water level, Lakes) and painted biomes, and the
+ *   world's underground biomes' numbers;
+ * - homelands: its homelands, by culture;
+ * - cultures: the world's cultures living below, as the run reads them;
+ * - settings: its Peoples and realms settings and the world's ages;
+ * - surfaceRun (the top band's): the surface's settlements and case B's gates near its caverns,
+ *   which its gates keep clear of;
+ * - above: the deposits worked by the runs above within its mines' reach.
+ * It is never marked by the Surface map's lasting flag (`generatorStale`), only by these.
+ */
+export const UNDERGROUND_INPUTS = Object.freeze({
+    kinds: Object.freeze(["routes", "seats", "caverns", "homelands", "cultures", "settings", "surfaceRun", "above"]),
+    optional: Object.freeze([]),
+    read: Object.freeze({
+        routes: (app) => bandHash(app, (map) => (map.network?.tunnels ?? []).map((tunnel) => [tunnel.a, tunnel.b, tunnel.lengthKm, tunnel.class, tunnel.route?.quickStyle === FILRODENSWMB.ROUTES.FLOODED_TUNNEL_STYLE])),
+        seats: (app) => bandHash(app, (map) => bandSeats(app, map)),
+        caverns: (app) => bandHash(app, (map) => [map.caverns, map.file?.settings?.waterLevel ?? null, map.file?.settings?.lakes ?? null, map.file?.strokes ?? [], map.biomeTable?.().map((row) => [row.key, row.where ?? null, row.numbers ?? null]) ?? []]),
+        homelands: (app) => bandHash(app, (map) => map.file?.homelands ?? {}),
+        cultures: (app) => hashText(JSON.stringify(culturesBelow(app.uiState?.cultures ?? []).map((culture) => ({ ...culture, homelands: undefined })))),
+        settings: (app) =>
+            bandHash(app, (map) => {
+                const settings = panelSettings({ ...(app.uiState?.generatorSettings ?? {}), ...(map.file?.runSettings ?? {}), ages: app.uiState?.generatorSettings?.ages });
+                return [settings.seed, settings.nameBase, settings.world, settings.ages, resolveUnderground(app.uiState?.generatorSettings?.underground, app.uiState?.cultures ?? []).mines];
+            }),
+        surfaceRun: (app) => bandHash(app, (map) => (BandReads.isTop(app, map) ? BandReads.clearOfInReach(app, map) : [])),
+        above: (app) => bandHash(app, (map) => (app.geology?.exists ? BandReads.takenInReach(app, map, app.geology.made?.deposits) : [])),
+    }),
+    saved: (app) => app.modelRun?.inputs ?? null,
+    /** A band's run is out of date only by its own kinds (see RunInputs.stale). */
+    flagged: () => false,
+});
+
+/** A kind's fingerprint on the band whose document is the studio's: the hash of none off a band. */
+const bandHash = (app, read) => {
+    const map = BandReads.bandIn(app);
+    return map ? hashText(JSON.stringify(read(map))) : new Hash().add(NO_REGION).hex;
+};
+
+/** The pins of a band's own the run builds on (see BandGeneration.seats), by point and tier. */
+function bandSeats(app, map) {
+    const T = FILRODENSWMB.GENERATOR.BAND.PIN_TIERS;
+    const tiers = new Set([T.capital, ...T.sizes, T.castle]);
+    const styles = new Map((app.uiState?.customPinStyles ?? []).map((style) => [style.id, style]));
+    return (map.document?.mapPins ?? [])
+        .filter((pin) => (!pin.generated || pin.generated.edited || pin.generated.locked) && tiers.has(styles.get(pin.pinStyle)?.tier))
+        .map((pin) => [pin.id, pin.x, pin.y, styles.get(pin.pinStyle).tier]);
+}
+
 export class RunInputs {
     /** The Surface map's kinds, in the order they are listed. */
     static KINDS = SURFACE_INPUTS.kinds;
@@ -112,7 +167,8 @@ export class RunInputs {
      */
     static stale(app, inputs = SURFACE_INPUTS) {
         if (!app.modelRun) return false;
-        return app.uiState?.generatorStale === true || this.changed(app, inputs).length > 0;
+        const flagged = inputs.flagged ? inputs.flagged(app) : app.uiState?.generatorStale === true;
+        return flagged || this.changed(app, inputs).length > 0;
     }
 
     /** A text's fingerprint (eight hex digits), as each kind's (for Fill in's own; see Infilling.inputs). */

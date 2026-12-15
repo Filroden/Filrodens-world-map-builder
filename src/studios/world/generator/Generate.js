@@ -34,7 +34,7 @@ export function generateInBackground(makePayload, { onProgress = null, signal = 
 
 /** True once the payload's buffers have been transferred away (a detached buffer has no bytes). */
 function isDetached(payload) {
-    return payload.elevation.byteLength === 0;
+    return (payload.elevation ?? payload.modelOf).byteLength === 0;
 }
 
 /**

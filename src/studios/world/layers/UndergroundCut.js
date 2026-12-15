@@ -12,6 +12,8 @@ import { Tunnels } from "./Tunnels.js";
  * - **Generated caverns deleted** whose grid cell, with a cell's margin, meets the crop: a generated
  *   cavern lies inside its cell (see Realm), its outline within a cell of it.
  * - **Painted biomes' strokes** reaching the crop.
+ * - **Its run's pins and labels** (B3b) standing in the crop; its regions and roads go by its mesh
+ *   (RegionalMesh.extractRegionalVectors, in UndergroundMap.fileForCut).
  *
  * Everything in this map's pixels; the crop as the cut's plan has it.
  */
@@ -20,7 +22,7 @@ export class UndergroundCut {
      * What a cut takes from a map for a crop, or null when the map isn't made.
      * @param {object} map - An Underground map (UndergroundMap), made.
      * @param {{cropBox: {x: number, y: number, width: number, height: number}, zoomScale: number}} plan
-     * @returns {{caverns: object[], routes: Array<{route: object, line: Array<[number, number]>}>, removed: string[], strokes: object[]}|null}
+     * @returns {{caverns: object[], routes: Array<{route: object, line: Array<[number, number]>}>, removed: string[], strokes: object[], pins: object[], labels: object[]}|null}
      */
     static of(map, { cropBox, zoomScale }) {
         if (!map?.exists || !cropBox) return null;
@@ -40,7 +42,10 @@ export class UndergroundCut {
             const bounds = PaintStrokes.bounds(stroke);
             return !!bounds && meets({ x0: bounds.minX, y0: bounds.minY, x1: bounds.maxX, y1: bounds.maxY });
         });
-        return { caverns, routes, removed, strokes };
+        const inside = (item) => Number.isFinite(item?.x) && Number.isFinite(item?.y) && item.x >= box.x0 && item.x <= box.x1 && item.y >= box.y0 && item.y <= box.y1;
+        const pins = (map.document?.mapPins ?? []).filter(inside);
+        const labels = (map.document?.mapLabels ?? []).filter(inside);
+        return { caverns, routes, removed, strokes, pins, labels };
     }
 
     /**

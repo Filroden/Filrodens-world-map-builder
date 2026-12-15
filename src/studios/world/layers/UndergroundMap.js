@@ -5,6 +5,8 @@ import { MapDocument } from "../app/MapDocument.js";
 import { MeshLoader } from "../mesh/MeshLoader.js";
 import { Mesh, MeshBuilder } from "../mesh/MeshBuilder.js";
 import { MeshSession } from "../mesh/MeshSession.js";
+import { decodeOwners } from "../mesh/OwnerLayer.js";
+import { extractRegionalVectors } from "../mesh/RegionalMesh.js";
 import { retraceLine } from "../mesh/Resample.js";
 import { createMeshBlock } from "../mesh/Schema.js";
 import { GenerationWorkers } from "../tools/GenerationWorkers.js";
@@ -88,7 +90,7 @@ export class UndergroundMap {
         this.#app = app;
         /** The saved map's id, or null before its first save. */
         this.mapId = mapId;
-        const { caverns = [], removed = [], routes = [], cartography = null, decorations = [], ...rest } = file;
+        const { caverns = [], removed = [], routes = [], roads = [], pins = [], labels = [], layerSets = [], owners = null, run = null, cartography = null, decorations = [], ...rest } = file;
         /** Its file, less its records (see caverns, removed and the document's routes). */
         this.file = rest;
         /** Its caverns (see Caverns), and the ids of generated caverns the reader deleted. */
@@ -96,8 +98,15 @@ export class UndergroundMap {
         this.removed = removed;
         /** Its map document (decision 60): its tunnels, mesh session and undo history. */
         this.document = new MapDocument({ type: MAP_TYPES.UNDERGROUND, savedId: mapId });
-        this.document.mapRoutes = routes;
-        this.document.layerSets = [];
+        // Its tunnels, then its run's roads and the reader's own (B3b), as one list the Routes tool edits
+        this.document.mapRoutes = roads.length ? [...routes, ...roads] : routes;
+        // Its run's places, regions and labels (B3b), as the Surface map's document holds them
+        this.document.mapPins = pins;
+        this.document.mapLabels = labels;
+        this.document.layerSets = layerSets;
+        this.document.modelRun = run;
+        /** Its region sets' owner arrays as saved, until its band's mesh opens (see #openMesh). */
+        this.#owners = owners;
         // Its decorations are its document's, as the Surface map's are (FA4d), so Undo steps them with its tunnels
         this.document.mapDecorations = decorations;
         /** Its own scale bar and border (FA4d; see LayerCartography). */
@@ -149,6 +158,10 @@ export class UndergroundMap {
     }
 
     #app;
+    /** Its region sets' owner arrays as saved (encoded), handed to its session as its mesh opens. */
+    #owners = null;
+    /** Its tunnels as last read from its document's routes (see routes). */
+    #tunnels = null;
     /** Its floor as last made, with the mask and caverns it was made from (see floor). */
     #floor = null;
     /** Its floor with the paint over it (see floor), with what it was made from. */
@@ -162,9 +175,30 @@ export class UndergroundMap {
     /** The tunnels' cost cells on its mesh, with what they were read for. */
     #cells = null;
 
-    /** Its tunnels: routes on its band's mesh, in its document. */
+    /**
+     * Its tunnels: routes on its band's mesh, in its document, less its run's roads and the
+     * reader's own (B3b), which are the document's routes of other transports. The document's own
+     * list while it holds only tunnels (every band before B3b), so readers keep their identity checks.
+     */
     get routes() {
-        return this.document.mapRoutes;
+        const all = this.document.mapRoutes;
+        const kept = this.#tunnels;
+        if (kept?.all === all && kept.length === all.length && kept.version === this.routesVersion) return kept.list;
+        const isTunnel = (route) => route.transport === FILRODENSWMB.ROUTES.TUNNEL_TRANSPORT;
+        const list = all.every(isTunnel) ? all : all.filter(isTunnel);
+        this.#tunnels = { all, length: all.length, version: this.routesVersion, list };
+        return list;
+    }
+
+    /** Its document's routes that are not tunnels: its run's roads and the reader's own (B3b). */
+    get roads() {
+        return this.document.mapRoutes.filter((route) => route.transport !== FILRODENSWMB.ROUTES.TUNNEL_TRANSPORT);
+    }
+
+    /** Sets its tunnels, keeping its other routes (its roads) after them. */
+    #setTunnels(tunnels) {
+        const roads = this.roads;
+        this.document.mapRoutes = roads.length ? [...tunnels, ...roads] : tunnels;
     }
 
     /** Its band mesh's session, once open. */
@@ -258,10 +292,10 @@ export class UndergroundMap {
 
     /** Its generated tunnels styled by the band's water as it is now (see Tunnels.styleByWater); whether any changed. */
     #styleTunnels() {
-        const routes = this.document.mapRoutes;
+        const routes = this.routes;
         const styled = Tunnels.styleByWater(routes, this.caverns, { band: this.file.band, waterLevel: this.file.settings.waterLevel }, UndergroundMap.TUNNEL_STYLES);
         if (styled.every((route, k) => route === routes[k])) return false;
-        this.document.mapRoutes = styled;
+        this.#setTunnels(styled);
         this.routesTouched();
         return true;
     }
@@ -563,8 +597,22 @@ export class UndergroundMap {
         UndergroundMap.#loader ??= MeshLoader.create().catch(() => null);
         const loader = await UndergroundMap.#loader;
         const data = loader ? await loader.load(params).catch(() => null) : null;
-        const session = new MeshSession({ mesh: new Mesh(params, data), meshBlock: block, layerSets: [], owners: {} });
+        // Its run's region sets with their saved owners (B3b), each that fits the band's cells
+        const mesh = new Mesh(params, data);
+        const owners = {};
+        for (const [levelId, encoded] of Object.entries(this.#owners ?? {})) {
+            try {
+                const array = decodeOwners(encoded);
+                if (array.length === mesh.cellCount) owners[levelId] = array;
+            } catch {
+                // An owner array that can't be read leaves its level's regions unclaimed
+            }
+        }
+        this.#owners = null;
+        const session = new MeshSession({ mesh, meshBlock: block, layerSets: this.document.layerSets ?? [], owners });
         this.document.meshSession = session;
+        // A run saved for other cells (a band whose mesh was made again) is no longer the band's
+        if (this.document.modelRun && this.document.modelRun.cellCount !== mesh.modelCount) this.document.modelRun = null;
         this.#cells = null;
         this.#costFor(session);
         return session;
@@ -683,7 +731,7 @@ export class UndergroundMap {
         caverns.caverns = Water.fit(caverns.caverns, made.network);
         const tunnels = CavernRemake.tunnels(this.routes, caverns.caverns, this.#tunnelMakers(made.network, surface));
         this.caverns = caverns.caverns;
-        this.document.mapRoutes = tunnels.routes;
+        this.#setTunnels(tunnels.routes);
         this.#styleTunnels();
         this.report = { caverns: caverns.report, tunnels: tunnels.report };
         // The mask is the network's where nothing was kept; else drawn again from the records as they are now
@@ -1002,7 +1050,7 @@ export class UndergroundMap {
         this.caverns = caverns;
         this.removed = removed;
         if (routes !== this.routes) {
-            this.document.mapRoutes = routes;
+            this.#setTunnels(routes);
             this.routesTouched();
         }
         if (redraw && !(await this.#drawMask())) {
@@ -1051,7 +1099,30 @@ export class UndergroundMap {
 
     /** Its file as a save writes it (its records with it). */
     fileNow() {
-        return UndergroundFile.write({ ...this.file, caverns: this.caverns, removed: this.removed, routes: this.routes, ...this.cartography.fileFields(this.document.mapDecorations) });
+        return UndergroundFile.write({ ...this.file, caverns: this.caverns, removed: this.removed, routes: this.routes, ...this.cartography.fileFields(this.document.mapDecorations), ...this.#content() });
+    }
+
+    /** Its run's content as its file holds it (B3b; see UndergroundFile.content): only what it has. */
+    #content() {
+        const document = this.document;
+        const session = this.meshSession;
+        const out = {};
+        const roads = this.roads;
+        if (roads.length) out.roads = roads;
+        if (document.mapPins?.length) {
+            session?.assignPinCells?.(document.mapPins);
+            out.pins = document.mapPins;
+        }
+        if (document.mapLabels?.length) out.labels = document.mapLabels;
+        if (document.layerSets?.length) {
+            out.layerSets = document.layerSets;
+            if (session) {
+                session.setLayerSets(document.layerSets);
+                out.owners = session.encodeOwners();
+            } else if (this.#owners) out.owners = this.#owners;
+        }
+        if (document.modelRun) out.run = document.modelRun;
+        return out;
     }
 
     /**
@@ -1088,7 +1159,38 @@ export class UndergroundMap {
             });
         }
         const strokes = StrokeHistory.translate(taken.strokes, cropBox, zoomScale, child.width, child.height);
-        return UndergroundFile.write({ ...this.file, madeFrom: null, madeAt: null, mesh: block, caverns: taken.caverns, removed: taken.removed, routes, strokes });
+        const { runSettings: _runSettings, homelands: _homelands, ...file } = this.file;
+        return UndergroundFile.write({ ...file, madeFrom: null, madeAt: null, mesh: block, caverns: taken.caverns, removed: taken.removed, routes, strokes, ...this.#contentForCut(taken, meshData, cropBox, zoomScale) });
+    }
+
+    /**
+     * Its run's content carried into a regional world's crop (B3b; b3-plan.md §2): its pins and
+     * labels standing in it, and its regions (with who holds each cell) and roads on the regional
+     * world's mesh, as the Surface map's are cut (RegionalMesh). Its run itself stays its parent's:
+     * a held band shows what was carried, and is never run there (b3-plan.md §1, Out).
+     */
+    #contentForCut(taken, meshData, cropBox, zoomScale) {
+        const session = this.meshSession;
+        if (!session) return {};
+        const move = (item) => {
+            const moved = structuredClone(item);
+            moved.x = (moved.x - cropBox.x) * zoomScale;
+            moved.y = (moved.y - cropBox.y) * zoomScale;
+            if (Number.isFinite(moved.label?.x) && Number.isFinite(moved.label?.y)) Object.assign(moved.label, { x: (moved.label.x - cropBox.x) * zoomScale, y: (moved.label.y - cropBox.y) * zoomScale });
+            return moved;
+        };
+        const layerSets = this.document.layerSets ?? [];
+        session.setLayerSets(layerSets);
+        const { fields, owners } = extractRegionalVectors({ session, layerSets, routes: this.roads, pins: taken.pins.map(move), childMapData: meshData, crop: { x: cropBox.x, y: cropBox.y }, zoom: zoomScale });
+        const out = {};
+        if (fields.mapPins.length) out.pins = fields.mapPins;
+        if (fields.mapRoutes.length) out.roads = fields.mapRoutes;
+        if (taken.labels.length) out.labels = taken.labels.map(move);
+        if (fields.layerSets.length) {
+            out.layerSets = fields.layerSets;
+            out.owners = owners;
+        }
+        return out;
     }
 
     /**

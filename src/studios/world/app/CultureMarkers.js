@@ -1,6 +1,7 @@
 import { WorldEditors } from "./WorldEditors.js";
 import { FILRODENSWMB } from "../../../config.js";
 import { platform } from "../../../platform/index.js";
+import { culturesBelow } from "../generator/GeneratorSettings.js";
 
 /**
  * The cultures' homelands on the map, and picking one there.
@@ -13,6 +14,10 @@ import { platform } from "../../../platform/index.js";
  *   a notice (the run would leave it out). Escape, Add homeland again, or the inspector closing
  *   ends it with nothing added. The pick takes the click whether or not the map is being edited
  *   (StudioCanvas.pickPointerTool).
+ * - **Each map's own** (decision 29; B3b): the Surface map's homelands are on each culture
+ *   (`culture.homelands`), an Underground map's in its file (`homelands`, by culture id), read and
+ *   written through `of` and `#set` only, so a world's cultures are unchanged by a band's. On a
+ *   band only the cultures living below are listed, and a homeland goes on its open floor.
  */
 export class CultureMarkers {
     /** The culture whose homeland the next click adds, by studio. */
@@ -24,6 +29,45 @@ export class CultureMarkers {
      * places are picked on the map.
      */
     static TOOLS = Object.freeze(new Set(["generate", "worldAges"]));
+
+    /** The Underground map in view whose document is the studio's, or null on any other map. */
+    static #band(app) {
+        // As BandReads.bandIn, which this may not import (it would close a loop through WorldLinks)
+        return app.underground?.ordered?.find((map) => map.document === app.document) ?? null;
+    }
+
+    /**
+     * A culture's homelands on the map in view: the Surface map's on the culture, an Underground
+     * map's in its file.
+     * @param {object} app
+     * @param {{id: string, homelands?: {x: number, y: number}[]}} culture
+     * @returns {{x: number, y: number}[]}
+     */
+    static of(app, culture) {
+        const band = this.#band(app);
+        if (band) return band.file?.homelands?.[culture.id] ?? [];
+        return culture.homelands ?? [];
+    }
+
+    /** Writes a culture's homelands on the map in view (see of); none on a band leaves its key out. */
+    static #set(app, culture, points) {
+        const band = this.#band(app);
+        if (!band) {
+            culture.homelands = points;
+            return;
+        }
+        const homelands = { ...(band.file?.homelands ?? {}) };
+        if (points.length) homelands[culture.id] = points;
+        else delete homelands[culture.id];
+        band.file = { ...band.file, homelands };
+        band.changed = true;
+    }
+
+    /** The cultures whose homelands the map in view places: every culture on the Surface map, those living below on a band. */
+    static cultures(app) {
+        const all = app.uiState?.cultures ?? [];
+        return this.#band(app) ? culturesBelow(all) : all;
+    }
 
     /**
      * Shows the markers those tools show, or none in any other tool, with `extra` markers beside
@@ -42,13 +86,13 @@ export class CultureMarkers {
      * @returns {{x: number, y: number, color: string, filled: boolean}[]}
      */
     static markers(app) {
-        const cultures = app.uiState?.cultures ?? [];
+        const cultures = this.cultures(app);
         const markers = [];
         const mesh = app.meshSession?.mesh ?? null;
         const run = new Map((app.modelRun?.cultures ?? []).filter((entry) => entry.id).map((entry) => [entry.id, entry]));
         for (const culture of cultures) {
             const color = culture.color ?? FILRODENSWMB.GENERATOR.CULTURES.DEFAULT.color;
-            const points = culture.homelands ?? [];
+            const points = this.of(app, culture);
             for (const point of points) markers.push({ x: point.x, y: point.y, color, filled: true });
             const placed = run.get(culture.id);
             if (points.length || !placed?.homelandsAuto || !mesh) continue;
@@ -118,19 +162,20 @@ export class CultureMarkers {
             return;
         }
         if (!this.isLand(app, x, y)) {
-            platform.notify.warn(platform.i18n.localize("FILRODENSWMB.UI.CultureHomelandOnWater"));
+            platform.notify.warn(platform.i18n.localize(this.#band(app) ? "FILRODENSWMB.UI.CultureHomelandInRock" : "FILRODENSWMB.UI.CultureHomelandOnWater"));
             return;
         }
-        if ((culture.homelands ?? []).length >= FILRODENSWMB.GENERATOR.CULTURES.MAX_HOMELANDS) {
+        if (this.of(app, culture).length >= FILRODENSWMB.GENERATOR.CULTURES.MAX_HOMELANDS) {
             platform.notify.warn(platform.i18n.format("FILRODENSWMB.UI.CultureHomelandsFull", { count: FILRODENSWMB.GENERATOR.CULTURES.MAX_HOMELANDS }));
             this.stopPick(app);
             return;
         }
         if (WorldEditors.readOnly(app)) return false;
-        culture.homelands = [...(culture.homelands ?? []), { x: Math.round(x), y: Math.round(y) }];
+        const points = [...this.of(app, culture), { x: Math.round(x), y: Math.round(y) }];
+        this.#set(app, culture, points);
         // Placed from Peoples and realms, each click adds one until Done, Escape or the limit (Ken,
         // 2026-11-20: a culture may start in several places); elsewhere one click places one
-        const full = culture.homelands.length >= FILRODENSWMB.GENERATOR.CULTURES.MAX_HOMELANDS;
+        const full = points.length >= FILRODENSWMB.GENERATOR.CULTURES.MAX_HOMELANDS;
         if (app.activeTool !== "generate" || full) this.stopPick(app);
         app.markGeneratorStale?.();
         app.markDirty();
@@ -149,8 +194,8 @@ export class CultureMarkers {
         const { i18n } = platform;
         const max = FILRODENSWMB.GENERATOR.CULTURES.MAX_HOMELANDS;
         const readOnly = WorldEditors.readOnly(app);
-        const rows = (app.uiState?.cultures ?? []).map((culture) => {
-            const points = culture.homelands ?? [];
+        const rows = this.cultures(app).map((culture) => {
+            const points = this.of(app, culture);
             return {
                 id: culture.id,
                 name: culture.name,
@@ -169,8 +214,9 @@ export class CultureMarkers {
     static remove(app, cultureId, index) {
         if (WorldEditors.readOnly(app)) return;
         const culture = (app.uiState.cultures ?? []).find((each) => each.id === cultureId);
-        if (!culture || !Number.isInteger(index) || !culture.homelands?.[index]) return;
-        culture.homelands = culture.homelands.filter((_, at) => at !== index);
+        const points = culture ? this.of(app, culture) : [];
+        if (!culture || !Number.isInteger(index) || !points[index]) return;
+        this.#set(app, culture, points.filter((_, at) => at !== index));
         app.markGeneratorStale?.();
         app.markDirty();
         app.view?.render(["context"]);
@@ -180,17 +226,26 @@ export class CultureMarkers {
     static clear(app, cultureId) {
         if (WorldEditors.readOnly(app)) return;
         const culture = (app.uiState.cultures ?? []).find((each) => each.id === cultureId);
-        if (!culture || !(culture.homelands ?? []).length) return;
-        culture.homelands = [];
+        if (!culture || !this.of(app, culture).length) return;
+        this.#set(app, culture, []);
         app.markGeneratorStale?.();
         app.markDirty();
         app.view?.render(["context"]);
     }
 
-    /** Whether a map point is land: on the map, above the sea and not in a lake. */
+    /**
+     * Whether a map point is land: on the map, above the sea and not in a lake; on an Underground
+     * map, open floor in one of its caverns.
+     */
     static isLand(app, x, y) {
         const px = Math.floor(x);
         const py = Math.floor(y);
+        const band = this.#band(app);
+        if (band) {
+            const frame = band.frame?.();
+            if (!frame || !band.mask || px < 0 || py < 0 || px >= frame.width || py >= frame.height) return false;
+            return band.mask[py * frame.width + px] >= 0;
+        }
         if (px < 0 || py < 0 || px >= app.mapWidth || py >= app.mapHeight) return false;
         const index = py * app.mapWidth + px;
         const elevation = app.currentElevationData?.[index];

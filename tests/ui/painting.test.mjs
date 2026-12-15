@@ -162,8 +162,8 @@ test("the Surface map's Biomes picks with Alt+click as the layer maps do, its hi
     assert.match(source, /this\.onBrushStart\(coords\.x, coords\.y, e\)/, "the press reaches the brush with its keys");
 });
 
-test("a choice with one option is left off the bar (call 14): an Underground map's Routes and pins has no lone Route (FA5b, 4.20)", () => {
+test("Routes and pins has Pin and Route on every map that has it: an Underground map's places are pins (B3b; decision 65)", () => {
     const groups = (mapType) => MapTools.modeGroups({ activeTool: "infrastructure", mapType, uiState: { activeInfraMode: "route", routeMode: "select" }, mapRoutes: [], mapPins: [] }).map((group) => group.modes.map((mode) => mode.value));
     assert.deepEqual(groups("surface"), [["pin", "route"], ["select", "draw", "edit"]]);
-    assert.deepEqual(groups("underground"), [["select", "draw", "edit"]]);
+    assert.deepEqual(groups("underground"), [["pin", "route"], ["select", "draw", "edit"]]);
 });
