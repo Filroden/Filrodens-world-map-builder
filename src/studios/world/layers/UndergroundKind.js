@@ -1,3 +1,4 @@
+import { FILRODENSWMB } from "../../../config.js";
 import { MAP_TYPES } from "../../../kernel/worlds/WorldRecord.js";
 import { Measure } from "../../../kernel/data/Measure.js";
 import { platform } from "../../../platform/index.js";
@@ -17,6 +18,10 @@ import { UndergroundPanel } from "./UndergroundPanel.js";
 import { UndergroundReading } from "../app/UndergroundReading.js";
 import { UndergroundTransfer } from "./UndergroundTransfer.js";
 import { UndergroundCut } from "./UndergroundCut.js";
+import { BandExplore } from "../app/BandExplore.js";
+import { HistoryView } from "../app/HistoryView.js";
+import { ThematicView } from "../app/ThematicView.js";
+import { TravelView } from "../app/TravelView.js";
 
 /**
  * The Underground maps' registration (FA4b; see MapKinds): several per world, each a document of
@@ -115,7 +120,9 @@ export const UNDERGROUND_KIND = Object.freeze({
     /**
      * The information bar on it (FA4d, 10.1; see MapReadout): its floor, the rock over a cavern,
      * the Geology map's rock above and the surface, the reading Inspect's ground gives
-     * (UndergroundReading).
+     * (UndergroundReading); since B3c the realm holding the point, and the thematic view shown,
+     * History's realm and Travel's days under the pointer, as on the Surface map (the present
+     * realm a dash while History shows an earlier age, whose realm its own row gives).
      */
     readout: Object.freeze({
         rows: Object.freeze([
@@ -123,10 +130,16 @@ export const UNDERGROUND_KIND = Object.freeze({
             { key: "ug-over", label: "FILRODENSWMB.UI.ReadoutRockOver" },
             { key: "ug-rock", label: "FILRODENSWMB.UI.ReadoutRockAbove" },
             { key: "ug-surface", label: "FILRODENSWMB.UI.ReadoutSurface" },
+            { key: "ug-realm", label: "FILRODENSWMB.UI.ReadoutRealm" },
         ]),
         at(app, x, y) {
             const reading = UndergroundReading.at(app, x, y);
-            return reading ? { "ug-here": reading.here, "ug-over": reading.rockOver, "ug-rock": reading.rockAbove, "ug-surface": reading.surface } : null;
+            return reading ? { "ug-here": reading.here, "ug-over": reading.rockOver, "ug-rock": reading.rockAbove, "ug-surface": reading.surface, "ug-realm": HistoryView.isPast(app) ? null : UndergroundReading.realmAt(app, x, y) } : null;
+        },
+        also(app, x, y) {
+            ThematicView.readout(app, x, y);
+            HistoryView.readout(app, x, y);
+            TravelView.readout(app, x, y);
         },
     }),
 
@@ -153,6 +166,22 @@ export const UNDERGROUND_KIND = Object.freeze({
             if (app.undergroundShown) app.undergroundShown.changed = true;
         },
     }),
+
+    /**
+     * Travel on it (B3c; see TravelNetwork and TravelView): its own network from its band's cells
+     * (tunnels at their length and cost, cavern floors, dark water), and no climate below, so no
+     * seasons, winds or climbs.
+     */
+    travel: Object.freeze({ network: (app) => BandExplore.network(app), conditions: false }),
+
+    /** The food its floor feeds without a run (B3c), the Influences tool's base layer (see InfluenceView). */
+    capacity: (app, density) => BandExplore.capacity(app, density),
+
+    /** Labels on it (B3c; see the Labels tool): no Natural features, which name the Surface map's terrain. */
+    labels: Object.freeze({ featureNames: false }),
+
+    /** Its links (B3c; see WaysOut): given a detail level, a way out shown with its settlement. */
+    links: Object.freeze({ detailLevel: FILRODENSWMB.LINKS.DETAIL_LEVEL }),
 
     /**
      * Its image export (FA4d, 11.7 and 11.9): the client setting that remembers the What chosen on

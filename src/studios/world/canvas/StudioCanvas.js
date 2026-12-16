@@ -283,9 +283,11 @@ export class StudioCanvas {
             this.layers.terrain,
             this.layers.biomeFallback,
             this.layers.contours,
-            this.layers.thematic,
             this.layers.geology,
             this.layers.underground,
+            // Over an Underground map's caverns (B3c: its run's thematic views and Travel's bands); the
+            // Surface map draws neither of the two layers above while it is in view
+            this.layers.thematic,
             this.layers.landMasks,
             this.layers.features,
             this.layers.regions,
@@ -1970,7 +1972,8 @@ export class StudioCanvas {
         }
         if (this.#thematic?.mesh !== mesh || this.#thematic.cellIdTexture !== cellIdTexture) {
             this.#dropThematic();
-            const layer = new ThematicLayer(PIXI, { width: mesh.width, height: mesh.height, cellCount: mesh.cellCount, cellIdTexture, auxProvider: () => this.terrainCompositor.auxTexture });
+            // An Underground map's views read no land mask (its rock and water are the run's), as its realms (B3c)
+            const layer = new ThematicLayer(PIXI, { width: mesh.width, height: mesh.height, cellCount: mesh.cellCount, cellIdTexture, auxProvider: () => (this.#underground ? null : this.terrainCompositor.auxTexture) });
             this.layers.thematic.addChild(layer.displayObject);
             this.#thematic = { mesh, cellIdTexture, layer };
         }
@@ -2081,11 +2084,12 @@ export class StudioCanvas {
         // The cartography layer is the map in view's own (FA4d): a layer map draws its scale bar,
         // border and decorations there (see MapCartography), so it is never covered. An Underground
         // map's regions, pins, roads and labels are its own document's (B3b), drawn on the same
-        // layers as the Surface map's, so they are shown over it
+        // layers as the Surface map's, so they are shown over it, as are its run's thematic views
+        // and Travel's bands and rings (B3c)
         const { terrain, biomeFallback, contours, thematic, landMasks, features, regions, infrastructure, travel, labels } = this.layers;
-        for (const layer of [biomeFallback, contours, thematic, landMasks, features, travel]) layer.renderable = !covered;
+        for (const layer of [biomeFallback, contours, landMasks, features]) layer.renderable = !covered;
         const own = !!this.#underground || !covered;
-        for (const layer of [regions, infrastructure, labels]) layer.renderable = own;
+        for (const layer of [regions, infrastructure, labels, thematic, travel]) layer.renderable = own;
         if (!covered) {
             terrain.renderable = true;
             terrain.alpha = 1;

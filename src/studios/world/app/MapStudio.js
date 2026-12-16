@@ -2394,6 +2394,8 @@ export class MapStudio {
             }
             if (this.activeTool === "labels") {
                 context.labelList = await this.#listContext("label", context);
+                // Natural features name the terrain's: not on a map type whose kind says so (an Underground map, B3c)
+                context.featureNames = MapKinds.of(this.mapType)?.labels?.featureNames !== false;
                 context.featureReport = FeatureNames.lastReport(this);
                 if (context.featureReport?.retired) context.featureReport = { ...context.featureReport, retiredLine: Measure.counted("FILRODENSWMB.UI.FeatureNamesRetired", context.featureReport.retired) };
             }
@@ -8347,6 +8349,9 @@ export class MapStudio {
         const parent = this.world;
         const sourceMapId = this.currentSaveId;
         if (!parent || !sourceMapId) return null;
+        // Cut from the Surface map, whichever map is in view (Ken's B3c tests: Cut again… opened
+        // its parent on an Underground map, which has no terrain strokes to cut)
+        if (this.document !== this.#surface) await this.showMap();
         await this.#startProcessing(platform.i18n.localize("FILRODENSWMB.UI.GeneratingRegion"));
         try {
             const askedInfill = this.uiState.regionalInfill;

@@ -12,6 +12,9 @@ import { platform } from "../../../platform/index.js";
 import { GeneratedEdits } from "./GeneratedEdits.js";
 import { Measure } from "../../../kernel/data/Measure.js";
 
+/** What this file's caches are kept by: the map document in view (B3c), so each map keeps its own; the studio without one. */
+const keyOf = (app) => app.document ?? app;
+
 /** What each refusal to start a stroke tells the user (see RegionStroke.begin). */
 const REFUSAL_MESSAGES = Object.freeze({
     [STROKE_REFUSALS.NO_REGION]: "FILRODENSWMB.UI.WarnNoActiveRegion",
@@ -51,8 +54,8 @@ export class RegionPainter {
     static #states = new WeakMap();
 
     static #state(app) {
-        if (!this.#states.has(app)) this.#states.set(app, { stroke: null, last: null, before: null, frame: 0, previewTimer: 0, previewShown: false, allLand: null, tool: null });
-        return this.#states.get(app);
+        if (!this.#states.has(keyOf(app))) this.#states.set(keyOf(app), { stroke: null, last: null, before: null, frame: 0, previewTimer: 0, previewShown: false, allLand: null, tool: null });
+        return this.#states.get(keyOf(app));
     }
 
     /** The mode in use (one of RegionPaint.PAINT_MODES). */

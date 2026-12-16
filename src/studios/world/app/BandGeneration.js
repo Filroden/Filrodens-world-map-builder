@@ -8,7 +8,6 @@ import { Links } from "../layers/Links.js";
 import { RenderTimer } from "../../../kernel/util/RenderTimer.js";
 import { BandReads } from "./BandReads.js";
 import { Generation, RunProgress } from "./Generation.js";
-import { PinStyles } from "./PinStyles.js";
 import { UNDERGROUND_INPUTS } from "./RunInputs.js";
 import { RunSources } from "./RunSources.js";
 import { WorldLinks } from "./WorldLinks.js";
@@ -107,25 +106,22 @@ export class BandGeneration {
      * @returns {object}
      */
     static cells(app, map, density = 1) {
-        const network = map.network;
-        const nodes = network.nodes.map((node) => ({ id: node.id, x: node.x, y: node.y, kind: node.kind, rockM: node.rockM, moisture: node.moisture, radiusKm: node.radiusKm }));
-        const flooded = FILRODENSWMB.ROUTES.FLOODED_TUNNEL_STYLE;
-        const tunnels = network.tunnels.map((tunnel) => ({ id: tunnel.id, a: tunnel.a, b: tunnel.b, lengthKm: tunnel.lengthKm, class: tunnel.class, flooded: tunnel.route.quickStyle === flooded }));
-        return BandCells.build({ floor: map.floor(), mask: map.mask, nodes, tunnels, mesh: map.meshSession.mesh, frame: map.frame(), band: map.file.band, density });
+        return map.bandCells(density);
     }
 
     /**
      * The settlement pins on a band the run builds on, as seats (see RunSources.seats): each pin
-     * of an Underground tier (or a castle), hand-placed or kept, by the run's cell under its point.
+     * of a settlement tier the world model makes (the Surface map's), hand-placed or kept, by the
+     * run's cell under its point.
      */
     static seats(app, map, built) {
         const styles = new Map((app.uiState?.customPinStyles ?? []).map((style) => [style.id, style]));
-        const kinds = BAND_SEAT_KINDS();
         const width = map.frame().width;
         const seats = [];
         for (const pin of map.document.mapPins ?? []) {
             if (pin.generated && !(pin.generated.edited || pin.generated.locked)) continue;
-            const kind = kinds[styles.get(pin.pinStyle)?.tier];
+            const tier = styles.get(pin.pinStyle)?.tier;
+            const kind = RunSources.SEAT_KINDS.has(tier) ? tier : null;
             if (!kind || !Number.isFinite(pin.x) || !Number.isFinite(pin.y)) continue;
             const node = built.pixelNode[Math.floor(pin.y) * width + Math.floor(pin.x)];
             if (!(node >= 0)) continue;
@@ -329,9 +325,9 @@ export class BandGeneration {
         const linksBefore = WorldLinks.all(app);
         this.onBand(app, map, () =>
             Generation.apply(app, result, settings.output, {
+                // Its places take the Surface map's tiers and styles, by the same rules (Ken's B3c
+                // tests: one set of styles above and below)
                 band: {
-                    tiers: { tierOf: bandTier, ruinTierOf: () => BAND_TIERS().former, abandonedTier: BAND_TIERS().former },
-                    pinStyleFor: this.pinStyleFinder(app),
                     inputs: UNDERGROUND_INPUTS,
                     quiet: !inView,
                     placed: (pins) => {
@@ -371,36 +367,6 @@ export class BandGeneration {
             const place = result.places?.[generated.sourceId];
             if (place?.cavern !== undefined) generated.cavern = place.cavern ?? null;
         }
-    }
-
-    /**
-     * Finds (or adds from the seeds) a band tier's pin style: the world's style marked with the
-     * tier, else the module's default (PINS.DEFAULT_STYLES) or the band's own seed (BAND.PIN_STYLES),
-     * added, so a world without an underground run never gains them.
-     */
-    static pinStyleFinder(app) {
-        PinStyles.ensure(app);
-        const styles = app.uiState.customPinStyles;
-        const surface = Generation.pinStyleFinder(app);
-        return (tier) => {
-            const marked = styles.find((style) => style.tier === tier);
-            if (marked) return marked;
-            const seed = FILRODENSWMB.GENERATOR.BAND.PIN_STYLES.find((style) => style.tier === tier);
-            if (!seed) return surface(tier);
-            // Shaped as PinStyles.defaults makes the Surface map's, with an id of its own
-            const made = {
-                id: platform.utils.randomID(),
-                tier: seed.tier,
-                name: platform.i18n.localize(seed.name),
-                icon: seed.icon,
-                scale: seed.scale,
-                color: seed.color ?? FILRODENSWMB.PINS.DEFAULT_STYLE_COLOR,
-                label: { fontSize: seed.labelSize, visibility: "all", quickStyle: seed.labelStyle ?? PinStyles.NONE, detailLevel: seed.labelDetailLevel ?? seed.detailLevel },
-                detailLevel: seed.detailLevel,
-            };
-            styles.push(made);
-            return made;
-        };
     }
 
     /**
@@ -463,23 +429,6 @@ const AGGREGATES = new WeakMap();
 
 /** The place kinds a gate may lead to: settlements, not castles or what an earlier age left. */
 const TOWN_KINDS = new Set(["town"]);
-
-/** The band's tiers (GENERATOR.BAND.PIN_TIERS), read when first needed. */
-const BAND_TIERS = () => FILRODENSWMB.GENERATOR.BAND.PIN_TIERS;
-
-/** The seat kind a band pin's tier stands for (see BandGeneration.seats). */
-const BAND_SEAT_KINDS = () => {
-    const T = BAND_TIERS();
-    return { [T.capital]: "capital", [T.sizes[0]]: "city", [T.sizes[1]]: "largeTown", [T.sizes[2]]: "town", [T.castle]: "castle" };
-};
-
-/** A band place's pin tier: its capital, its size tier's, or a castle (see BAND.PIN_TIERS). */
-export function bandTier(place) {
-    const T = BAND_TIERS();
-    if (place.kind === "castle") return T.castle;
-    if (place.capital && !Number.isInteger(place.formerCapital)) return T.capital;
-    return T.sizes[place.tier] ?? T.sizes.at(-1);
-}
 
 /** The band's report as its run keeps it (modelRun.band): its events, mines, people, open floor and gates. */
 function report(result, map, top, runId) {

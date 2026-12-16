@@ -1,7 +1,7 @@
 {{!--
     Travel (tool id "travel"; see TravelView): how long a journey takes from a start clicked on the
     map. The way of travel over land, the season (or, on a map made with an older generator, how
-    to bring the seasons), the map's speeds (rivers and the sea at their own, whichever way over
+    to bring the seasons; none on an Underground map, which has no climate), the map's speeds (rivers and the sea at their own, whichever way over
     land), the start with the place nearest it, and the journey exported as an image.
 --}}
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="travelStart" title="FILRODENSWMB.UI.SectionTravelStart"}}
@@ -31,6 +31,7 @@
     <p class="fwmb-hint">{{localize "FILRODENSWMB.UI.TravelModeHint"}}</p>
 {{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
 
+{{#unless travel.noClimate}}
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="travelSeason" title="FILRODENSWMB.UI.SectionTravelSeason"}}
     {{#if travel.seasons}}
     <div role="radiogroup" aria-label="{{localize 'FILRODENSWMB.UI.SectionTravelSeason'}}" class="fwmb-list-container fwmb-history-ages fwmb-travel-modes">
@@ -45,6 +46,7 @@
     <p class="fwmb-hint">{{localize travel.older}}</p>
     {{/if}}
 {{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
+{{/unless}}
 
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="travelBands" title="FILRODENSWMB.UI.SectionTravelBands"}}
     <div class="fwmb-form-group">

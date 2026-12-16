@@ -10,6 +10,7 @@ import { lineDistance, lineReach } from "../app/LineReach.js";
 import { MeshIntegration } from "../app/MeshIntegration.js";
 import { PinStyles } from "../app/PinStyles.js";
 import { UserFigures } from "../app/UserFigures.js";
+import { WaysOut } from "../app/WaysOut.js";
 import { SettlementSource } from "../settlement/SettlementSource.js";
 import { LINKS_INSPECT } from "./LinkKinds.js";
 import { InspectEdits } from "./InspectEdits.js";
@@ -131,6 +132,7 @@ const PINS = Object.freeze({
             description: pin.description || null,
             within: regionsAt(app, pin.x, pin.y).map(regionLink),
             settlementPin: SettlementSource.isSettlement(app, pin) ? pin : null,
+            waysOut: WaysOut.rows(app, pin),
             edit: InspectEdits.pin(pin.id),
         };
     },
@@ -503,6 +505,9 @@ const GROUND = Object.freeze({
         };
     },
 });
+
+/** The kinds an Underground map reads as the Surface map does (B3c): its pins, the run's roads on cavern floors, its regions. */
+export const SHARED_KINDS = Object.freeze({ pins: PINS, routes: ROUTES, regions: REGIONS });
 
 /** Inspect's registration for the Surface map (see StudioRegistry's InspectKind). */
 export const SURFACE_INSPECT = Object.freeze({

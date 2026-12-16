@@ -78,6 +78,18 @@ export class UndergroundReading {
         };
     }
 
+    /**
+     * The realm holding a point of the band (B3c): its Political set's first tier, as the run made
+     * it or the Regions tool painted it, its rock included (realms claim the rock along tunnels).
+     * @returns {string|null} Its name ("an unnamed region" for none), or null where none holds it.
+     */
+    static realmAt(app, x, y) {
+        const session = app.meshSession;
+        const level = session?.layerSets?.find((set) => set.kind === "political")?.levels?.[0];
+        const region = level && x !== null && y !== null ? session.regionAt(level.id, x, y) : null;
+        return region ? region.name || platform.i18n.localize("FILRODENSWMB.UI.InspectUnnamedRegion") : null;
+    }
+
     /** A floor kind's name ("Fungus forest", "Dark lake"), or the rock's. */
     static kindName(kind) {
         // A world's own underground biome by the name the reader gave it (Sub B2b2)

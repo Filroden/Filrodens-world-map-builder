@@ -2,7 +2,10 @@ import { ThematicSource } from "../thematic/ThematicData.js";
 import { HistoryView } from "./HistoryView.js";
 import { RunCells } from "./RunCells.js";
 
-/** The thematic layers' source for each studio, kept while its run and mesh are the same. */
+/** What this file's caches are kept by: the map document in view (B3c), so each map keeps its own; the studio without one. */
+const keyOf = (app) => app.document ?? app;
+
+/** The thematic layers' source for each map, kept while its run and mesh are the same. */
 const sources = new WeakMap();
 
 /**
@@ -18,14 +21,14 @@ export class ThematicRun {
      */
     static source(app) {
         const { run: modelRun, cells: mesh } = this.runCells(app);
-        const cached = sources.get(app);
+        const cached = sources.get(keyOf(app));
         if (cached?.modelRun === modelRun && cached?.mesh === mesh) {
             cached.source?.useCultures(app.uiState?.cultures);
             return cached.source;
         }
         const source = ThematicSource.of(modelRun, mesh);
         source?.useCultures(app.uiState?.cultures);
-        sources.set(app, { modelRun, mesh, source });
+        sources.set(keyOf(app), { modelRun, mesh, source });
         return source;
     }
 

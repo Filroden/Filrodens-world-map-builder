@@ -172,6 +172,7 @@ export function travelConditions(graph, { season = "year", freezing = FILRODENSW
  * @param {ArrayLike<number>} [options.cleared] - Each cell's share of land cleared for farming.
  * @param {number} [options.maxKm] - Edges longer than this are not travelled: the thin triangles
  *     along the map's edge join cells far apart, and a step along one would skip what lies between.
+ *     A network's tunnels (an Underground map's, `graph.tunnel`) are ways of their own, never skipped.
  * @param {object|null} [options.conditions] - The lie of the land, the winds and the season (see
  *     travelConditions), from generator revision 2; none gives the times of revision 1. A land step
  *     then takes longer for the height it climbs (CLIMB_M; descent is free), snow slows it and a
@@ -217,7 +218,7 @@ export function edgeDays(graph, options) {
         const built = road?.[edge] === 1;
         let forward;
         let backward;
-        if (km > maxKm) {
+        if (km > maxKm && !graph.tunnel?.[edge]) {
             out[edge] = back[edge] = Infinity;
             continue;
         }

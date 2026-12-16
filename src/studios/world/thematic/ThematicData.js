@@ -35,8 +35,9 @@ const MODEL_VALUE = Object.freeze({
     capacity: (arrays, cell) => (arrays.landArea[cell] > 0 ? arrays.capacity[cell] / arrays.landArea[cell] : Number.NaN),
     // The share of the land cleared for farming (a cell that is mostly water has no value)
     cleared: (arrays, cell) => (arrays.water[cell] ? Number.NaN : arrays.cleared[cell]),
-    // The share of the people lost to raiders and strife: the generator's security, turned round
-    danger: (arrays, cell) => (arrays.water[cell] ? Number.NaN : 1 - arrays.security[cell]),
+    // The share of the people lost to raiders and strife: the generator's security, turned round (none
+    // where there is no land: water, or an Underground map's rock, which is neither)
+    danger: (arrays, cell) => (arrays.water[cell] || arrays.landArea?.[cell] === 0 ? Number.NaN : 1 - arrays.security[cell]),
 });
 
 /** The layers drawn as classes rather than on a scale (see ThematicSource's culture methods). */

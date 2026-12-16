@@ -58,8 +58,8 @@ export function travelGrid(mesh, { cellPx, maxCells }) {
     return gridOf(mesh, { coarse: false, sites, siteCell, of, delaunay, spacingPx: Math.max(spacing, Math.sqrt((mesh.width * mesh.height) / siteCell.length)) });
 }
 
-/** The model cells as travel cells. */
-function coarseGrid(mesh) {
+/** The model cells as travel cells (an Underground map's always: its network is on them, see bandTravelGraph). */
+export function coarseGrid(mesh) {
     const sites = Float64Array.from(mesh.sites.subarray(0, 2 * mesh.modelCount));
     // Model sites are the first display sites, so each is its own display cell
     const siteCell = Int32Array.from({ length: mesh.modelCount }, (_, cell) => cell);

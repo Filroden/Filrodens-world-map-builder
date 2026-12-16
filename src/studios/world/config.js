@@ -924,17 +924,27 @@ export const WORLD_CONFIG = {
         NEAREST_PLACES: 3,
         DOWNHILL_STEP_KM: 2,
         // How every link is drawn (see LinkStyles; Sub B2b3b: not a pin style, so never a pin's):
-        // interface icons (Material Symbols, Apache 2.0, with the others), tinted a pale gold, at a
-        // pin's size 1. On a map, the way the link leads from it (Ken, 2026-12-06): Arrow circle
+        // interface icons (Material Symbols, Apache 2.0, with the others), white as pins and mines
+        // are (Ken's B3c tests: a pale gold was lost on the cream tunnels, floors and labels below),
+        // at a pin's size 1. On a map, the way the link leads from it (Ken, 2026-12-06): Arrow circle
         // down where the map is its upper end, Arrow circle up where it is its lower end; Swap
         // vertical circle (ICON) for links in general, as the legend and the Links tool show them
         LOOK: Object.freeze({
             ICON: "assets/icons/swap_vertical_circle.svg",
             DOWN: Object.freeze({ path: "assets/icons/arrow_circle_down.svg", icon: "arrow-circle-down" }),
             UP: Object.freeze({ path: "assets/icons/arrow_circle_up.svg", icon: "arrow-circle-up" }),
-            COLOR: "#e8d9a8",
+            COLOR: "#ffffff",
             SCALE: 1,
         }),
+        // A settlement's way out whose icon overlaps the pin's is drawn as a badge on the pin's shoulder
+        // (B3c; see WaysOut): this share of a link's size, the first at FIRST_ANGLE (radians from
+        // the pin's right, anticlockwise: top right), each next STEP_ANGLE on round its edge, its
+        // centre OUT of its own radius beyond the pin's edge, so it sits clear of the pin's symbol
+        // (Ken's B3c tests: centred on the edge, a white badge was lost in a white symbol)
+        BADGE: Object.freeze({ SCALE: 0.75, FIRST_ANGLE: Math.PI / 4, STEP_ANGLE: -Math.PI / 4, OUT: 0.75 }),
+        // On an Underground map (its kind's links.detailLevel), a link not a settlement's way out shows
+        // from this detail level (Regional; DETAIL.LEVELS), a way out with its settlement (B3c)
+        DETAIL_LEVEL: 2,
         // A link's name (Sub B2b3b; Ken, 2026-12-06): a name in its culture's language (a cave
         // mouth's, the surface culture's above it; a shaft's, the world's default until the
         // bands have cultures of their own, B3) in one of its kind's forms, keyed by its id
@@ -1487,8 +1497,6 @@ export const WORLD_CONFIG = {
                 marketTown: Object.freeze({ order: 5, weight: 1.2 }),
                 largeVillage: Object.freeze({ order: 5, weight: 1.1 }),
                 village: Object.freeze({ order: 5, weight: 1 }),
-                undergroundCapital: Object.freeze({ order: 0, weight: 40 }),
-                abandonedHold: Object.freeze({ order: 5, weight: 1 }),
                 undergroundCity: Object.freeze({ order: 1, weight: 15 }),
                 undergroundLargeTown: Object.freeze({ order: 5, weight: 2.5 }),
                 undergroundTown: Object.freeze({ order: 5, weight: 1.2 }),
@@ -2408,23 +2416,6 @@ export const WORLD_CONFIG = {
             // changes a band's run without its own
             REVISION: 1,
             SURFACE_RULES: Object.freeze({ 1: 3 }),
-            // The pin style tiers a band's places take (Ken, b3-plan.md §10, 3), registered for the
-            // Underground map's run, never added to the Surface map's: a realm's seat, the size tiers
-            // (0 city, 1 large town, 2 town; a port keeps its size with a port mark), a castle, what an
-            // earlier age left (a ruin or an abandoned castle) and a mine of its own
-            PIN_TIERS: Object.freeze({
-                capital: "undergroundCapital",
-                sizes: Object.freeze(["undergroundCity", "undergroundLargeTown", "undergroundTown"]),
-                castle: "castle",
-                former: "abandonedHold",
-                mine: "mine",
-            }),
-            // The two tiers' styles only a band uses, seeded as they are first needed (StyleSeeds;
-            // the others are PINS.DEFAULT_STYLES'), so a world with no band's run keeps its styles as before
-            PIN_STYLES: Object.freeze([
-                Object.freeze({ tier: "undergroundCapital", icon: "cave", scale: 1.6, labelSize: 1.6, labelStyle: "label-style-capital", detailLevel: 0, labelDetailLevel: 0, name: "FILRODENSWMB.UI.PinStyleUndergroundCapital" }),
-                Object.freeze({ tier: "abandonedHold", icon: "cave", scale: 0.7, labelSize: 0.7, labelStyle: "label-style-settlement", detailLevel: 2, labelDetailLevel: 3, color: "#ff6464", name: "FILRODENSWMB.UI.PinStyleAbandonedHold" }),
-            ]),
             // A band's roads are the run's routes across its cavern floors: a step along a tunnel is the
             // tunnel's own, so a road is cut there, and a piece shorter than MIN_ROAD_CELLS cells is left out
             MIN_ROAD_CELLS: 3,

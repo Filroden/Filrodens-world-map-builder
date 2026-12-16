@@ -6,6 +6,9 @@ import { ThematicView } from "./ThematicView.js";
 import { VectorHistory } from "./VectorHistory.js";
 import { PaintPointer } from "../tools/PaintPointer.js";
 
+/** What this file's caches are kept by: the map document in view (B3c), so each map keeps its own; the studio without one. */
+const keyOf = (app) => app.document ?? app;
+
 /** The toolbar tooltip of each mode. */
 const MODE_LABELS = Object.freeze({
     raise: "FILRODENSWMB.UI.InfluenceModeRaise",
@@ -34,8 +37,8 @@ export class InfluencePainter {
     static #states = new WeakMap();
 
     static #state(app) {
-        if (!this.#states.has(app)) this.#states.set(app, { stroke: null, kind: null, last: null, frame: 0, tool: null });
-        return this.#states.get(app);
+        if (!this.#states.has(keyOf(app))) this.#states.set(keyOf(app), { stroke: null, kind: null, last: null, frame: 0, tool: null });
+        return this.#states.get(keyOf(app));
     }
 
     /** The mode in use (one of INFLUENCE_MODES). */

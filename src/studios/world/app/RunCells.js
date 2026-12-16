@@ -1,6 +1,9 @@
 import { cropRun, parentRunSites } from "../generator/ParentRun.js";
 import { cellsFromSites } from "../travel/TravelGrid.js";
 
+/** What this file's caches are kept by: the map document in view (B3c), so each map keeps its own; the studio without one. */
+const keyOf = (app) => app.document ?? app;
+
 /**
  * The run whose cells the studio reads for the map's figures (the thematic layers, the Travel
  * tool's farmland, in-fill), with those cells on the map: the map's own run on its model cells, or
@@ -13,7 +16,7 @@ import { cellsFromSites } from "../travel/TravelGrid.js";
  * own run.
  */
 
-/** Per studio: the parent's cells last worked out, with the copy and mesh they were worked out from. */
+/** Per map: the parent's cells last worked out, with the copy and mesh they were worked out from. */
 const parentCells = new WeakMap();
 
 export class RunCells {
@@ -27,10 +30,10 @@ export class RunCells {
         if (app.modelRun) return { run: app.modelRun, cells: mesh, inherited: false };
         const parentRun = app.parentRun ?? null;
         if (!parentRun) return null;
-        const cached = parentCells.get(app);
+        const cached = parentCells.get(keyOf(app));
         if (cached?.parentRun === parentRun && cached.mesh === mesh) return cached.value;
         const value = { run: parentRun, cells: cellsFromSites(mesh, parentRunSites(parentRun), parentRun.spacingPx), inherited: true };
-        parentCells.set(app, { parentRun, mesh, value });
+        parentCells.set(keyOf(app), { parentRun, mesh, value });
         return value;
     }
 

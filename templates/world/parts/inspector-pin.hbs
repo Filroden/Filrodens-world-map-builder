@@ -1,7 +1,8 @@
 {{!--
     The inspector's pin (see PinEditor): its name, description and visibility; its look (a pin
     style, or its own icon, colour and scale); its Settlement card (its entered population, under
-    Look: the style says what the place is, the card how many live there); its label; and Focus
+    Look: the style says what the place is, the card how many live there); a settlement's ways out
+    (B3c: the links in its place, each with Go to the other end; see WaysOut); its label; and Focus
     view and Delete. Every field
     applies when committed, one undo step each (see Inspector). The icon grid is a disclosure: a
     choice in it applies at once and closes it.
@@ -69,6 +70,19 @@
 </div>
 {{> "modules/filrodens-world-map-builder/templates/world/parts/inspector-settlement.hbs" settlement=settlement}}
 {{> "modules/filrodens-world-map-builder/templates/world/parts/inspector-settlement-map.hbs" settlementMap=settlementMap}}
+{{#if waysOut.length}}
+<div class="fwmb-group">
+    <div class="fwmb-section-title">{{localize "FILRODENSWMB.UI.WaysOut"}}</div>
+    <ul class="fwmb-inspect-routes">
+        {{#each waysOut}}
+        <li class="fwmb-inspect-route">
+            <span class="fwmb-flex-1"><b>{{this.name}}</b> · {{this.line}}</span>
+            <button type="button" class="fwmb-btn fwmb-btn--subtle fwmb-btn--square" data-inspector-action="goWayOut" data-link-id="{{this.id}}" aria-label="{{this.goLabel}}" data-tooltip="{{this.goLabel}}"><i class="fwmb-icon fwmb-icon--{{this.icon}}" aria-hidden="true"></i></button>
+        </li>
+        {{/each}}
+    </ul>
+</div>
+{{/if}}
 
 {{> "modules/filrodens-world-map-builder/templates/world/parts/label-fields.hbs" label=label choices=labelChoices styleName=labelStyleName visibilities=labelVisibilities sectionId="inspectorLabel" sectionTitle="FILRODENSWMB.UI.InspectorLabel" closed=true}}
 {{> "modules/filrodens-world-map-builder/templates/world/parts/inspector-generated.hbs" generated=generated locked=generatedLocked lockHeld=generatedLockHeld modelled=generatedModelled}}

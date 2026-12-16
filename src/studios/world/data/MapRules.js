@@ -730,6 +730,10 @@ const CARTOGRAPHY = obj({
     borderColor: color,
 });
 
+// The influences painted on a map's cells (see Influences): each kind painted, its steps encoded as
+// the level owners are (the Surface map's params, and an Underground map's file since B3c)
+const INFLUENCES = obj({ capacity: { t: "base64" }, security: { t: "base64" } }, { nullable: true });
+
 const PARAMS = obj({
     seaLevel: num(RANGE.SIGNED),
     globalTemp: num(RANGE.SIGNED),
@@ -875,7 +879,7 @@ const MAP = obj({
     generatorRevision: int(0, 1000),
     // The influences painted on the map's cells (see Influences): each kind painted, its steps
     // encoded as the level owners are; a kind that does not decode to the mesh's cells is unpainted
-    influences: obj({ capacity: { t: "base64" }, security: { t: "base64" } }, { nullable: true }),
+    influences: INFLUENCES,
     generatorSettings: GENERATOR_PANEL,
     cultures: list(CULTURE),
     upwindMargin: obj(
@@ -1078,6 +1082,8 @@ export const RULES = Object.freeze({
     modelRun: MODEL_RUN,
     // Peoples and realms' settings as a map keeps them (an Underground map's own, B3b)
     generatorPanel: GENERATOR_PANEL,
+    // The influences painted on a map (an Underground map's in its file, B3c)
+    influences: INFLUENCES,
 });
 
 /** The style lists of a map, each with the rule of its entries. */

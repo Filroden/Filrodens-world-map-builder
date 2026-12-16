@@ -3,7 +3,8 @@
     nothing held (board E1): how to read, and what can be read (the map's own Visibility and Detail
     decide). With a point held (board E2): everything at it as folds in the list's order (pins,
     routes, rivers, named natural features, regions under their set's heading, the ground last),
-    the first open and one open at a time (they share a name); a fold's figures, description,
+    the first open and one open at a time (they share a name); a fold's figures, a settlement's
+    ways out (B3c: its links, each with Go to the other end), description,
     what it lies in, and its links: Show on map, Show on the Surface map (a worked deposit's place,
     U-surface), Open settlement map, Edit (not in view only, board E2b). The design system's Map card.
 --}}
@@ -40,6 +41,17 @@
                         <span class="fwmb-flex-1">{{#if this.name}}<b>{{this.name}}</b> · {{/if}}{{this.detail}}{{#if this.gmOnly}} <span class="fwmb-mc-gm">{{localize "FILRODENSWMB.UI.InspectGmOnly"}}</span>{{/if}}</span>
                         <button type="button" class="fwmb-btn fwmb-btn--subtle fwmb-btn--square" data-action="inspectShow" aria-label="{{localize 'FILRODENSWMB.UI.InspectShowOnMap'}}" data-tooltip="{{localize 'FILRODENSWMB.UI.InspectShowOnMap'}}"><span class="fwmb-icon fwmb-icon--center-focus" aria-hidden="true"></span></button>
                         {{#if this.edit}}<button type="button" class="fwmb-btn fwmb-btn--subtle fwmb-btn--square" data-action="inspectEdit" aria-label="{{localize 'FILRODENSWMB.UI.InspectEdit'}}" data-tooltip="{{localize 'FILRODENSWMB.UI.InspectEdit'}}"><span class="fwmb-icon fwmb-icon--edit" aria-hidden="true"></span></button>{{/if}}
+                    </li>
+                    {{/each}}
+                </ul>
+                {{/if}}
+                {{#if this.waysOut.length}}
+                <p class="fwmb-label">{{localize "FILRODENSWMB.UI.WaysOut"}}</p>
+                <ul class="fwmb-inspect-routes">
+                    {{#each this.waysOut}}
+                    <li class="fwmb-inspect-route">
+                        <span class="fwmb-flex-1"><b>{{this.name}}</b> · {{this.line}}</span>
+                        <button type="button" class="fwmb-btn fwmb-btn--subtle fwmb-btn--square" data-action="inspectLinkOtherEnd" data-link-id="{{this.id}}" aria-label="{{this.goLabel}}" data-tooltip="{{this.goLabel}}"><span class="fwmb-icon fwmb-icon--{{this.icon}}" aria-hidden="true"></span></button>
                     </li>
                     {{/each}}
                 </ul>

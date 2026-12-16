@@ -22,7 +22,8 @@ const { UNDERGROUND_INSPECT } = await import("../../src/studios/world/inspect/Un
 const { UndergroundReading } = await import("../../src/studios/world/app/UndergroundReading.js");
 const { UndergroundFloor } = await import("../../src/studios/world/layers/UndergroundFloor.js");
 
-const [, CAVERNS, DARK_WATER, TUNNELS] = UNDERGROUND_INSPECT.kinds;
+const kindOf = (id) => UNDERGROUND_INSPECT.kinds.find((kind) => kind.id === id);
+const [CAVERNS, DARK_WATER, TUNNELS] = ["caverns", "darkWater", "tunnels"].map(kindOf);
 const GROUND = UNDERGROUND_INSPECT.ground;
 /** The rock code the stub Geology map gives everywhere, and its name (see rockOfCode). */
 const GRANITE = 1;
@@ -55,12 +56,14 @@ function pixelOf({ mask, frame }, index) {
 
 const label = (rows, key) => rows.find((row) => row.label === key)?.value ?? null;
 
-test("Inspect is registered for the Underground map: links (Sub B2b3, first: drawn over everything), caverns, dark water and tunnels, then the ground", () => {
+test("Inspect is registered for the Underground map: links (Sub B2b3, first: drawn over everything), its pins (B3c), caverns, dark water and tunnels, the run's roads and its regions (B3c, the Surface map's own kinds), then the ground", async () => {
     const inspect = WORLD_DEFINITION.inspectFor("underground");
     assert.deepEqual(
         inspect.kinds.map((kind) => kind.id),
-        ["links", "caverns", "darkWater", "tunnels"],
+        ["links", "pins", "caverns", "darkWater", "tunnels", "routes", "regions"],
     );
+    const { SHARED_KINDS } = await import("../../src/studios/world/inspect/SurfaceKinds.js");
+    assert.deepEqual([kindOf("pins"), kindOf("routes"), kindOf("regions")], [SHARED_KINDS.pins, SHARED_KINDS.routes, SHARED_KINDS.regions], "the Surface map's own, not copies");
     assert.equal(inspect.ground.id, "ground");
     assert.ok(WORLD_DEFINITION.tools.find((tool) => tool.id === "inspect").mapTypes.includes("underground"));
 });
@@ -222,11 +225,34 @@ test("on P0JBVA: the information bar writes the ground's reading, dashes off the
     const { x, y } = pixelOf(built, index);
     MapReadout.write(app, x, y);
     const reading = UndergroundReading.at(built.app, x, y);
-    assert.deepEqual(values, { "#fwmb-readout-ug-here": reading.here, "#fwmb-readout-ug-over": reading.rockOver, "#fwmb-readout-ug-rock": reading.rockAbove, "#fwmb-readout-ug-surface": reading.surface });
+    // No realm here: the map has no run (B3c: the realm holding the point)
+    assert.deepEqual(values, { "#fwmb-readout-ug-here": reading.here, "#fwmb-readout-ug-over": reading.rockOver, "#fwmb-readout-ug-rock": reading.rockAbove, "#fwmb-readout-ug-surface": reading.surface, "#fwmb-readout-ug-realm": "–" });
     MapReadout.write(app, null, null);
-    assert.deepEqual(Object.values(values), ["–", "–", "–", "–"]);
+    assert.deepEqual(Object.values(values), ["–", "–", "–", "–", "–"]);
     // On another map the bar's Underground values read nothing
     assert.equal(UndergroundReading.at({ ...built.app, undergroundShown: null }, x, y), null);
+});
+
+test("on P0JBVA: a cavern's fold names the places the run made in it and the realm holding it, and the bar reads the realm (B3c)", { skip: SURFACE_SKIP }, async () => {
+    const built = await p0();
+    const index = built.network.nodes.findIndex((node, k) => node.kind === "cavern" && node.record && built.mask.includes(k));
+    const node = built.network.nodes[index];
+    const { x, y } = pixelOf(built, index);
+    const realm = { id: "r1", key: 0, name: "Deepholm", visibility: "all" };
+    const level = { id: "realms", name: "Realms", visibility: "all", regions: [realm] };
+    const pins = [
+        { id: "p1", name: "Stonehall", generated: { cavern: node.record.id, kind: "town" } },
+        { id: "p2", name: "Mine", generated: { cavern: node.record.id, kind: "mine" } },
+        { id: "p3", name: "Elsewhere", generated: { cavern: "another", kind: "town" } },
+    ];
+    const app = { ...built.app, uiState: { ...built.app.uiState, detailLevel: 4 }, document: { mapPins: pins }, meshSession: { layerSets: [{ id: "political", kind: "political", visibility: "all", levels: [level] }], regionAt: (levelId) => (levelId === "realms" ? realm : null) } };
+    const fold = CAVERNS.fold(app, { node, index });
+    assert.equal(label(fold.rows, "FILRODENSWMB.UI.UndergroundPlaces"), "Stonehall", "its places, not its mines nor another cavern's");
+    assert.equal(label(fold.rows, "FILRODENSWMB.UI.UndergroundRealm"), "Deepholm");
+    assert.equal(UndergroundReading.realmAt(app, x, y), "Deepholm");
+    // With no run, neither row
+    const bare = CAVERNS.fold(built.app, { node, index });
+    assert.deepEqual([label(bare.rows, "FILRODENSWMB.UI.UndergroundPlaces"), label(bare.rows, "FILRODENSWMB.UI.UndergroundRealm")], [null, null]);
 });
 
 test("on P0JBVA: every kind read at a point quickly enough for each pointer move", { skip: SURFACE_SKIP }, async () => {

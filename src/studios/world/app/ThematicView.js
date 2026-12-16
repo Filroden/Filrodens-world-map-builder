@@ -13,6 +13,9 @@ import { RunInputs } from "./RunInputs.js";
 import { ThematicRun } from "./ThematicRun.js";
 import { TravelView } from "./TravelView.js";
 
+/** What this file's caches are kept by: the map document in view (B3c), so each map keeps its own; the studio without one. */
+const keyOf = (app) => app.document ?? app;
+
 /**
  * The studio side of the thematic layers: which colour layer is shown and how strongly, and which
  * line layers beside it (the map's `thematic` view setting), what the Thematic layers menu offers,
@@ -61,7 +64,7 @@ function routeSignature(routes) {
 const LINE_LABELS = Object.freeze({ trade: "FILRODENSWMB.UI.ThematicTrade" });
 /** Per studio: the legends folded by the user (by layer id), kept while the studio is open. */
 const folded = new WeakMap();
-/** Per studio: the trade lines and their index, with what they were made from (see #trade). */
+/** Per map: the trade lines and their index, with what they were made from (see #trade). */
 const trades = new WeakMap();
 const TRADE = THEMATIC.TRADE;
 
@@ -119,13 +122,13 @@ export class ThematicView {
         const trade = source?.trade();
         if (!trade) return null;
         const signature = routeSignature(app.mapRoutes);
-        const cached = trades.get(app);
+        const cached = trades.get(keyOf(app));
         if (cached?.source === source && cached.signature === signature) return cached;
         const { run, cells } = ThematicRun.runCells(app);
         const userRoutes = GeneratorRevision.rules(run?.revision ?? FILRODENSWMB.GENERATOR.REVISIONS.LEGACY).userRoutes;
         const lines = tradeLines(trade, cells, app.mapRoutes, { userRoutes });
         const made = { source, signature, lines, index: new TradeIndex(lines, app.mapWidth) };
-        trades.set(app, made);
+        trades.set(keyOf(app), made);
         return made;
     }
 
@@ -294,7 +297,7 @@ export class ThematicView {
         // run has its own id; see HistoryView.thematicRun), with their names and colours now
         const travel = TravelView.legendSignature(app);
         // Worked out once a legend is shown, since it reads the map's own items (see RunInputs)
-        const stale = layer || trade ? RunInputs.stale(app) : false;
+        const stale = layer || trade ? RunInputs.stale(app, RunInputs.inView(app)) : false;
         const signature = layer || trade || travel ? JSON.stringify([layer?.id ?? null, trade, travel, (HistoryView.thematicRun(app) ?? app.modelRun ?? app.parentRun)?.run ?? null, layer?.id === "culture" ? ThematicRun.source(app)?.useCultures(app.uiState?.cultures) : null, this.inherited(app), mapUnitOf(app.uiState), stale, rtl, layer ? isFolded(layer.id) : false, isFolded("trade"), isFolded("travel")]) : "";
         if (container.dataset.signature === signature) return;
         container.dataset.signature = signature;
@@ -319,7 +322,7 @@ export class ThematicView {
         const layer = this.shownLayer(app);
         const trade = this.tradeShown(app);
         if (!layer && !trade) return [];
-        const stale = RunInputs.stale(app);
+        const stale = RunInputs.stale(app, RunInputs.inView(app));
         // The inherited run's line, as the information bar's legend ends with it; an out of date run's
         // mark in its words (FA4a: the chip's, where the legend has no room for a chip)
         const runNote = this.inherited(app) ? i18n.localize("FILRODENSWMB.UI.ThematicInherited") : stale ? i18n.localize(MARKS.stale.label) : null;

@@ -3,6 +3,16 @@ import { Caverns } from "../layers/Caverns.js";
 import { Frame } from "../layers/Frame.js";
 import { WorldLinks } from "./WorldLinks.js";
 
+/** Each cavern record's heart and radius in root pixels, worked out once (a record is replaced, never changed, when edited). */
+const hearts = new WeakMap();
+const heartOf = (record) => {
+    if (!hearts.has(record)) {
+        const [x, y] = Caverns.heartOf(record);
+        hearts.set(record, { x, y, r: Caverns.radiusOf(record) });
+    }
+    return hearts.get(record);
+};
+
 /**
  * What an Underground map's run (B3b; see BandGeneration) reads of the maps above it, in one place
  * for the run and its fingerprint (UNDERGROUND_INPUTS in RunInputs), so the run is out of date only
@@ -84,15 +94,30 @@ export const BandReads = Object.freeze({
      * @returns {string[]}
      */
     clearOfInReach(app, map) {
-        const surface = WorldLinks.surfaceNow(app);
+        // The settlements alone, not the surface's digest (B3c: read on every look at the bands)
+        const surface = WorldLinks.settlementsNow(app);
         if (!surface || !map?.caverns?.length) return [];
         const clearPx = FILRODENSWMB.GENERATOR.BAND.GATE_CLEAR_KM / surface.kmPerRootPx;
-        const hearts = map.caverns.map((record) => {
-            const [x, y] = Caverns.heartOf(record);
-            return { x, y, r: Caverns.radiusOf(record) + clearPx };
+        // Each cavern's reach, found from a grid of cells as wide as the widest (B3c: read on every look)
+        const reaches = map.caverns.map((record) => {
+            const heart = heartOf(record);
+            return { x: heart.x, y: heart.y, r: heart.r + clearPx };
         });
+        const cell = Math.max(1, ...reaches.map((reach) => reach.r));
+        const grid = new Map();
+        for (const reach of reaches) {
+            const key = `${Math.floor(reach.x / cell)},${Math.floor(reach.y / cell)}`;
+            if (!grid.has(key)) grid.set(key, []);
+            grid.get(key).push(reach);
+        }
+        const near = (point) => {
+            const cx = Math.floor(point.x / cell);
+            const cy = Math.floor(point.y / cell);
+            for (let gx = cx - 1; gx <= cx + 1; gx++) for (let gy = cy - 1; gy <= cy + 1; gy++) for (const reach of grid.get(`${gx},${gy}`) ?? []) if (Math.hypot(reach.x - point.x, reach.y - point.y) <= reach.r) return true;
+            return false;
+        };
         return [...surface.settlements, ...BandReads.caseBGates(app)]
-            .filter((point) => hearts.some((heart) => Math.hypot(heart.x - point.x, heart.y - point.y) <= heart.r))
+            .filter(near)
             .map((point) => `${Math.round(point.x)}:${Math.round(point.y)}`)
             .sort();
     },

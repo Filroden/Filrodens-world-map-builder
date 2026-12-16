@@ -10,6 +10,9 @@ import { Generation } from "./Generation.js";
 import { RunCells } from "./RunCells.js";
 import { TravelNetwork } from "./TravelNetwork.js";
 
+/** What this file's caches are kept by: the map document in view (B3c), so each map keeps its own; the studio without one. */
+const keyOf = (app) => app.document ?? app;
+
 /**
  * The Travel tool (templates/world/tools-travel.hbs): how long a journey takes from a start chosen on the
  * map, by a way of travel over land (on foot, by wagon, by fast mount), with rivers and the sea at
@@ -54,7 +57,7 @@ const AUTO = "auto";
 const HOURS = 24;
 const NO_VALUE = "–";
 
-/** Per studio: the journey last worked out, with what it was worked out from. */
+/** Per map: the journey last worked out, with what it was worked out from. */
 const journeys = new WeakMap();
 /** Per studio: the pointer tool that sets the start, while the tool is open. */
 const pickTools = new WeakMap();
@@ -92,6 +95,8 @@ export class TravelView {
      * regional map takes from its parent (see GeneratorRevision).
      */
     static hasConditions(app) {
+        // A map whose kind says it has no climate (an Underground map's, B3c) has none of them
+        if (app.definition?.mapKindFor?.(app.mapType)?.travel?.conditions === false) return false;
         return GeneratorRevision.rules(GeneratorRevision.of(app.uiState)).travelCosts;
     }
 
@@ -285,7 +290,7 @@ export class TravelView {
         const season = this.season(app);
         const freezing = app.uiState?.freezingThreshold;
         const key = JSON.stringify([mode, speeds, interval, start, conditioned, season, freezing, app.modelRun?.run ?? app.parentRun?.run ?? null]);
-        const cached = journeys.get(app);
+        const cached = journeys.get(keyOf(app));
         if (cached?.graph === graph && cached.key === key && cached.modelRun === app.modelRun) return cached.journey;
         const display = app.meshSession.cellAt(start.x, start.y);
         const { grid } = graph;
@@ -319,7 +324,7 @@ export class TravelView {
         const bands = new Uint8Array(blended.length);
         for (let cell = 0; cell < blended.length; cell++) bands[cell] = this.#band(blended[cell], interval);
         const journey = { graph, reach, home, rings, blended, blendedBack, bands, interval, start, startCell, season, startClosed, hasRoads: run.road.includes(1) || run.lane.includes(1) };
-        journeys.set(app, { graph, key, modelRun: app.modelRun, journey });
+        journeys.set(keyOf(app), { graph, key, modelRun: app.modelRun, journey });
         return journey;
     }
 
@@ -346,6 +351,8 @@ export class TravelView {
             const cells = (route.legs?.length ? route.legs.flat() : route.waypoints) ?? [];
             flagRoute(graph, cells.map((display) => (Number.isInteger(display) && display >= 0 && display < grid.of.length ? grid.of[display] : -1)), flags[route.transport] ?? road);
         }
+        // A network's own ways that go as roads (an Underground map's tunnels, B3c; see bandTravelGraph)
+        if (graph.tunnel) for (let edge = 0; edge < graph.tunnel.length; edge++) if (graph.tunnel[edge]) road[edge] = 1;
         const towns = new Set();
         const mesh = app.meshSession.mesh;
         for (const pin of app.mapPins ?? []) {
@@ -429,10 +436,20 @@ export class TravelView {
             const route = wayTo(journey.graph, journey.reach, cell);
             const water = (at) => (journey.graph.water[at] ? "sea" : "road");
             const points = [journey.start.x, journey.start.y];
-            for (const step of route.cells) points.push(grid.sites[step * 2], grid.sites[step * 2 + 1]);
-            points.push(x, y);
             // The first and last stretches, to and from the network's cells, go as their cells do
-            const kinds = [water(route.cells[0]), ...route.steps.map((step) => TRANSPORT[step]), water(cell)];
+            const kinds = [];
+            route.cells.forEach((step, k) => {
+                const kind = k ? TRANSPORT[route.steps[k - 1]] : water(step);
+                // A step along a network's own way (an Underground map's tunnel, B3c) follows its course
+                for (const point of (k && journey.graph.courseOf?.(route.cells[k - 1], step)) || []) {
+                    points.push(point.x, point.y);
+                    kinds.push(kind);
+                }
+                points.push(grid.sites[step * 2], grid.sites[step * 2 + 1]);
+                kinds.push(kind);
+            });
+            points.push(x, y);
+            kinds.push(water(cell));
             way = { points, kinds };
         }
         app.canvasEngine?.renderTravel?.(journey.rings, way, journey.start);
@@ -497,6 +514,8 @@ export class TravelView {
         return {
             ready,
             modes: T.MODES.map((id) => ({ id, label: MODE_LABELS[id], chosen: id === mode })),
+            // No Season on a map with no climate (an Underground map's, B3c)
+            noClimate: app.definition?.mapKindFor?.(app.mapType)?.travel?.conditions === false,
             // The seasons on a map that follows revision 2; an older map says how to bring them
             seasons: conditioned ? T.SEASONS.map((id) => ({ id, label: SEASON_LABELS[id], chosen: id === season })) : null,
             // An older map: its Older rules item at the tool's head says what to do (FA4a, §10, 7);

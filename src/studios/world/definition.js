@@ -11,7 +11,9 @@
  *
  * A layer map's rail holds the tools its type lists (`mapTypes`): the Geology map its Map setup,
  * Rock and deposits, Cartography, Export and Inspect; an Underground map its Map setup, Caverns,
- * Biomes, Routes and pins, Links, Cartography, Export and Inspect. A tool that is the same act as a
+ * Biomes, then (with its run, B3) the Surface map's Populate and Explore tools: Influences, Peoples
+ * and realms, Regions, Routes and pins, Links, Labels, Cartography, Export, Inspect, History and
+ * Travel (not the 3D view, which stays the Surface map's). A tool that is the same act as a
  * Surface tool names it with `sameAs`, so the tool in use stays as the layer switcher changes map.
  * Worlds, Reference image and the world's own rail are offered on every map type.
  *
@@ -47,6 +49,8 @@ import { UNDERGROUND_INSPECT } from "./inspect/UndergroundKinds.js";
 const SURFACE = ["surface"];
 const GEOLOGY = ["geology"];
 const UNDERGROUND = ["underground"];
+/** The Surface map and every Underground map: the tools of a map with a run of its own (B3, decision 64). */
+const BELOW_TOO = ["surface", "underground"];
 /** Every map type: the tools a world's every map offers (Worlds, Reference image, the world's own). */
 const ALL = ["surface", "geology", "underground"];
 
@@ -55,8 +59,8 @@ const ALL = ["surface", "geology", "underground"];
  * panel's title, `FILRODENSWMB.UI.Lede<Id>`; a tool with no panel of its own, or whose page draws
  * its own (the world's, see WorldEditors), passes `lede: null`. A tool on more than one map may
  * give another map's its own (`ledes`, by map type; Routes and pins on an Underground map, Sub B2b1),
- * and so its Next (`nexts`, by map type, FA4c 1.3: Links on an Underground map, whose Labels is
- * the Surface map's).
+ * and so its Next (`nexts`, by map type, FA4c 1.3: until B3c, Links on an Underground map, which
+ * had no Labels then).
  */
 const tool = (id, stage, icon, label, { mode = "create", next = null, nexts = null, stateWord = null, lede = `FILRODENSWMB.UI.Lede${id.charAt(0).toUpperCase()}${id.slice(1)}`, ledes = null, mapTypes = SURFACE, sameAs = null } = {}) => ({ id, stage, mode, icon, label, mapTypes, next, nexts, stateWord, lede, ledes, sameAs });
 const next = (toolId, reason) => ({ tool: toolId, reason });
@@ -91,15 +95,15 @@ export const WORLD_DEFINITION = defineStudio({
         tool("biomes", "shape", "forest", "FILRODENSWMB.UI.ToolBiomes", { next: next("features", "FILRODENSWMB.UI.NextReasonBiomes"), stateWord: "painting" }),
         // Select starts editing in River (see PickTool.settleForEditing)
         tool("features", "shape", "ssid-chart", "FILRODENSWMB.UI.ToolFeatures", { next: next("influences", "FILRODENSWMB.UI.NextReasonFeatures"), stateWord: { select: "drawing", spring: "placing", river: "drawing", fault: "drawing" } }),
-        tool("influences", "populate", "tune", "FILRODENSWMB.UI.ToolInfluences", { next: next("generate", "FILRODENSWMB.UI.NextReasonInfluences"), stateWord: "painting" }),
+        tool("influences", "populate", "tune", "FILRODENSWMB.UI.ToolInfluences", { mapTypes: BELOW_TOO, next: next("generate", "FILRODENSWMB.UI.NextReasonInfluences"), stateWord: "painting" }),
         // Also on an Underground map (B3b): the band's own run, its sections chosen by map type (GeneratePanel)
-        tool("generate", "populate", "generate", "FILRODENSWMB.UI.ToolGenerate", { mapTypes: ["surface", "underground"], ledes: { underground: "FILRODENSWMB.UI.LedeGenerateUnderground" }, next: next("regions", "FILRODENSWMB.UI.NextReasonGenerate"), nexts: { underground: next("infrastructure", "FILRODENSWMB.UI.NextReasonGenerateUnderground") } }),
-        tool("regions", "populate", "pentagon", "FILRODENSWMB.UI.ToolRegions", { next: next("infrastructure", "FILRODENSWMB.UI.NextReasonRegions"), stateWord: "painting" }),
+        tool("generate", "populate", "generate", "FILRODENSWMB.UI.ToolGenerate", { mapTypes: BELOW_TOO, ledes: { underground: "FILRODENSWMB.UI.LedeGenerateUnderground" }, next: next("regions", "FILRODENSWMB.UI.NextReasonGenerate") }),
+        tool("regions", "populate", "pentagon", "FILRODENSWMB.UI.ToolRegions", { mapTypes: BELOW_TOO, next: next("infrastructure", "FILRODENSWMB.UI.NextReasonRegions"), stateWord: "painting" }),
         // Also on an Underground map (Sub B2b1): its tunnels, in Route mode only until its places (B3)
-        tool("infrastructure", "populate", "location-city", "FILRODENSWMB.UI.ToolInfrastructure", { mapTypes: ["surface", "underground"], ledes: { underground: "FILRODENSWMB.UI.LedeInfrastructureUnderground" }, next: next("links", "FILRODENSWMB.UI.NextReasonInfrastructure"), stateWord: { pin: "placing", route: "drawing" } }),
+        tool("infrastructure", "populate", "location-city", "FILRODENSWMB.UI.ToolInfrastructure", { mapTypes: BELOW_TOO, ledes: { underground: "FILRODENSWMB.UI.LedeInfrastructureUnderground" }, next: next("links", "FILRODENSWMB.UI.NextReasonInfrastructure"), stateWord: { pin: "placing", route: "drawing" } }),
         // The world's links between its maps (Sub B2b3; boards Sb6 and Sb6b): cave mouths and shafts
-        tool("links", "populate", "link-vertical", "FILRODENSWMB.UI.LinksTool", { mapTypes: ["surface", "underground"], lede: "FILRODENSWMB.UI.LinksToolHint", next: next("labels", "FILRODENSWMB.UI.NextReasonLinks"), nexts: { underground: next("cartography", "FILRODENSWMB.UI.NextReasonLabels") }, stateWord: "placing" }),
-        tool("labels", "populate", "insert-text", "FILRODENSWMB.UI.ToolLabels", { next: next("cartography", "FILRODENSWMB.UI.NextReasonLabels"), stateWord: "placing" }),
+        tool("links", "populate", "link-vertical", "FILRODENSWMB.UI.LinksTool", { mapTypes: BELOW_TOO, lede: "FILRODENSWMB.UI.LinksToolHint", next: next("labels", "FILRODENSWMB.UI.NextReasonLinks"), stateWord: "placing" }),
+        tool("labels", "populate", "insert-text", "FILRODENSWMB.UI.ToolLabels", { mapTypes: BELOW_TOO, next: next("cartography", "FILRODENSWMB.UI.NextReasonLabels"), stateWord: "placing" }),
         // On every map (FA4d, §8 question 9): each map its own scale bar, border and decorations (see MapCartography)
         tool("cartography", "finish", "explore", "FILRODENSWMB.UI.ToolCartography", { mapTypes: ALL, next: next("export", "FILRODENSWMB.UI.NextReasonCartography"), stateWord: "placing" }),
         tool("export", "finish", "png", "FILRODENSWMB.UI.ToolExport", { mapTypes: ALL }),
@@ -115,10 +119,10 @@ export const WORLD_DEFINITION = defineStudio({
         tool("undergroundCaverns", "shape", "landscape", "FILRODENSWMB.UI.ToolCaverns", { mapTypes: UNDERGROUND, sameAs: "terrain", lede: "FILRODENSWMB.UI.LedeCaverns", next: next("undergroundBiomes", "FILRODENSWMB.UI.NextReasonUndergroundCaverns"), stateWord: "shaping" }),
         // The Biomes tool on an Underground map (Sub B2b4; see UndergroundBiomeTool): its floor's
         // biomes painted over the world's rules, laid out as the Surface map's Biomes tool, its icon too
-        tool("undergroundBiomes", "shape", "forest", "FILRODENSWMB.UI.ToolBiomes", { mapTypes: UNDERGROUND, sameAs: "biomes", lede: "FILRODENSWMB.UI.LedeUndergroundBiomes", next: next("generate", "FILRODENSWMB.UI.NextReasonUndergroundBiomes"), stateWord: "painting" }),
+        tool("undergroundBiomes", "shape", "forest", "FILRODENSWMB.UI.ToolBiomes", { mapTypes: UNDERGROUND, sameAs: "biomes", lede: "FILRODENSWMB.UI.LedeUndergroundBiomes", next: next("influences", "FILRODENSWMB.UI.NextReasonUndergroundBiomes"), stateWord: "painting" }),
         tool("inspect", "explore", "info", "FILRODENSWMB.UI.ToolInspect", { mode: "explore", mapTypes: ALL }),
-        tool("history", "explore", "history", "FILRODENSWMB.UI.ToolHistory", { mode: "explore" }),
-        tool("travel", "explore", "travel-explore", "FILRODENSWMB.UI.ToolTravel", { mode: "explore" }),
+        tool("history", "explore", "history", "FILRODENSWMB.UI.ToolHistory", { mode: "explore", mapTypes: BELOW_TOO }),
+        tool("travel", "explore", "travel-explore", "FILRODENSWMB.UI.ToolTravel", { mode: "explore", mapTypes: BELOW_TOO, ledes: { underground: "FILRODENSWMB.UI.LedeTravelUnderground" } }),
         // The map shown in 3D, with no panel; any other tool goes back to the flat map
         tool("threeD", "explore", "three-d", "FILRODENSWMB.UI.ThreeDView", { mode: "explore", lede: null }),
         tool("reference", null, "image", "FILRODENSWMB.UI.ToolReference", { mapTypes: ALL }),
@@ -164,9 +168,15 @@ export const WORLD_DEFINITION = defineStudio({
         // Each layer map's own Cartography (FA4d) under Show, as the Surface map's
         geology: { menus: ["visibility", "show"], show: ["geology", "cartography", "aids", "otherMaps", "otherMapsOpacity"] },
         // An Underground map's Visibility (FA2, 6.2: its tunnels, pins and links by who sees them,
-        // as the Surface map's) and Show: its caverns, dark water and tunnels (Sub B2a2b2a), the
-        // map aids and the surface beneath
-        underground: { menus: ["visibility", "show"], show: ["underground", "links", "cartography", "aids", "otherMaps", "otherMapsOpacity"] },
+        // as the Surface map's) and Show: its caverns, dark water and tunnels (Sub B2a2b2a), its
+        // run's places and roads, mines, regions, labels and the detail level (B3c, FA3's 6.3), the
+        // map aids and the surface beneath; and Thematic views of its run (B3c): every layer but
+        // the land cleared for farming (no farms below), and the trade lines
+        underground: {
+            menus: ["visibility", "show", "thematic"],
+            show: ["underground", "infrastructure", "mines", "links", "regions", "labels", "cartography", "aids", "detail", "otherMaps", "otherMapsOpacity"],
+            thematic: { layers: FILRODENSWMB.THEMATIC.LAYERS.map((layer) => layer.id).filter((id) => id !== "cleared"), lines: [...FILRODENSWMB.THEMATIC.LINES] },
+        },
     },
     // What each map type's Report holds as its legend (see MapLegends)
     legend: { surface: SURFACE_LEGEND, geology: GEOLOGY_LEGEND, underground: UNDERGROUND_LEGEND },

@@ -7,7 +7,7 @@ const LABEL_SEED = FILRODENSWMB.LINKS.LABEL_STYLE;
 
 /**
  * How links look (Sub B2b3, B2b3b):
- * - **On the map:** one look for every link (LINKS.LOOK: interface icons in a pale gold, at a
+ * - **On the map:** one look for every link (LINKS.LOOK: interface icons in white, at a
  *   size), not a pin style, so it is never offered for a pin, in Routes and pins' icons or Styles
  *   and icons' pin styles (Ken, 2026-12-06). Its icon is the way it leads from the map in view
  *   (down or up; B2b3d), on the canvas, in the Links list, in Inspect and on Go to the other end.

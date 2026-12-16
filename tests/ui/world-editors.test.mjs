@@ -359,8 +359,11 @@ test("the map side's Go blocks to the world's pages: the scale bar, Natural feat
     const goes = (box, section) => [...box.querySelectorAll(`${section} .fwmb-goto [data-action="openWorldTool"]`)].map((button) => button.dataset.tool);
     let box = await render("world/tools-cartography.hbs", { uiState: {}, labelList: { rows: [] } });
     assert.deepEqual(goes(box, '[data-section="scaleBar"]'), ["worldSetup"], "the area factor and unit");
-    box = await render("world/tools-labels.hbs", { uiState: {}, labelList: { rows: [] } });
+    box = await render("world/tools-labels.hbs", { uiState: {}, labelList: { rows: [] }, featureNames: true });
     assert.deepEqual(goes(box, '[data-section="featureNames"]'), ["worldCultures"], "the default naming style");
+    // An Underground map's Labels has no Natural features (B3c: they name the Surface map's terrain)
+    box = await render("world/tools-labels.hbs", { uiState: {}, labelList: { rows: [] }, featureNames: false });
+    assert.equal(box.querySelector('[data-section="featureNames"]'), null);
     box = await render("world/parts/style-picker.hbs", { name: "pinStyle", choices: [], type: "Pin" });
     assert.deepEqual(goes(box, ""), ["library"], "Styles and icons");
 });

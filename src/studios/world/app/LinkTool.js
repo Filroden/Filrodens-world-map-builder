@@ -10,6 +10,7 @@ import { LinkStyles } from "./LinkStyles.js";
 import { WorldLinks } from "./WorldLinks.js";
 import { CanvasReach } from "../tools/CanvasReach.js";
 import { DeleteWords } from "./DeleteWords.js";
+import { WaysOut } from "./WaysOut.js";
 
 /**
  * The Links tool (Populate, on the Surface map and every Underground map; Sub B2b3, boards Sb6 and
@@ -526,7 +527,8 @@ export class LinkTool {
     /**
      * Draws the links with an end on the map in view (StudioCanvas.renderLinks), with the Link
      * style, the chosen one ringed and one being dragged where it would go; none off Show's Links,
-     * or on the Geology map.
+     * or on the Geology map. A settlement's way out over its pin is drawn as a badge on it, and a
+     * link the detail level hides is not drawn (B3c; see WaysOut), except while this tool is open.
      */
     static refresh(app) {
         const engine = app.canvasEngine;
@@ -540,13 +542,18 @@ export class LinkTool {
         const state = LinkTool.#state(app);
         const chosen = app.activeTool === LinkTool.ID || Inspector.current(app)?.kind.id === LinkEditor.KIND.id ? state?.chosen : null;
         const frame = WorldLinks.frame(app);
-        engine.renderLinks(
-            WorldLinks.on(app, here).map((link) => {
-                const at = state?.drag?.id === link.id ? state.drag : WorldLinks.toMap(app, link, frame);
-                const look = looks[LinkStyles.direction(link, here)];
-                return { id: link.id, x: at.x, y: at.y, path: look.path, color: look.color, scale: look.scale, chosen: link.id === chosen, visibility: link.visibility ?? "all", name: link.name ?? null, label: { ...labelStyle, quickStyle, visibility: link.visibility ?? "all" } };
-            }),
-        );
+        const open = app.activeTool === LinkTool.ID;
+        const points = WorldLinks.on(app, here).map((link) => ({ id: link.id, link, ...(state?.drag?.id === link.id ? state.drag : WorldLinks.toMap(app, link, frame)) }));
+        const placed = open ? null : WaysOut.placed(app, points);
+        const drawn = [];
+        for (const { link, x, y } of points) {
+            if (placed && !placed.has(link.id)) continue;
+            const badge = placed?.get(link.id) ?? null;
+            const look = looks[LinkStyles.direction(link, here)];
+            // A badge leaves its name to the pin's
+            drawn.push({ id: link.id, x: badge?.x ?? x, y: badge?.y ?? y, path: look.path, color: look.color, scale: badge?.scale ?? look.scale, chosen: link.id === chosen, visibility: link.visibility ?? "all", name: badge ? null : (link.name ?? null), badge: !!badge, label: { ...labelStyle, quickStyle, visibility: link.visibility ?? "all" } });
+        }
+        engine.renderLinks(drawn);
     }
 }
 

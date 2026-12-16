@@ -10,10 +10,15 @@ import { Generation } from "./Generation.js";
  * (counted by MapStudio in `travelInputs`, as it marks a run out of date), or the generator rules
  * the map follows (see GeneratorRevision), which a run on an older map brings up to date. It is
  * built over the map's travel cells (see TravelGrid), which the network carries as `grid`.
+ *
+ * A map type whose network is its own registers it on its kind (`travel.network`; B3c: an
+ * Underground map's, see BandExplore), read here before the Surface map's, never by its name.
  */
 
 /** Per studio: the network asked for, with what it was built from. */
 const networks = new WeakMap();
+/** The network the map in view's kind registers (an Underground map's), or undefined for the Surface map's own. */
+const ownOf = (app) => app.definition?.mapKindFor?.(app.mapType)?.travel;
 /** What a network is kept by: the map document in view (Sub B2b2; plan §1.6: it reads that map's routes), the studio without one. */
 const keyOf = (app) => app.document ?? app;
 
@@ -35,6 +40,8 @@ export class TravelNetwork {
      * @returns {Promise<object|null>} null without terrain or a mesh.
      */
     static graph(app) {
+        const own = ownOf(app);
+        if (own) return Promise.resolve(own.network(app));
         const mesh = app.meshSession?.mesh ?? null;
         if (!mesh || !app.currentElevationData) return Promise.resolve(null);
         const inputs = inputsOf(app);
@@ -66,6 +73,8 @@ export class TravelNetwork {
 
     /** The network if it is built and still current, else null (without starting a build). */
     static ready(app) {
+        const own = ownOf(app);
+        if (own) return own.network(app);
         const cached = networks.get(keyOf(app));
         return cached?.mesh === app.meshSession?.mesh && cached.inputs === inputsOf(app) ? cached.value : null;
     }

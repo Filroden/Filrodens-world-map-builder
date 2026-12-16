@@ -210,7 +210,9 @@ function depositEntries(types, deposits, area) {
 /**
  * An Underground map's legend (Sub B2a2b2a): the floor's biomes and shores the area shows (Caverns
  * in the Show menu), then its dark water (Dark water), each in its colour, in the floor's order (see
- * UndergroundFloor.kinds). Tunnels are drawn as lines, not areas, and are named by Inspect.
+ * UndergroundFloor.kinds). Tunnels are drawn as lines, not areas, and are named by Inspect. Since
+ * B3c, the shown thematic view's key and Trade's after them, as the Surface map's (its pins and
+ * realms, as the Surface map's, are named on the map, not in the legend).
  */
 export const UNDERGROUND_LEGEND = Object.freeze({
     open(app) {
@@ -220,9 +222,12 @@ export const UNDERGROUND_LEGEND = Object.freeze({
         const show = { caverns: map?.view?.caverns !== false, water: map?.view?.water !== false };
         const table = floor?.kinds ?? UndergroundFloor.kinds;
         const kinds = later(() => (floor ? new AreaKinds({ width: floor.width, height: floor.height }, (x, y) => UndergroundFloor.shownKind(floor.classes[y * floor.width + x], show, table) || null) : null));
+        const layer = ThematicView.shownLayer(app);
+        const cultures = later(() => cultureIndex(app));
+        const thematic = (area) => ThematicView.legendSections(app, { cultures: layer && ThematicSource.isClassLayer(layer.id) ? cultures().in(area) : null });
         return {
             describe(area) {
-                if (!floor || !kinds()) return { sections: linkSections(app, area) };
+                if (!floor || !kinds()) return { sections: [...thematic(area), ...linkSections(app, area)] };
                 const found = kinds().in(area);
                 // Kinds of one colour share a row, named together (a dark lake and the underground sea, both shores; Sub B2b2)
                 const entries = (group) => {
@@ -244,7 +249,7 @@ export const UNDERGROUND_LEGEND = Object.freeze({
                 if (floorEntries.length) sections.push({ title: i18n.localize("FILRODENSWMB.UI.UndergroundFloorLegend"), entries: floorEntries });
                 const waterEntries = entries("water");
                 if (waterEntries.length) sections.push({ title: i18n.localize("FILRODENSWMB.UI.UndergroundDarkWater"), entries: waterEntries });
-                sections.push(...linkSections(app, area));
+                sections.push(...thematic(area), ...linkSections(app, area));
                 return { sections };
             },
         };

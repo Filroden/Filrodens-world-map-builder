@@ -5,8 +5,10 @@
     rendered only when they change (see ListQuery). A row opens its label in the inspector; an owned label's inspector links to its
     owner. Mass Edit (with Delete) chooses among the standalone labels. Placing a label is the state
     block's (and the bar's) work. Above it, Natural features names the map's features (see
-    FeatureNames) and shows what its last run did.
+    FeatureNames) and shows what its last run did, on a map whose terrain it names (not an
+    Underground map's).
 --}}
+{{#if featureNames}}
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="featureNames" title="FILRODENSWMB.UI.SectionFeatureNames"}}
     <p class="fwmb-hint">{{localize "FILRODENSWMB.UI.FeatureNamesHint"}}</p>
     <div class="fwmb-goto">
@@ -33,6 +35,7 @@
     {{#if featureReport.retired}}<p class="fwmb-hint">{{featureReport.retiredLine}}</p>{{/if}}
     {{/if}}
 {{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
+{{/if}}
 
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="allLabels" title="FILRODENSWMB.UI.AllLabels" count=labelList.total massType="label"}}
     {{> "modules/filrodens-world-map-builder/templates/shell/parts/list-query.hbs" query=labelList.controls kindLabel="FILRODENSWMB.UI.LabelFilter"}}

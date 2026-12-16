@@ -318,7 +318,24 @@ export const WorldLinks = Object.freeze({
         });
     },
 
-    /** Whether a Surface map pin is a settlement (a place a cave mouth keeps clear of): one with a settlement tier. */
+    /**
+     * The Surface map's settlements now, in root-world pixels, and its scale (km per root pixel):
+     * the part of surfaceNow a band's gates keep clear of, without reading the surface's digest
+     * (B3c: Update all's look reads it for every band; see BandReads.clearOfInReach). Null before
+     * the Surface map is made.
+     * @returns {{settlements: {x: number, y: number}[], kmPerRootPx: number}|null}
+     */
+    settlementsNow(app) {
+        if (!app.geology?.surface?.record) return null;
+        const frame = Frame.of({ mapWidth: app.mapWidth, mapHeight: app.mapHeight, world: app.uiState.world ?? null });
+        const settlements = app.onSurface(() => (app.mapPins ?? []).filter((pin) => pin.icon && pin.name && WorldLinks.isSettlementPin(app, pin)).map((pin) => Frame.toRoot(frame, pin.x, pin.y)));
+        return { settlements, kmPerRootPx: frame.kmPerPx * frame.zoom };
+    },
+
+    /**
+     * Whether a pin is a settlement (a place a cave mouth keeps clear of, and whose ways out are
+     * badges on it; see WaysOut): one with a settlement tier, on either map.
+     */
     isSettlementPin(app, pin) {
         const styles = app.uiState?.customPinStyles ?? [];
         const tier = styles.find((style) => style.id === pin.pinStyle)?.tier ?? pin.generated?.tier ?? null;

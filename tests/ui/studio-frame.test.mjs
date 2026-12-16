@@ -94,16 +94,17 @@ test("the Geology map's rail is its Map setup, Rock and deposits, Cartography (F
     assert.equal(WORLD_DEFINITION.toolForMapType("biomes", "geology"), "geologySetup", "no Biomes there: its stage's first");
 });
 
-test("an Underground map's rail is its Map setup (Sub B2a2a), Caverns (Sub B2b2), Biomes (Sub B2b4), Peoples and realms (B3b), Routes and pins (Sub B2b1), Links (Sub B2b3), Cartography (FA4d), Export (Sub B2a2b2b2) and Inspect (Sub B2a2b2b1); switching to one keeps Worlds and the world's tools", () => {
+test("an Underground map's rail is its Map setup (Sub B2a2a), Caverns (Sub B2b2), Biomes (Sub B2b4), the Surface map's Populate tools (B3b, B3c), Cartography (FA4d), Export (Sub B2a2b2b2), Inspect (Sub B2a2b2b1), History and Travel (B3c); switching to one keeps Worlds and the world's tools", () => {
     assert.deepEqual(
         railOf("underground").map((stage) => [stage.id, stage.tools]),
         [
             ["shape", ["undergroundSetup", "undergroundCaverns", "undergroundBiomes"]],
-            ["populate", ["generate", "infrastructure", "links"]],
+            ["populate", ["influences", "generate", "regions", "infrastructure", "links", "labels"]],
             ["finish", ["cartography", "export"]],
-            ["explore", ["inspect"]],
+            ["explore", ["inspect", "history", "travel"]],
         ],
     );
+    assert.ok(!WORLD_DEFINITION.tool("threeD").mapTypes.includes("underground"), "the 3D view stays the Surface map's");
     assert.equal(WORLD_DEFINITION.toolForMapType("export", "underground"), "export", "switching keeps Export");
     assert.equal(WORLD_DEFINITION.toolForMapType("inspect", "underground"), "inspect");
     assert.equal(WORLD_DEFINITION.toolForMapType("infrastructure", "underground"), "infrastructure", "its tunnels are routes");
@@ -114,8 +115,11 @@ test("an Underground map's rail is its Map setup (Sub B2a2a), Caverns (Sub B2b2)
     assert.equal(WORLD_DEFINITION.toolForMapType("undergroundCaverns", "underground"), "undergroundCaverns");
     assert.equal(WORLD_DEFINITION.tool("undergroundCaverns").icon, "landscape", "the Surface map's Terrain tool's icon (Ken, 2026-12-05)");
     assert.deepEqual([WORLD_DEFINITION.tool("undergroundBiomes").icon, WORLD_DEFINITION.tool("undergroundBiomes").label], [WORLD_DEFINITION.tool("biomes").icon, WORLD_DEFINITION.tool("biomes").label], "the Surface map's Biomes tool's icon and name (Ken, 2026-12-07)");
-    // Its Visibility menu (FA2, 6.2) and Show: its own parts (Caverns, Dark water, Tunnels; Sub B2a2b2a), its own Cartography (FA4d), the map aids and the surface beneath
-    assert.deepEqual(WORLD_DEFINITION.mapControlsFor("underground"), { menus: ["visibility", "show"], show: ["underground", "links", "cartography", "aids", "otherMaps", "otherMapsOpacity"], thematic: null });
+    // Its Visibility menu (FA2, 6.2) and Show: its own parts (Caverns, Dark water, Tunnels; Sub B2a2b2a), since B3c its pins, mines, regions, labels and detail level, its own Cartography (FA4d), the map aids and the surface beneath; and Thematic views, without Cleared land (no clearing below)
+    const controls = WORLD_DEFINITION.mapControlsFor("underground");
+    assert.deepEqual([controls.menus, controls.show], [["visibility", "show", "thematic"], ["underground", "infrastructure", "mines", "links", "regions", "labels", "cartography", "aids", "detail", "otherMaps", "otherMapsOpacity"]]);
+    assert.deepEqual(controls.thematic.layers, FILRODENSWMB.THEMATIC.LAYERS.map((layer) => layer.id).filter((id) => id !== "cleared"));
+    assert.deepEqual(controls.thematic.lines, [...FILRODENSWMB.THEMATIC.LINES]);
 });
 
 test("every tool on the rail has an icon with a mask and a name in en.json, and a panel", () => {

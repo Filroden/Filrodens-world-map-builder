@@ -223,6 +223,8 @@ export class InspectView {
                 // A link's Go to the other end (Sub B2b3)
                 linkEnd: fold.linkEnd ?? null,
                 linkIcon: fold.linkIcon ?? null,
+                // A settlement's ways out, each with Go to the other end (B3c)
+                waysOut: fold.waysOut ?? [],
                 settlementMap: card?.id && (card.card || card.heldOwn) ? card.id : null,
                 // A worked deposit's place on the Surface map (U-surface), which the Geology map's deposits give
                 surfacePin: fold.surfacePin ?? null,

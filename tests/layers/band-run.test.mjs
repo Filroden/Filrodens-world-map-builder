@@ -8,7 +8,9 @@
 // world's ages reach below by each event kind's rule; the top band's gates are cave mouths naming
 // their places, the deeper band none; the deposits a band works are never worked above; the file
 // keeps the band's pins, roads, regions and run, and refuses what does not fit; the fingerprint
-// moves with what the band reads only; and a band run again gives the same places.
+// moves with what the band reads only; and a band run again gives the same places. B3c: the
+// influences painted on a band reach its run, its fingerprint and its file; its travel network;
+// Undo and Redo of its run; and its cavern mask kept as runs for Undo.
 import "../mesh/foundry-stubs.mjs";
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
@@ -97,10 +99,11 @@ before(async () => {
 /** A band's pins the run made, of a kind. */
 const made = (map, kind = null) => map.document.mapPins.filter((pin) => pin.generated && (!kind || pin.generated.kind === kind));
 
-test("each band's places are pins of its own tiers, on its open floor, its tunnels untouched", { skip: SURFACE_SKIP }, () => {
+test("each band's places are pins of the Surface map's tiers, never the Underground ones, on its open floor, its tunnels untouched", { skip: SURFACE_SKIP }, () => {
     const { app, top, deep, tunnels } = world;
-    const T = BAND.PIN_TIERS;
-    const tiers = new Set([T.capital, ...T.sizes, T.castle, T.former, T.mine]);
+    const T = FILRODENSWMB.GENERATOR.PIN_TIERS;
+    // One set of styles above and below (Ken's B3c tests): the Underground tiers are the Surface map's case B's
+    const tiers = new Set(Object.values(T).filter((tier) => !FILRODENSWMB.GENERATOR.UNDERGROUND.TIERS.includes(tier)));
     for (const map of [top, deep]) {
         const run = map.document.modelRun;
         assert.ok(run, `${map.names.full} has a run`);
@@ -230,36 +233,123 @@ test("a regional world's cut carries the band's pins, labels, regions and roads 
     delete pin.generated.edited;
 });
 
-test("the band's own pin styles are made as the Surface map's are: an id, a colour and a label of their own, each made once", () => {
-    const app = { uiState: {} };
-    const find = BandGeneration.pinStyleFinder(app);
-    const capital = find("undergroundCapital");
-    const hold = find("abandonedHold");
-    for (const style of [capital, hold]) {
-        assert.equal(typeof style.id, "string");
-        assert.ok(style.id.length > 0 && style.color && style.label?.quickStyle, `${style.tier} shaped as a style`);
-    }
-    assert.equal(find("undergroundCapital"), capital, "found again, not made again");
-    assert.equal(app.uiState.customPinStyles.filter((style) => style.tier === "undergroundCapital").length, 1);
-    assert.ok(find("undergroundCity")?.id, "a tier the Surface map's defaults hold comes from them");
-});
-
-test("each kind of map offers its own tiers' pin styles: the band's below, the Surface map's above, the reader's own and a pin's chosen one on both", async () => {
+test("each kind of map offers its own tiers' pin styles: the Surface map's case B dwellings above only, the rest and the reader's own on both (B3c)", async () => {
     const { PinStyles } = await import("../../src/studios/world/app/PinStyles.js");
     const app = { uiState: {}, mapType: "surface" };
     PinStyles.ensure(app);
-    const find = BandGeneration.pinStyleFinder(app);
-    const hold = find("abandonedHold");
-    find("undergroundCapital");
     app.uiState.customPinStyles.push({ id: "mine0000own00001", name: "Shrine", icon: "star" });
+    const city = app.uiState.customPinStyles.find((style) => style.tier === "undergroundCity");
     const tiers = () => new Set(PinStyles.offered(app).map((style) => style.tier ?? "own"));
     const above = tiers();
-    assert.ok(above.has("city") && above.has("undergroundCity") && above.has("own"), "the Surface map's run's tiers, its case B dwellings below and the reader's own");
-    assert.ok(!above.has("abandonedHold") && !above.has("undergroundCapital"), "never the band's own");
+    assert.ok(above.has("city") && above.has("ruinedTown") && above.has("undergroundCity") && above.has("own"), "the Surface map's run's tiers, its case B dwellings below and the reader's own");
     app.mapType = "underground";
     const below = tiers();
-    assert.ok(below.has("undergroundCapital") && below.has("abandonedHold") && below.has("castle") && below.has("own"));
-    assert.ok(!below.has("city") && !below.has("port") && !below.has("ruin"), "never the surface's");
-    app.mapType = "surface";
-    assert.ok(PinStyles.offered(app, hold.id).includes(hold), "a pin's chosen style stays shown");
+    assert.ok(below.has("capital") && below.has("city") && below.has("town") && below.has("castle") && below.has("ruinedTown") && below.has("own"), "the same styles below");
+    assert.ok(!below.has("undergroundCity") && !below.has("undergroundTown"), "never the case B dwellings' own");
+    assert.ok(PinStyles.offered(app, city.id).includes(city), "a pin's chosen style stays shown");
+});
+
+// ---------------------------------------------------------------------------- B3c: exploring below
+
+test("influences painted on a band reach its run: more food where Capacity is raised, in its fingerprint and its file (B3c)", { skip: SURFACE_SKIP }, async () => {
+    const { app, deep } = world;
+    const { MAX_INFLUENCE_LEVEL } = await import("../../src/studios/world/mesh/Influences.js");
+    const influences = deep.meshSession.influences;
+    const food = (built) => built.cells.food.reduce((sum, value) => sum + value, 0);
+    const plain = food(deep.bandCells(1));
+    const changed = () => BandGeneration.onBand(app, deep, () => RunInputs.changed(app, UNDERGROUND_INPUTS));
+    assert.deepEqual(changed(), []);
+    influences.layer("capacity").owners.fill(MAX_INFLUENCE_LEVEL);
+    try {
+        assert.ok(food(deep.bandCells(1)) > plain * 1.2, "the floor feeds more");
+        assert.equal(food(deep.bandCells(1, { influences: false })), plain, "the base layer reads the floor as it is");
+        assert.deepEqual(changed(), ["influences"]);
+        // A run saved before B3c (no influences in its fingerprint) is out of date by them too (Ken's B3c tests)
+        const inputs = deep.document.modelRun.inputs;
+        deep.document.modelRun.inputs = { ...inputs, influences: undefined };
+        assert.deepEqual(changed(), ["influences"]);
+        deep.document.modelRun.inputs = inputs;
+        // Saved with the band and read back; a field that is not text is dropped
+        const file = JSON.parse(JSON.stringify(deep.fileNow()));
+        assert.equal(typeof file.influences?.capacity, "string");
+        assert.equal(UndergroundFile.read(file).influences.capacity, file.influences.capacity);
+        const bad = { ...file, influences: JSON.parse('{"capacity": 7, "security": {"x": 1}, "__proto__": {"polluted": true}}') };
+        assert.equal(UndergroundFile.read(bad).influences ?? null, null);
+        assert.equal({}.polluted, undefined);
+    } finally {
+        influences.restoreKind("capacity", null);
+    }
+    assert.deepEqual(changed(), []);
+});
+
+test("a band's travel network: its open floor and tunnels joined, rock reached by no edge, each tunnel marked a road (B3c)", { skip: SURFACE_SKIP }, async () => {
+    const { deep } = world;
+    const { bandTravelGraph } = await import("../../src/studios/world/travel/TravelGraph.js");
+    const built = deep.bandCells(1, { influences: false });
+    const mesh = deep.meshSession.mesh;
+    const graph = bandTravelGraph(built, mesh);
+    assert.equal(graph.count, mesh.modelCount, "on the band mesh's model cells");
+    const open = new Set(built.modelOf);
+    let rockEdges = 0;
+    for (let cell = 0; cell < graph.count; cell++) if (!open.has(cell)) rockEdges += graph.adjStart[cell + 1] - graph.adjStart[cell];
+    assert.equal(rockEdges, 0, "no edge reaches rock");
+    const tunnels = graph.tunnel.reduce((sum, flag) => sum + flag, 0);
+    assert.ok(tunnels > 0 && tunnels <= built.tunnelEdges.length, `${tunnels} tunnel edges`);
+    for (let edge = 0; edge < graph.tunnel.length; edge++) {
+        if (graph.tunnel[edge]) assert.ok(open.has(graph.edgeA[edge]) && open.has(graph.edgeB[edge]), "a tunnel joins open floor");
+    }
+    // Every open cell reaches another: the band is one network, but for caverns no tunnel reaches
+    const joined = built.modelOf.filter((cell) => graph.adjStart[cell + 1] > graph.adjStart[cell]).length;
+    assert.ok(joined / built.modelOf.length > 0.9, `${joined} of ${built.modelOf.length} open cells joined`);
+    // Every tunnel open to walk is kept, into a dark lake or sea with no dry floor too (Ken's B3c
+    // tests: such tunnels were lost, and journeys went the long way round); only a flooded tunnel
+    // or one into a drowned cavern is left out
+    const ended = new Set(built.tunnelEnds.map((end) => end.id));
+    const flooded = FILRODENSWMB.ROUTES.FLOODED_TUNNEL_STYLE;
+    const kindOf = (node) => deep.network.nodes[node].kind;
+    const lost = deep.network.tunnels.filter((tunnel) => !ended.has(tunnel.id) && tunnel.route.quickStyle !== flooded && kindOf(tunnel.a) !== "drowned" && kindOf(tunnel.b) !== "drowned");
+    assert.deepEqual(lost.map((tunnel) => tunnel.id), [], "no walkable tunnel lost");
+});
+
+test("Undo takes a band's run off its document as one step, and Redo puts it back (B3c)", { skip: SURFACE_SKIP }, async () => {
+    const { app, deep } = world;
+    const { VectorHistory } = await import("../../src/studios/world/app/VectorHistory.js");
+    const pins = () => deep.document.mapPins.map((pin) => pin.id).sort();
+    const ran = pins();
+    const run = deep.document.modelRun;
+    const steps = deep.document.pinHistory.length;
+    await runBand(app, deep);
+    assert.equal(deep.document.pinHistory.length, steps + 1, "the run is one step of the band's");
+    const again = pins();
+    BandGeneration.onBand(app, deep, () => VectorHistory.step(app, true));
+    assert.deepEqual(pins(), ran, "the pins as before the run");
+    assert.equal(deep.document.modelRun, run, "and its run");
+    BandGeneration.onBand(app, deep, () => VectorHistory.step(app, false));
+    assert.deepEqual(pins(), again);
+    // A pin moved by hand is a step of its own, undone alone
+    const pin = deep.document.mapPins.find((each) => each.generated);
+    const at = [pin.x, pin.y];
+    BandGeneration.onBand(app, deep, () => {
+        VectorHistory.push(app, VectorHistory.snapshot(app));
+        pin.x += 5;
+    });
+    BandGeneration.onBand(app, deep, () => VectorHistory.step(app, true));
+    const back = deep.document.mapPins.find((each) => each.id === pin.id);
+    assert.deepEqual([back.x, back.y], at);
+    assert.deepEqual(pins(), again, "the run kept");
+});
+
+test("a cavern mask kept as runs for Undo (FA1's 14.5): the same values, a fraction of the size, the same array while it is still held (B3c)", async () => {
+    const { MaskRuns } = await import("../../src/studios/world/layers/MaskRuns.js");
+    const mask = new Int32Array(400 * 300).fill(-1);
+    for (let y = 50; y < 150; y++) mask.fill(3, y * 400 + 60, y * 400 + 200);
+    for (let y = 180; y < 260; y++) mask.fill(7, y * 400 + 250, y * 400 + 390);
+    const packed = MaskRuns.pack(mask);
+    assert.ok(packed.runs.byteLength < mask.byteLength / 20, `${packed.runs.byteLength} bytes for ${mask.byteLength}`);
+    assert.equal(MaskRuns.unpack(packed), mask, "the array itself while held");
+    const rebuilt = MaskRuns.unpack({ ...packed, held: null });
+    assert.notEqual(rebuilt, mask);
+    assert.deepEqual(rebuilt, mask, "made again from its runs");
+    assert.equal(MaskRuns.pack(null), null);
+    assert.equal(MaskRuns.unpack(null), null);
 });

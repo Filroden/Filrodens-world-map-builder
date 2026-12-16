@@ -44,6 +44,7 @@ import { WATER_CHOICES, WATER_DEFAULTS, Water } from "./Water.js";
  *       run: modelRun,                 // its run (ModelRun), with its fingerprint, band revision and report
  *       homelands: { cultureId: [{x, y}, …] },  // its homelands by culture, in map pixels
  *       runSettings: {},               // its own Peoples and realms settings over the Surface map's
+ *       influences: { capacity?, security? },  // the influences painted on it (B3c), as the Surface map's params hold them
  *     }
  *
  * **Still version 1** (Ken, 2026-12-04): no Underground map was released, so the file took its new
@@ -207,6 +208,10 @@ export class UndergroundFile {
         if (content.run) out.run = content.run;
         const homelands = UndergroundFile.homelands(raw.homelands);
         if (Object.keys(homelands).length) out.homelands = homelands;
+        // Its influences (B3c), each kind as the Surface map's are read; one that does not fit its cells is left unpainted as its mesh opens (see Influences)
+        const influences = raw.influences && typeof raw.influences === "object" ? clean(raw.influences, RULES.influences, cleanContext(() => null)) : null;
+        const painted = Object.fromEntries(Object.entries(influences ?? {}).filter(([, value]) => typeof value === "string" && value));
+        if (Object.keys(painted).length) out.influences = painted;
         if (raw.runSettings && typeof raw.runSettings === "object") {
             const settings = clean({ seed: raw.runSettings.seed, nameBase: raw.runSettings.nameBase, world: raw.runSettings.world, output: raw.runSettings.output }, RULES.generatorPanel, cleanContext(() => null));
             const kept = Object.fromEntries(Object.entries(settings ?? {}).filter(([, value]) => value !== undefined));

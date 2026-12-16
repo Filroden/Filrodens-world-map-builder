@@ -49,20 +49,18 @@ export class PinStyles {
     }
 
     /**
-     * The tiers each kind of map's places take (B3b; Ken, b3-plan.md §10, 3): an Underground
-     * map's are its run's (GENERATOR.BAND.PIN_TIERS) and landmarks; the Surface map's are its
-     * defaults' (its own run's, and the Underground city, large town and town its run shows for
-     * peoples living below, U-surface's case B). A style with no tier (the reader's own) is
-     * offered on every map.
+     * The tiers each kind of map's places take: the Surface map's are its defaults' (its own
+     * run's, and the Underground city, large town and town its run shows for peoples living below,
+     * U-surface's case B); an Underground map's are the same but those three, as its places are
+     * all below (Ken's B3c tests: one set of styles above and below). A style with no tier (the
+     * reader's own) is offered on every map.
      * @param {string} mapType
      * @returns {Set<string>}
      */
     static tiersOf(mapType) {
-        if (mapType === MAP_TYPES.UNDERGROUND) {
-            const { capital, sizes, castle, former, mine } = FILRODENSWMB.GENERATOR.BAND.PIN_TIERS;
-            return new Set([capital, ...sizes, castle, former, mine, "landmark"]);
-        }
-        return new Set(FILRODENSWMB.PINS.DEFAULT_STYLES.map((style) => style.tier));
+        const tiers = new Set(FILRODENSWMB.PINS.DEFAULT_STYLES.map((style) => style.tier));
+        if (mapType === MAP_TYPES.UNDERGROUND) for (const tier of FILRODENSWMB.GENERATOR.UNDERGROUND.TIERS) tiers.delete(tier);
+        return tiers;
     }
 
     /**

@@ -12,6 +12,7 @@ import { createMeshBlock } from "../mesh/Schema.js";
 import { GenerationWorkers } from "../tools/GenerationWorkers.js";
 import { CavernRemake } from "./CavernRemake.js";
 import { Caverns } from "./Caverns.js";
+import { BandCells } from "../generator/BandCells.js";
 import { Digest } from "./Digest.js";
 import { Frame } from "./Frame.js";
 import { LayerJobs } from "./LayerJobs.js";
@@ -27,6 +28,7 @@ import { UndergroundPaint } from "./UndergroundPaint.js";
 import { UndergroundCut } from "./UndergroundCut.js";
 import { PaintedAreas } from "../app/PaintedAreas.js";
 import { LayerCartography } from "../app/MapCartography.js";
+import { MaskRuns } from "./MaskRuns.js";
 
 /**
  * What an Underground map shows at first (its kind's `view`, FA4d 6.1): its caverns, dark water and
@@ -90,7 +92,7 @@ export class UndergroundMap {
         this.#app = app;
         /** The saved map's id, or null before its first save. */
         this.mapId = mapId;
-        const { caverns = [], removed = [], routes = [], roads = [], pins = [], labels = [], layerSets = [], owners = null, run = null, cartography = null, decorations = [], ...rest } = file;
+        const { caverns = [], removed = [], routes = [], roads = [], pins = [], labels = [], layerSets = [], owners = null, influences = null, run = null, cartography = null, decorations = [], ...rest } = file;
         /** Its file, less its records (see caverns, removed and the document's routes). */
         this.file = rest;
         /** Its caverns (see Caverns), and the ids of generated caverns the reader deleted. */
@@ -107,6 +109,8 @@ export class UndergroundMap {
         this.document.modelRun = run;
         /** Its region sets' owner arrays as saved, until its band's mesh opens (see #openMesh). */
         this.#owners = owners;
+        /** Its influences as saved (B3c; see Influences), until its band's mesh opens. */
+        this.#influences = influences;
         // Its decorations are its document's, as the Surface map's are (FA4d), so Undo steps them with its tunnels
         this.document.mapDecorations = decorations;
         /** Its own scale bar and border (FA4d; see LayerCartography). */
@@ -160,6 +164,7 @@ export class UndergroundMap {
     #app;
     /** Its region sets' owner arrays as saved (encoded), handed to its session as its mesh opens. */
     #owners = null;
+    #influences = null;
     /** Its tunnels as last read from its document's routes (see routes). */
     #tunnels = null;
     /** Its floor as last made, with the mask and caverns it was made from (see floor). */
@@ -329,6 +334,23 @@ export class UndergroundMap {
      * is from the cavern's wall, made once for each mask.
      * @returns {object|null} Null while the map is not made.
      */
+    /**
+     * Its run's cells (BandCells) from the map as it is now: its floor, caverns and tunnels, and
+     * the influences painted on it (B3c). Read by its run (BandGeneration) and Travel (BandTravel).
+     * @param {number} [density] - The world's density (Peoples and realms' World).
+     * @param {{influences?: boolean}} [options] - influences: false for the floor as it is, before any painting (the Influences tool's base layer, Travel).
+     * @returns {object}
+     */
+    bandCells(density = 1, { influences: painted = true } = {}) {
+        const network = this.network;
+        const nodes = network.nodes.map((node) => ({ id: node.id, x: node.x, y: node.y, kind: node.kind, rockM: node.rockM, moisture: node.moisture, radiusKm: node.radiusKm }));
+        const flooded = FILRODENSWMB.ROUTES.FLOODED_TUNNEL_STYLE;
+        const tunnels = network.tunnels.map((tunnel) => ({ id: tunnel.id, a: tunnel.a, b: tunnel.b, lengthKm: tunnel.lengthKm, class: tunnel.class, flooded: tunnel.route.quickStyle === flooded }));
+        const session = this.meshSession;
+        const influences = painted && session.influences?.any() ? { capacity: session.influences.pixels(session.mesh, "capacity"), security: session.influences.pixels(session.mesh, "security") } : null;
+        return BandCells.build({ floor: this.floor(), mask: this.mask, nodes, tunnels, mesh: session.mesh, frame: this.frame(), band: this.file.band, density, influences });
+    }
+
     floor() {
         if (!this.exists) return null;
         const network = this.network;
@@ -609,7 +631,10 @@ export class UndergroundMap {
             }
         }
         this.#owners = null;
-        const session = new MeshSession({ mesh, meshBlock: block, layerSets: this.document.layerSets ?? [], owners });
+        // Its influences painted (B3c), kept only where they fit its band's cells (see Influences)
+        const influences = this.#influences;
+        this.#influences = null;
+        const session = new MeshSession({ mesh, meshBlock: block, layerSets: this.document.layerSets ?? [], owners, influences });
         this.document.meshSession = session;
         // A run saved for other cells (a band whose mesh was made again) is no longer the band's
         if (this.document.modelRun && this.document.modelRun.cellCount !== mesh.modelCount) this.document.modelRun = null;
@@ -1064,9 +1089,9 @@ export class UndergroundMap {
         return { before };
     }
 
-    /** The map's state, for Undo (see restore). */
+    /** The map's state, for Undo (see restore): its mask as runs (B3c, FA1's 14.5; see MaskRuns). */
     snapshot() {
-        return { file: this.file, caverns: this.caverns, removed: this.removed, routes: this.document.mapRoutes, mask: this.mask, report: this.report };
+        return { file: this.file, caverns: this.caverns, removed: this.removed, routes: this.document.mapRoutes, mask: MaskRuns.pack(this.mask), report: this.report };
     }
 
     /** Puts the map back as a snapshot had it (Undo and Redo of Refresh from surface, Remake caverns and the Terrain card's settings). */
@@ -1075,7 +1100,7 @@ export class UndergroundMap {
         this.caverns = snapshot.caverns;
         this.removed = snapshot.removed;
         this.document.mapRoutes = snapshot.routes;
-        this.mask = snapshot.mask;
+        this.mask = MaskRuns.unpack(snapshot.mask);
         this.report = snapshot.report ?? null;
         this.changed = true;
         this.stamp++;
@@ -1121,6 +1146,9 @@ export class UndergroundMap {
                 out.owners = session.encodeOwners();
             } else if (this.#owners) out.owners = this.#owners;
         }
+        // Its influences (B3c), only when any is painted, so a band never painted saves no field
+        const influences = session ? session.influences?.encode() : this.#influences;
+        if (influences) out.influences = influences;
         if (document.modelRun) out.run = document.modelRun;
         return out;
     }

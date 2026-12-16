@@ -14,6 +14,8 @@ import { RandomNames } from "./RandomNames.js";
 import { UserFigures } from "./UserFigures.js";
 import { SettlementMaps } from "./SettlementMaps.js";
 import { DeleteWords } from "./DeleteWords.js";
+import { LinkTool } from "./LinkTool.js";
+import { WaysOut } from "./WaysOut.js";
 
 /** The pin's own fields a pin style sets, by their names in the form (the label's size is set by it too). */
 const LOOK_FIELDS = Object.freeze({ pinColor: true, pinScale: true });
@@ -58,6 +60,8 @@ export class PinEditor {
         actions: {
             zoom: (app, pin) => app.canvasEngine?.zoomToFeature([pin]),
             pickIcon: (app, pin, _ref, button) => PinEditor.#pickIcon(app, pin, button.dataset.icon),
+            // A way out's Go to the other end (B3c; see WaysOut)
+            goWayOut: (app, _pin, _ref, button) => LinkTool.goToOtherEnd(app, button.dataset.linkId),
             delete: (app, pin) => MapDialogManager.deleteEntityById(app, "pin", pin.id),
             lock: (app, pin) => GeneratedEdits.toggleLock(app, pin),
             clearFigures: (app, pin) => PinEditor.#clearFigures(app, pin),
@@ -104,6 +108,8 @@ export class PinEditor {
             settlement: this.#settlement(pin, pinStyle),
             // Its Settlement map card (L-surface), under the Settlement card
             settlementMap: SettlementMaps.pinCard(app, pin),
+            // Its ways out (B3c): the links in its place
+            waysOut: WaysOut.rows(app, pin),
             generated: GeneratedDetails.forPin(app, pin),
             generatedLocked: pin.generated?.locked === true,
             // An entered population keeps a generated pin: Lock ticked and held (see UserFigures)

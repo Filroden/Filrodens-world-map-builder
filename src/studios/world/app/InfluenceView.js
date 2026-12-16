@@ -10,6 +10,9 @@ import { RunInputs } from "./RunInputs.js";
 import { ThematicRun } from "./ThematicRun.js";
 import { VectorHistory } from "./VectorHistory.js";
 
+/** What this file's caches are kept by: the map document in view (B3c), so each map keeps its own; the studio without one. */
+const keyOf = (app) => app.document ?? app;
+
 /**
  * The Influences tool (templates/world/tools-influences.hbs): steering Generate by painting where the
  * land should feed more or fewer people, or be safer or more dangerous, relative to whatever the
@@ -55,9 +58,9 @@ const PERCENT = 100;
 /** Each value's factor, indexed by value + MAX_LEVEL (see InfluenceLevels). */
 const FACTORS = levelFactors();
 
-/** Per studio: the land's capacity worked out without a run, with what it was built from. */
+/** Per map: the land's capacity worked out without a run, with what it was built from. */
 const liveCapacity = new WeakMap();
-/** Per studio: the combined colour lookup for the base layer last drawn (see #lookup). */
+/** Per map: the combined colour lookup for the base layer last drawn (see #lookup). */
 const lookups = new WeakMap();
 
 export class InfluenceView {
@@ -119,7 +122,7 @@ export class InfluenceView {
             kindHint: KIND_HINTS[kind],
             legend: legendOf(kind),
             base: base.note,
-            stale: !!app.modelRun && RunInputs.changed(app).includes("influences"),
+            stale: !!app.modelRun && RunInputs.changed(app, RunInputs.inView(app)).includes("influences"),
         };
     }
 
@@ -183,31 +186,34 @@ export class InfluenceView {
      */
     static #liveCapacity(app) {
         const mesh = app.meshSession?.mesh;
+        // A map type that works its own out (an Underground map's floor, B3c; see BandExplore), at once
+        const own = app.definition?.mapKindFor?.(app.mapType)?.capacity;
+        if (own) return mesh ? own(app, panelSettings(app.uiState.generatorSettings).world?.density ?? 1) : null;
         if (!mesh || !app.currentElevationData) return null;
         const inputs = `${app.travelInputs ?? 0}:${GeneratorRevision.of(app.uiState)}:${JSON.stringify(panelSettings(app.uiState.generatorSettings).world ?? {})}`;
-        const cached = liveCapacity.get(app);
+        const cached = liveCapacity.get(keyOf(app));
         if (cached?.mesh === mesh && cached.inputs === inputs) return cached.source;
         const entry = { mesh, inputs, source: null };
-        liveCapacity.set(app, entry);
+        liveCapacity.set(keyOf(app), entry);
         capacityInBackground(() => Generation.payload(app, undefined, { influences: false }))
             .then((arrays) => {
-                if (liveCapacity.get(app) !== entry) return;
+                if (liveCapacity.get(keyOf(app)) !== entry) return;
                 entry.source = ThematicSource.ofArrays(arrays, mesh);
                 if (this.active(app)) this.#redraw(app);
             })
             .catch((error) => {
                 console.error("FWMB | The land's capacity could not be worked out:", error);
-                if (liveCapacity.get(app) === entry) liveCapacity.delete(app);
+                if (liveCapacity.get(keyOf(app)) === entry) liveCapacity.delete(keyOf(app));
             });
         return null;
     }
 
     /** The lookup for a base layer (or none): the base ramp in BASE_LEVELS shades, each with the tints. */
     static #lookup(app, layerId) {
-        const cached = lookups.get(app);
+        const cached = lookups.get(keyOf(app));
         if (cached?.layerId === layerId) return cached.lookup;
         const lookup = combinedLookup(layerId ? rampLookup(LAYERS.get(layerId).ramp) : null);
-        lookups.set(app, { layerId, lookup });
+        lookups.set(keyOf(app), { layerId, lookup });
         return lookup;
     }
 

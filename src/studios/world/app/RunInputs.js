@@ -75,6 +75,7 @@ export const SURFACE_INPUTS = Object.freeze({
  * - caverns: its caverns' records, its water (Water level, Lakes) and painted biomes, and the
  *   world's underground biomes' numbers;
  * - homelands: its homelands, by culture;
+ * - influences: the influences painted on it (B3c), as the Surface map's kind;
  * - cultures: the world's cultures living below, as the run reads them;
  * - settings: its Peoples and realms settings and the world's ages;
  * - surfaceRun (the top band's): the surface's settlements and case B's gates near its caverns,
@@ -83,13 +84,14 @@ export const SURFACE_INPUTS = Object.freeze({
  * It is never marked by the Surface map's lasting flag (`generatorStale`), only by these.
  */
 export const UNDERGROUND_INPUTS = Object.freeze({
-    kinds: Object.freeze(["routes", "seats", "caverns", "homelands", "cultures", "settings", "surfaceRun", "above"]),
+    kinds: Object.freeze(["routes", "seats", "caverns", "homelands", "influences", "cultures", "settings", "surfaceRun", "above"]),
     optional: Object.freeze([]),
     read: Object.freeze({
         routes: (app) => bandHash(app, (map) => (map.network?.tunnels ?? []).map((tunnel) => [tunnel.a, tunnel.b, tunnel.lengthKm, tunnel.class, tunnel.route?.quickStyle === FILRODENSWMB.ROUTES.FLOODED_TUNNEL_STYLE])),
         seats: (app) => bandHash(app, (map) => bandSeats(app, map)),
         caverns: (app) => bandHash(app, (map) => [map.caverns, map.file?.settings?.waterLevel ?? null, map.file?.settings?.lakes ?? null, map.file?.strokes ?? [], map.biomeTable?.().map((row) => [row.key, row.where ?? null, row.numbers ?? null]) ?? []]),
         homelands: (app) => bandHash(app, (map) => map.file?.homelands ?? {}),
+        influences: (app) => influencesHash(BandReads.bandIn(app)?.meshSession?.influences),
         cultures: (app) => hashText(JSON.stringify(culturesBelow(app.uiState?.cultures ?? []).map((culture) => ({ ...culture, homelands: undefined })))),
         settings: (app) =>
             bandHash(app, (map) => {
@@ -100,6 +102,12 @@ export const UNDERGROUND_INPUTS = Object.freeze({
         above: (app) => bandHash(app, (map) => (app.geology?.exists ? BandReads.takenInReach(app, map, app.geology.made?.deposits) : [])),
     }),
     saved: (app) => app.modelRun?.inputs ?? null,
+    /**
+     * Kinds added after runs were saved without them, with what such a run read (B3c: a band run in
+     * B3b read no influences, as none could be painted), so a run saved before is out of date once
+     * one is painted (Ken's B3c tests).
+     */
+    added: Object.freeze({ influences: () => influencesHash(null) }),
     /** A band's run is out of date only by its own kinds (see RunInputs.stale). */
     flagged: () => false,
 });
@@ -112,8 +120,7 @@ const bandHash = (app, read) => {
 
 /** The pins of a band's own the run builds on (see BandGeneration.seats), by point and tier. */
 function bandSeats(app, map) {
-    const T = FILRODENSWMB.GENERATOR.BAND.PIN_TIERS;
-    const tiers = new Set([T.capital, ...T.sizes, T.castle]);
+    const tiers = RunSources.SEAT_KINDS;
     const styles = new Map((app.uiState?.customPinStyles ?? []).map((style) => [style.id, style]));
     return (map.document?.mapPins ?? [])
         .filter((pin) => (!pin.generated || pin.generated.edited || pin.generated.locked) && tiers.has(styles.get(pin.pinStyle)?.tier))
@@ -147,6 +154,15 @@ export class RunInputs {
     }
 
     /**
+     * The fingerprint's description of the map in view's run (its kind's `inputs`, see MapRuns):
+     * an Underground map's (UNDERGROUND_INPUTS) or the Surface map's.
+     * @param {object} app
+     */
+    static inView(app) {
+        return app.definition?.runFor?.(app.mapType)?.inputs ?? SURFACE_INPUTS;
+    }
+
+    /**
      * The kinds that differ from the fingerprint the map's run was saved with; none when the map
      * has no run, or its run has no fingerprint.
      * @param {object} app
@@ -156,7 +172,9 @@ export class RunInputs {
         const saved = inputs.saved(app);
         if (!saved) return [];
         const now = this.of(app, { geology: saved.geology !== undefined, inputs });
-        return inputs.kinds.filter((kind) => saved[kind] !== undefined && saved[kind] !== now[kind]);
+        // A kind a run was saved without counts as what such a run read, where the inputs say (`added`)
+        const was = (kind) => saved[kind] ?? inputs.added?.[kind]?.();
+        return inputs.kinds.filter((kind) => was(kind) !== undefined && was(kind) !== now[kind]);
     }
 
     /**

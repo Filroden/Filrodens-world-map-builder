@@ -100,6 +100,69 @@ export function climateShape(payload, count) {
     return { siteX, siteY, temperature, latitude, windX };
 }
 
+/**
+ * An Underground map's travel network (B3c), from its band's cells (BandCells) and their graph as
+ * its run builds them: open floor joined within a cavern, each tunnel an edge at its winding length
+ * and cost, dark water as water (see Pipeline). It is given on the band mesh's model cells, as the
+ * Surface map's coarse network is (TravelGrid's coarseGrid), so the Travel tool reads it unchanged:
+ * rock is a cell no edge reaches, so no journey crosses it but along a tunnel. Each tunnel's edge is
+ * marked (`tunnel`), which Travel takes as a road. No climate below: no seasons, winds or climbs.
+ * @param {object} built - The band's cells (BandCells.build).
+ * @param {object} mesh - The band's mesh.
+ * @returns {object} As buildTravelGraph's, without the climate's figures, with `tunnel` per edge.
+ */
+export function bandTravelGraph(built, mesh) {
+    const graph = new CellGraph(built.cells);
+    const tunnel = new Uint8Array(graph.edgeCount);
+    for (const { a, b, km } of built.tunnelEdges) {
+        const edge = graph.edge(a, b);
+        if (edge < 0) continue;
+        graph.edgeKm[edge] = km;
+        tunnel[edge] = 1;
+    }
+    const shape = travelShape(built.cells, graph);
+    const count = mesh.modelCount;
+    const { modelOf, nodeOf } = built;
+    const adjStart = new Int32Array(count + 1);
+    for (let cell = 0; cell < count; cell++) {
+        const node = nodeOf[cell];
+        adjStart[cell + 1] = adjStart[cell] + (node >= 0 ? shape.adjStart[node + 1] - shape.adjStart[node] : 0);
+    }
+    const adjCell = new Int32Array(adjStart[count]);
+    const adjEdge = new Int32Array(adjStart[count]);
+    for (let cell = 0; cell < count; cell++) {
+        const node = nodeOf[cell];
+        if (node < 0) continue;
+        for (let slot = shape.adjStart[node], at = adjStart[cell]; slot < shape.adjStart[node + 1]; slot++, at++) {
+            adjCell[at] = modelOf[shape.adjCell[slot]];
+            adjEdge[at] = shape.adjEdge[slot];
+        }
+    }
+    // A node's figure at its model cell; rock keeps the fill (no edge reaches it)
+    const spread = (values, Typed, fill) => {
+        const out = new Typed(count).fill(fill);
+        for (let node = 0; node < modelOf.length; node++) out[modelOf[node]] = values[node];
+        return out;
+    };
+    return {
+        count,
+        edgeA: Int32Array.from(shape.edgeA, (node) => modelOf[node]),
+        edgeB: Int32Array.from(shape.edgeB, (node) => modelOf[node]),
+        edgeKm: shape.edgeKm,
+        edgeKind: shape.edgeKind,
+        adjStart,
+        adjCell,
+        adjEdge,
+        water: spread(shape.water, Uint8Array, 0),
+        landCost: spread(shape.landCost, Float32Array, 1),
+        reliefTerm: spread(shape.reliefTerm, Float32Array, 1),
+        riverKm: spread(shape.riverKm, Float32Array, 0),
+        heightM: spread(shape.heightM, Float32Array, 0),
+        portKm: spread(shape.portKm, Float32Array, 0),
+        tunnel,
+    };
+}
+
 /** Relief (and the land cost it adds to) as the generator would measure it on its own cells. */
 function scaleRelief(cells, scale) {
     if (!(scale > 1)) return;

@@ -1,5 +1,6 @@
 import { FILRODENSWMB } from "../../../config.js";
 import { MinHeap } from "../../../kernel/util/MinHeap.js";
+import { MAX_LEVEL, clampLevel, levelFactors } from "./InfluenceLevels.js";
 
 /**
  * An Underground map's model cells for its run (B3b, case A; the layers prototype's Y8 as Ken
@@ -24,6 +25,10 @@ import { MinHeap } from "../../../kernel/util/MinHeap.js";
  * - **Food, cover, travel and raiders** from the floor's biomes' numbers (each floor kind's
  *   `numbers`; see UndergroundBiomes.table), pixel by pixel: food PEAK_DENSITY × the world's
  *   density × farming per km² of dry floor (no climate below: the biome is the climate).
+ * - **Influences** painted on the band (B3c; the Influences tool, as on the Surface map): its
+ *   capacity values scale each dry pixel's food, its security values give each cell its strife
+ *   scale and painted danger over its dry floor (CellValues' strifeScale and dangerThreat), read
+ *   only for a kind that is painted, so an unpainted band's cells are exactly as before.
  * - **Height** reads as the rock over the cavern (its record's `rockM`), so a culture's height band
  *   is the depth of rock it likes; **temperature** is the band's heat by depth; **moisture** the
  *   seepage the cavern keeps.
@@ -52,11 +57,12 @@ export class BandCells {
      * @param {{kmPerPx: number, zoom: number, originX: number, originY: number}} spec.frame
      * @param {{top: number, bottom: number}} spec.band - In km below the datum.
      * @param {number} [spec.density] - The world's density (Peoples and realms' World).
+     * @param {{capacity: Int8Array|null, security: Int8Array|null}|null} [spec.influences] - The influences painted on the band, per pixel (Generation.influencePixels).
      * @returns {{cells: object, modelOf: Int32Array, nodeOf: Int32Array, cavernOf: Int32Array, heartOf: Int32Array, landing: Set<number>, tunnelEdges: object[], tunnelEnds: object[], pixelNode: Int32Array}}
      *     `cells` the run's (ModelCells), `modelOf` each node's model cell, `nodeOf` each model cell's
      *     node (or -1 in rock), `cavernOf` each node's cavern, `pixelNode` each pixel's node (-1 in rock).
      */
-    static build({ floor, mask, nodes, tunnels, mesh, frame, band, density = 1 }) {
+    static build({ floor, mask, nodes, tunnels, mesh, frame, band, density = 1, influences = null }) {
         const C = FILRODENSWMB.GENERATOR.BAND.CELLS;
         const fallback = fallbackNumbers();
         const { width, height, classes, kinds } = floor;
@@ -101,6 +107,13 @@ export class BandCells {
         const slotCavern = new Int32Array(models * SLOTS).fill(-1);
         const slotCount = new Int32Array(models * SLOTS);
         const size = width * height;
+        // The influences painted, each kind only where it is painted and the right size
+        const painted = (kind) => (influences?.[kind] instanceof Int8Array && influences[kind].length === size ? influences[kind] : null);
+        const capacity = painted("capacity");
+        const security = painted("security");
+        const factors = capacity || security ? levelFactors() : null;
+        const strife = security ? new Float64Array(models) : null;
+        const threat = security ? new Float64Array(models) : null;
         for (let pixel = 0; pixel < size; pixel++) {
             const cls = classes[pixel];
             const g = group[cls];
@@ -109,7 +122,12 @@ export class BandCells {
             open[cell]++;
             if (g === 1) {
                 dry[cell]++;
-                food[cell] += farm[cls];
+                food[cell] += capacity ? farm[cls] * factors[clampLevel(capacity[pixel]) + MAX_LEVEL] : farm[cls];
+                if (security) {
+                    const level = clampLevel(security[pixel]);
+                    strife[cell] += factors[MAX_LEVEL - level];
+                    if (level < 0) threat[cell] += -level / MAX_LEVEL;
+                }
                 sumCover[cell] += cover[cls];
                 sumTravel[cell] += travel[cls];
                 sumRaid[cell] += raid[cls];
@@ -194,17 +212,24 @@ export class BandCells {
             if (heart < 0) return -1;
             if (!wetCell(heart)) return nodeOf[heart];
             const [fx, fy] = toMap(nodes[far].x, nodes[far].y);
-            let best = -1;
-            let bestD = Infinity;
-            for (const cell of cellsOfCavern.get(k) ?? []) {
-                if (!dry[cell]) continue;
-                const d = (mesh.sites[2 * cell] - fx) ** 2 + (mesh.sites[2 * cell + 1] - fy) ** 2;
-                if (d < bestD || (d === bestD && cell < best)) {
-                    bestD = d;
-                    best = cell;
+            const nearest = (floor) => {
+                let best = -1;
+                let bestD = Infinity;
+                for (const cell of cellsOfCavern.get(k) ?? [heart]) {
+                    if (!floor(cell)) continue;
+                    const d = (mesh.sites[2 * cell] - fx) ** 2 + (mesh.sites[2 * cell + 1] - fy) ** 2;
+                    if (d < bestD || (d === bestD && cell < best)) {
+                        bestD = d;
+                        best = cell;
+                    }
                 }
-            }
-            // A drowned cavern has no dry floor: no tunnel comes out there
+                return best;
+            };
+            // A dark lake or sea with no dry floor at all is landed on at its shore nearest the far
+            // end (B3c, Ken's tests: such tunnels were lost); a drowned cavern has none, and no
+            // tunnel comes out there
+            let best = nearest((cell) => dry[cell]);
+            if (best < 0 && nodes[k].kind !== "drowned") best = nearest(() => true);
             if (best < 0) return -1;
             landing.add(best);
             return nodeOf[best];
@@ -304,6 +329,17 @@ export class BandCells {
                 cells.raiders[node] = sumRaid[cell] / dry[cell];
                 cells.landCost[node] = sumTravel[cell] / dry[cell];
             } else cells.landCost[node] = fallback.travel;
+        }
+        // The security painted: each dry cell's mean strife factor and danger over its dry floor
+        if (security) {
+            cells.strifeScale = new Float64Array(count).fill(1);
+            cells.dangerThreat = new Float64Array(count);
+            for (let node = 0; node < count; node++) {
+                const cell = modelOf[node];
+                if (cells.water[node] || !dry[cell]) continue;
+                cells.strifeScale[node] = strife[cell] / dry[cell];
+                cells.dangerThreat[node] = threat[cell] / dry[cell];
+            }
         }
         // Shores: a dry cell beside dark water
         for (let node = 0; node < count; node++) {

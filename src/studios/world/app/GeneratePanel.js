@@ -562,23 +562,23 @@ export class GeneratePanel {
         const routes = (app.mapRoutes ?? []).filter(ofRun);
         const tunnels = (app.mapRoutes ?? []).filter((route) => route.transport === FILRODENSWMB.ROUTES.TUNNEL_TRANSPORT);
         const count = (list, test) => list.filter(test).length;
-        const T = FILRODENSWMB.GENERATOR.BAND.PIN_TIERS;
+        const T = FILRODENSWMB.GENERATOR.PIN_TIERS;
         const lang = platform.i18n.lang;
         const rows = [
             ["FILRODENSWMB.UI.GenerateResultRealms", count(regions, (region) => region.generated.kind === "realm")],
             ["FILRODENSWMB.UI.GenerateResultDuchies", count(regions, (region) => region.generated.kind === "duchy")],
             ["FILRODENSWMB.UI.GenerateResultCounties", count(regions, (region) => region.generated.kind === "county")],
             ["FILRODENSWMB.UI.GenerateResultCapitals", count(pins, (pin) => pin.generated.tier === T.capital)],
-            ["FILRODENSWMB.UI.GenerateResultUndergroundCities", count(pins, (pin) => pin.generated.tier === T.sizes[0])],
-            ["FILRODENSWMB.UI.GenerateResultUndergroundLargeTowns", count(pins, (pin) => pin.generated.tier === T.sizes[1])],
-            ["FILRODENSWMB.UI.GenerateResultUndergroundTowns", count(pins, (pin) => pin.generated.tier === T.sizes[2])],
+            ["FILRODENSWMB.UI.GenerateResultCities", count(pins, (pin) => pin.generated.tier === T.city)],
+            ["FILRODENSWMB.UI.GenerateResultTowns", count(pins, (pin) => pin.generated.kind === "town" && ![T.capital, T.city].includes(pin.generated.tier))],
             ["FILRODENSWMB.UI.GenerateResultCastles", count(pins, (pin) => pin.generated.kind === "castle")],
             ["FILRODENSWMB.UI.GenerateResultMainTunnels", count(tunnels, (route) => route.class === "main")],
             ["FILRODENSWMB.UI.GenerateResultSideTunnels", count(tunnels, (route) => route.class !== "main")],
             ["FILRODENSWMB.UI.GenerateResultFloorRoads", count(routes, (route) => route.transport === "road" && !route.generated.oldRoad)],
         ];
         const former = [
-            ["FILRODENSWMB.UI.GenerateResultAbandonedHolds", count(pins, (pin) => pin.generated.tier === T.former)],
+            ["FILRODENSWMB.UI.GenerateResultRuins", count(pins, (pin) => pin.generated.kind === "ruin")],
+            ["FILRODENSWMB.UI.GenerateResultAbandonedCastles", count(pins, (pin) => pin.generated.kind === "abandonedCastle")],
             ["FILRODENSWMB.UI.GenerateResultOldRoads", count(routes, (route) => route.generated.oldRoad === true)],
         ];
         if (former.some(([, value]) => value > 0)) rows.push(...former);

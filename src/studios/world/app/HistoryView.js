@@ -12,6 +12,9 @@ import { RunCells } from "./RunCells.js";
 import { claimWaters } from "../mesh/RegionEdits.js";
 import { UNCLAIMED, createLayerSet, createLevel, regionFillColor } from "../mesh/Schema.js";
 
+/** What this file's caches are kept by: the map document in view (B3c), so each map keeps its own; the studio without one. */
+const keyOf = (app) => app.document ?? app;
+
 /**
  * The History tool (templates/world/tools-history.hbs): the ages of the map's last generator run, and the
  * map as it was in the one chosen.
@@ -33,11 +36,11 @@ import { UNCLAIMED, createLayerSet, createLevel, regionFillColor } from "../mesh
  * shows the regional map's past before (or without) a run of its own.
  */
 
-/** Per studio: the past map last made, with what it was made from. */
+/** Per map: the past map last made, with what it was made from. */
 const pasts = new WeakMap();
-/** Per studio: the past map's pins and roads, with what they were made from. */
+/** Per map: the past map's pins and roads, with what they were made from. */
 const contents = new WeakMap();
-/** Per studio: the thematic run of the age shown (its cultures), with what it was made from. */
+/** Per map: the thematic run of the age shown (its cultures), with what it was made from. */
 const runs = new WeakMap();
 /** The id of the past map's layer set and level (never a map's own: those are random ids). */
 const SET_ID = "history-set";
@@ -51,7 +54,7 @@ const PERCENT = 100;
 
 const formatCount = (value) => Math.round(value).toLocaleString(platform.i18n.lang);
 
-/** Per studio: the run History reads and how its cells lie on the map (see #frame), with what it was worked out from. */
+/** Per map: the run History reads and how its cells lie on the map (see #frame), with what it was worked out from. */
 const frames = new WeakMap();
 
 /**
@@ -83,7 +86,7 @@ export class HistoryView {
         if (!found?.run || (found.inherited && !Array.isArray(found.run.history))) return null;
         const session = app.meshSession;
         const mesh = session.mesh;
-        const cached = frames.get(app);
+        const cached = frames.get(keyOf(app));
         if (cached?.run === found.run && cached.mesh === mesh) return cached.frame;
         const cells = found.cells;
         const frame = found.inherited
@@ -100,7 +103,7 @@ export class HistoryView {
                   },
               }
             : { run: found.run, inherited: false, parentOf: mesh.parentOf, siteX: (cell) => mesh.siteX(cell), siteY: (cell) => mesh.siteY(cell), displayOf: (cell) => (cell >= 0 && cell < mesh.modelCount ? cell : -1) };
-        frames.set(app, { run: found.run, mesh, frame });
+        frames.set(keyOf(app), { run: found.run, mesh, frame });
         return frame;
     }
 
@@ -155,13 +158,13 @@ export class HistoryView {
         const modelRun = this.#frame(app)?.run;
         if (!modelRun) return null;
         const mesh = app.meshSession.mesh;
-        const cached = pasts.get(app);
+        const cached = pasts.get(keyOf(app));
         // The map's own realms lend their look, so a change to them is a change to the past map
         const present = this.#presentRealms(app);
         const look = present ? JSON.stringify([present.set.visibility, present.set.opacity, present.set.waterTint, present.level.style, present.level.opacity, present.level.visibility, present.level.watersPx, present.level.regions.map((region) => [region.generated?.sourceId, region.name, region.fillColor, region.label, region.visibility])]) : "";
         if (cached && cached.modelRun === modelRun && cached.mesh === mesh && cached.index === index && cached.look === look) return cached.map;
         const map = this.#makePastMap(app, index, present);
-        pasts.set(app, { modelRun, mesh, index, look, map });
+        pasts.set(keyOf(app), { modelRun, mesh, index, look, map });
         return map;
     }
 
@@ -242,10 +245,10 @@ export class HistoryView {
         const past = this.pastMap(app);
         if (!past) return null;
         const look = JSON.stringify([app.uiState.customPinStyles, app.uiState.customRouteStyles, app.uiState.customLabelStyles]);
-        const cached = contents.get(app);
+        const cached = contents.get(keyOf(app));
         if (cached?.past === past && cached.look === look) return cached.content;
         const content = { pins: this.#pastPins(app, past.index), routes: this.#pastRoutes(app, past.index) };
-        contents.set(app, { ...contents.get(app), past, look, content });
+        contents.set(keyOf(app), { ...contents.get(keyOf(app)), past, look, content });
         return content;
     }
 
@@ -317,7 +320,7 @@ export class HistoryView {
         if (!cells.tradeFrom || !cells.tradeTo || !cells.tradeKind) return null;
         const look = JSON.stringify(app.uiState.customRouteStyles);
         const frame = this.#frame(app);
-        const cached = contents.get(app)?.present;
+        const cached = contents.get(keyOf(app))?.present;
         if (cached?.modelRun === frame.run && cached.look === look) return cached.routes;
         const from = [];
         const to = [];
@@ -329,13 +332,45 @@ export class HistoryView {
         const places = new Set();
         for (const pin of app.mapPins ?? []) if (pin.generated?.run === frame.run.run && pin.generated.kind === "town" && Number.isInteger(pin.cell)) places.add(modelCellOf(frame, pin.cell));
         const routes = this.#roadRoutes(app, from, to, places, "history-road-present");
-        contents.set(app, { ...contents.get(app), present: { modelRun: frame.run, look, routes } });
+        contents.set(keyOf(app), { ...contents.get(keyOf(app)), present: { modelRun: frame.run, look, routes } });
         return routes;
+    }
+
+    /**
+     * The steps of a map's own network that are not roads to draw: on an Underground map its
+     * tunnels (B3c, Ken's tests: a road's step along a tunnel is the tunnel, drawn as itself, as the
+     * band's run keeps only its floor roads), by model cell pair "a:b", lower first. Empty on the
+     * Surface map.
+     */
+    static #ownWays(app) {
+        const network = app.definition?.mapKindFor?.(app.mapType)?.travel?.network?.(app);
+        const ways = new Set();
+        if (!network?.tunnel) return ways;
+        for (let edge = 0; edge < network.tunnel.length; edge++) {
+            if (!network.tunnel[edge]) continue;
+            const [a, b] = [network.edgeA[edge], network.edgeB[edge]];
+            ways.add(a < b ? `${a}:${b}` : `${b}:${a}`);
+        }
+        return ways;
     }
 
     /** Roads (model cell pairs) as routes laid on the display mesh in the map's Main road style. */
     static #roadRoutes(app, roadFrom, roadTo, places, prefix) {
         const frame = this.#frame(app);
+        // A step along a tunnel left out (see #ownWays)
+        const ways = this.#ownWays(app);
+        if (ways.size) {
+            const from = [];
+            const to = [];
+            for (let k = 0; k < roadFrom.length; k++) {
+                const [a, b] = [roadFrom[k], roadTo[k]];
+                if (ways.has(a < b ? `${a}:${b}` : `${b}:${a}`)) continue;
+                from.push(a);
+                to.push(b);
+            }
+            roadFrom = from;
+            roadTo = to;
+        }
         // Each chain of run cells as the display cells at their sites, broken where it leaves the map
         const chains = [];
         for (const chain of chainRoads(roadFrom, roadTo, places)) {
@@ -432,10 +467,10 @@ export class HistoryView {
     /** The run's present arrays (decoded once per run). */
     static #cells(app) {
         const run = this.#frame(app)?.run ?? null;
-        const cached = runs.get(app);
+        const cached = runs.get(keyOf(app));
         if (cached?.cellsOf === run) return cached.cells;
         const cells = decodeModelRun(run);
-        runs.set(app, { ...cached, cellsOf: run, cells });
+        runs.set(keyOf(app), { ...cached, cellsOf: run, cells });
         return cells;
     }
 
@@ -452,7 +487,7 @@ export class HistoryView {
         if (index < 0) return null;
         const modelRun = this.#frame(app)?.run;
         if (!modelRun) return null;
-        const cached = runs.get(app);
+        const cached = runs.get(keyOf(app));
         if (cached?.thematicOf === modelRun && cached.thematicIndex === index) return cached.thematic;
         const age = modelRun.history[index];
         const cells = { water: modelRun.cells.water, landArea: modelRun.cells.landArea };
@@ -463,7 +498,7 @@ export class HistoryView {
             cells.shareValue = packArray([], { type: "u8", scale: 255 });
         }
         const thematic = { ...modelRun, run: `${modelRun.run}:age${index + 1}`, cells };
-        runs.set(app, { ...runs.get(app), thematicOf: modelRun, thematicIndex: index, thematic });
+        runs.set(keyOf(app), { ...runs.get(keyOf(app)), thematicOf: modelRun, thematicIndex: index, thematic });
         return thematic;
     }
 

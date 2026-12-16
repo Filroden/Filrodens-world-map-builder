@@ -6,6 +6,7 @@ import { CavernTool } from "../layers/CavernTool.js";
 import { UndergroundFloor } from "../layers/UndergroundFloor.js";
 import { InspectEdits } from "./InspectEdits.js";
 import { LINKS_INSPECT } from "./LinkKinds.js";
+import { SHARED_KINDS, regionsAt } from "./SurfaceKinds.js";
 
 /**
  * What Inspect reads on an Underground map (Sub B2a2b2b1; board Sb5), registered with the shell in
@@ -28,6 +29,9 @@ import { LINKS_INSPECT } from "./LinkKinds.js";
  *   was made.
  * - Since Sub B2b2, a cavern's lowest point and its water stand measured up from the band's bottom
  *   (as Water level and the Caverns tool's inspector measure them), and its fold says how it was made.
+ * - Since B3c, the band's pins, the run's roads on its floors and its regions are read as the
+ *   Surface map's are (SurfaceKinds' SHARED_KINDS), and a cavern's fold names its settlements and
+ *   the realm holding it.
  * - **The ground** reads what the floor is at the point (UndergroundReading, the information
  *   bar's reading) with the Geology map's rock above; in its fold the surface above and the band.
  *
@@ -89,6 +93,21 @@ function cavernsOfKind(app, x, y, wet) {
         .map(({ node, index, distance }) => ({ key: `${wet ? "water" : "cavern"}:${node.id}`, node, index, distance }));
 }
 
+/** The places the run made in a cavern (the band's pins whose record names it), in words, or null. */
+function placesIn(app, node) {
+    const id = node.record?.id;
+    if (!id) return null;
+    const names = (app.document?.mapPins ?? []).filter((pin) => pin.generated?.cavern === id && pin.generated.kind !== "mine" && pin.name).map((pin) => pin.name);
+    return names.length ? new Intl.ListFormat(platform.i18n.lang, { type: "conjunction" }).format(names) : null;
+}
+
+/** The realm holding a cavern's middle, as the map draws it (its political set's first tier), or null. */
+function realmOf(app, map, node) {
+    const place = UndergroundReading.place(map, node);
+    const found = regionsAt(app, place.x, place.y).find((entry) => entry.set.kind === "political" && entry.depth === 0);
+    return found ? found.region.name || localize("FILRODENSWMB.UI.InspectUnnamedRegion") : null;
+}
+
 /** The floor a dry cavern holds (its biome, as the floor was made with it; see UndergroundFloor.of). */
 function floorOf(map, index) {
     const floor = map.floor();
@@ -122,6 +141,8 @@ const CAVERNS = Object.freeze({
                 row("FILRODENSWMB.UI.UndergroundAcross", format("FILRODENSWMB.UI.UndergroundAcrossValue", { across: UndergroundReading.across(app, node) })),
                 row("FILRODENSWMB.UI.UndergroundRockOver", UndergroundReading.metres(app, node.rockM)),
                 row("FILRODENSWMB.UI.UndergroundTunnels", map ? tunnelWords(map, index) : null),
+                row("FILRODENSWMB.UI.UndergroundPlaces", placesIn(app, node)),
+                row("FILRODENSWMB.UI.UndergroundRealm", map ? realmOf(app, map, node) : null),
                 row("FILRODENSWMB.UI.UndergroundMade", node.record ? UndergroundReading.made(node.record.generated) : null),
             ].filter(Boolean),
             description: null,
@@ -270,8 +291,8 @@ function shownParts(app) {
 
 /** Inspect's registration for an Underground map (see StudioRegistry's InspectKind). */
 export const UNDERGROUND_INSPECT = Object.freeze({
-    // Links first: they are drawn over everything on an Underground map (Sub B2b3b)
-    kinds: [LINKS_INSPECT, CAVERNS, DARK_WATER, TUNNELS],
+    // Links first: they are drawn over everything on an Underground map (Sub B2b3b); then its pins, over the caverns (B3c)
+    kinds: [LINKS_INSPECT, SHARED_KINDS.pins, CAVERNS, DARK_WATER, TUNNELS, SHARED_KINDS.routes, SHARED_KINDS.regions],
     ground: GROUND,
     // What it reads with nothing held (FA4d, 10.3): no Visibility filters, Show's parts decide (Sub B2a2b2b1)
     reads: (app) => [{ label: platform.i18n.localize("FILRODENSWMB.UI.InspectShown"), value: shownParts(app) }],

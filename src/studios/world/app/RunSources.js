@@ -11,12 +11,16 @@ import { UserFigures } from "./UserFigures.js";
  * them, so both read them here (RF1: they were Generation's, which made the two import each other).
  */
 /** The pin style tiers a run takes as seats: the settlements and castles the world model makes. */
+/** The settlement tiers the world model makes, a pin's tier standing for its seat's kind (see RunSources.seats). */
 const SEAT_KINDS = new Set(["capital", "city", "largeTown", "town", "fortifiedTown", "port", "castle"]);
 
 /** How far (map pixels, each way) from a settlement pin's point a land pixel makes it a pin on land (see RunSources.#onLand). */
 const SEAT_SHORE_PX = 4;
 
 export class RunSources {
+    /** The settlement tiers the world model makes (an Underground map's run's too). */
+    static SEAT_KINDS = SEAT_KINDS;
+
     /**
      * The map's own realms, duchies and counties, which a run builds round (see UserRealms): the
      * regions of the Political set the run writes into (Regeneration.target) that a run keeps
