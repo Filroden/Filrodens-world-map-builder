@@ -11626,6 +11626,8 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
     display: flex;
     align-items: center;
     gap: 0.25rem;
+    /* Foundry's list items take a bottom margin (B3's scan: a cavern's places below); the list's gap spaces them */
+    margin: 0;
     font-size: 0.75rem;
 }
 .fwmb-inspect-within {
