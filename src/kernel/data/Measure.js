@@ -122,9 +122,9 @@ export const Measure = Object.freeze({
 
     /**
      * A height on the Aerial map (Layers 4, Ken's answer 4), two figures in one: the ground's height
-     * above its band's base, in the world's smaller unit (an island's relief, as a settlement map's
-     * measures), then its height above sea level, in the world's unit: "200 m high · 4.2 km above
-     * sea level", each at its own precision.
+     * above its band's base, then its height above sea level, both in the world's unit as the
+     * Surface map's heights are (Ken, 4a's checkpoint): "0.2 km high · 4.2 km above sea level",
+     * each at its own precision.
      * @param {object} unit
      * @param {{base: number}} band - The Aerial map's band, km above the datum.
      * @param {number} metres - The ground's height above its band's base, in metres.
@@ -132,7 +132,7 @@ export const Measure = Object.freeze({
      */
     skyHeight(unit, band, metres) {
         if (!Number.isFinite(metres) || !Number.isFinite(band?.base)) return "";
-        const high = platform.i18n.format("FILRODENSWMB.UI.MeasureDistance", { value: Measure.smallValue(unit, Math.max(0, metres) / 1000), unit: unit.small.name });
+        const high = platform.i18n.format("FILRODENSWMB.UI.MeasureDistance", { value: Measure.distanceValue(unit, Math.max(0, metres) / 1000), unit: unit.name });
         const above = platform.i18n.format("FILRODENSWMB.UI.MeasureDistance", { value: Measure.distanceValue(unit, band.base + Math.max(0, metres) / 1000), unit: unit.name });
         return platform.i18n.format("FILRODENSWMB.UI.MeasureSkyHeight", { high, above });
     },

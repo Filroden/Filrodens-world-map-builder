@@ -226,13 +226,13 @@ test("the climate beneath: warmer than below by Warmth on low ground, cooled by 
     assert.deepEqual(map.own.climateBase.values, base.values);
 });
 
-test("a height on the Aerial map reads as two figures through one Measure call: above the band's base, then above sea level", () => {
+test("a height on the Aerial map reads as two figures through one Measure call, both in the world's unit: above the band's base, then above sea level", () => {
     const unit = { name: "km", km: 1, small: { name: "m", km: 0.001 } };
     const words = Measure.skyHeight(unit, { base: 4, top: 7 }, 200);
     assert.match(words, /^FILRODENSWMB\.UI\.MeasureSkyHeight:/);
     const values = JSON.parse(words.slice(words.indexOf(":") + 1));
-    assert.match(values.high, /200/);
-    assert.match(values.above, /4\.2/);
+    assert.match(values.high, /"value":"?0\.2"?,"unit":"km"/, "0.2 km high, in the world's unit");
+    assert.match(values.above, /"value":"?4\.2"?,"unit":"km"/);
     assert.equal(Measure.skyHeight(unit, null, 200), "");
 });
 
