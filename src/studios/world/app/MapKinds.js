@@ -2,6 +2,7 @@ import { MAP_ORDER, WorldRecord } from "../../../kernel/worlds/WorldRecord.js";
 import { SURFACE_KIND } from "./SurfaceKind.js";
 import { GEOLOGY_KIND } from "../layers/GeologyKind.js";
 import { UNDERGROUND_KIND } from "../layers/UndergroundKind.js";
+import { AERIAL_KIND } from "../layers/AerialKind.js";
 
 /**
  * What each kind of the world's maps registers (FA4b, decision 70; `definition.js`'s `maps`,
@@ -44,11 +45,13 @@ import { UNDERGROUND_KIND } from "../layers/UndergroundKind.js";
  *   journal page, its Map setup's status and, the rows marked `card`, its card's Holds line;
  * - `unsaved(app)`: whether it has changes only a save keeps (the studio's isDirty reads it);
  * - `setup(app)`: Map setup's context, its status from `made` and `holds` (MapPages.setup);
+ * - `remove(app, id)`: Remove map… (its card's and the inspector's foot), asked first, or null
+ *   where its maps are not removed by the reader;
  * - `refresh`: what Refresh from surface… does for it (LayerRefresh): `find(app, id)`, `can(map)`,
  *   `keeps(app, map)` (the dialogue's lines of what is kept), `run(app, map)` (`{before, links?}`,
  *   its Undo step's snapshot), `after(app, map)`, and its `line`, `working` and `undo` keys.
  */
-export const MAP_KINDS = Object.freeze({ surface: SURFACE_KIND, geology: GEOLOGY_KIND, underground: UNDERGROUND_KIND });
+export const MAP_KINDS = Object.freeze({ surface: SURFACE_KIND, geology: GEOLOGY_KIND, underground: UNDERGROUND_KIND, aerial: AERIAL_KIND });
 
 export class MapKinds {
     /** The kinds read: the studio's registration once set (see use), else the World studio's own. */

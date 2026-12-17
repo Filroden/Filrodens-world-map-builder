@@ -66,6 +66,7 @@ export const UNDERGROUND_KIND = Object.freeze({
 
     /** Those removed since the last save, by saved id, and the list cleared once saved (see UndergroundMaps.saved). */
     removed: (app) => app.underground?.removed ?? [],
+    remove: (app, id) => UndergroundStudio.remove(app, id),
     afterSave: (app) => app.underground?.saved(),
 
     /** Whether any has changes not yet saved (UndergroundMaps.changed). */

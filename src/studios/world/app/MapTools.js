@@ -312,7 +312,8 @@ export class MapTools {
         const typesOf = (id) => definition.tool(id)?.mapTypes ?? [definition.mapTypes[0]];
         const maps = kinds
             .map((kind) => ({ title: kind.sheetTitle, sections: entries.filter(([id]) => typesOf(id).includes(kind.type)).map(([, entry]) => entry.sheet) }))
-            .filter((group) => group.sections.length);
+            // A map type whose tools are all an earlier one's (the Aerial map's, the Surface map's; Layers 4) adds no heading of its own
+            .filter((group, index, groups) => group.sections.length && !group.sections.every((section) => groups.slice(0, index).some((earlier) => earlier.sections.includes(section))));
         return [{ title: EVERYWHERE.title, sections: [{ ...EVERYWHERE, title: null }] }, ...maps, { title: OTHER, sections: AFTER }];
     }
 }

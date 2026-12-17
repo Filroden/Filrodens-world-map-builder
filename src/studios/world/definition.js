@@ -51,8 +51,13 @@ const GEOLOGY = ["geology"];
 const UNDERGROUND = ["underground"];
 /** The Surface map and every Underground map: the tools of a map with a run of its own (B3, decision 64). */
 const BELOW_TOO = ["surface", "underground"];
+// The Surface map's shaping tools offered on the Aerial map too (Layers 4): Map setup (its own
+// setup in place of the Terrain card, the land masks its islands), Terrain, Biomes and Features
+const SKY_TOO = ["surface", "aerial"];
+// Links on every map they join (sky anchors and landings on the Aerial map, Layers 4)
+const LINKED = ["surface", "underground", "aerial"];
 /** Every map type: the tools a world's every map offers (Worlds, Reference image, the world's own). */
-const ALL = ["surface", "geology", "underground"];
+const ALL = ["surface", "geology", "underground", "aerial"];
 
 /**
  * A tool on the Surface map, in Create unless said. Its lede (S0 step 6) is the sentence under its
@@ -87,14 +92,14 @@ export const WORLD_DEFINITION = defineStudio({
     // word's strings). Cartography has no edit toggle (its decorations can always be moved), so its
     // word stands for the tool. Tools with none have no editing at all.
     tools: [
-        tool("scene", "shape", "grid-on", "FILRODENSWMB.UI.ToolCreateMap", { next: next("terrain", "FILRODENSWMB.UI.NextReasonScene"), stateWord: { select: "drawing", draw: "drawing", move: "drawing", resize: "drawing" } }),
-        tool("terrain", "shape", "landscape", "FILRODENSWMB.UI.ToolTerrain", { next: next("climate", "FILRODENSWMB.UI.NextReasonTerrain"), stateWord: "terraforming" }),
+        tool("scene", "shape", "grid-on", "FILRODENSWMB.UI.ToolCreateMap", { mapTypes: SKY_TOO, ledes: { aerial: "FILRODENSWMB.UI.LedeAerialSetup" }, next: next("terrain", "FILRODENSWMB.UI.NextReasonScene"), nexts: { aerial: next("terrain", "FILRODENSWMB.UI.NextReasonAerialSetup") }, stateWord: { select: "drawing", draw: "drawing", move: "drawing", resize: "drawing" } }),
+        tool("terrain", "shape", "landscape", "FILRODENSWMB.UI.ToolTerrain", { mapTypes: SKY_TOO, next: next("climate", "FILRODENSWMB.UI.NextReasonTerrain"), nexts: { aerial: next("biomes", "FILRODENSWMB.UI.NextReasonAerialTerrain") }, stateWord: "terraforming" }),
         // The climate the world record keeps, shown on its Surface map (S0 step 4c-2; Ken,
         // 2026-11-20): a world has one Surface map, so it is stored with the world
         tool("climate", "shape", "temperature", "FILRODENSWMB.UI.ToolClimate", { next: next("biomes", "FILRODENSWMB.UI.NextReasonClimate") }),
-        tool("biomes", "shape", "forest", "FILRODENSWMB.UI.ToolBiomes", { next: next("features", "FILRODENSWMB.UI.NextReasonBiomes"), stateWord: "painting" }),
+        tool("biomes", "shape", "forest", "FILRODENSWMB.UI.ToolBiomes", { mapTypes: SKY_TOO, next: next("features", "FILRODENSWMB.UI.NextReasonBiomes"), stateWord: "painting" }),
         // Select starts editing in River (see PickTool.settleForEditing)
-        tool("features", "shape", "ssid-chart", "FILRODENSWMB.UI.ToolFeatures", { next: next("influences", "FILRODENSWMB.UI.NextReasonFeatures"), stateWord: { select: "drawing", spring: "placing", river: "drawing", fault: "drawing" } }),
+        tool("features", "shape", "ssid-chart", "FILRODENSWMB.UI.ToolFeatures", { mapTypes: SKY_TOO, next: next("influences", "FILRODENSWMB.UI.NextReasonFeatures"), nexts: { aerial: next("links", "FILRODENSWMB.UI.NextReasonAerialFeatures") }, stateWord: { select: "drawing", spring: "placing", river: "drawing", fault: "drawing" } }),
         tool("influences", "populate", "tune", "FILRODENSWMB.UI.ToolInfluences", { mapTypes: BELOW_TOO, next: next("generate", "FILRODENSWMB.UI.NextReasonInfluences"), stateWord: "painting" }),
         // Also on an Underground map (B3b): the band's own run, its sections chosen by map type (GeneratePanel)
         tool("generate", "populate", "generate", "FILRODENSWMB.UI.ToolGenerate", { mapTypes: BELOW_TOO, ledes: { underground: "FILRODENSWMB.UI.LedeGenerateUnderground" }, next: next("regions", "FILRODENSWMB.UI.NextReasonGenerate") }),
@@ -102,7 +107,7 @@ export const WORLD_DEFINITION = defineStudio({
         // Also on an Underground map (Sub B2b1): its tunnels, in Route mode only until its places (B3)
         tool("infrastructure", "populate", "location-city", "FILRODENSWMB.UI.ToolInfrastructure", { mapTypes: BELOW_TOO, ledes: { underground: "FILRODENSWMB.UI.LedeInfrastructureUnderground" }, next: next("links", "FILRODENSWMB.UI.NextReasonInfrastructure"), stateWord: { pin: "placing", route: "drawing" } }),
         // The world's links between its maps (Sub B2b3; boards Sb6 and Sb6b): cave mouths and shafts
-        tool("links", "populate", "link-vertical", "FILRODENSWMB.UI.LinksTool", { mapTypes: BELOW_TOO, lede: "FILRODENSWMB.UI.LinksToolHint", next: next("labels", "FILRODENSWMB.UI.NextReasonLinks"), stateWord: "placing" }),
+        tool("links", "populate", "link-vertical", "FILRODENSWMB.UI.LinksTool", { mapTypes: LINKED, lede: "FILRODENSWMB.UI.LinksToolHint", next: next("labels", "FILRODENSWMB.UI.NextReasonLinks"), nexts: { aerial: next("cartography", "FILRODENSWMB.UI.NextReasonAerialLinks") }, stateWord: "placing" }),
         tool("labels", "populate", "insert-text", "FILRODENSWMB.UI.ToolLabels", { mapTypes: BELOW_TOO, next: next("cartography", "FILRODENSWMB.UI.NextReasonLabels"), stateWord: "placing" }),
         // On every map (FA4d, §8 question 9): each map its own scale bar, border and decorations (see MapCartography)
         tool("cartography", "finish", "explore", "FILRODENSWMB.UI.ToolCartography", { mapTypes: ALL, next: next("export", "FILRODENSWMB.UI.NextReasonCartography"), stateWord: "placing" }),
@@ -156,7 +161,8 @@ export const WORLD_DEFINITION = defineStudio({
     // named natural features and regions, then the ground (see SurfaceKinds); the Geology map's
     // deposits, then its rock (see GeologyKinds); an Underground map's caverns, dark water and
     // tunnels, then its floor or rock with the rock above (Sub B2a2b2b1; see UndergroundKinds)
-    inspect: { surface: SURFACE_INSPECT, geology: GEOLOGY_INSPECT, underground: UNDERGROUND_INSPECT },
+    // The Aerial map (Layers 4) reads as the Surface map does, its ground two heights or open sky (GroundReading)
+    inspect: { surface: SURFACE_INSPECT, geology: GEOLOGY_INSPECT, underground: UNDERGROUND_INSPECT, aerial: SURFACE_INSPECT },
     // The map controls each map type offers (see StudioRegistry's MapControlsDefinition, map.hbs)
     mapControls: {
         // Links (Sub B2b3) on the Surface map and every Underground map, which they join
@@ -177,9 +183,12 @@ export const WORLD_DEFINITION = defineStudio({
             show: ["underground", "infrastructure", "mines", "links", "regions", "labels", "cartography", "aids", "detail", "otherMaps", "otherMapsOpacity"],
             thematic: { layers: FILRODENSWMB.THEMATIC.LAYERS.map((layer) => layer.id).filter((id) => id !== "cleared"), lines: [...FILRODENSWMB.THEMATIC.LINES] },
         },
+        // The Aerial map (Layers 4a): its terrain and biomes as the Surface map's, its links, its
+        // Cartography, the map aids and the surface beneath its sea of cloud; its run's parts in 4b
+        aerial: { menus: ["visibility", "show"], show: ["terrain", "biomes", "links", "cartography", "aids", "otherMaps", "otherMapsOpacity"] },
     },
     // What each map type's Report holds as its legend (see MapLegends)
-    legend: { surface: SURFACE_LEGEND, geology: GEOLOGY_LEGEND, underground: UNDERGROUND_LEGEND },
+    legend: { surface: SURFACE_LEGEND, geology: GEOLOGY_LEGEND, underground: UNDERGROUND_LEGEND, aerial: SURFACE_LEGEND },
     // What bringing each kind of the world's maps up to date takes (FA3; see MapRuns), in Generate all's order
     runs: MAP_RUNS,
     // What the save, the cut, the crop fingerprint, world files, backups, Undo and Redo, the

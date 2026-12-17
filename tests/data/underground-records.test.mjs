@@ -25,7 +25,8 @@ const surface = (extra = {}) => ({ id: null, type: "surface", data: { mapWidth: 
 const underground = (number, band, extra = {}) => ({ id: null, type: "underground", data: { version: 1, number }, changed: true, card: { number, band, madeFrom: HASH("a") }, ...extra });
 
 test("the Underground map type comes after the Geology map; a band is read safely and two never overlap", () => {
-    assert.deepEqual([...MAP_ORDER], ["surface", "geology", "underground"]);
+    // The Aerial map (Layers 4) is read after the bands
+    assert.deepEqual([...MAP_ORDER], ["surface", "geology", "underground", "aerial"]);
     assert.equal(MAP_TYPES.UNDERGROUND, "underground");
     assert.deepEqual(WorldRecord.band({ top: 0.5, bottom: 2 }), { top: 0.5, bottom: 2 });
     assert.deepEqual(WorldRecord.band({ top: "0.5004", bottom: 2.0006 }), { top: 0.5, bottom: 2.001 }, "kept to the metre");
@@ -51,10 +52,13 @@ test("a world's maps are listed by type, its Underground maps by depth, each onc
             { id: "u3", type: "underground", number: 3, band: { top: 4, bottom: 5 } },
             { id: "u1", type: "underground", number: 1, band: { top: 0.5, bottom: 2 } },
             { id: "s", type: "surface" },
-            { id: "x", type: "aerial" },
+            { id: "x", type: "aerial", sky: { base: 4, top: 7 } },
+            { id: "x2", type: "aerial", sky: { base: 9, top: 12 } },
+            { id: "z", type: "later" },
         ],
     };
-    assert.deepEqual(WorldRecord.orderedMaps(world).map((map) => map.id), ["s", "g", "u1", "u2", "u3"]);
+    // One Aerial map a world (Layers 4), after the bands; a type not known is one a newer version made
+    assert.deepEqual(WorldRecord.orderedMaps(world).map((map) => map.id), ["s", "g", "u1", "u2", "u3", "x"]);
 });
 
 test("each Underground map is out of date by its own card; one carried from a parent never is; the world's mark is counted once", () => {

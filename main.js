@@ -61,6 +61,7 @@ Hooks.once("init", async () => {
         "modules/filrodens-world-map-builder/templates/world/parts/painted-list.hbs",
         "modules/filrodens-world-map-builder/templates/world/parts/map-stack.hbs",
         "modules/filrodens-world-map-builder/templates/world/parts/map-status.hbs",
+        "modules/filrodens-world-map-builder/templates/world/parts/aerial-setup.hbs",
         "modules/filrodens-world-map-builder/templates/shell/parts/notice.hbs",
         "modules/filrodens-world-map-builder/templates/shell/parts/notice-block.hbs",
         "modules/filrodens-world-map-builder/templates/shell/parts/seed-field.hbs",

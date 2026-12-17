@@ -318,7 +318,8 @@ export class MapStateManager {
     static getMapParameters(app) {
         // After the studio has closed (a save still under way, say) there are no inputs to read,
         // and the state already holds every value they last showed
-        const element = app.root;
+        // (nor while another map than the one shown is read, whose fields they don't show; see MapStudio.onMap)
+        const element = app.readingAway ? null : app.root;
         // The Cartography tool's fields show the map in view's settings (FA4d), which are the UI
         // state's only on the Surface map
         const ownCartography = !!app.cartographySettings && app.cartographySettings !== app.uiState;
@@ -457,6 +458,11 @@ export class MapStateManager {
                 borderColor: state.cartographyBorderColor,
             },
         };
+
+        // A map whose sea is a sea of cloud (the Aerial map's, Layers 4), and the temperature beneath
+        // it that its climate is read from (see ProceduralEngine.prepareClimate); neither on any other map
+        if (state.cloudSea === true) params.cloudSea = true;
+        if (state.climateBase) params.climate.base = state.climateBase;
 
         return { currentSeed: state.mapSeed, params };
     }

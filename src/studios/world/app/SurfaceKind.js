@@ -32,7 +32,7 @@ export const SURFACE_KIND = Object.freeze({
 
     /** The Surface map drawn from the canvas, only while no other map is drawn over its terrain. */
     thumbnail(app) {
-        if (app.canvasEngine?.geologyShown || app.canvasEngine?.undergroundShown) return null;
+        if (app.canvasEngine?.geologyShown || app.canvasEngine?.undergroundShown || app.canvasEngine?.skyShown) return null;
         return app.canvasEngine?.thumbnail?.() ?? null;
     },
 

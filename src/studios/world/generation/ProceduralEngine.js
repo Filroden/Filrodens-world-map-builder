@@ -3150,7 +3150,36 @@ export class ProceduralEngine {
             // The row the elevation buffer starts at: 0 for a whole map, the band's first row for
             // one band of a pass shared between workers (see generateClimateRows)
             rowOffset: 0,
+            // The temperature beneath a map over another (the Aerial map's: the Surface map's below,
+            // frozen, plus its Warmth; Layers 4), which stands in for latitude, noise and season; null
+            // for any other map
+            base: ProceduralEngine.#climateBase(params.climate?.base),
         };
+    }
+
+    /** A climate base read safely (see prepareClimate), or null. */
+    static #climateBase(base) {
+        if (!base || !(base.values instanceof Uint8Array) || !(base.block > 0) || base.values.length !== base.columns * base.rows) return null;
+        return { columns: base.columns, rows: base.rows, block: base.block, values: base.values, warmth: Number(base.warmth) || 0 };
+    }
+
+    /**
+     * The temperature a climate base gives at a pixel (0 to 1, before its Warmth): its grid's
+     * samples blended between the four nearest, as the digest's are read.
+     */
+    static baseTemperatureAt(base, x, y) {
+        const { block, columns, rows, values } = base;
+        const gx = Math.min(columns - 1, Math.max(0, x / block - 0.5));
+        const gy = Math.min(rows - 1, Math.max(0, y / block - 0.5));
+        const c0 = Math.floor(gx);
+        const r0 = Math.floor(gy);
+        const c1 = Math.min(columns - 1, c0 + 1);
+        const r1 = Math.min(rows - 1, r0 + 1);
+        const fx = gx - c0;
+        const fy = gy - r0;
+        const top = values[r0 * columns + c0] * (1 - fx) + values[r0 * columns + c1] * fx;
+        const bottom = values[r1 * columns + c0] * (1 - fx) + values[r1 * columns + c1] * fx;
+        return (top * (1 - fy) + bottom * fy) / 255;
     }
 
     /**
@@ -3211,6 +3240,14 @@ export class ProceduralEngine {
      * @returns {number} Temperature, 0..1.
      */
     getTemperatureAt(climate, elevationData, x, y) {
+        // Over a climate base (the Aerial map's): the temperature beneath plus its Warmth, cooled by
+        // its own height as any land is (Ken's Y4 rule; never by its band's height, answer 4)
+        if (climate.base) {
+            let temperature = ProceduralEngine.baseTemperatureAt(climate.base, x, y) + climate.base.warmth;
+            const elevation = elevationData[(y - climate.rowOffset) * climate.width + x];
+            if (elevation > climate.seaLevel) temperature -= ((elevation - climate.seaLevel) / (1 - climate.seaLevel)) * climate.altCooling;
+            return Math.max(0, Math.min(1, temperature));
+        }
         const currentLat = this.#latitudeAt(climate, y);
         const latGradient = 1 - Math.abs(currentLat) / 90;
         const seasonImpact = (currentLat / 90) * climate.seasonOffset * 0.35;
@@ -3275,6 +3312,7 @@ export class ProceduralEngine {
         const landRange = safePeak - seaLevel;
         const seaRange = seaLevel - Math.min(0, minTrough);
         const lakeScale = FILRODENSWMB.DISPLAY.WATER.LAKE_DEPTH_SCALE;
+        const cloud = params?.cloudSea === true;
 
         for (let y = renderBounds.minY; y <= renderBounds.maxY; y++) {
             for (let x = renderBounds.minX; x <= renderBounds.maxX; x++) {
@@ -3292,7 +3330,9 @@ export class ProceduralEngine {
                 outBuffer[o] = TerrainShading.encodeRelief(ProceduralEngine.#reliefChange(elevationData, x, y, width, height, light, rowOffset));
                 outBuffer[o + 1] = TerrainShading.encodeDepth(depth, isWater);
                 outBuffer[o + 2] = isWater ? 0 : TerrainShading.encodeHeight((elevation - seaLevel) / landRange);
-                outBuffer[o + 3] = 255;
+                // A sea of cloud (the Aerial map's, Layers 4) is marked by an alpha of 0, which the
+                // shader draws as cloud (see TerrainShading); every other pixel, and every map's, 255
+                outBuffer[o + 3] = cloud && isSea ? 0 : 255;
             }
         }
         return outBuffer;

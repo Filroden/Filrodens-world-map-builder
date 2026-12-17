@@ -143,6 +143,10 @@
 .fwmb-icon--strata {
     --fwmb-mask: url("../assets/icons/strata.svg");
 }
+/* The Aerial map (Layers 4): Material Symbols' cloud */
+.fwmb-icon--cloud {
+    --fwmb-mask: url("../assets/icons/cloud.svg");
+}
 .fwmb-icon--mode-create {
     --fwmb-mask: url("../assets/icons/mode_create.svg");
 }
@@ -12020,11 +12024,6 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
 .fwmb .fwmb-map-stack .fwmb-map-stack-row[aria-disabled="true"] {
     opacity: 0.55;
     cursor: default;
-}
-.fwmb .fwmb-map-stack .fwmb-map-stack-row--later {
-    border-style: dashed;
-    background: transparent;
-    color: var(--fwmb-text-muted);
 }
 .fwmb .fwmb-map-stack .fwmb-map-stack-datum {
     position: relative;

@@ -43,6 +43,16 @@ function bandsOf(app) {
     return app.underground?.bands ?? [];
 }
 
+/** The open world's Aerial map's id (Layers 4), made or left out, or null. */
+function aerialOf(app) {
+    return app.aerial?.made?.id ?? app.aerial?.leftOut?.mapId ?? null;
+}
+
+/** Every open map document a link step can be in: the Surface map's, the bands' and the Aerial map's. */
+function documentsOf(app) {
+    return [app.surfaceDocument, ...(app.underground?.ordered ?? []).map((map) => map.document), app.aerial?.map?.document].filter(Boolean);
+}
+
 export const WorldLinks = Object.freeze({
     LEDGER,
 
@@ -63,18 +73,18 @@ export const WorldLinks = Object.freeze({
 
     /**
      * The maps a link may join in the open world, by their open ids (see WorldRecord.linkMaps):
-     * the Surface map, and the Underground maps top band first.
+     * the Surface map, the Underground maps top band first, and the Aerial map (Layers 4).
      */
     maps(app) {
         const surface = app.surfaceMade ? (app.surfaceDocument?.id ?? MAP_TYPES.SURFACE) : null;
-        return { surface, bands: bandsOf(app).map((map) => map.id) };
+        return { surface, bands: bandsOf(app).map((map) => map.id), aerial: aerialOf(app) };
     },
 
     /** The world record's maps as the link rules read them (for WorldRecord.validLinks on the open world). */
     asWorld(app) {
         const maps = WorldLinks.maps(app);
         return {
-            maps: [...(maps.surface ? [{ id: maps.surface, type: MAP_TYPES.SURFACE }] : []), ...bandsOf(app).map((map) => ({ id: map.id, type: MAP_TYPES.UNDERGROUND, band: map.band }))],
+            maps: [...(maps.surface ? [{ id: maps.surface, type: MAP_TYPES.SURFACE }] : []), ...bandsOf(app).map((map) => ({ id: map.id, type: MAP_TYPES.UNDERGROUND, band: map.band })), ...(maps.aerial ? [{ id: maps.aerial, type: MAP_TYPES.AERIAL }] : [])],
         };
     },
 
@@ -105,7 +115,7 @@ export const WorldLinks = Object.freeze({
         app.worldLinks = WorldRecord.validLinks(world, world?.links);
         if (!renamed?.size) return;
         const rename = (links) => links.map((link) => ({ ...link, upper: renamed.get(link.upper) ?? link.upper, lower: renamed.get(link.lower) ?? link.lower }));
-        for (const document of [app.surfaceDocument, ...(app.underground?.ordered ?? []).map((map) => map.document)].filter(Boolean)) {
+        for (const document of documentsOf(app)) {
             const history = historyOf(document);
             for (const step of [...history.undo, ...history.redo]) {
                 step.before = rename(step.before);
@@ -214,7 +224,7 @@ export const WorldLinks = Object.freeze({
 
     /** Forgets every map's link steps (the world closed or opened again). */
     reset(app) {
-        for (const document of [app.surfaceDocument, ...(app.underground?.ordered ?? []).map((map) => map.document)].filter(Boolean)) histories.delete(document);
+        for (const document of documentsOf(app)) histories.delete(document);
     },
 
     // -------------------------------------------------------------------------- where they are drawn
@@ -234,9 +244,10 @@ export const WorldLinks = Object.freeze({
         return Frame.toRoot(frame, x, y);
     },
 
-    /** The id of the map in view a link may have an end on (the Surface map, an Underground map), or null (the Geology map). */
+    /** The id of the map in view a link may have an end on (the Surface map, an Underground map, the Aerial map), or null (the Geology map). */
     here(app) {
         if (app.mapType === MAP_TYPES.UNDERGROUND) return app.undergroundShown?.id ?? null;
+        if (app.mapType === MAP_TYPES.AERIAL) return app.aerialShown?.id ?? null;
         if (app.mapType === MAP_TYPES.SURFACE) return app.surfaceMade ? (app.surfaceDocument?.id ?? null) : null;
         return null;
     },
@@ -249,6 +260,7 @@ export const WorldLinks = Object.freeze({
     mapName(app, id) {
         const maps = WorldLinks.maps(app);
         if (id === maps.surface) return platform.i18n.localize("FILRODENSWMB.UI.LinkSurfaceMap");
+        if (id && id === maps.aerial) return app.aerial?.made?.names.short ?? platform.i18n.localize("FILRODENSWMB.UI.LayerAerialFull");
         const map = app.underground?.find(id);
         return map ? map.names.short : id;
     },
@@ -349,11 +361,16 @@ export const WorldLinks = Object.freeze({
      * @param {object|null} [surface] - surfaceNow, when already taken.
      */
     readingOf(app, link, surface = undefined) {
-        if (link.kind !== LINK_KINDS.CAVE_MOUTH) return null;
+        if (!WorldLinks.readsSurface(link)) return null;
         const now = surface === undefined ? WorldLinks.surfaceNow(app) : surface;
         // At its point as the record keeps it (to a sixteenth of a root pixel), so a reading taken again agrees
         const reading = now ? Links.reading({ x: Math.round(link.x * POINT_STEPS) / POINT_STEPS, y: Math.round(link.y * POINT_STEPS) / POINT_STEPS }, now) : null;
         return reading ? { ...reading, at: new Date().toISOString() } : null;
+    },
+
+    /** Whether a link reads the surface where it stands: a cave mouth, and a sky anchor (Layers 4). */
+    readsSurface(link) {
+        return link?.kind === LINK_KINDS.CAVE_MOUTH || link?.kind === LINK_KINDS.SKY_ANCHOR;
     },
 
     /** Whether a link's reading is out of date with the surface as it is now. */
@@ -406,14 +423,24 @@ export const WorldLinks = Object.freeze({
             if (!upper || !lower || upper.carried || lower.carried) continue;
             for (const shaft of Links.shafts({ upper: upper.caverns, lower: lower.caverns, upperNumber: upper.file.number })) made.push({ ...shaft, upper: upper.id, lower: lower.id, place: null, reading: null });
         }
+        // A sky anchor under each of the Aerial map's generated islands (Layers 4), at its heart, reading the surface below
+        const aerial = app.aerial?.made;
+        if (ids.surface && ids.aerial && aerial?.exists && !aerial.file.carried) {
+            const frame = WorldLinks.frame(app);
+            for (const anchor of aerial.anchors) {
+                const root = WorldLinks.toRoot(app, anchor.x, anchor.y, frame);
+                const link = { id: `a${anchor.island}`, kind: LINK_KINDS.SKY_ANCHOR, x: root.x, y: root.y, upper: ids.aerial, lower: ids.surface, place: null, generated: { kind: "link", key: anchor.island, edited: false, locked: false } };
+                made.push({ ...link, reading: WorldLinks.readingOf(app, link, surface) });
+            }
+        }
         const scope = only ? new Set(only) : null;
         // A link on a map left out (FA2) is kept as it is: never placed again nor dropped
-        const leftOut = new Set((app.underground?.leftOut ?? []).map((map) => map.mapId));
+        const leftOut = new Set([...(app.underground?.leftOut ?? []).map((map) => map.mapId), ...(app.aerial?.leftOut ? [app.aerial.leftOut.mapId] : [])]);
         const covers = (link) => !leftOut.has(link.upper) && !leftOut.has(link.lower) && (!scope || scope.has(link.upper) || scope.has(link.lower));
         const placed = made.filter(covers).map((link) => ({ ...link, name: WorldLinks.nameFor(app, link, surface) }));
         let merged = Links.merge(WorldLinks.all(app), placed, (link) => !!link.generated && covers(link), app.removedLinks ?? []);
         // Refresh from surface on the top band: the reader's own cave mouths read the surface again too
-        if (reread && surface) merged = merged.map((link) => (link.kind === LINK_KINDS.CAVE_MOUTH && covers(link) && !placed.includes(link) ? { ...link, reading: WorldLinks.readingOf(app, link, surface) } : link));
+        if (reread && surface) merged = merged.map((link) => (WorldLinks.readsSurface(link) && covers(link) && !placed.includes(link) ? { ...link, reading: WorldLinks.readingOf(app, link, surface) } : link));
         WorldLinks.replace(app, WorldLinks.asLinks(app, merged));
     },
 
@@ -428,16 +455,22 @@ export const WorldLinks = Object.freeze({
      * @returns {string}
      */
     nameFor(app, link, surface = undefined) {
-        const now = surface === undefined && link.kind === LINK_KINDS.CAVE_MOUTH ? WorldLinks.surfaceNow(app) : surface;
-        const fallback = app.uiState?.generatorSettings?.nameBase || FILRODENSWMB.GENERATOR.DEFAULT_NAME_BASE;
-        const nameBase = link.kind === LINK_KINDS.CAVE_MOUTH && now?.nameBaseAt ? now.nameBaseAt(link.x, link.y) : fallback;
+        const below = WorldLinks.readsSurface(link) || link.kind === LINK_KINDS.LANDING;
+        const now = surface === undefined && below ? WorldLinks.surfaceNow(app) : surface;
+        const fallback = app.worldState?.generatorSettings?.nameBase || app.uiState?.generatorSettings?.nameBase || FILRODENSWMB.GENERATOR.DEFAULT_NAME_BASE;
+        const nameBase = below && now?.nameBaseAt ? now.nameBaseAt(link.x, link.y) : fallback;
         const forms = (FILRODENSWMB.LINKS.FORMS[link.kind] ?? []).map((form) => platform.i18n.localize(form));
-        return placeName({ mapSeed: String(app.uiState?.mapSeed ?? ""), itemId: link.id, roll: 0, nameBase, descriptor: { forms, always: true, short: true } });
+        return placeName({ mapSeed: String(app.worldState?.mapSeed ?? app.uiState?.mapSeed ?? ""), itemId: link.id, roll: 0, nameBase, descriptor: { forms, always: true, short: true } });
+    },
+
+    /** A link's kind as words ("Cave mouth", "Shaft", "Sky anchor", "Landing"). */
+    kindName(link) {
+        return platform.i18n.localize(FILRODENSWMB.LINKS.KINDS[link?.kind]?.label ?? FILRODENSWMB.LINKS.KINDS.caveMouth.label);
     },
 
     /** A link's name as shown: its own, else by its kind ("A cave mouth"; board Sb6). */
     nameOf(link) {
-        return link?.name || platform.i18n.localize(link?.kind === LINK_KINDS.SHAFT ? "FILRODENSWMB.UI.LinkUnnamedShaft" : "FILRODENSWMB.UI.LinkUnnamedCaveMouth");
+        return link?.name || platform.i18n.localize(FILRODENSWMB.LINKS.KINDS[link?.kind]?.unnamed ?? FILRODENSWMB.LINKS.KINDS.caveMouth.unnamed);
     },
 
     /** The map at a link's other end from a map, by id. */

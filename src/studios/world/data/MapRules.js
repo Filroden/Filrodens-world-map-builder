@@ -1069,6 +1069,8 @@ export const RULES = Object.freeze({
     fault: FAULT,
     river: RIVER,
     landMask: LAND_MASK,
+    // A brush stroke as BrushEngine's history keeps it (the Aerial map's in its file, Layers 4)
+    historyEntry: HISTORY_ENTRY,
     customBiome: CUSTOM_BIOME,
     undergroundBiome: UNDERGROUND_BIOME,
     customRock: CUSTOM_ROCK_TYPE,

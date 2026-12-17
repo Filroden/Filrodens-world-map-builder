@@ -49,7 +49,7 @@ function number(unit, km) {
  * - **the folded switcher** (where the switcher becomes one menu): World and the map in view, whose
  *   menu is the stack.
  *
- * From the top: the Aerial map dashed (in a later update), the Surface map, the datum's line, the
+ * From the top: the Aerial map where the world has one (Layers 4), the Surface map, the datum's line, the
  * Geology map (the rock at the surface, no depth of its own), then the Underground maps **to
  * scale**, 0 to 10 below the datum, the first 0.2 hatched (no band starts there). The map in view
  * (or the card chosen) takes the secondary accent, as the switcher's current segment does; each
@@ -122,6 +122,8 @@ export const MapStack = Object.freeze({
             tooltip: map.tooltip ?? [map.full ?? map.name, where].filter(Boolean).join(" · "),
         });
         const surface = maps.find((map) => map.type === "surface");
+        // The Aerial map (Layers 4), above the Surface map, its band in its line
+        const aerial = maps.find((map) => map.type === "aerial" && WorldRecord.skyBand(map.sky));
         const geology = maps.find((map) => map.type === "geology");
         const underground = maps.filter((map) => map.type === "underground" && WorldRecord.band(map.band));
         const rows = underground.map((map) => {
@@ -132,8 +134,7 @@ export const MapStack = Object.freeze({
         return {
             menu,
             label: i18n.localize("FILRODENSWMB.UI.StackLabel"),
-            aerial: { icon: "public", name: i18n.localize("FILRODENSWMB.UI.LayerAerialFull"), where: i18n.localize("FILRODENSWMB.UI.StackAerialWhere"), tooltip: i18n.localize("FILRODENSWMB.UI.AddMapAerialLater") },
-            above: surface ? [row(surface, i18n.localize("FILRODENSWMB.UI.StackSurfaceWhere"))] : [],
+            above: [...(aerial ? [row(aerial, i18n.format("FILRODENSWMB.UI.AerialBandWords", { base: number(unit, aerial.sky.base), top: number(unit, aerial.sky.top), unit: unit.name }), true)] : []), ...(surface ? [row(surface, i18n.localize("FILRODENSWMB.UI.StackSurfaceWhere"))] : [])],
             under: geology ? [row(geology, i18n.localize("FILRODENSWMB.UI.StackGeologyWhere"))] : [],
             ticks: MapStack.ticks(unit),
             rows: [MapStack.nearSurface(unit), ...rows],

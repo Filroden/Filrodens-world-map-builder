@@ -25,6 +25,7 @@ const LAYER_UNIFORMS = Object.freeze({
     water: "uWaterOn",
     landBiomes: "uLandOn",
     seaBiomes: "uSeaOn",
+    cloud: "uCloudOn",
 });
 
 /** Which shader value each numeric setting drives. */
@@ -35,6 +36,7 @@ const VALUE_UNIFORMS = Object.freeze({
     clarity: "uClarity",
     hueShift: "uHueShift",
     saturation: "uSaturation",
+    cloudAlpha: "uCloudAlpha",
 });
 
 // One class per PIXI namespace, as for RegionUploadResource

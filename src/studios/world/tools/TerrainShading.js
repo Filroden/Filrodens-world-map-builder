@@ -54,6 +54,7 @@ const TERRAIN = FILRODENSWMB.DISPLAY.TERRAIN;
 const WATER = FILRODENSWMB.DISPLAY.WATER;
 const RELIEF = FILRODENSWMB.DISPLAY.RELIEF;
 const RIVER = FILRODENSWMB.DISPLAY.RIVER;
+const CLOUD = FILRODENSWMB.DISPLAY.CLOUD_SEA;
 
 /** The largest relief value the packed image can hold either way; beyond it shading is clamped at any useful strength. */
 const RELIEF_RANGE = 2.6;
@@ -167,6 +168,10 @@ export class TerrainShading {
             clarity: WATER.CLARITY,
             hueShift: WATER.HUE - WATER.BASE_HUE,
             saturation: WATER.SATURATION,
+            // A sea of cloud (the Aerial map's, Layers 4): off on every other map; its alpha 1, or less
+            // to show the map beneath (Show the surface)
+            cloud: false,
+            cloudAlpha: 1,
             ...overrides,
         };
     }
@@ -222,6 +227,10 @@ export class TerrainShading {
 
         // 6. Surface biomes over the water
         colour = colour.map((c, i) => mix(c, surface[i] / MAX_BYTE, surfaceAlpha * wet));
+
+        // 7. A sea of cloud (the Aerial map's), where the packed image marks it (alpha 0)
+        const cloud = settings.cloud ? 1 - (aux[3] ?? MAX_BYTE) / MAX_BYTE : 0;
+        colour = colour.map((c, i) => mix(c, CLOUD.COLOUR[i] / MAX_BYTE, cloud));
 
         return colour.map((c) => Math.round(clamp(c, 0, 1) * MAX_BYTE));
     }
@@ -335,6 +344,8 @@ export class TerrainShading {
                 const final = wet ? mix(colour[i], surface[p + i] / MAX_BYTE, surfaceAlpha) : colour[i];
                 out[p + i] = Math.round(clamp(final, 0, 1) * MAX_BYTE);
             }
+            // A sea of cloud (the Aerial map's), where the packed image marks it
+            if (settings.cloud && aux[p + 3] === 0) for (let i = 0; i < 3; i++) out[p + i] = CLOUD.COLOUR[i];
             out[p + 3] = MAX_BYTE;
         }
     }
@@ -461,6 +472,9 @@ uniform float uSaturation;
 uniform float uRiverFootprint;
 // The mesh's world alpha: 1 but where the terrain is faded (Show the surface beneath another map)
 uniform float uAlpha;
+// A sea of cloud (the Aerial map's, Layers 4): on (1) or off, and its alpha (less than 1 shows the map beneath)
+uniform float uCloudOn;
+uniform float uCloudAlpha;
 
 const vec3 BASE_LAND = ${vec3(TERRAIN.BASE_LAND)};
 const vec3 BASE_SEA = ${vec3(TERRAIN.BASE_SEA)};
@@ -493,6 +507,7 @@ const float RIVER_DEPTH_RANGE = ${num(RIVER.DEPTH_RANGE)};
 const float RIVER_MIN_ALPHA = ${num(RIVER.MIN_ALPHA)};
 const float MIN_FOOTPRINT = ${num(MIN_FOOTPRINT)};
 const vec3 RIVER_ICE = ${vec3(RIVER.ICE_COLOUR)};
+const vec3 CLOUD = ${vec3(CLOUD.COLOUR)};
 
 const vec3 YIQ_Y = ${row(YIQ.Y)};
 const vec3 YIQ_I = ${row(YIQ.I)};
@@ -544,7 +559,11 @@ vec3 tint(vec3 rgb, float hueShift, float saturation) {
 }
 
 void main() {
-    vec4 aux = texture2D(uAux, vUvs);
+    // A sea of cloud is marked by the packed image's alpha (0), so with it on the image is read
+    // unpremultiplied; on every other map its alpha is 1 and it is read as it is
+    vec4 auxRaw = texture2D(uAux, vUvs);
+    float cloud = (1.0 - auxRaw.a) * uCloudOn;
+    vec4 aux = uCloudOn > 0.5 ? vec4(straight(auxRaw), 1.0) : auxRaw;
     vec4 surface = texture2D(uSurface, vUvs);
     vec4 underwater = texture2D(uUnderwater, vUvs);
 
@@ -588,8 +607,12 @@ void main() {
     // 6. Surface biomes over the water
     colour = mix(colour, straight(surface), surfaceAlpha * wet);
 
+    // 7. A sea of cloud (the Aerial map's), thinned to show the map beneath
+    colour = mix(colour, CLOUD, cloud);
+    float alpha = uAlpha * mix(1.0, uCloudAlpha, cloud);
+
     // Premultiplied, as PIXI blends: at an alpha of 1 the colour is exactly the opaque one
-    gl_FragColor = vec4(clamp(colour, 0.0, 1.0) * uAlpha, uAlpha);
+    gl_FragColor = vec4(clamp(colour, 0.0, 1.0) * alpha, alpha);
 }
 `;
     }

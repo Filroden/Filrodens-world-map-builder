@@ -60,21 +60,29 @@ export const LINKED_SETUP_FIELDS = Object.freeze(["unit", "unitKm", "smallUnit",
  * The map types a world can hold: its Surface map; its Geology map, made from the Surface map's
  * digest (every world has one once its Surface map is made); and its Underground maps (Sub B2a2),
  * each a band below the datum with its caverns and tunnels made from the same digest, as many as
- * the user adds.
+ * the user adds; and its Aerial map (Layers 4), floating islands over a sea of cloud above the
+ * Surface map, in a band of height above the datum, one a world.
  */
-export const MAP_TYPES = Object.freeze({ SURFACE: "surface", GEOLOGY: "geology", UNDERGROUND: "underground" });
+export const MAP_TYPES = Object.freeze({ SURFACE: "surface", GEOLOGY: "geology", UNDERGROUND: "underground", AERIAL: "aerial" });
 
 /**
  * The order a world's maps are listed in (the layer switcher's, Worlds' and the overview's): by
  * type, and Underground maps by depth, the top band first (see orderedMaps).
  */
-export const MAP_ORDER = Object.freeze([MAP_TYPES.SURFACE, MAP_TYPES.GEOLOGY, MAP_TYPES.UNDERGROUND]);
+export const MAP_ORDER = Object.freeze([MAP_TYPES.SURFACE, MAP_TYPES.GEOLOGY, MAP_TYPES.UNDERGROUND, MAP_TYPES.AERIAL]);
 
 /**
  * The bands an Underground map can hold, in km below the datum (plan §3, question 4): each between
  * 0.2 and 10 km down and at least 0.2 km thick, and no two of a world's overlapping.
  */
 export const BAND_LIMITS = Object.freeze({ TOP_KM: 0.2, BOTTOM_KM: 10, MIN_KM: 0.2 });
+
+/**
+ * The band the Aerial map can hold (Layers 4, Ken's answer 4), in km above the datum: its base,
+ * where the islands' ground is measured from, between 0.2 and 40 km up, and its top at least
+ * 0.2 km above it, no higher than 50 km.
+ */
+export const SKY_LIMITS = Object.freeze({ BASE_KM: 0.2, TOP_KM: 50, MAX_BASE_KM: 40, MIN_KM: 0.2 });
 
 /** The most Underground maps a world holds, and so the highest number one is given. */
 export const MAX_UNDERGROUND = 16;
@@ -86,7 +94,7 @@ export const MAX_MAP_NAME = 60;
  * found by its type where no id is known yet (its first save), and listed once; a type a world can
  * hold several of (B2a2's Underground maps) is always found by id.
  */
-export const SINGLE_TYPES = Object.freeze(new Set([MAP_TYPES.SURFACE, MAP_TYPES.GEOLOGY]));
+export const SINGLE_TYPES = Object.freeze(new Set([MAP_TYPES.SURFACE, MAP_TYPES.GEOLOGY, MAP_TYPES.AERIAL]));
 
 /** The parts of a settlement map's input its card keeps a fingerprint of (see the Local studio's OutOfDate). */
 export const SETTLEMENT_PARTS = Object.freeze(["people", "style", "routes", "rivers", "ground", "cultures", "run", "supply"]);
@@ -96,9 +104,11 @@ const SETTLEMENT_SUPPLY = Object.freeze({ density: 1e6, country: 100, bought: 10
 /**
  * The links between a world's maps (Sub B2b3; plan §2.3): its kinds in v5.0 and the maps each
  * joins, the most a world keeps, and how long its words may be. A **cave mouth** joins the Surface
- * map and the top band; a **shaft** joins two neighbouring bands (the prototype's LINK_JOINS).
+ * map and the top band; a **shaft** joins two neighbouring bands (the prototype's LINK_JOINS); a
+ * **sky anchor** (generated under an island's heart) and a **landing** (placed by hand) join the
+ * Aerial map and the Surface map below it (Layers 4).
  */
-export const LINK_KINDS = Object.freeze({ CAVE_MOUTH: "caveMouth", SHAFT: "shaft" });
+export const LINK_KINDS = Object.freeze({ CAVE_MOUTH: "caveMouth", SHAFT: "shaft", SKY_ANCHOR: "skyAnchor", LANDING: "landing" });
 export const LINK_LIMITS = Object.freeze({ MAX: 2000, NAME: 120, DESCRIPTION: 2000, NEAREST: 3, ROAD: 120, CULTURE: 120 });
 /** A link's id: a generated one from its caverns (`m<cavern>`, `s<upper>-<lower>`), a hand-placed one from the id factory. */
 const LINK_ID = /^[A-Za-z0-9_-]{1,80}$/;
@@ -185,6 +195,9 @@ export class WorldRecord {
         if (typeof card.name === "string" && card.name.trim()) out.name = card.name.trim().slice(0, MAX_MAP_NAME);
         const band = WorldRecord.band(card.band);
         if (band) out.band = band;
+        // The Aerial map's band of height (Layers 4)
+        const sky = WorldRecord.skyBand(card.sky);
+        if (sky) out.sky = sky;
         return out;
     }
 
@@ -202,6 +215,22 @@ export class WorldRecord {
         const slack = 1e-3;
         if (top < BAND_LIMITS.TOP_KM - slack || bottom > BAND_LIMITS.BOTTOM_KM + slack || bottom - top < BAND_LIMITS.MIN_KM - slack) return null;
         return { top, bottom };
+    }
+
+    /**
+     * The Aerial map's band read safely (see SKY_LIMITS), its heights kept to the metre, or null
+     * when it is not one: `base` (where its ground is measured from) and `top`, in km above the datum.
+     * @param {*} band
+     * @returns {{base: number, top: number}|null}
+     */
+    static skyBand(band) {
+        if (!band || typeof band !== "object") return null;
+        const base = Math.round(Number(band.base) * 1000) / 1000;
+        const top = Math.round(Number(band.top) * 1000) / 1000;
+        if (!Number.isFinite(base) || !Number.isFinite(top)) return null;
+        const slack = 1e-3;
+        if (base < SKY_LIMITS.BASE_KM - slack || base > SKY_LIMITS.MAX_BASE_KM + slack || top > SKY_LIMITS.TOP_KM + slack || top - base < SKY_LIMITS.MIN_KM - slack) return null;
+        return { base, top };
     }
 
     /**
@@ -373,10 +402,10 @@ export class WorldRecord {
     }
 
     /**
-     * The maps a link may join in a world (Sub B2b3): its Surface map, and its Underground maps
-     * from the top band down, each with the map above and below it.
+     * The maps a link may join in a world (Sub B2b3): its Surface map, its Underground maps from
+     * the top band down, each with the map above and below it, and its Aerial map (Layers 4).
      * @param {object} world - A world record, or anything with its `maps`.
-     * @returns {{surface: string|null, bands: string[]}} The map ids.
+     * @returns {{surface: string|null, bands: string[], aerial: string|null}} The map ids.
      */
     static linkMaps(world) {
         const maps = world?.maps ?? [];
@@ -385,12 +414,14 @@ export class WorldRecord {
             .filter((map) => map.type === MAP_TYPES.UNDERGROUND && WorldRecord.band(map.band))
             .sort((a, b) => a.band.top - b.band.top)
             .map((map) => map.id);
-        return { surface, bands };
+        const aerial = maps.find((map) => map.type === MAP_TYPES.AERIAL)?.id ?? null;
+        return { surface, bands, aerial };
     }
 
     /**
      * Whether a link of a kind may join two maps (plan §2.3): a cave mouth the Surface map (upper)
-     * and the top band (lower); a shaft a band (upper) and the band right below it (lower).
+     * and the top band (lower); a shaft a band (upper) and the band right below it (lower); a sky
+     * anchor or a landing the Aerial map (upper) and the Surface map (lower).
      * @param {string} kind
      * @param {string} upper
      * @param {string} lower
@@ -403,6 +434,7 @@ export class WorldRecord {
             const at = maps.bands.indexOf(upper);
             return at >= 0 && maps.bands[at + 1] === lower;
         }
+        if (kind === LINK_KINDS.SKY_ANCHOR || kind === LINK_KINDS.LANDING) return !!maps.aerial && !!maps.surface && upper === maps.aerial && lower === maps.surface;
         return false;
     }
 
@@ -433,7 +465,8 @@ export class WorldRecord {
         if (raw.visibility === "gm" || raw.visibility === "none") out.visibility = raw.visibility;
         // The place a run's gate leads to (B3b): its pin's id on the lower map, else none
         out.place = typeof raw.place === "string" && LINK_ID.test(raw.place) ? raw.place : null;
-        const reading = raw.kind === LINK_KINDS.CAVE_MOUTH ? WorldRecord.#linkReading(raw.reading) : null;
+        // A cave mouth's and a sky anchor's reading of the surface where it stands (Layers 4)
+        const reading = raw.kind === LINK_KINDS.CAVE_MOUTH || raw.kind === LINK_KINDS.SKY_ANCHOR ? WorldRecord.#linkReading(raw.reading) : null;
         out.reading = reading;
         const generated = raw.generated;
         out.generated =

@@ -951,6 +951,16 @@ export const WORLD_CONFIG = {
         FORMS: Object.freeze({
             caveMouth: Object.freeze(["FILRODENSWMB.UI.NameFormMouth", "FILRODENSWMB.UI.NameFormDelve", "FILRODENSWMB.UI.NameFormGate"]),
             shaft: Object.freeze(["FILRODENSWMB.UI.NameFormShaft", "FILRODENSWMB.UI.NameFormWell", "FILRODENSWMB.UI.NameFormDrop"]),
+            // The Aerial map's (Layers 4)
+            skyAnchor: Object.freeze(["FILRODENSWMB.UI.NameFormAnchor", "FILRODENSWMB.UI.NameFormTether", "FILRODENSWMB.UI.NameFormChain"]),
+            landing: Object.freeze(["FILRODENSWMB.UI.NameFormLanding", "FILRODENSWMB.UI.NameFormStair", "FILRODENSWMB.UI.NameFormDock"]),
+        }),
+        // Each kind's words (LINK_KINDS): its name, a link of it with no name, and its count in a line
+        KINDS: Object.freeze({
+            caveMouth: Object.freeze({ label: "FILRODENSWMB.UI.LinkKindCaveMouth", unnamed: "FILRODENSWMB.UI.LinkUnnamedCaveMouth", count: "FILRODENSWMB.UI.CountCaveMouths" }),
+            shaft: Object.freeze({ label: "FILRODENSWMB.UI.LinkKindShaft", unnamed: "FILRODENSWMB.UI.LinkUnnamedShaft", count: "FILRODENSWMB.UI.CountShafts" }),
+            skyAnchor: Object.freeze({ label: "FILRODENSWMB.UI.LinkKindSkyAnchor", unnamed: "FILRODENSWMB.UI.LinkUnnamedSkyAnchor", count: "FILRODENSWMB.UI.CountSkyAnchors" }),
+            landing: Object.freeze({ label: "FILRODENSWMB.UI.LinkKindLanding", unnamed: "FILRODENSWMB.UI.LinkUnnamedLanding", count: "FILRODENSWMB.UI.CountLandings" }),
         }),
         // The reserved label style links' names are drawn in: a small italic in the Link style's colour
         LABEL_STYLE: Object.freeze({ id: "label-style-link", nameKey: "FILRODENSWMB.LABELS.StyleLink", fontFamily: "EB Garamond", fontSize: 1.1, fillColor: "#E8D9A8", maxChars: 0, justify: "left", bold: false, italic: true }),
@@ -1121,6 +1131,11 @@ export const WORLD_CONFIG = {
             HUE_MIN: 170,
             HUE_MAX: 260,
             SATURATION: 1,
+        },
+        // The Aerial map's sea of cloud (Layers 4; see TerrainShading): its colour, drawn over its sea
+        // and thinned by Show the surface's opacity to show the Surface map below
+        CLOUD_SEA: {
+            COLOUR: [234, 238, 243],
         },
         // Rivers, drawn by the terrain shader from the river image (see RiverNetwork.rasterise and
         // TerrainShading). FIELD_RANGE is how far either side of a river's edge the image's

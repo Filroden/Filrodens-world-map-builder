@@ -269,8 +269,8 @@ test("the overview's two groups: what is in the world, and the regional worlds c
     assert.equal(box.querySelector('[data-action="selectMapCard"]').getAttribute("aria-current"), "false");
     const regional = box.querySelector('[data-action="selectWorld"]');
     assert.deepEqual([regional.dataset.worldId, regional.getAttribute("aria-current")], ["w2", "true"]);
-    // Add a map off (the stand-in has no Underground maps to hold), and the map stack's Aerial map, in a later update (Sub B2a2b1)
-    assert.equal(box.querySelectorAll('.fwmb-overview [aria-disabled="true"]').length, 2, "Add a map waits for its step, the Aerial map for a later update");
+    // Add a map off (the stand-in has no Underground maps to hold); the map stack's dashed Aerial map gone since Layers 4
+    assert.equal(box.querySelectorAll('.fwmb-overview [aria-disabled="true"]').length, 1, "Add a map waits for its step");
     assert.equal(box.querySelectorAll(".fwmb-overview .fwmb-map-stack .fwmb-map-stack-row--map").length, 1, "the map stack beside the cards");
     assert.equal(box.querySelector('.fwmb-overview [data-action="openWorldTool"][data-tool="worldCut"]').querySelector(".fwmb-card-title").textContent, "CutRegionalWorld", "Cut regional world… opens the crop");
     // Off, with why, when the Surface map cannot be cut from

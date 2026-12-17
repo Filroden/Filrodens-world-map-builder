@@ -1,31 +1,44 @@
 {{!--
-    Add a map… (boards Sb1 and Sb1b): the kinds of map (the Underground map; the Aerial map off,
-    coming later), its name (optional, with the name it goes by without one) and its band on the
-    depth gauge (Sub B2a2b1; board Sb9 C, no Top and Bottom fields): the world's other bands drawn
-    and named, a free slot chosen and the band's grips dragged or keyed, in the map's unit. A band
+    Add a map… (boards Sb1 and Sb1b): the kinds of map (an Underground map, or the Aerial map since
+    Layers 4, each off with why where the world can't take one), its name (optional, with the name
+    it goes by without one) and its band: an Underground map's on the depth gauge (Sub B2a2b1; board
+    Sb9 C, no Top and Bottom fields): the world's other bands drawn and named, a free slot chosen
+    and the band's grips dragged or keyed, in the map's unit; the Aerial map's as its Base and Top
+    above sea level (Ken's answer 4), the base offered above the Surface map's highest ground. A band
     the gauge can't draw is never offered, so the refusal under it is a guard only (see
-    UndergroundStudio's band check).
+    UndergroundStudio's band check). The parts of the kind not chosen are hidden (data-add-kind).
 --}}
 <div class="fwmb-dialog-content fwmb-add-map">
-    {{!-- The kinds as the module's choice cards (the guard's dialogue's): the Aerial map off --}}
+    {{!-- The kinds as the module's choice cards (the guard's dialogue's), each off with why where the world can't take one --}}
     <div class="fwmb-choices" role="radiogroup" aria-label="{{localize 'FILRODENSWMB.UI.AddMapKind'}}">
-        <label class="fwmb-choice" aria-checked="true">
-            <input type="radio" name="kind" value="underground" class="fwmb-visually-hidden" checked />
+        <label class="fwmb-choice{{#if undergroundOff}} fwmb-add-map-kind--off{{/if}}" aria-checked="{{#if (eq kind 'underground')}}true{{else}}false{{/if}}"{{#if undergroundOff}} aria-disabled="true" data-tooltip="{{undergroundOff}}"{{/if}}>
+            <input type="radio" name="kind" value="underground" class="fwmb-visually-hidden"{{#if (eq kind 'underground')}} checked{{/if}}{{#if undergroundOff}} disabled{{/if}} />
             <span class="fwmb-radio" aria-hidden="true"></span>
             <span class="fwmb-choice-text"><b><span class="fwmb-icon fwmb-icon--underground" aria-hidden="true"></span> {{localize "FILRODENSWMB.UI.LayerUndergroundFull"}}</b><span class="fwmb-hint">{{localize "FILRODENSWMB.UI.AddMapUndergroundHint"}}</span></span>
         </label>
-        <label class="fwmb-choice fwmb-add-map-kind--off" aria-checked="false" aria-disabled="true" data-tooltip="{{localize 'FILRODENSWMB.UI.AddMapAerialLater'}}">
-            <input type="radio" name="kind" value="aerial" class="fwmb-visually-hidden" disabled />
+        <label class="fwmb-choice{{#if aerial.off}} fwmb-add-map-kind--off{{/if}}" aria-checked="{{#if (eq kind 'aerial')}}true{{else}}false{{/if}}"{{#if aerial.off}} aria-disabled="true" data-tooltip="{{aerial.off}}"{{/if}}>
+            <input type="radio" name="kind" value="aerial" class="fwmb-visually-hidden"{{#if (eq kind 'aerial')}} checked{{/if}}{{#if aerial.off}} disabled{{/if}} />
             <span class="fwmb-radio" aria-hidden="true"></span>
-            <span class="fwmb-choice-text"><b><span class="fwmb-icon fwmb-icon--public" aria-hidden="true"></span> {{localize "FILRODENSWMB.UI.LayerAerialFull"}}</b><span class="fwmb-hint">{{localize "FILRODENSWMB.UI.AddMapAerialHint"}}</span></span>
+            <span class="fwmb-choice-text"><b><span class="fwmb-icon fwmb-icon--{{aerial.icon}}" aria-hidden="true"></span> {{localize "FILRODENSWMB.UI.LayerAerialFull"}}</b><span class="fwmb-hint">{{localize "FILRODENSWMB.UI.AddMapAerialHint"}}</span></span>
         </label>
     </div>
     <div class="fwmb-form-group">
         <label for="fwmb-add-map-name">{{localize "FILRODENSWMB.UI.Name"}}</label>
-        <div class="fwmb-form-fields"><input type="text" id="fwmb-add-map-name" name="name" placeholder="{{placeholder}}" maxlength="60" /></div>
+        <div class="fwmb-form-fields"><input type="text" id="fwmb-add-map-name" name="name" placeholder="{{placeholder}}" data-placeholder-underground="{{placeholder}}" data-placeholder-aerial="{{aerial.placeholder}}" maxlength="60" /></div>
     </div>
-    <p class="fwmb-hint">{{nameHint}}</p>
-    {{> "modules/filrodens-world-map-builder/templates/world/parts/map-stack.hbs" stack=gauge}}
-    <p class="fwmb-add-map-refusal" role="alert" data-band-refusal hidden></p>
-    <p class="fwmb-hint">{{bandHint}}</p>
+    <p class="fwmb-hint" data-add-kind="underground"{{#unless (eq kind 'underground')}} hidden{{/unless}}>{{nameHint}}</p>
+    <p class="fwmb-hint" data-add-kind="aerial"{{#unless (eq kind 'aerial')}} hidden{{/unless}}>{{aerial.nameHint}}</p>
+    {{#if gauge}}
+    <div data-add-kind="underground"{{#unless (eq kind 'underground')}} hidden{{/unless}}>
+        {{> "modules/filrodens-world-map-builder/templates/world/parts/map-stack.hbs" stack=gauge}}
+        <p class="fwmb-add-map-refusal" role="alert" data-band-refusal hidden></p>
+        <p class="fwmb-hint">{{bandHint}}</p>
+    </div>
+    {{/if}}
+    {{#if aerial.band}}
+    {{!-- The Aerial map's band (Ken's answer 4): its base and top above sea level, in the world's unit --}}
+    <div data-add-kind="aerial"{{#unless (eq kind 'aerial')}} hidden{{/unless}}>
+        {{#each aerial.band}}{{> "modules/filrodens-world-map-builder/templates/shell/parts/shared-range.hbs" name=this.name label=this.label hint=this.hint value=this.value min=this.min max=this.max step=this.step measure=this.measure display=this.display unitText=this.unit resetTo=this.resetTo}}{{/each}}
+    </div>
+    {{/if}}
 </div>

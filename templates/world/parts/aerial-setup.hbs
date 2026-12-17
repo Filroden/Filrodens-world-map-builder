@@ -1,0 +1,55 @@
+{{!--
+    The Aerial map's Map setup (Layers 4; see AerialStudio.context), in the Surface map's Map setup
+    (tool id "scene") in place of its Terrain card, above the land masks, which are its islands:
+    its status (map-status.hbs, as every layer map's), then its name and island seed, its band
+    (Base and Top above sea level, in the world's unit, set at once: it changes how heights read,
+    never the islands), its island settings (Island spacing, Island size and Lift, held until
+    Remake islands… makes them, as Remake caverns…), Warmth (set at once: its climate, never its
+    islands) and Remove map….
+
+    Parameters (hash arguments):
+      setup: AerialStudio.context (with its status)
+--}}
+{{#if setup.making}}
+<p class="fwmb-hint fwmb-geology-making">{{setup.line}}</p>
+{{else}}
+{{> "modules/filrodens-world-map-builder/templates/world/parts/map-status.hbs" status=setup.status}}
+
+{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="aerialMap" title="FILRODENSWMB.UI.AerialSection" badge="FILRODENSWMB.UI.AerialSectionBadge"}}
+    <div class="fwmb-form-group">
+        <label for="fwmb-aerial-name">{{localize "FILRODENSWMB.UI.Name"}}</label>
+        <div class="fwmb-form-fields">
+            <input type="text" id="fwmb-aerial-name" data-aerial-field="name" value="{{setup.name}}" placeholder="{{setup.placeholder}}" maxlength="60"{{#if setup.readOnly}} disabled{{/if}} />
+        </div>
+    </div>
+    {{> "modules/filrodens-world-map-builder/templates/shell/parts/seed-field.hbs" id="fwmb-aerial-seed" name="aerial.seed" value=setup.seed tooltip="FILRODENSWMB.UI.AerialSeedHint" randomize="randomizeAerialSeed" mapId=setup.id disabled=setup.readOnly}}
+
+    {{!-- Its band of height (Ken's answer 4): set at once, one undo step --}}
+    <div class="fwmb-aerial-band">
+        {{#each setup.band}}
+        {{> "modules/filrodens-world-map-builder/templates/shell/parts/shared-range.hbs" name=this.name label=this.label hint=this.hint value=this.value min=this.min max=this.max step=this.step measure=this.measure display=this.display unitText=this.unit disabled=this.disabled}}
+        {{/each}}
+    </div>
+
+    {{!-- Island spacing, Island size and Lift, held in the draft until Remake islands… --}}
+    <div class="fwmb-aerial-settings">
+        {{#each setup.settings}}
+        {{> "modules/filrodens-world-map-builder/templates/shell/parts/shared-range.hbs" name=this.name label=this.label hint=this.hint value=this.value min=this.min max=this.max step=this.step measure=this.measure display=this.display unitText=this.unit resetTo=this.resetTo disabled=../setup.readOnly}}
+        {{/each}}
+    </div>
+
+    {{#unless setup.readOnly}}
+    <div class="fwmb-goto-row"><button type="button" class="fwmb-btn fwmb-aerial-remake"{{#if setup.remake.off}} aria-disabled="true"{{else}} data-action="remakeIslands" data-map-id="{{setup.id}}"{{/if}} data-tooltip="{{setup.remake.tooltip}}">
+        <i class="fwmb-icon fwmb-icon--sync" aria-hidden="true"></i> {{localize "FILRODENSWMB.UI.RemakeIslandsButton"}}
+    </button></div>
+    {{/unless}}
+
+    {{!-- Warmth: the islands' climate over the surface's below, set at once --}}
+    {{> "modules/filrodens-world-map-builder/templates/shell/parts/shared-range.hbs" name=setup.warmth.name label=setup.warmth.label hint=setup.warmth.hint value=setup.warmth.value min=setup.warmth.min max=setup.warmth.max step=setup.warmth.step resetTo=setup.warmth.resetTo disabled=setup.readOnly}}
+{{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
+
+<div class="fwmb-underground-remove">
+    <button type="button" class="fwmb-btn fwmb-btn--wide"{{#if setup.off}} aria-disabled="true" data-tooltip="{{setup.off}}"{{else}} data-action="removeAerial" data-map-id="{{setup.id}}"{{/if}}><span class="fwmb-icon fwmb-icon--delete" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.RemoveMap"}}</button>
+    <p class="fwmb-hint">{{setup.removeLine}}</p>
+</div>
+{{/if}}

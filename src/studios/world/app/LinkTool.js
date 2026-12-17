@@ -98,6 +98,10 @@ export class LinkTool {
         const kinds = [];
         const at = maps.bands.indexOf(here);
         const shaft = (value, other) => kinds.push({ value, kind: LINK_KINDS.SHAFT, other, label: platform.i18n.format(value === "shaftDown" ? "FILRODENSWMB.UI.LinkKindShaftDown" : "FILRODENSWMB.UI.LinkKindShaftUp", { map: WorldLinks.mapName(app, other) }) });
+        // A landing (Layers 4) between the Aerial map and the Surface map, placed by hand from either
+        const landing = (other) => kinds.push({ value: "landing", kind: LINK_KINDS.LANDING, other, label: platform.i18n.format("FILRODENSWMB.UI.LinkKindLandingTo", { map: WorldLinks.mapName(app, other) }) });
+        if (here === maps.aerial && maps.surface) landing(maps.surface);
+        if (here === maps.surface && maps.aerial && app.aerial?.made?.exists) landing(maps.aerial);
         if (here === maps.surface && maps.bands.length) kinds.push({ value: "caveMouth", kind: LINK_KINDS.CAVE_MOUTH, other: maps.bands[0], label: localize("FILRODENSWMB.UI.LinkKindCaveMouth") });
         if (at === 0 && maps.surface) kinds.push({ value: "caveMouth", kind: LINK_KINDS.CAVE_MOUTH, other: maps.surface, label: localize("FILRODENSWMB.UI.LinkKindCaveMouth") });
         if (at >= 0 && at + 1 < maps.bands.length) shaft("shaftDown", maps.bands[at + 1]);
@@ -141,6 +145,17 @@ export class LinkTool {
         const { version } = await ListQuery.html(app, LIST, ROWS_TEMPLATE, { rows: view.rows, noMatches: view.controls.noMatches, readOnly: LinkTool.#readOnly(app) }, (row) => [row.id, row.name, row.icon, row.line, row.visibility, row.generated, row.locked, row.edited, row.stale]);
         const generated = WorldLinks.all(app).filter((link) => link.generated);
         const count = (kind) => generated.filter((link) => link.kind === kind).length;
+        // The Aerial map's (Layers 4): its anchors, one under each island the model made
+        if (app.mapType === MAP_TYPES.AERIAL) {
+            const anchors = count(LINK_KINDS.SKY_ANCHOR);
+            return {
+                list: { ...view, rows: null, version, selected: LinkTool.chosen(app) ?? "" },
+                generated: anchors ? i18n.format("FILRODENSWMB.UI.LinksGeneratedSky", { anchors: Measure.counted("FILRODENSWMB.UI.CountSkyAnchors", anchors) }) : localize("FILRODENSWMB.UI.LinksGeneratedNoneSky"),
+                placeLine: LinkTool.kinds(app).length ? localize("FILRODENSWMB.UI.LinksPlaceAerial") : localize("FILRODENSWMB.UI.LinksNoneToJoin"),
+                later: null,
+                readOnly: LinkTool.#readOnly(app),
+            };
+        }
         return {
             list: { ...view, rows: null, version, selected: LinkTool.chosen(app) ?? "" },
             generated: generated.length ? i18n.format("FILRODENSWMB.UI.LinksGenerated", { mouths: Measure.counted("FILRODENSWMB.UI.CountCaveMouths", count(LINK_KINDS.CAVE_MOUTH)), shafts: Measure.counted("FILRODENSWMB.UI.CountShafts", count(LINK_KINDS.SHAFT)) }) : localize("FILRODENSWMB.UI.LinksGeneratedNone"),
@@ -183,6 +198,8 @@ export class LinkTool {
     static listKinds(app) {
         const here = WorldLinks.here(app);
         const kinds = { [LINK_KINDS.CAVE_MOUTH]: "FILRODENSWMB.UI.LinkKindCaveMouth", [LINK_KINDS.SHAFT]: "FILRODENSWMB.UI.LinkKindShaft" };
+        // Sky anchors and landings where the world has an Aerial map (Layers 4)
+        if (WorldLinks.maps(app).aerial) for (const kind of [LINK_KINDS.SKY_ANCHOR, LINK_KINDS.LANDING]) kinds[kind] = FILRODENSWMB.LINKS.KINDS[kind].label;
         if (!here) return kinds;
         const others = [...new Set(WorldLinks.on(app, here).map((link) => WorldLinks.otherEnd(link, here)))];
         // A map's name is shown as it is (localize gives back what is not a key)
@@ -227,7 +244,7 @@ export class LinkTool {
 
     /** A link's kind as words ("Cave mouth", "Shaft"). */
     static kindName(link) {
-        return localize(link?.kind === LINK_KINDS.SHAFT ? "FILRODENSWMB.UI.LinkKindShaft" : "FILRODENSWMB.UI.LinkKindCaveMouth");
+        return WorldLinks.kindName(link);
     }
 
     // ------------------------------------------------------------------ the chosen link
@@ -326,7 +343,7 @@ export class LinkTool {
     /** Reads the surface above a cave mouth again (Read from an older surface), one undo step. */
     static reread(app, id) {
         const link = WorldLinks.find(app, id);
-        if (!link || link.kind !== LINK_KINDS.CAVE_MOUTH || LinkTool.#readOnly(app)) return false;
+        if (!link || !WorldLinks.readsSurface(link) || LinkTool.#readOnly(app)) return false;
         const reading = WorldLinks.readingOf(app, link);
         if (!reading) return false;
         const links = WorldLinks.all(app).map((each) => (each.id === id ? { ...link, reading } : each));
@@ -343,14 +360,23 @@ export class LinkTool {
         const here = WorldLinks.here(app);
         if (!kind || !here || LinkTool.#readOnly(app)) return null;
         const root = WorldLinks.toRoot(app, x, y);
-        // Over a cavern: the map in view's, or on the Surface map the top band's beneath
-        const band = app.underground?.find(app.mapType === MAP_TYPES.SURFACE ? kind.other : here);
-        if (!band?.exists || !CavernRemake.cavernAt(band.caverns, root.x, root.y, reach / (band.frame?.().zoom ?? 1))) {
-            platform.notify.info(localize("FILRODENSWMB.UI.LinkPlaceNoCavern"));
-            return null;
+        if (kind.kind === LINK_KINDS.LANDING) {
+            // A landing stands on an island (Layers 4), on the Aerial map or above the Surface map
+            if (!app.aerial?.made?.islandAt(x, y, reach)) {
+                platform.notify.info(localize("FILRODENSWMB.UI.LinkPlaceNoIsland"));
+                return null;
+            }
+        } else {
+            // Over a cavern: the map in view's, or on the Surface map the top band's beneath
+            const band = app.underground?.find(app.mapType === MAP_TYPES.SURFACE ? kind.other : here);
+            if (!band?.exists || !CavernRemake.cavernAt(band.caverns, root.x, root.y, reach / (band.frame?.().zoom ?? 1))) {
+                platform.notify.info(localize("FILRODENSWMB.UI.LinkPlaceNoCavern"));
+                return null;
+            }
         }
         const surfaceEnd = kind.kind === LINK_KINDS.CAVE_MOUTH;
-        const below = kind.value === "shaftDown" || (surfaceEnd && here === WorldLinks.maps(app).surface);
+        // The upper end the map in view where the other end lies below it
+        const below = kind.value === "shaftDown" || (surfaceEnd && here === WorldLinks.maps(app).surface) || (kind.kind === LINK_KINDS.LANDING && here === WorldLinks.maps(app).aerial);
         const link = {
             id: `h${platform.utils.randomID()}`.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40),
             kind: kind.kind,

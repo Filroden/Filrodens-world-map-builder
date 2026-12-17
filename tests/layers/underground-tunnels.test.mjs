@@ -259,7 +259,7 @@ test("Inspect's tunnel names the Tunnel style it is drawn with", () => {
 
 test("Export is on every map type, the Underground map's kind remembered apart from the others'", () => {
     const tool = WORLD_DEFINITION.tools.find((each) => each.id === "export");
-    assert.deepEqual([...tool.mapTypes].sort(), ["geology", "surface", "underground"]);
+    assert.deepEqual([...tool.mapTypes].sort(), ["aerial", "geology", "surface", "underground"]);
     // Each map type's kind names its setting (FA4d; the kernel's WHAT_SETTINGS until then), the keys as they were
     const what = Object.fromEntries(["surface", "geology", "underground"].map((type) => [type, WORLD_DEFINITION.mapKindFor(type).export.what]));
     assert.deepEqual(what, { surface: "exportWhatSurface", geology: "exportWhatGeology", underground: "exportWhatUnderground" });

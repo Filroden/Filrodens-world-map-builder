@@ -22,6 +22,7 @@ installPlatform({
     utils: { ...platform.utils, randomID: () => `id${++ids}` },
     i18n: { localize: (key) => key, format: (key) => key, lang: "en" },
     templates: { render: async () => "<p></p>" },
+    notify: { info: () => {}, warn: () => {} },
 });
 
 const { FILRODENSWMB } = await import("../../src/config.js");
@@ -72,7 +73,7 @@ test("the record's rules: a cave mouth joins the Surface map and the top band, a
     };
     const link = (fields) => ({ id: "h1", kind: LINK_KINDS.SHAFT, x: 10, y: 10, upper: "u1", lower: "u2", ...fields });
     const read = (fields, root = { width: 100, height: 100 }) => WorldRecord.link(link(fields), WorldRecord.linkMaps(world), root);
-    assert.deepEqual(WorldRecord.linkMaps(world), { surface: "s1", bands: ["u1", "u2", "u3"] }, "bands by depth");
+    assert.deepEqual(WorldRecord.linkMaps(world), { surface: "s1", bands: ["u1", "u2", "u3"], aerial: null }, "bands by depth");
     assert.ok(read({}), "a shaft between neighbours");
     assert.equal(read({ lower: "u3" }), null, "a shaft between bands that aren't neighbours");
     assert.equal(read({ upper: "u2", lower: "u1" }), null, "a shaft upside down");
@@ -382,5 +383,60 @@ test("a link is marked with the way it leads from the map in view (B2b3d): down 
     for (const { path, icon } of [FILRODENSWMB.LINKS.LOOK.DOWN, FILRODENSWMB.LINKS.LOOK.UP]) {
         assert.ok(existsSync(new URL(`../../${path}`, import.meta.url)), `${path} in the interface icons`);
         assert.ok(css.includes(`.fwmb-icon--${icon} {`) && css.includes(`../${path}`), `fwmb-icon--${icon} in the stylesheet`);
+    }
+});
+
+test("sky anchors (Layers 4): one under each of the Aerial map's islands, joining it to the Surface map with the surface's reading; they follow their islands through Remake islands…, an edited one kept; a landing joins the same two maps", { skip: SURFACE_SKIP }, async () => {
+    const { AerialMaps } = await import("../../src/studios/world/layers/AerialMaps.js");
+    const app = await studio({ bands: [] });
+    app.worldState = app.uiState;
+    app.aerialChanged = () => {};
+    app.aerial = new AerialMaps(app);
+    const sky = await app.aerial.add({});
+    WorldLinks.generate(app);
+    const anchors = WorldLinks.all(app).filter((link) => link.kind === LINK_KINDS.SKY_ANCHOR);
+    assert.equal(anchors.length, sky.anchors.length);
+    assert.ok(anchors.length > 0);
+    const frame = frameOf(app);
+    for (const anchor of anchors) {
+        assert.deepEqual([anchor.upper, anchor.lower], [sky.id, "surface"], "the Aerial map above, the Surface map below");
+        assert.equal(anchor.reading?.digest, app.geology.surface.hash, "the surface's reading where it stands");
+        const at = WorldLinks.toMap(app, anchor, frame);
+        assert.ok(sky.islandAt(at.x, at.y), "under its island");
+        assert.ok(anchor.name, "named as the generator names its links");
+    }
+    assert.deepEqual(WorldLinks.maps(app), { surface: "surface", bands: [], aerial: sky.id });
+    // A landing by hand joins the same maps, the Aerial map its upper end; the other way round is refused
+    const landing = { id: "hland", kind: LINK_KINDS.LANDING, x: anchors[0].x, y: anchors[0].y, upper: sky.id, lower: "surface", place: null, reading: null, generated: null };
+    assert.equal(WorldLinks.asLinks(app, [landing]).length, 1);
+    assert.equal(WorldLinks.asLinks(app, [{ ...landing, upper: "surface", lower: sky.id }]).length, 0);
+    assert.equal(WorldLinks.asLinks(app, [{ ...landing, kind: LINK_KINDS.SKY_ANCHOR, lower: "nowhere" }]).length, 0);
+    // An edited anchor is the reader's; Remake islands… with another seed moves the rest with their islands
+    const edited = { ...anchors[0], x: anchors[0].x + 1, generated: { ...anchors[0].generated, edited: true } };
+    WorldLinks.replace(app, [...WorldLinks.all(app).filter((link) => link.id !== edited.id), edited, landing]);
+    sky.remake({ seed: "another sky" });
+    WorldLinks.generate(app, { maps: [sky.id] });
+    const after = WorldLinks.all(app);
+    assert.deepEqual(after.find((link) => link.id === edited.id), edited, "the edited anchor kept");
+    assert.ok(after.some((link) => link.id === "hland"), "the landing kept");
+    const generated = after.filter((link) => link.kind === LINK_KINDS.SKY_ANCHOR && !Links.isKept(link));
+    assert.deepEqual(new Set(generated.map((link) => link.id)), new Set(sky.anchors.map((anchor) => `a${anchor.island}`).filter((id) => id !== edited.id)), "the rest under the islands as they are now");
+    // Removing the Aerial map takes its links with it
+    assert.equal(WorldLinks.withoutMap(app, sky.id).kept.length, 0);
+    // The Links tool places a landing by hand on an island, from either map; never in open sky
+    const { LinkTool } = await import("../../src/studios/world/app/LinkTool.js");
+    const choose = LinkTool.choose;
+    LinkTool.choose = () => {};
+    try {
+        assert.deepEqual(LinkTool.kinds(app).map((kind) => kind.value), ["landing"], "on the Surface map with no bands: a landing up");
+        Object.assign(app, { mapType: MAP_TYPES.AERIAL, aerialShown: sky, document: sky.document });
+        assert.deepEqual(LinkTool.kinds(app).map((kind) => [kind.value, kind.other]), [["landing", "surface"]]);
+        const [island] = sky.anchors;
+        const placed = LinkTool.place(app, island.x, island.y);
+        assert.deepEqual([placed?.kind, placed?.upper, placed?.lower], [LINK_KINDS.LANDING, sky.id, "surface"]);
+        assert.ok(placed.name && placed.reading === null && placed.generated === null);
+        assert.equal(LinkTool.place(app, -50, -50), null, "open sky");
+    } finally {
+        LinkTool.choose = choose;
     }
 });

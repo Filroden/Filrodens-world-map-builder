@@ -20,6 +20,6 @@
 
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="linksNew" title="FILRODENSWMB.UI.LinksNew"}}
     <p class="fwmb-hint">{{links.placeLine}}</p>
-    <p class="fwmb-hint">{{links.later}}</p>
+    {{#if links.later}}<p class="fwmb-hint">{{links.later}}</p>{{/if}}
 {{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
 {{/if}}

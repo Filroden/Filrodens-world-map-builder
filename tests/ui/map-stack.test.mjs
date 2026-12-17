@@ -47,8 +47,12 @@ test("the stack: Aerial, Surface, the datum, Geology, then the Underground maps 
     const app = world();
     const segment = (id, type, extra = {}) => ({ id, mapId: id, type, icon: type, full: id, action: "showLayer", marks: [], ...extra });
     const stack = MapStack.context(app, [segment("surface-1", "surface"), segment("geology-1", "geology"), segment("underground-1", "underground", { band: { top: 0.5, bottom: 2 }, current: true, marks: [{ kind: "stale", icon: "warning-mark", label: "Out of date" }] }), segment("underground-2", "underground", { band: { top: 3.5, bottom: 5 } })], { menu: true });
-    assert.ok(stack.menu && stack.aerial.name === "Aerial map", "the Aerial map dashed, in a later update");
-    assert.deepEqual(stack.above.map((row) => row.id), ["surface-1"]);
+    assert.ok(stack.menu && !("aerial" in stack), "no dashed Aerial map since Layers 4");
+    assert.deepEqual(stack.above.map((row) => row.id), ["surface-1"], "no Aerial map in the world, none in the stack");
+    // The world's Aerial map (Layers 4) above the Surface map, its band its line
+    const sky = MapStack.context(app, [segment("surface-1", "surface"), segment("aerial-1", "aerial", { sky: { base: 4, top: 7 } })], { menu: true });
+    assert.deepEqual(sky.above.map((row) => row.id), ["aerial-1", "surface-1"]);
+    assert.match(sky.above[0].where, /4/);
     assert.deepEqual(stack.under.map((row) => row.id), ["geology-1"]);
     assert.equal(stack.under[0].where, "the rock at the surface");
     // Near the surface hatched first, then each Underground map placed by its band, of 10

@@ -268,9 +268,9 @@ export class GeologyMap {
         const before = this.snapshot();
         this.busy = true;
         try {
-            const made = await this.#make(this.surface.record, this.#app.uiState.mapSeed, this.file);
+            const made = await this.#make(this.surface.record, this.#onSurface(() => this.#app.uiState.mapSeed), this.file);
             if (!made) return null;
-            this.file = { ...this.file, rules: GEOLOGY_VERSION, madeFrom: this.surface.hash, madeAt: new Date().toISOString(), seed: this.#app.uiState.mapSeed };
+            this.file = { ...this.file, rules: GEOLOGY_VERSION, madeFrom: this.surface.hash, madeAt: new Date().toISOString(), seed: this.#onSurface(() => this.#app.uiState.mapSeed) };
             this.#digest = null;
             Object.assign(this, { record: this.surface.record, madeFrom: this.surface.hash, made, changed: true });
             return { before };
@@ -588,8 +588,8 @@ export class GeologyMap {
     async #digestOnce(generation) {
         const app = this.#app;
         await this.#loads.done;
-        if (this.#loads.gone(generation) || !app.surfaceMade || !app.currentElevationData) return;
-        if (this.worldDatum === null) this.datum = app.uiState.seaLevel;
+        if (this.#loads.gone(generation) || !app.surfaceMade || !this.#onSurface(() => app.currentElevationData)) return;
+        if (this.worldDatum === null) this.datum = this.#onSurface(() => app.uiState.seaLevel);
         const input = this.#digestInput();
         const result = await GenerationWorkers.runOne("digest", input, { alone: () => LayerJobs.digest(this.#digestInput()) }).catch((error) => {
             console.warn("FWMB | The surface digest could not be taken:", error);
@@ -606,6 +606,16 @@ export class GeologyMap {
 
     /** The digest job's input: copies of the rasters it reads, the datum, and what the rock reads besides. */
     #digestInput() {
+        // The Surface map's, whichever map is in view (another terrain map's, Layers 4, is not it)
+        return this.#onSurface(() => this.#surfaceInput());
+    }
+
+    /** Runs a reading of the Surface map with its document in view (MapStudio.onSurface), as the digest reads it. */
+    #onSurface(read) {
+        return this.#app.onSurface ? this.#app.onSurface(read) : read();
+    }
+
+    #surfaceInput() {
         const app = this.#app;
         const mapData = { mapHeight: app.mapHeight, params: { latTop: app.uiState.latTop, latBottom: app.uiState.latBottom }, world: app.uiState.world ?? null };
         return {
@@ -635,7 +645,7 @@ export class GeologyMap {
         if (this.leftOut) return;
         // A map made again with its edits keeps the seed it was made with, so its generated deposits keep their ids
         const carried = this.#carried;
-        const seed = (this.rebuilt && carried?.seed) || this.#app.uiState.mapSeed;
+        const seed = (this.rebuilt && carried?.seed) || this.#onSurface(() => this.#app.uiState.mapSeed);
         this.busy = true;
         try {
             const made = await this.#make(this.surface.record, seed, carried);

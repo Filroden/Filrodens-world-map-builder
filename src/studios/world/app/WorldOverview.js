@@ -7,6 +7,7 @@ import { WorldEditor, WorldsPanel } from "./WorldsPanel.js";
 import { SettlementMaps } from "./SettlementMaps.js";
 import { MapNotices } from "./MapNotices.js";
 import { UndergroundStudio } from "./UndergroundStudio.js";
+import { AerialStudio } from "./AerialStudio.js";
 import { MapKinds } from "./MapKinds.js";
 import { MapPages } from "./MapPages.js";
 import { MapStack } from "./MapStack.js";
@@ -56,7 +57,7 @@ export class WorldOverview {
 
         // The map stack beside the cards (Sub B2a2b1; board Sb10 A): a map chosen there selects its
         // card and inspector, as a card does; the card chosen takes the secondary accent
-        const stackOf = (card) => ({ id: card.id, type: card.type, icon: card.icon, name: card.name, short: card.short, current: !!card.selected, marks: card.marks, band: card.band });
+        const stackOf = (card) => ({ id: card.id, type: card.type, icon: card.icon, name: card.name, short: card.short, current: !!card.selected, marks: card.marks, band: card.band, sky: card.sky });
         const stack = app.surfaceMade === false ? null : MapStack.context(app, cards.map(stackOf), { select: true });
 
         const name = world?.name || i18n.localize("FILRODENSWMB.UI.UnnamedWorld");
@@ -136,6 +137,8 @@ export class WorldOverview {
             saved: [Number.isFinite(saved) ? WorldsPanel.savedLabel(saved) : i18n.localize("FILRODENSWMB.UI.OverviewNotSaved"), record?.revision ? i18n.format("FILRODENSWMB.UI.WorldMapRevision", { revision: record.revision }) : null].filter(Boolean).join(" · "),
             marks: MapMarks.named(own.marks ?? []),
             band: own.band ?? null,
+            // The Aerial map's band of height (Layers 4), for the map stack
+            sky: own.sky ?? null,
             remove: own.remove ?? null,
             leftOut: !!entry.leftOut,
         };
@@ -246,6 +249,8 @@ export const WorldMapCard = Object.freeze({
         remakeUnderground: (app, map) => UndergroundStudio.remakeLeftOut(app, map.mapId),
         // An Underground map's (Sub B2a2), by its id
         showLayer: (app, map) => app.showLayer(map.mapId),
-        removeUnderground: (app, map) => UndergroundStudio.remove(app, map.mapId),
+        // Remove map…, by its kind: an Underground map's, or the Aerial map's (Layers 4)
+        removeMap: (app, map) => MapKinds.of(map.type)?.remove?.(app, map.mapId),
+        remakeAerial: (app, map) => AerialStudio.remakeLeftOut(app, map.mapId),
     },
 });

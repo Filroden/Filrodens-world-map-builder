@@ -60,6 +60,8 @@ const RIGHT_CLICK_MAX_TRAVEL_PX = 5;
 const POINTER_BUTTON = Object.freeze({ PRIMARY: 0, MIDDLE: 1, SECONDARY: 2 });
 // The texture side every WebGL implementation must support, assumed when the real limit cannot be read
 const MIN_GUARANTEED_TEXTURE_SIZE = 4096;
+/** The picture of the surface beneath the Aerial map is kept at most this many pixels across (see snapshotBelow). */
+const BELOW_MAX_SIZE = 4096;
 
 // Hex grid geometry: a hexagon's six corners lie 60 degrees apart, and a row grid's hexes are
 // turned a further 30 degrees so they stand pointy-topped. Staggered rows (or columns) of hexes
@@ -136,6 +138,9 @@ export class StudioCanvas {
 
         // Initialise a strict z-index hierarchy of layers
         this.layers = {
+            // The Surface map as it was last drawn, beneath the Aerial map's sea of cloud (see
+            // showSky; Layers 4): a picture kept, so the Aerial map's terrain can be drawn in its place
+            below: new PIXI.Container(),
             // Elevation, relief shading, water and biomes, drawn together by one shader (see
             // TerrainCompositor); which of them show is a shader setting, not layer visibility
             terrain: new PIXI.Container(),
@@ -279,7 +284,9 @@ export class StudioCanvas {
         this.onCropRelease = null;
 
         // Add them to the zooming stage in ascending order
+        this.layers.below.visible = false;
         this.stage.addChild(
+            this.layers.below,
             this.layers.terrain,
             this.layers.biomeFallback,
             this.layers.contours,
@@ -1243,6 +1250,50 @@ export class StudioCanvas {
      */
     setTerrainSettings(changes) {
         this.terrainCompositor.setSettings(changes);
+    }
+
+    /**
+     * Keeps the terrain as it is drawn now (the Surface map's) as a picture beneath the Aerial map's
+     * sea of cloud (Layers 4), so the Aerial map's terrain can be drawn by the terrain layer in its
+     * place and the surface still shows below it (Show the surface). At most the GPU's largest
+     * texture across, scaled back up to the map's size.
+     */
+    snapshotBelow() {
+        if (this.#destroyed || !this.terrainCompositor.displayObject || !this.mapWidth || !this.mapHeight) return;
+        const gl = this.app.renderer.gl;
+        const limit = Math.min(gl ? Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)) : MIN_GUARANTEED_TEXTURE_SIZE, BELOW_MAX_SIZE);
+        const factor = Math.min(1, limit / Math.max(this.mapWidth, this.mapHeight));
+        const width = Math.max(1, Math.round(this.mapWidth * factor));
+        const height = Math.max(1, Math.round(this.mapHeight * factor));
+        const terrain = this.layers.terrain;
+        const shown = { renderable: terrain.renderable, alpha: terrain.alpha, visible: terrain.visible };
+        const texture = PIXI.RenderTexture.create({ width, height, resolution: 1 });
+        try {
+            Object.assign(terrain, { renderable: true, alpha: 1, visible: true });
+            this.app.renderer.render(terrain, { renderTexture: texture, clear: true, transform: new PIXI.Matrix(factor, 0, 0, factor, 0, 0) });
+        } finally {
+            Object.assign(terrain, shown);
+        }
+        this.#below?.destroy(true);
+        this.#below = new PIXI.Sprite(texture);
+        this.#below.scale.set(1 / factor);
+        this.layers.below.removeChildren();
+        this.layers.below.addChild(this.#below);
+    }
+
+    /** The picture of the surface beneath the Aerial map (see snapshotBelow), or null. */
+    #below = null;
+
+    /**
+     * Shows the Aerial map's sea of cloud (Layers 4), or takes it away (null): the terrain's sea
+     * drawn as cloud, and with Show the surface the Surface map as last drawn beneath it, showing
+     * through the cloud at Show the surface's opacity.
+     * @param {{surface: boolean, opacity: number}|null} sky
+     */
+    showSky(sky) {
+        this.skyShown = !!sky;
+        this.layers.below.visible = !!sky?.surface && !!this.#below;
+        this.terrainCompositor.setSettings({ cloud: !!sky, cloudAlpha: sky?.surface ? Math.max(0, Math.min(1, 1 - sky.opacity)) : 1 });
     }
 
     /**

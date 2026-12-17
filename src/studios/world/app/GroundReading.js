@@ -40,7 +40,10 @@ export class GroundReading {
         const lookupKey = this.#lookup(app, index);
 
         const land = Number.isFinite(elevation) && elevation >= Number(seaLevel ?? 0) && !(app.bufferWaterMask?.[index] > 0);
-        const reading = { x: px, y: py, elevation, moisture, temperature, biome: this.biomeName(app, lookupKey), land, culture: null, density: null };
+        // On the Aerial map (Layers 4) the sea is a sea of cloud: no ground there, only open sky
+        const sky = !!app.aerialShown && !(Number.isFinite(elevation) && elevation >= Number(seaLevel ?? 0));
+        const biome = sky ? platform.i18n.localize("FILRODENSWMB.UI.AerialOpenSky") : this.biomeName(app, lookupKey);
+        const reading = { x: px, y: py, elevation, moisture, temperature, biome, land, sky, culture: null, density: null };
         if (people && land) Object.assign(reading, this.#people(app, px, py));
         return reading;
     }
@@ -100,7 +103,14 @@ export class GroundReading {
 
     /** An elevation as a height from the map's sea level, in the world's unit ("0.42 km above the datum"; Ken, 2026-12-10). */
     static heightText(app, elevation) {
-        return Number.isFinite(elevation) ? Measure.height(mapUnitOf(app.uiState), heightOf(app.uiState, elevation)) : null;
+        if (!Number.isFinite(elevation)) return null;
+        // On the Aerial map (Layers 4, Ken's answer 4): two figures, its ground above its band's base and above sea level; open sky off its islands
+        const aerial = app.aerialShown;
+        if (aerial) {
+            if (elevation < Number(app.uiState.seaLevel ?? 0)) return platform.i18n.localize("FILRODENSWMB.UI.AerialOpenSky");
+            return Measure.skyHeight(mapUnitOf(app.uiState), aerial.band, heightOf(app.uiState, elevation));
+        }
+        return Measure.height(mapUnitOf(app.uiState), heightOf(app.uiState, elevation));
     }
 
     /** A fraction as the information bar writes it: uncapped, so elevation pushed past the old range reads honestly. */

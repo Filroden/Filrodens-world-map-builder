@@ -62,6 +62,10 @@ export class MapDocument {
     constructor({ type = MAP_TYPES.SURFACE, savedId = null } = {}) {
         this.type = type;
         this.savedId = savedId;
+        // Its own settings (Layers 4; see MapSettings.view), or null where the studio's world
+        // settings are its own (the Surface map) or it has none of its own terrain (a band). Not
+        // one of FIELDS: the studio's `uiState` reads it
+        this.settings = null;
         this.terrain = new TerrainBuffers();
         // Its picture as the world overview last drew it, and the change stamp it was drawn at (see WorldOverview)
         this.drawnThumbnail = null;

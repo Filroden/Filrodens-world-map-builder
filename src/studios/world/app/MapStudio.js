@@ -90,6 +90,8 @@ import { CavernTool } from "../layers/CavernTool.js";
 import { UndergroundBiomeTool } from "../layers/UndergroundBiomeTool.js";
 import { GeologyRockTool } from "../layers/GeologyRockTool.js";
 import { UndergroundMaps } from "../layers/UndergroundMaps.js";
+import { AerialMaps } from "../layers/AerialMaps.js";
+import { AerialStudio } from "./AerialStudio.js";
 import { UndergroundPanel } from "../layers/UndergroundPanel.js";
 import { UndergroundStudio } from "./UndergroundStudio.js";
 import { TunnelStyles } from "./TunnelStyles.js";
@@ -175,6 +177,8 @@ const PERCENT = 100;
  * waiting for a frame alone could hold every later refresh and save up for as long as that lasts.
  */
 const OVERLAY_PAINT_WAIT_MAX_MS = 250;
+/** How often a change to or from the Aerial map looks again whether the terrain refresh under way has finished, in ms. */
+const TERRAIN_SETTLE_MS = 20;
 
 // Brush size assumed when outlining an Undo/Redo preview for a stroke recorded without one
 const DEFAULT_STROKE_PREVIEW_SIZE = 20;
@@ -425,8 +429,13 @@ export class MapStudio {
         upgradeTerrain()                { this.upgradeTerrain(); },
         toggleShowSurface()             { const view = this.#layerView(); if (view) this.#setLayerView({ surface: !view.surface }); },
         // Sub B2a2: Add a map…, an Underground map's Remove…, Refresh from surface… and its Map setup
-        addMap()                        { UndergroundStudio.add(this); },
+        addMap()                        { AerialStudio.add(this); },
         removeUnderground(_e, t)        { UndergroundStudio.remove(this, t.dataset.mapId ?? this.mapId); },
+        // Layers 4: the Aerial map's Remove map…, Randomize, Remake islands… and Make again… (left out)
+        removeAerial(_e, t)             { AerialStudio.remove(this, t.dataset.mapId ?? this.mapId); },
+        randomizeAerialSeed()           { AerialStudio.randomizeSeed(this); },
+        remakeIslands()                 { AerialStudio.remake(this); },
+        remakeAerial(_e, t)             { AerialStudio.remakeLeftOut(this, t.dataset.mapId); },
         randomizeUndergroundSeed(_e, t) { UndergroundStudio.randomizeSeed(this, t.dataset.mapId ?? this.mapId); },
         remakeCaverns(_e, t)            { UndergroundStudio.remake(this, t.dataset.mapId ?? this.mapId); },
         toggleLayerPart(_e, t)          { const view = this.#layerView(); if (view && t.dataset.part in view) this.#setLayerView({ [t.dataset.part]: !view[t.dataset.part] }); },
@@ -583,6 +592,28 @@ export class MapStudio {
     #dirty = false;
 
     /**
+     * The world's settings with its Surface map's own among them (the UI state as it has always
+     * been, written to the Surface map's file), and the settings of the map in view (Layers 4; see
+     * MapSettings): a map of the Surface map's kind other than the Surface map (the Aerial map)
+     * reads its own settings through a view whose every other key is the world's, so the studio's
+     * readers of `uiState` read the map in view's without changing. Set, it is the world's.
+     */
+    #worldState = null;
+
+    get uiState() {
+        return this.document?.settings ?? this.#worldState;
+    }
+
+    set uiState(state) {
+        this.#worldState = state;
+    }
+
+    /** The world's settings, whichever map is in view (see uiState): the Surface map's own among them. */
+    get worldState() {
+        return this.#worldState;
+    }
+
+    /**
      * Whether the open tool edits the map (Create) or reads it (Explore: History, Travel, the 3D
      * view, their panels tagged read only). One rail holds both since S0 step 6 (Ken, 2026-11-20:
      * the Explore stage after Finish, as v4), so the mode is the open tool's.
@@ -712,6 +743,9 @@ export class MapStudio {
         // The world's Underground maps (Sub B2a2): each made from the same digest, a band below the
         // datum with its caverns and tunnels, then left as made until Refresh from surface
         this.underground = new UndergroundMaps(this);
+        // The world's Aerial map (Layers 4): floating islands over a sea of cloud, a map of the Surface
+        // map's kind with its own document and settings, made from the same digest
+        this.aerial = new AerialMaps(this);
         // The world's rock and deposit types in use, from its settings (see GeologyTypes): every
         // editor writes a new list, so they are made again only when one changes
         GeologyTypes.from(() => ({ rocks: this.uiState?.customRocks, deposits: this.uiState?.customDeposits, colors: this.uiState?.geologyColors }));
@@ -926,8 +960,9 @@ export class MapStudio {
         // cell: it is told before the refresh runs, and catches up before the vectors are redrawn
         const tracked = (run) => (request) => {
             MeshIntegration.markTerrainChanged(this);
-            // The surface's digest is taken again once the refresh has settled (see GeologyMap)
-            this.geology.surfaceChanged();
+            // The surface's digest is taken again once the refresh has settled (see GeologyMap);
+            // a refresh of another terrain map (the Aerial map's, Layers 4) is not the surface's
+            if (this.document === this.#surface) this.geology.surfaceChanged();
             return run(request);
         };
         return new RefreshQueue(
@@ -1628,7 +1663,8 @@ export class MapStudio {
         const onMap = !inWorld && !inWorlds && !inSettlement;
         const onGeology = onMap && this.mapType === MAP_TYPES.GEOLOGY;
         const onUnderground = onMap && !!this.undergroundShown;
-        const onSurface = onMap && !onGeology && !onUnderground;
+        const onAerial = onMap && !!this.aerialShown;
+        const onSurface = onMap && !onGeology && !onUnderground && !onAerial;
         // Each map's segment goes by its id (Sub B2a1); the Surface map not made yet is made from Map setup (showMap)
         const surfaceId = this.#surface.id;
         const surface = { id: surfaceId, mapId: surfaceId, icon: unmade ? "add" : "landscape", full: i18n.localize("FILRODENSWMB.UI.LayerSurfaceFull"), short: i18n.localize("FILRODENSWMB.UI.LayerSurface"), current: onSurface, action: onSurface ? null : unmade || noWorld ? "showMap" : "showLayer", unmade };
@@ -1649,20 +1685,22 @@ export class MapStudio {
         // Its Underground maps by depth (Sub B2a2; board Sb2), each by its name or number
         const underground = noWorld || creating || unmade ? [] : UndergroundStudio.segments(this, onUnderground ? this.#undergroundId : null);
         const shownUnderground = underground.find((segment) => segment.current) ?? null;
-        const current = inWorld && !inSettlement ? world : onGeology ? geology : (shownUnderground ?? surface);
-        const add = UndergroundStudio.addState(this);
+        // Its Aerial map once made (Layers 4): last in the switcher (the UI decision record), on top of the stack
+        const aerial = noWorld || creating || unmade ? null : AerialStudio.segment(this, onAerial);
+        const current = inWorld && !inSettlement ? world : onGeology ? geology : onAerial && aerial ? aerial : (shownUnderground ?? surface);
+        const add = AerialStudio.addMapState(this);
         // The map stack (Sub B2a2b1; board Sb10 B and C): the stack button's popover and the folded
         // switcher's menu, every map by height and depth, choosing one switching to it
-        const stack = MapStack.context(this, [{ ...surface, type: "surface" }, { ...geology, type: "geology" }, ...underground], { menu: true });
+        const stack = MapStack.context(this, [...(aerial ? [aerial] : []), { ...surface, type: "surface" }, { ...geology, type: "geology" }, ...underground], { menu: true });
         // Folded, the bar names the map in view, or, from the world's tools, the one they go back to
-        const mapInView = current === world ? (this.mapType === MAP_TYPES.GEOLOGY ? geology : (this.mapType === MAP_TYPES.UNDERGROUND ? underground.find((segment) => segment.id === this.#undergroundId) : null) ?? surface) : current;
+        const mapInView = current === world ? (this.mapType === MAP_TYPES.GEOLOGY ? geology : (this.mapType === MAP_TYPES.UNDERGROUND ? underground.find((segment) => segment.id === this.#undergroundId) : this.mapType === MAP_TYPES.AERIAL ? aerial : null) ?? surface) : current;
         return {
             name,
             nameMenuLabel: i18n.format("FILRODENSWMB.UI.WorldNameMenuHint", { name }),
             saved: !!this.#surface.savedId,
             dirty: this.isDirty,
             saveLabel: this.#saveLabel(),
-            layers: [world, surface, geology, ...underground],
+            layers: [world, surface, geology, ...underground, ...(aerial ? [aerial] : [])],
             current,
             world,
             stack,
@@ -2418,9 +2456,10 @@ export class MapStudio {
             if (this.activeTool === "inspect") context.inspect = InspectView.context(this);
             if (this.activeTool === "geologySetup") context.geologySetup = MapKinds.of("geology").setup(this);
         if (this.activeTool === UndergroundPanel.TOOL) context.undergroundSetup = MapKinds.of("underground").setup(this);
+        if (this.activeTool === AerialStudio.TOOL && this.aerialShown) context.aerialSetup = MapKinds.of("aerial").setup(this);
         // A layer map's own state first, then how many other maps need doing (FA5a, Ken's call 13):
         // where the head's block says only the other maps, it is drawn after the map's status
-        const setup = context.geologySetup ?? context.undergroundSetup;
+        const setup = context.geologySetup ?? context.undergroundSetup ?? context.aerialSetup;
         const head = context.panel?.notices;
         if (setup?.status && head && !head.needs && !head.could && head.others) {
             setup.status.others = head;
@@ -2917,6 +2956,8 @@ export class MapStudio {
         if (GeneratePanel.handleInput(this, event)) return;
         // An Underground map's Map setup: its name, band and cavern settings (Sub B2a2)
         if (UndergroundPanel.handleInput(this, event)) return;
+        // The Aerial map's Map setup: its name, band, Warmth and island settings (Layers 4)
+        if (AerialStudio.handleInput(this, event)) return;
         if (TravelView.handleInput(this, event)) return;
 
         if (event.type === "change" && target.matches('file-picker[name="referenceImage"]')) {
@@ -4802,6 +4843,7 @@ export class MapStudio {
         const view = this.#layerView();
         if (!view) return;
         Object.assign(view, change);
+        this.#drawSky();
         this.#drawGeology();
         this.#drawUnderground();
         this.#syncMapControls();
@@ -4811,6 +4853,7 @@ export class MapStudio {
     #controlsType() {
         if (this.mapType === MAP_TYPES.GEOLOGY && this.geology.exists) return MAP_TYPES.GEOLOGY;
         if (this.undergroundShown?.exists) return MAP_TYPES.UNDERGROUND;
+        if (this.aerialShown) return MAP_TYPES.AERIAL;
         return MAP_TYPES.SURFACE;
     }
 
@@ -5864,7 +5907,8 @@ export class MapStudio {
      * @returns {{payload: object, owners: Object<string, string>, modelRun: object|null}}
      */
     _buildSavePayload() {
-        return MapSerializer.write(this);
+        // Always the Surface map's, with the world's settings, whichever map is in view (Layers 4)
+        return this.onSurface(() => MapSerializer.write(this));
     }
 
     /**
@@ -6935,24 +6979,47 @@ export class MapStudio {
      * @returns {T}
      */
     onSurface(read) {
-        const was = this.document;
         const reading = this.#readingSurface;
         // Its decorations and Cartography settings too (FA4d), while a layer map is in view
         this.#readingSurface = true;
-        if (was === this.#surface) {
-            try {
-                return read();
-            } finally {
-                this.#readingSurface = reading;
-            }
+        try {
+            return this.onMap(this.#surface, read);
+        } finally {
+            this.#readingSurface = reading;
         }
-        this.document = this.#surface;
+    }
+
+    /**
+     * Runs a reading or a piece of work with one of the world's documents in view, and puts back
+     * the one that was (Layers 4, generalising onSurface): its terrain, content and settings read
+     * through the studio's names. While it runs with another document than the one shown, the
+     * panel's fields are not read into the settings (they show the map in view; see readingAway).
+     * Synchronous readings only.
+     * @template T
+     * @param {MapDocument} document
+     * @param {function(): T} read
+     * @returns {T}
+     */
+    onMap(document, read) {
+        const was = this.document;
+        if (!document || was === document) return read();
+        const away = this.#away;
+        this.#away = true;
+        this.document = document;
         try {
             return read();
         } finally {
             this.document = was;
-            this.#readingSurface = reading;
+            this.#away = away;
         }
+    }
+
+    /** Whether a document other than the one shown is being read (see onMap). */
+    #away = false;
+
+    /** Whether a document other than the one shown is being read (see onMap): the panel's fields then show another map's settings. */
+    get readingAway() {
+        return this.#away;
     }
 
     /** Whether the Surface map is being read while another is in view (see onSurface). */
@@ -6969,6 +7036,11 @@ export class MapStudio {
     /** The Underground map in view (see UndergroundMap), or null on any other map. */
     get undergroundShown() {
         return this.mapType === MAP_TYPES.UNDERGROUND ? this.underground.find(this.#undergroundId) : null;
+    }
+
+    /** The Aerial map in view (see AerialMap), or null on any other map (Layers 4). */
+    get aerialShown() {
+        return this.mapType === MAP_TYPES.AERIAL ? this.aerial.made : null;
     }
 
     /** The Geology map's id in the open world (see mapId). */
@@ -6990,6 +7062,9 @@ export class MapStudio {
         if (this.geology.exists) maps.push({ id: this.#geologyId(), type: MAP_TYPES.GEOLOGY });
         // Its Underground maps by depth, once made (Sub B2a2), each an overlay of its own (see UndergroundMap)
         for (const map of this.underground.made) maps.push({ id: map.id, type: MAP_TYPES.UNDERGROUND, map, document: map.document });
+        // Its Aerial map once made (Layers 4), a map of the Surface map's kind with its own document
+        const aerial = this.aerial.made;
+        if (aerial) maps.push({ id: aerial.id, type: MAP_TYPES.AERIAL, map: aerial, document: aerial.document });
         return maps;
     }
 
@@ -6997,6 +7072,7 @@ export class MapStudio {
     #leftOut(id) {
         if (!id) return false;
         if (this.geology.leftOut && WorldRecord.names(id, { id: this.#geologyId(), type: MAP_TYPES.GEOLOGY })) return true;
+        if (this.aerial.leftOut?.mapId === id) return true;
         return !!this.underground.leftOutMap(id);
     }
 
@@ -7011,9 +7087,12 @@ export class MapStudio {
      * A map not made yet, or not one of the world's, is not shown.
      * @param {string} id
      */
-    showLayer(id) {
+    async showLayer(id) {
         const map = this.worldMap(id);
         if (!map) return;
+        // To or from the Aerial map (Layers 4), whose terrain is its own: the refresh under way
+        // finishes on the map it began on first
+        if (map.type === MAP_TYPES.AERIAL || this.mapType === MAP_TYPES.AERIAL) await this.#terrainSettled();
         if (map.document && map.document !== this.document) this.document = map.document;
         if (map.type === MAP_TYPES.UNDERGROUND) {
             const other = this.mapType === MAP_TYPES.UNDERGROUND && this.#undergroundId !== map.id;
@@ -7029,9 +7108,15 @@ export class MapStudio {
     }
 
     /** The Surface map in the layer switcher: its rail, on the tool last open there (or kept from the Geology map). */
-    showMap() {
+    async showMap() {
+        if (this.mapType === MAP_TYPES.AERIAL) await this.#terrainSettled();
         this.document = this.#surface;
         return this.#showMapOfType(MAP_TYPES.SURFACE);
+    }
+
+    /** Waits for the terrain refreshes under way (see RefreshQueue), so none finishes on a map other than the one it began on. */
+    async #terrainSettled() {
+        while (this.#refreshes?.busy && !this.#shutDown) await new Promise((resolve) => setTimeout(resolve, TERRAIN_SETTLE_MS));
     }
 
     /** The Geology map in the layer switcher, once made: its rail, keeping the tool where that map offers it (see toolForMapType). */
@@ -7068,7 +7153,7 @@ export class MapStudio {
         this.mapType = type;
         // The map document in view (decision 60): an Underground map's own (its tunnels, its band's
         // mesh, its undo; Sub B2b1), else the Surface map's, which the Geology map is drawn over
-        const document = (type === MAP_TYPES.UNDERGROUND ? this.undergroundShown?.document : null) ?? this.#surface;
+        const document = (type === MAP_TYPES.UNDERGROUND ? this.undergroundShown?.document : type === MAP_TYPES.AERIAL ? this.aerialShown?.document : null) ?? this.#surface;
         if (document !== this.document) {
             RouteTool.cancel(this);
             this.document = document;
@@ -7079,6 +7164,7 @@ export class MapStudio {
             this.#vectorsDrawnFor = document;
             this._repaintVectors();
         }
+        this.#drawSky();
         this.#drawGeology();
         this.#drawUnderground();
         this.#drawCartography();
@@ -7094,6 +7180,75 @@ export class MapStudio {
         this.canvasEngine.setMapName?.(this.#cartoucheName());
         const editing = this.activeTool === "cartography" && !!this.canvasEngine.isEditMode;
         this.canvasEngine.renderCartography(this.cartographySettings, this.mapWidth, this.mapHeight, editing, this.mapDecorations);
+    }
+
+    /** The document whose terrain the canvas's terrain layer last drew: the Surface map's (null before any), or the Aerial map's (Layers 4). */
+    #terrainDrawnFor = null;
+
+    /**
+     * Draws the Aerial map on the canvas while it is in view (Layers 4), or the Surface map's
+     * terrain: the terrain layer draws one map's terrain at a time, so on a change between them the
+     * other's is drawn (the Aerial map's made the first time it is shown), and the Surface map as it
+     * was last drawn is kept as a picture beneath the Aerial map's sea of cloud (Show the surface).
+     */
+    #drawSky() {
+        if (!this.#isOpen || !this.canvasEngine?.showSky) return;
+        const aerial = this.aerialShown;
+        const terrainOf = aerial ? aerial.document : this.#surface;
+        const drawn = this.#terrainDrawnFor ?? this.#surface;
+        if (drawn !== terrainOf) {
+            if (aerial && drawn === this.#surface) this.canvasEngine.snapshotBelow();
+            this.#terrainDrawnFor = terrainOf;
+            if (aerial && !aerial.terrainMade) void this.#makeAerialTerrain(aerial);
+            else if (this.currentElevationData) void this._repaintCanvas(null, { verifyPeak: true });
+        }
+        this.canvasEngine.showSky(aerial ? { surface: aerial.view.surface, opacity: aerial.view.opacity } : null);
+    }
+
+    /**
+     * Makes the Aerial map's terrain, the first time it is shown in a session (Layers 4): its
+     * buffers at the world's frame, its brush engine with its saved strokes, then its terrain from
+     * its islands (its land masks) by the Guided pipeline, its climate the surface's below.
+     * @param {object} aerial - The AerialMap.
+     */
+    async #makeAerialTerrain(aerial) {
+        if (aerial.terrainMade) return;
+        aerial.terrainMade = true;
+        const document = aerial.document;
+        this.onMap(document, () => {
+            MapStateManager.allocateBuffers(this);
+            this.brushEngine = this.#createBrushEngine();
+            this.brushEngine.history = aerial.strokesSaved ?? [];
+            this.brushEngine.redoStack = [];
+        });
+        aerial.strokesSaved = null;
+        // Generated while it is in view (the queue runs on the document in view); one shown later finds it made
+        if (this.document !== document) {
+            aerial.terrainMade = false;
+            return;
+        }
+        await this.generateTerrain();
+        this.#syncReadout();
+    }
+
+    /**
+     * Told when the Aerial map changes (opened, added, removed, refreshed, remade, its band or
+     * settings changed; Layers 4): the map in view drawn again (the Surface map, if it is gone), the
+     * layer switcher, its marks, the panel and Undo and Redo.
+     * @param {{terrain?: boolean}} [options] - terrain: its islands changed, so its terrain is made again.
+     */
+    aerialChanged({ terrain = false } = {}) {
+        if (!this.#isOpen) return;
+        if (this.mapType === MAP_TYPES.AERIAL && !this.aerialShown) this.#setMapType(MAP_TYPES.SURFACE);
+        else {
+            this.#drawSky();
+            if (terrain && this.aerialShown?.terrainMade) void this.landMasksChanged(true);
+        }
+        this.#syncMapControls();
+        this.#updateHistoryButtons();
+        this.view?.render(["worldbar"]);
+        if (this.activeTool === AerialStudio.TOOL || this.activeTool === "worldOverview" || this.activeTool === "manage") this.view?.render(["context"]);
+        this.#drawLayerThumbnails();
     }
 
     /** Draws the Geology map on the canvas while it is in view, or the Surface map alone. */
@@ -8236,7 +8391,7 @@ export class MapStudio {
         const type = this.#cutFromType;
         if (!type) return;
         this.#cutFromType = null;
-        const there = type === MAP_TYPES.GEOLOGY ? this.geology.exists : !!this.underground.find(this.#undergroundId)?.exists;
+        const there = type === MAP_TYPES.GEOLOGY ? this.geology.exists : type === MAP_TYPES.AERIAL ? !!this.aerial.made : !!this.underground.find(this.#undergroundId)?.exists;
         if (there) this.#setMapType(type);
     }
 
@@ -9104,6 +9259,10 @@ export class MapStudio {
             this.#undergroundId = null;
             if (!thumbnailOnly) this.underground.open(world);
             else this.underground.reset();
+            // Its Aerial map likewise (Layers 4), its terrain made the first time it is shown
+            this.#terrainDrawnFor = null;
+            if (!thumbnailOnly) this.aerial.open(world);
+            else this.aerial.reset();
             // Its links between its maps (Sub B2b3), each end under its map's saved id
             WorldLinks.reset(this);
             WorldLinks.load(this, world);
@@ -9221,6 +9380,8 @@ export class MapStudio {
         this.geology.reset();
         WorldLinks.reset(this);
         this.underground.reset();
+        this.aerial.reset();
+        this.#terrainDrawnFor = null;
         WorldLinks.load(this, null);
         this.#undergroundId = null;
         this.#setMapType(MAP_TYPES.SURFACE);

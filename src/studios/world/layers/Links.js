@@ -224,8 +224,8 @@ export const Links = Object.freeze({
         };
     },
 
-    /** Whether a cave mouth's reading is out of date: read from another digest than the one given now (none read, none to compare: never). */
+    /** Whether a cave mouth's (or a sky anchor's; Layers 4) reading is out of date: read from another digest than the one given now (none read, none to compare: never). */
     stale(link, hash) {
-        return link?.kind === LINK_KINDS.CAVE_MOUTH && !!link.reading && !!hash && link.reading.digest !== hash;
+        return (link?.kind === LINK_KINDS.CAVE_MOUTH || link?.kind === LINK_KINDS.SKY_ANCHOR) && !!link.reading && !!hash && link.reading.digest !== hash;
     },
 });

@@ -171,8 +171,8 @@ const surface = () => ({ id: null, type: "surface", title: "Surface map", data: 
 const entryName = async (id) => (await platform.store.listMaps()).find((map) => map.id === id)?.name;
 
 test("registered beside the World studio's kinds, it is checked as they are and read after them", () => {
-    assert.doesNotThrow(() => defineStudio({ id: "hold", label: "l", mapTypes: ["surface", "geology", "underground", "test"], stages: [{ id: "shape", label: "s" }], tools: [], maps: KINDS }));
-    assert.deepEqual(MapKinds.layers().map((kind) => kind.type), ["geology", "underground", "test"]);
+    assert.doesNotThrow(() => defineStudio({ id: "hold", label: "l", mapTypes: ["surface", "geology", "underground", "aerial", "test"], stages: [{ id: "shape", label: "s" }], tools: [], maps: KINDS }));
+    assert.deepEqual(MapKinds.layers().map((kind) => kind.type), ["geology", "underground", "aerial", "test"]);
     assert.equal(MapKinds.byLedger("testmarks"), TEST_KIND);
     assert.equal(MapKinds.titleOf({ type: "test" }), "Test map");
 });
@@ -273,7 +273,7 @@ test("its overview card, its Map setup's status and Refresh from surface… are 
 test("read by the information bar through its kind (FA4d): its rows drawn, the others off, dashes off the map", () => {
     const rows = MapReadout.context();
     assert.deepEqual(rows.find((entry) => entry.type === "test").rows, [{ key: "test-marks", label: "Marks here", id: "fwmb-readout-test-marks" }]);
-    assert.deepEqual(rows.map((entry) => entry.type), ["surface", "geology", "underground", "test"], "every kind's rows, in the kinds' order");
+    assert.deepEqual(rows.map((entry) => entry.type), ["surface", "geology", "underground", "aerial", "test"], "every kind's rows, in the kinds' order");
     // A bar of every kind's rows, as map.hbs draws it
     const elements = rows.flatMap((entry) => entry.rows.map((row) => ({ id: row.id, dataset: { readout: entry.type }, off: false, textContent: "–", toggleAttribute(_name, on) { this.off = on; } })));
     const bar = { dataset: {}, querySelectorAll: (selector) => (selector === "[data-readout]" ? elements : []), querySelector: (selector) => elements.find((element) => `#${element.id}` === selector) ?? null };
@@ -349,7 +349,7 @@ test("given its own Cartography (FA4d): the Surface map's scale bar to start, it
 });
 
 test("its export's What is its own setting, and a kind without one, or with another's, is refused (FA4d)", () => {
-    const studio = (maps) => defineStudio({ id: "hold", label: "l", mapTypes: ["surface", "geology", "underground", "test"], stages: [{ id: "shape", label: "s" }], tools: [], maps });
+    const studio = (maps) => defineStudio({ id: "hold", label: "l", mapTypes: ["surface", "geology", "underground", "aerial", "test"], stages: [{ id: "shape", label: "s" }], tools: [], maps });
     assert.throws(() => studio({ ...KINDS, test: { ...TEST_KIND, export: { what: "exportWhatSurface", sheetHint: "x" } } }), /export names no What setting of its own/);
     assert.throws(() => studio({ ...KINDS, test: { ...TEST_KIND, export: undefined } }), /export names no What setting/);
     assert.throws(() => studio({ ...KINDS, test: { ...TEST_KIND, cartography: { decorations: () => null } } }), /cartography has no settings\(\)/);
@@ -386,7 +386,8 @@ const REASONS = [
     "showGeology: (app) => app.showGeology()",
     "remakeGeology: (app) => app.remakeGeology()",
     "remakeUnderground: (app, map) => UndergroundStudio.remakeLeftOut(app, map.mapId)",
-    "removeUnderground: (app, map) => UndergroundStudio.remove(app, map.mapId)",
+    "remakeAerial: (app, map) => AerialStudio.remakeLeftOut(app, map.mapId)",
+    'import { AerialStudio } from "./AerialStudio.js"',
     // Add a map… (Sub B2a2): Underground maps are the only maps a world adds
     "add: { off: UndergroundStudio.addState(app).off }",
     'import { UndergroundStudio } from "./UndergroundStudio.js"',
@@ -430,7 +431,7 @@ test("the code a map's save, cut, Undo, thumbnails, transfer, cards, refresh and
     const named = [];
     for (const entry of SCANNED) {
         for (const { at, text } of codeOf(entry)) {
-            if (!/geology|underground/i.test(text)) continue;
+            if (!/geology|underground|aerial/i.test(text)) continue;
             if (REASONS.some((reason) => text.includes(reason))) continue;
             named.push(`${entry.file}:${at}: ${text.trim()}`);
         }
@@ -451,7 +452,7 @@ test("given a run, as the Underground map's is (B3b), the pretend kind's run is 
         revision: { current: () => 1, of: (modelRun) => (modelRun ? 1 : null) },
         inputs: [],
     };
-    const studio = defineStudio({ id: "hold-run", label: "l", mapTypes: ["surface", "geology", "underground", "test"], stages: [{ id: "shape", label: "s" }], tools: [], maps: KINDS, runs: { test: run } });
+    const studio = defineStudio({ id: "hold-run", label: "l", mapTypes: ["surface", "geology", "underground", "aerial", "test"], stages: [{ id: "shape", label: "s" }], tools: [], maps: KINDS, runs: { test: run } });
     const registered = studio.runFor("test");
     assert.equal(typeof registered.maps, "function");
     assert.deepEqual(registered.maps({ test: testMap(TestFile.create()) }).map((map) => map.state), ["noRun"], "no run yet: could be done");

@@ -6,8 +6,14 @@
     settings are kept). Before the map is made, the same fields and Make Surface map at the panel's
     foot. Then updating it to the latest engine; and a guided map's land masks (drawn with the bar's
     Land and Ocean modes). A regional world is cut from the world's rail (Cut regional world…, S0
-    step 5). The world's frame (size, latitudes, area factor and unit) is World setup's.
+    step 5). The world's frame (size, latitudes, area factor and unit) is World setup's. On the
+    Aerial map (Layers 4) its own setup (parts/aerial-setup.hbs) takes the Terrain card's place, and
+    its land masks are its islands.
 --}}
+{{!-- On the Aerial map (Layers 4): its own setup in place of the Terrain card; its land masks are its islands --}}
+{{#if aerialSetup}}
+{{> "modules/filrodens-world-map-builder/templates/world/parts/aerial-setup.hbs" setup=aerialSetup}}
+{{else}}
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="terrainChoice" title="FILRODENSWMB.UI.SectionTerrain" badge=terrainChoice.badge}}
 <fieldset class="fwmb-held-fieldset"{{#if terrainChoice.held}} disabled{{/if}}>
     <div class="fwmb-form-group">
@@ -52,6 +58,7 @@
     {{/if}}
 </fieldset>
 {{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
+{{/if}}
 
 {{#if (eq uiState.generationEngine "guided")}}
     {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="landMasks" title="FILRODENSWMB.UI.LandMasks" badge="FILRODENSWMB.UI.BadgeRebuildsMap"}}

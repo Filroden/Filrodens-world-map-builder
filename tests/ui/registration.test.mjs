@@ -189,7 +189,8 @@ test("every tool with an editing state, and every tool whose Select picks, is a 
 test("a map type's own Next (FA4c 1.3): since B3c every tool's Next is offered on each of its maps (Links leads to Labels below too); one to a tool that map type lacks is refused", () => {
     const links = WORLD_DEFINITION.tools.find((tool) => tool.id === "links");
     assert.equal(links.next.tool, "labels");
-    assert.equal(links.nexts, null, "Labels is on an Underground map too (B3c)");
+    // Labels is on an Underground map too (B3c); on the Aerial map Links leads to Cartography until Labels is registered there (Layers 4b)
+    assert.deepEqual(Object.keys(links.nexts), ["aerial"]);
     for (const each of WORLD_DEFINITION.tools) {
         for (const type of each.mapTypes) {
             const to = each.nexts?.[type] ?? each.next;
@@ -199,7 +200,7 @@ test("a map type's own Next (FA4c 1.3): since B3c every tool's Next is offered o
     // Cartography on every map (FA4d), so Rock and deposits leads there too, and Cartography to Export
     const byId = (id) => WORLD_DEFINITION.tools.find((tool) => tool.id === id);
     assert.equal(byId("geologyRock").next.tool, "cartography");
-    assert.deepEqual([...byId("cartography").mapTypes].sort(), ["geology", "surface", "underground"]);
+    assert.deepEqual([...byId("cartography").mapTypes].sort(), ["aerial", "geology", "surface", "underground"]);
     assert.equal(byId("cartography").next.tool, "export");
     const base = { id: "nexts", label: "x", mapTypes: ["a", "b"], stages: [{ id: "s", label: "x" }] };
     const tool = (id, extra = {}) => ({ id, stage: "s", mode: "create", icon: "i", label: "x", mapTypes: ["a"], ...extra });

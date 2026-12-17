@@ -150,7 +150,7 @@ function linkSections(app, area) {
     }
     if (!kinds.size) return [];
     const colour = LinkStyles.look().color;
-    const entries = [LINK_KINDS.CAVE_MOUTH, LINK_KINDS.SHAFT].filter((kind) => kinds.has(kind)).map((kind) => ({ kind: "symbol", glyph: LINK_GLYPH, colour, label: LinkTool.kindName({ kind }) }));
+    const entries = Object.values(LINK_KINDS).filter((kind) => kinds.has(kind)).map((kind) => ({ kind: "symbol", glyph: LINK_GLYPH, colour, label: LinkTool.kindName({ kind }) }));
     return [{ title: i18n.localize("FILRODENSWMB.UI.LegendLinks"), entries }];
 }
 

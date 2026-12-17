@@ -78,22 +78,31 @@ export const UndergroundStudio = Object.freeze({
      * name and the band, drawn against the world's other bands and refused where it overlaps. Once
      * added, the map is made and shown, and the world is unsaved.
      */
-    async add(app) {
+    async add(app, { aerial = null } = {}) {
         const { i18n } = platform;
-        if (UndergroundStudio.addState(app).off || app.viewOnly) return;
-        const number = app.underground.nextNumber();
-        const band = app.underground.nextBand();
-        const placeholder = i18n.format("FILRODENSWMB.UI.LayerUndergroundNumbered", { number });
+        // The Aerial map's part (Layers 4; see AerialStudio.dialogPart): its kind chosen where no Underground map can be added
+        const sky = aerial ?? { off: i18n.localize("FILRODENSWMB.UI.SurfaceMapNotMade") };
+        const undergroundOff = UndergroundStudio.addState(app).off;
+        if ((undergroundOff && sky.off) || app.viewOnly) return;
+        const kind = undergroundOff ? "aerial" : "underground";
+        const number = undergroundOff ? null : app.underground.nextNumber();
+        const band = undergroundOff ? null : app.underground.nextBand();
+        const placeholder = undergroundOff ? sky.placeholder : i18n.format("FILRODENSWMB.UI.LayerUndergroundNumbered", { number });
         const content = await platform.templates.render(`${DIALOGS}add-map.hbs`, {
+            kind,
+            undergroundOff,
+            aerial: sky,
             placeholder,
-            nameHint: i18n.format("FILRODENSWMB.UI.AddMapNameHint", { name: placeholder }),
+            nameHint: undergroundOff ? null : i18n.format("FILRODENSWMB.UI.AddMapNameHint", { name: placeholder }),
             // The depth gauge (Sub B2a2b1; board Sb9 C): the world's bands, its free slots and the band offered
-            gauge: BandGauge.context(app, { band, name: placeholder, input: { name: "band" } }),
+            gauge: undergroundOff ? null : BandGauge.context(app, { band, name: placeholder, input: { name: "band" } }),
             bandHint: i18n.localize(app.underground.maps.length ? "FILRODENSWMB.UI.AddMapBandHintNext" : "FILRODENSWMB.UI.AddMapBandHint"),
         });
         const read = (form) => {
+            const name = form.querySelector('[name="name"]')?.value ?? "";
+            if (form.querySelector('[name="kind"]:checked')?.value === "aerial") return { kind: "aerial", name, band: sky.read?.(form) ?? null };
             const [top, bottom] = (form.querySelector('[name="band"]')?.value ?? "").split(",").map(Number);
-            return { name: form.querySelector('[name="name"]')?.value ?? "", band: { top, bottom } };
+            return { kind: "underground", name, band: { top, bottom } };
         };
         const answer = await platform.dialogs.choose({
             classes: ["fwmb", "fwmb-add-map-dialog"],
@@ -105,10 +114,12 @@ export const UndergroundStudio = Object.freeze({
             ],
             onRender: (element) => {
                 BandGauge.bind(element?.closest?.("dialog") ?? element);
+                bindKinds(element);
                 bindBandCheck(app, element, null, '[data-overlay-action="add"]', placeholder);
             },
             dismissed: null,
         });
+        if (answer?.kind === "aerial") return sky.made?.(answer);
         if (!answer || app.underground.bandRefusal(answer.band)) return;
         await app.startWork?.(i18n.localize("FILRODENSWMB.UI.AddMapMaking"));
         let map;
@@ -447,6 +458,26 @@ export function bandRefusalLine(app, refusal) {
  * lies outside the limits (Sub B2a2b1), so this is a guard only. The band's row on the gauge takes
  * the name as it is typed, or the one it goes by without one.
  */
+/**
+ * Add a map…'s kinds (Layers 4): the parts of the kind not chosen hidden, the name's placeholder
+ * the chosen kind's, each choice card marked checked.
+ */
+function bindKinds(element) {
+    const root = element?.closest?.("dialog") ?? element;
+    const radios = [...(root?.querySelectorAll?.('[name="kind"]') ?? [])];
+    if (!radios.length) return;
+    const name = root.querySelector('[name="name"]');
+    const sync = () => {
+        const kind = radios.find((radio) => radio.checked)?.value ?? "underground";
+        for (const part of root.querySelectorAll("[data-add-kind]")) part.hidden = part.dataset.addKind !== kind;
+        for (const radio of radios) radio.closest(".fwmb-choice")?.setAttribute("aria-checked", String(radio.checked));
+        const placeholder = name?.dataset[kind === "aerial" ? "placeholderAerial" : "placeholderUnderground"];
+        if (name && placeholder) name.placeholder = placeholder;
+    };
+    for (const radio of radios) radio.addEventListener("change", sync);
+    sync();
+}
+
 function bindBandCheck(app, element, exceptId, actionSelector, placeholder) {
     const root = element?.closest?.("dialog") ?? element;
     const band = root?.querySelector?.('[name="band"]');
@@ -455,6 +486,12 @@ function bindBandCheck(app, element, exceptId, actionSelector, placeholder) {
     const action = root?.querySelector?.(actionSelector);
     if (!band) return;
     const sync = () => {
+        // The Aerial map chosen (Layers 4): its band is its own, refused by nothing here
+        if (root.querySelector('[name="kind"]:checked')?.value === "aerial") {
+            if (line) line.hidden = true;
+            if (action) action.disabled = false;
+            return;
+        }
         const [top, bottom] = band.value.split(",").map(Number);
         const refusal = app.underground.bandRefusal({ top, bottom }, exceptId);
         if (line) {

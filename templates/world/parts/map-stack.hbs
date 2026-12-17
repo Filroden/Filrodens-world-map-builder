@@ -28,7 +28,6 @@
     {{#if stack.gauge}}
     <span class="fwmb-map-stack-note">{{stack.aboveNote}}</span>
     {{else}}
-    <span class="fwmb-map-stack-row fwmb-map-stack-row--later" aria-disabled="true" data-tooltip="{{stack.aerial.tooltip}}"><span class="fwmb-icon fwmb-icon--{{stack.aerial.icon}}" aria-hidden="true"></span><span class="fwmb-map-stack-text"><span class="fwmb-map-stack-name">{{stack.aerial.name}}</span><span class="fwmb-map-stack-where">{{stack.aerial.where}}</span></span></span>
     {{#each stack.above}}{{> stackRow row=this menu=../stack.menu}}{{/each}}
     {{/if}}
     <div class="fwmb-map-stack-datum" aria-hidden="true"><span>{{localize "FILRODENSWMB.UI.StackDatum"}}</span></div>

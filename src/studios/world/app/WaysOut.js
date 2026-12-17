@@ -1,5 +1,4 @@
 import { FILRODENSWMB } from "../../../config.js";
-import { LINK_KINDS } from "../../../kernel/worlds/WorldRecord.js";
 import { platform } from "../../../platform/index.js";
 import { DetailLevel } from "./DetailLevel.js";
 import { LinkStyles } from "./LinkStyles.js";
@@ -107,7 +106,7 @@ export const WaysOut = Object.freeze({
         const here = WorldLinks.here(app);
         return WaysOut.of(app, pin).map((link) => {
             const other = WorldLinks.mapName(app, WorldLinks.otherEnd(link, here));
-            const kind = i18n.localize(link.kind === LINK_KINDS.SHAFT ? "FILRODENSWMB.UI.LinkKindShaft" : "FILRODENSWMB.UI.LinkKindCaveMouth");
+            const kind = WorldLinks.kindName(link);
             return {
                 id: link.id,
                 name: WorldLinks.nameOf(link),

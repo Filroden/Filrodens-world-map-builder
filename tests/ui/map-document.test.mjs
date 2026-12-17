@@ -61,7 +61,7 @@ test("a map's id in the open world: its saved id, or its type until its first sa
     assert.ok(WorldRecord.names("g123", { id: "g123", type: "geology" }));
     assert.ok(WorldRecord.names("geology", { id: "g123", type: "geology" }), "chosen before its first save, still found after it");
     assert.ok(!WorldRecord.names("surface", { id: "g123", type: "geology" }));
-    assert.deepEqual([...SINGLE_TYPES], ["surface", "geology"]);
+    assert.deepEqual([...SINGLE_TYPES], ["surface", "geology", "aerial"]);
 
     const studio = new MapStudio();
     assert.equal(studio.mapId, "surface");
@@ -119,7 +119,7 @@ test("every map's card in one shape from its kind (FA4c, 9.3): its own lines, th
     geology.drawnThumbnail = { raster: null, types: (await import("../../src/studios/world/layers/GeologyTypes.js")).GeologyTypes.current, url: "data:drawn" };
     const app = { inWorld: true, currentSaveId: "s1", world, uiState: {}, geology };
     const cards = WorldOverview.cards(app);
-    const shape = ["id", "mapId", "savedId", "type", "icon", "name", "short", "go", "thumbnail", "meta", "detail", "holds", "saved", "marks", "band", "remove", "leftOut"];
+    const shape = ["id", "mapId", "savedId", "type", "icon", "name", "short", "go", "thumbnail", "meta", "detail", "holds", "saved", "marks", "band", "sky", "remove", "leftOut"];
     for (const card of cards) assert.deepEqual(Object.keys(card), shape, `${card.type}: one shape`);
     assert.deepEqual(cards.map((card) => [card.type, card.id, card.go, card.leftOut]), [["surface", "s1", "showMap", false], ["geology", "g1", "showGeology", false]]);
     assert.equal(cards[1].thumbnail, "data:drawn", "its rock as drawn now, not the one its card kept");
