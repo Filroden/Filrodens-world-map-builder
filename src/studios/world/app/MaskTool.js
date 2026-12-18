@@ -67,16 +67,10 @@ export class MaskTool {
         return app.uiState.generationEngine === "guided";
     }
 
-    /** The bar's mode (Select unless set): a mask mode, or a mode the map's kind adds (the Aerial map's Lift, Layers 4c). */
+    /** The bar's mode (Select unless set). */
     static mode(app) {
         const mode = app.uiState.maskMode;
-        return MASK_MODES.includes(mode) || mode === MaskTool.#masks(app)?.lift?.MODE.value ? mode : "select";
-    }
-
-    /** Whether the map's own Lift brush is the mode chosen (the Aerial map's, Layers 4c). */
-    static lifting(app) {
-        const lift = MaskTool.#masks(app)?.lift;
-        return !!lift && app.uiState.maskMode === lift.MODE.value;
+        return MASK_MODES.includes(mode) ? mode : "select";
     }
 
     /**
@@ -86,7 +80,7 @@ export class MaskTool {
      */
     static setMode(app, mode) {
         MaskTool.cancel(app);
-        app.uiState.maskMode = MASK_MODES.includes(mode) || mode === MaskTool.#masks(app)?.lift?.MODE.value ? mode : "select";
+        app.uiState.maskMode = MASK_MODES.includes(mode) ? mode : "select";
         MaskTool.refresh(app);
         return app.uiState.maskMode !== "select" || !!app.uiState.isEditMode;
     }
@@ -94,8 +88,7 @@ export class MaskTool {
     /** The bar's modes, for its mode group (see MapTools). */
     static toolbarModes(app) {
         const current = this.mode(app);
-        const lift = MaskTool.#masks(app)?.lift?.MODE;
-        return [...MODES, ...(lift ? [lift] : [])].map((mode) => ({ ...mode, active: mode.value === current }));
+        return MODES.map((mode) => ({ ...mode, active: mode.value === current }));
     }
 
     /** What Draw makes (`uiState.sceneMode`), one the map offers, else Land. */
@@ -126,11 +119,6 @@ export class MaskTool {
         return app.definition?.mapKindFor?.(app.mapType)?.masks ?? null;
     }
 
-    /** The Lift brush's pointer (the Aerial map's, Layers 4c), or null where the map has none. */
-    static liftTool(app) {
-        return MaskTool.lifting(app) ? MaskTool.#masks(app).lift.tool(app) : null;
-    }
-
     /** The map's own Random mask and Random map (`random`: `can`, `one`, `map`, `hints`), or null for the Surface map's shapes. */
     static random(app) {
         return MaskTool.#masks(app)?.random ?? null;
@@ -146,9 +134,6 @@ export class MaskTool {
             // Random mask and Random map: their tooltips the map's own where its kind makes its own, off where it can't now
             randomHints: { one: random?.hints?.one ?? "FILRODENSWMB.UI.RandomLandMaskHint", map: random?.hints?.map ?? "FILRODENSWMB.UI.RandomLandMapHint" },
             randomOff: !!random && !random.can(app),
-            // The Aerial map's Lift brush (Layers 4c): what it paints
-            lifting: MaskTool.lifting(app),
-            liftKinds: MaskTool.lifting(app) ? MaskTool.#masks(app).lift.kinds(app) : null,
             drawing: mode === "draw",
             kinds: MaskTool.#kinds(app).map((entry) => ({ value: entry.value, text: localize(entry.label), selected: entry.value === kind })),
             // What the kind chosen does, the select's tooltip (Coast only's most of all)
@@ -241,7 +226,6 @@ export class MaskTool {
 
     /** Drops a drag or a draft under way (the tool, the mode or the map changed), keeping the chosen mask. */
     static cancel(app) {
-        MaskTool.#masks(app)?.lift?.cancel(app);
         const state = MaskTool.#state(app);
         state.draft = null;
         state.pointer = null;
@@ -256,7 +240,7 @@ export class MaskTool {
      * @returns {boolean} Whether the key was the tool's.
      */
     static handleKey(app, event) {
-        if (!MaskTool.applies(app) || !app.uiState.isEditMode || app.viewOnly || MaskTool.lifting(app)) return false;
+        if (!MaskTool.applies(app) || !app.uiState.isEditMode || app.viewOnly) return false;
         const state = MaskTool.#state(app);
         if (state.draft) {
             if (event.key === "Enter") return (MaskTool.finishDraft(app), true);
@@ -480,10 +464,6 @@ export class MaskTool {
     static refresh(app) {
         const engine = app.canvasEngine;
         if (!engine?.drawMaskEdit) return;
-        // The painted lift shown while the Aerial map's Lift brush is chosen (Layers 4c), else none
-        const lifting = app.activeTool === MaskTool.ID && MaskTool.applies(app) && MaskTool.lifting(app);
-        if (lifting) MaskTool.#masks(app).lift.overlay(app, true);
-        else engine.drawLiftPaint?.(null);
         if (app.activeTool !== MaskTool.ID || !MaskTool.applies(app)) return engine.drawMaskEdit(null);
         const state = MaskTool.#state(app);
         const editing = !!app.uiState.isEditMode;

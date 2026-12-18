@@ -11,7 +11,7 @@ import { ISLAND_DEFAULTS, ISLAND_ID, ISLAND_LIMITS } from "./Islands.js";
  * terrain from its land masks, strokes, rivers and faults; plan §3b), so its file holds the content
  * the Surface map's holds for those, read by the same rules (MapRules), with its own settings (the
  * keys MapSettings names as a map's own) and what makes the layer: its islands' settings, the
- * table of the islands the generator made, the lift painted, its band of height and the surface's
+ * table of the islands the generator made, its band of height and the surface's
  * temperature it was made from.
  *
  *     {
@@ -19,12 +19,11 @@ import { ISLAND_DEFAULTS, ISLAND_ID, ISLAND_LIMITS } from "./Islands.js";
  *       name,                          // its name, or "" (then it is called "Aerial map")
  *       seed,                          // the text its islands' seed is made from (see Noise.seedOf)
  *       band: { base, top },           // km above the datum (WorldRecord.skyBand): heights are measured from its base
- *       settings: { spacingKm, sizeKm, lift, warmth },   // Map setup's (ISLAND_DEFAULTS)
+ *       settings: { spacingKm, sizeKm, warmth },   // Map setup's (ISLAND_DEFAULTS; a Lift saved before 4c is dropped)
  *       madeFrom, madeAt,              // the digest it was made from (its hash), and when
  *       own: { seaLevel, … },          // its own terrain settings (MapSettings.OWN; numbers, text and flags)
  *       islands: [{ id, kind, hash }], // the islands the generator made, each with its outline's hash
  *                                      // (an edited one's outline differs; a row with no mask was deleted)
- *       strokes: [stroke, …],          // the lift painted (PaintStrokes, `lift`: "raise" or "lower"); absent while none
  *       climate: { columns, rows, block, values } | null,  // the surface's temperature below, frozen (base64 bytes)
  *       masks: [landMask, …],          // its islands and the reader's own, as a Guided map's land masks
  *       history: [entry, …],           // its terrain and biome strokes (BrushEngine's)
@@ -46,7 +45,6 @@ export const AERIAL_FILE_VERSION = 1;
 /** The most land masks, islands' rows and the climate's samples a file keeps. */
 const MAX_MASKS = 20000;
 const MAX_SAMPLES = 1 << 20;
-const LIFT_VALUES = Object.freeze(["raise", "lower"]);
 
 export class AerialFile {
     /**
@@ -108,8 +106,7 @@ export class AerialFile {
             rivers: AerialFile.#unique(list(raw.rivers, RULES.river)),
             faults: AerialFile.#unique(list(raw.faults, RULES.fault)),
         };
-        const strokes = AerialFile.strokes(raw.strokes);
-        if (strokes.length) out.strokes = strokes;
+        // A lift painted before 4c (`strokes`) is left out: nothing reads it since the lift brush went
         // Its mesh's block (4b), made the first time its terrain is made, and its run's content and
         // Populate's, each read as an Underground map's (UndergroundFile.content)
         const mesh = UndergroundFile.mesh(raw.mesh);
@@ -202,11 +199,6 @@ export class AerialFile {
             out.push({ id: row.id, kind: row.kind === "satellite" ? "satellite" : "island", hash: row.hash });
         }
         return out;
-    }
-
-    /** The lift painted, read safely (PaintStrokes): each raising or lowering it. */
-    static strokes(raw) {
-        return LayerFile.strokes(raw, "lift", (value) => LIFT_VALUES.includes(value));
     }
 
     /**

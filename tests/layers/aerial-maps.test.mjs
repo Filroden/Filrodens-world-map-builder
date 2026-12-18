@@ -1,6 +1,6 @@
 // The Aerial map (Layers 4a), promoted from the layers prototype's Y4 on the module's P0JBVA: the
 // islands (Islands: the same each time, another seed differing, Island spacing and Island size doing
-// what they say, Lift unbiased at 0 and painted lift gathering them); the open world's Aerial map
+// what they say, placed over land and sea alike); the open world's Aerial map
 // (AerialMaps and AerialMap on a stand-in studio over P0JBVA's digest): added with its band above the
 // surface's highest ground, its islands as land masks with an anchor under each island, one a world,
 // out of date once the surface moves on; Remake islands… keeping the reader's islands (edited, drawn)
@@ -50,13 +50,13 @@ async function studio() {
     return app;
 }
 
-test("the same islands each time, another seed differs; Island spacing and Island size do what they say; the settings are four", () => {
+test("the same islands each time, another seed differs; Island spacing and Island size do what they say; the settings are three", () => {
     const frame = p0Frame();
     const a = Islands.build({ frame, seed: "P0JBVA-sky" });
     assert.deepEqual(Islands.build({ frame, seed: "P0JBVA-sky" }), a);
     assert.notDeepEqual(Islands.build({ frame, seed: "other" }), a);
     assert.equal(new Set(a.map((island) => island.id)).size, a.length, "each id once");
-    assert.deepEqual(Object.keys(ISLAND_DEFAULTS), ["spacingKm", "sizeKm", "lift", "warmth"]);
+    assert.deepEqual(Object.keys(ISLAND_DEFAULTS), ["spacingKm", "sizeKm", "warmth"]);
     const islands = (settings) => Islands.build({ frame, seed: "P0JBVA-sky", settings }).filter((island) => island.kind === "island");
     assert.ok(islands({ spacingKm: 200 }).length > islands({ spacingKm: 300 }).length * 1.8, "closer spacing, more islands");
     const area = (settings) => islands(settings).reduce((sum, island) => sum + island.radiusKm ** 2, 0);
@@ -82,19 +82,15 @@ test("a new Aerial map's Island spacing and Island size follow the world's size:
     assert.deepEqual(Islands.defaultsFor(null), { ...ISLAND_DEFAULTS });
 });
 
-test("Lift 0 places islands over land and sea alike; painted lift gathers them", { skip: SURFACE_SKIP }, async () => {
+test("islands are placed over land and sea alike", { skip: SURFACE_SKIP }, async () => {
     const frame = p0Frame();
     const digest = Digest.unpack((await loadP0Digest()).record);
     let land = 0;
     for (let s = 0; s < digest.flags.length; s++) if (digest.flags[s] & 1) land++;
-    const sky = Islands.build({ frame, seed: "P0JBVA-sky", settings: { lift: 0, spacingKm: 120 } }).filter((island) => island.kind === "island");
+    const sky = Islands.build({ frame, seed: "P0JBVA-sky", settings: { spacingKm: 120 } }).filter((island) => island.kind === "island");
     const overLand = sky.filter((island) => Digest.sample(digest, island.x, island.y)?.land).length;
     const share = land / digest.flags.length;
     assert.ok(Math.abs(overLand / sky.length - share) < 0.1, `over land ${((overLand / sky.length) * 100).toFixed(0)}% against ${(share * 100).toFixed(0)}% land`);
-    const painted = (x) => (x < frame.width / 2 ? 1 : -1);
-    const lifted = Islands.build({ frame, seed: "P0JBVA-sky", settings: { lift: 1 }, painted }).filter((island) => island.kind === "island");
-    const left = lifted.filter((island) => island.x < frame.width / 2).length;
-    assert.ok(left / lifted.length > 0.7, `${left} of ${lifted.length} islands under the painted lift`);
 });
 
 test("Random map and Random mask's islands (Layers 4c): added, never on land already; one island in open sky about Island size; a bite over an island", () => {

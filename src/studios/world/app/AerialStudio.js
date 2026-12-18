@@ -22,7 +22,6 @@ const FIELD_PREFIX = "aerial.";
 const ISLAND_FIELDS = Object.freeze([
     Object.freeze({ key: "spacingKm", label: "FILRODENSWMB.UI.AerialSpacing", hint: "FILRODENSWMB.UI.AerialSpacingHint", measured: true }),
     Object.freeze({ key: "sizeKm", label: "FILRODENSWMB.UI.AerialSize", hint: "FILRODENSWMB.UI.AerialSizeHint", measured: true }),
-    Object.freeze({ key: "lift", label: "FILRODENSWMB.UI.AerialLift", hint: "FILRODENSWMB.UI.AerialLiftHint" }),
 ]);
 /** The band's two rows: its base and its top above sea level, stepping in the world's unit. */
 const BAND_FIELDS = Object.freeze([

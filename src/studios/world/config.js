@@ -517,8 +517,6 @@ export const WORLD_CONFIG = {
                 maskDraw: ["AddPoint", "FinishMask", "UndoMaskPoint", "DeletePoint", "CancelMask"],
                 maskMove: ["MoveMask", "RemoveMask", "DeleteMask"],
                 maskResize: ["ResizeMask", "RemoveMask", "DeleteMask"],
-                // The Aerial map's Lift brush beside them (Layers 4c; see AerialLift)
-                maskLift: ["PaintLift"],
                 cartographySelect: ["SelectDecoration"],
                 // Rock and deposits on the Geology map, by mode (see GeologyRockTool)
                 geologySelect: ["SelectDeposit"],

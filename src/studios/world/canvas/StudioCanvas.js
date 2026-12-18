@@ -1933,30 +1933,6 @@ export class StudioCanvas {
     #maskEdit = null;
 
     /**
-     * The Aerial map's painted lift (Layers 4c; see AerialLift.overlay), drawn faintly over the map
-     * while its Lift brush is chosen, or taken away (null).
-     * @param {{rgba: Uint8ClampedArray, columns: number, rows: number, width: number, height: number}|null} paint
-     */
-    drawLiftPaint(paint) {
-        if (!paint) {
-            if (this.#liftPaint) this.#liftPaint.visible = false;
-            return;
-        }
-        const canvas = document.createElement("canvas");
-        canvas.width = paint.columns;
-        canvas.height = paint.rows;
-        canvas.getContext("2d").putImageData(new ImageData(paint.rgba, paint.columns, paint.rows), 0, 0);
-        this.#liftPaint?.destroy(true);
-        this.#liftPaint = new PIXI.Sprite(PIXI.Texture.from(canvas));
-        this.#liftPaint.width = paint.width;
-        this.#liftPaint.height = paint.height;
-        this.layers.landMasks.addChildAt(this.#liftPaint, 0);
-    }
-
-    /** The painted lift's picture (see drawLiftPaint), or null. */
-    #liftPaint = null;
-
-    /**
      * The land masks of a Guided map, each a closed outline filled in its operation's colour, the
      * chosen one (activeMaskId) brighter. Since FA4c they are edited by the Scene tool's pointer
      * (MaskTool), which draws its own handles: `isEditMode` is kept for the call's shape only.

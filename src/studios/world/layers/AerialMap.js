@@ -10,7 +10,6 @@ import { MeshSession } from "../mesh/MeshSession.js";
 import { decodeOwners } from "../mesh/OwnerLayer.js";
 import { createMeshBlock } from "../mesh/Schema.js";
 import { Frame } from "./Frame.js";
-import { PaintStrokes } from "../tools/PaintStrokes.js";
 import { AerialFile } from "./AerialFile.js";
 import { Digest } from "./Digest.js";
 import { Islands } from "./Islands.js";
@@ -43,8 +42,7 @@ const M_PER_KM = 1000;
  * what makes the layer: its islands' settings and seed, the table of the islands the generator
  * made (see Islands.remake), its band of height and the surface's temperature it was made from.
  *
- * **Made from the surface, then the reader's.** Its islands are made once, from its settings and
- * the lift painted; its temperature is the Surface map's below as the digest gave it then (frozen,
+ * **Made from the surface, then the reader's.** Its islands are made once, from its settings; its temperature is the Surface map's below as the digest gave it then (frozen,
  * so the Aerial map changes only with **Refresh from surface…**, as the other layer maps); its
  * islands move only with **Remake islands…**, which keeps the reader's own (a hand-drawn island,
  * an edited one, a deleted one stays deleted). Each is one step of its own undo history, ordered
@@ -212,8 +210,7 @@ export class AerialMap {
     /** Its islands made again from its settings and seed, the reader's kept. */
     #remakeIslands() {
         const frame = Frame.of({ mapWidth: this.#app.mapWidth, mapHeight: this.#app.mapHeight, world: this.#app.worldState?.world ?? null });
-        const painted = this.painted();
-        const made = Islands.build({ frame: { width: frame.width, height: frame.height, kmPerPx: frame.kmPerPx }, seed: this.file.seed, settings: this.file.settings, painted });
+        const made = Islands.build({ frame: { width: frame.width, height: frame.height, kmPerPx: frame.kmPerPx }, seed: this.file.seed, settings: this.file.settings });
         let number = 0;
         const toMask = (record) => {
             if (record.kind === "island") number++;
@@ -223,19 +220,6 @@ export class AerialMap {
         this.document.landMasks = done.masks;
         this.file = { ...this.file, islands: done.table };
         this.report = done.report;
-    }
-
-    /** The lift painted (−1 to 1 at a map point), or null with none painted. */
-    painted() {
-        const strokes = this.file.strokes ?? [];
-        if (!strokes.length) return null;
-        const width = this.#app.mapWidth;
-        const height = this.#app.mapHeight;
-        const paint = PaintStrokes.paint(strokes, width, height, (stroke) => (stroke.lift === "raise" ? 1 : stroke.lift === "lower" ? 2 : 0));
-        return (x, y) => {
-            const code = paint[Math.min(height - 1, Math.max(0, Math.floor(y))) * width + Math.min(width - 1, Math.max(0, Math.floor(x)))];
-            return code === 1 ? 1 : code === 2 ? -1 : 0;
-        };
     }
 
     /**

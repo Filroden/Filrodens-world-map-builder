@@ -16,16 +16,6 @@
     </label>
     {{#if maskBar.draftPoints}}<span class="fwmb-readout fwmb-cavern-draft">{{maskBar.draftLine}}</span>{{/if}}
 {{/if}}
-{{!-- The Aerial map's Lift brush (Layers 4c; see AerialLift): what it paints, beside the brush's Size --}}
-{{#if maskBar.lifting}}
-    <span class="fwmb-sep"></span>
-    <label class="fwmb-bar-field">
-        <span class="fwmb-label">{{localize "FILRODENSWMB.UI.AerialLiftBar"}}</span>
-        <select name="aerialLiftKind">
-            {{#each maskBar.liftKinds}}<option value="{{this.value}}" title="{{this.tooltip}}" {{#if this.selected}}selected{{/if}}>{{this.text}}</option>{{/each}}
-        </select>
-    </label>
-{{/if}}
 
 {{#if (eq uiState.generationEngine "guided")}}
     <span class="fwmb-sep"></span>

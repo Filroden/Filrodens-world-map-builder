@@ -95,7 +95,7 @@ export const WORLD_DEFINITION = defineStudio({
     // word's strings). Cartography has no edit toggle (its decorations can always be moved), so its
     // word stands for the tool. Tools with none have no editing at all.
     tools: [
-        tool("scene", "shape", "grid-on", "FILRODENSWMB.UI.ToolCreateMap", { mapTypes: SKY_TOO, ledes: { aerial: "FILRODENSWMB.UI.LedeAerialSetup" }, next: next("terrain", "FILRODENSWMB.UI.NextReasonScene"), nexts: { aerial: next("terrain", "FILRODENSWMB.UI.NextReasonAerialSetup") }, stateWord: { select: "drawing", draw: "drawing", move: "drawing", resize: "drawing", lift: "painting" } }),
+        tool("scene", "shape", "grid-on", "FILRODENSWMB.UI.ToolCreateMap", { mapTypes: SKY_TOO, ledes: { aerial: "FILRODENSWMB.UI.LedeAerialSetup" }, next: next("terrain", "FILRODENSWMB.UI.NextReasonScene"), nexts: { aerial: next("terrain", "FILRODENSWMB.UI.NextReasonAerialSetup") }, stateWord: { select: "drawing", draw: "drawing", move: "drawing", resize: "drawing" } }),
         tool("terrain", "shape", "landscape", "FILRODENSWMB.UI.ToolTerrain", { mapTypes: SKY_TOO, next: next("climate", "FILRODENSWMB.UI.NextReasonTerrain"), nexts: { aerial: next("biomes", "FILRODENSWMB.UI.NextReasonAerialTerrain") }, stateWord: "terraforming" }),
         // The climate the world record keeps, shown on its Surface map (S0 step 4c-2; Ken,
         // 2026-11-20): a world has one Surface map, so it is stored with the world

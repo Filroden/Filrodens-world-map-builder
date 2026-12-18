@@ -2,7 +2,6 @@ import { MAP_TYPES, WorldRecord } from "../../../kernel/worlds/WorldRecord.js";
 import { Measure } from "../../../kernel/data/Measure.js";
 import { platform } from "../../../platform/index.js";
 import { AerialIslands } from "../app/AerialIslands.js";
-import { AerialLift } from "../app/AerialLift.js";
 import { AERIAL_ICON, AerialStudio } from "../app/AerialStudio.js";
 import { GroundReading } from "../app/GroundReading.js";
 import { MapMarks } from "../app/MapMarks.js";
@@ -59,7 +58,7 @@ export const AERIAL_KIND = Object.freeze({
      * Its land masks, its islands (Layers 4c; see AerialIslands): Map setup's **Random mask** and
      * **Random map** make islands (never the Surface map's continents), off while it is held by a
      * regional world's cut; an island's sky anchor follows it when MaskTool moves, resizes,
-     * reshapes or removes it; and its Lift brush paints beside the masks' modes.
+     * reshapes or removes it.
      */
     masks: Object.freeze({
         random: Object.freeze({
@@ -69,8 +68,6 @@ export const AERIAL_KIND = Object.freeze({
             hints: Object.freeze({ one: "FILRODENSWMB.UI.AerialRandomMaskHint", map: "FILRODENSWMB.UI.AerialRandomMapHint" }),
         }),
         follow: (app, mask, from, how, id) => AerialIslands.follow(app, mask, from, how, id),
-        // The Lift brush (Ken's answer 3): Map setup's Lift mode beside the masks' (see AerialLift)
-        lift: AerialLift,
     }),
 
     /** What its page says it is (see MapPages). */

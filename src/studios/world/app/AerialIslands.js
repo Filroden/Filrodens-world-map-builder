@@ -15,7 +15,7 @@ const AT_HEART_PX = 0.5;
  * make is the layer's own: islands (rules.md: the making of a layer is its own).
  *
  * - **Random map** (Ken's answer 1) adds a scatter of islands with their islets, by the map's
- *   Island spacing, Island size and Lift and its painted lift, from a draw of its own (not the
+ *   Island spacing and Island size, from a draw of its own (not the
  *   map's seed); never one whose heart is on land already, never in place of one. They are the
  *   reader's own (no row in the islands table), so Remake islands… keeps them; **each island gets
  *   a sky anchor at its heart**, the reader's own link too (no `generated`), so Remake keeps both.
@@ -43,7 +43,7 @@ export const AerialIslands = Object.freeze({
     randomMap(app) {
         if (!AerialIslands.can(app)) return 0;
         const map = app.aerialShown;
-        const records = Islands.scatter({ frame: frameOf(app), seed: platform.utils.randomID(), settings: map.file.settings, painted: map.painted(), masks: app.landMasks ?? [] });
+        const records = Islands.scatter({ frame: frameOf(app), seed: platform.utils.randomID(), settings: map.file.settings, masks: app.landMasks ?? [] });
         if (!records.length) {
             platform.notify.info(platform.i18n.localize("FILRODENSWMB.UI.AerialRandomNoRoom"));
             return 0;

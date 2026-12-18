@@ -11,9 +11,10 @@ import { Noise } from "./Noise.js";
  * - **Sites** on a jittered grid Island spacing km apart over the root world, each hashed by its
  *   grid cell (ids `i<i>_<j>`, a satellite `i<i>_<j>-<k>`), so the same settings give the same
  *   islands every time.
- * - **Kept** with a chance from the **lift field**: with Lift 0 every site has the same chance
- *   (KEEP); with Lift 1 the chance follows the field entirely. The field is root-world noise plus
- *   what the reader paints with the lift brush (`painted`). No other bias: over land and sea alike.
+ * - **Kept** each with the same chance (KEEP), so the seed alone decides which: no bias of place,
+ *   over land and sea alike. (Y4's Lift setting and lift brush, which gathered them by a noise
+ *   field and painted strokes, were taken out in Layers 4c: neither made a difference a reader
+ *   could see, Ken's 4c tests.)
  * - **Size:** log-normal radius about Island size (spread SPREAD), 0.25 to 6 times it, never under
  *   MIN_RADIUS_PX of the map; two to five **satellites** beside each, under SATELLITE_KM, 1.3 to
  *   1.9 radii out.
@@ -25,8 +26,8 @@ import { Noise } from "./Noise.js";
  * Pure: the frame and settings in, plain records out.
  */
 
-/** Map setup's settings (Ken's Y4 decisions): Island spacing and Island size in km, Lift and Warmth 0 to 1. */
-export const ISLAND_DEFAULTS = Object.freeze({ spacingKm: 450, sizeKm: 60, lift: 0.5, warmth: 0.1 });
+/** Map setup's settings (Ken's Y4 decisions, less Lift since 4c): Island spacing and Island size in km, Warmth. */
+export const ISLAND_DEFAULTS = Object.freeze({ spacingKm: 450, sizeKm: 60, warmth: 0.1 });
 
 /**
  * A new Aerial map's Island spacing and Island size as shares of the world's longer side (Ken, 4a's
@@ -40,12 +41,11 @@ const DEFAULT_SHARES = Object.freeze({ spacingKm: 0.1045, sizeKm: 0.01393 });
 export const ISLAND_LIMITS = Object.freeze({
     spacingKm: Object.freeze({ min: 50, max: 2000, step: 10 }),
     sizeKm: Object.freeze({ min: 2, max: 400, step: 1 }),
-    lift: Object.freeze({ min: 0, max: 1, step: 0.01 }),
     warmth: Object.freeze({ min: -0.5, max: 0.5, step: 0.01 }),
 });
 
 export const ISLAND_RULES = Object.freeze({
-    /** A site's chance with no lift. */
+    /** A site's chance of an island. */
     KEEP: 0.45,
     /** Radius spread (log-normal sigma) and its bounds as multiples of the median. */
     SPREAD: 0.6,
@@ -56,12 +56,6 @@ export const ISLAND_RULES = Object.freeze({
     FEWEST_SATELLITES: 2,
     MOST_SATELLITES: 5,
     SATELLITE_KM: 12,
-    /** The lift field's noise: features this many km across. */
-    LIFT_KM: 900,
-    /** How sharply the lift field rises and falls about its middle (0.5). */
-    LIFT_CONTRAST: 3,
-    /** How much painted lift (−1 to 1) moves the field. */
-    PAINTED: 0.5,
 });
 
 /** Random mask's rules (Layers 4c): places tried, points round an island's rim kept off land, and a Sky shape's radius as a share of its island's. */
@@ -100,11 +94,10 @@ export class Islands {
      * @param {object} spec
      * @param {{width: number, height: number, kmPerPx: number}} spec.frame - The root map's size and scale.
      * @param {string} spec.seed - The map's island seed (text; see Noise.seedOf).
-     * @param {object} [spec.settings] - Island spacing, Island size and Lift (ISLAND_DEFAULTS).
-     * @param {function(number, number): number} [spec.painted] - Painted lift at a map point, −1 to 1 (0 none).
+     * @param {object} [spec.settings] - Island spacing and Island size (ISLAND_DEFAULTS).
      * @returns {object[]}
      */
-    static build({ frame, seed, settings = {}, painted = null }) {
+    static build({ frame, seed, settings = {} }) {
         const s = { ...ISLAND_DEFAULTS, ...settings };
         const key = Noise.seedOf(String(seed ?? ""));
         const kmPerPx = frame.kmPerPx;
@@ -118,9 +111,7 @@ export class Islands {
                 const x = (i + 0.1 + 0.8 * Noise.hash01(i, j, key, DRAW.SITE_X)) * spacingPx;
                 const y = (j + 0.1 + 0.8 * Noise.hash01(i, j, key, DRAW.SITE_Y)) * spacingPx;
                 if (x >= frame.width || y >= frame.height) continue;
-                const field = Islands.liftAt(x, y, kmPerPx, key, painted);
-                const chance = (1 - s.lift) * ISLAND_RULES.KEEP + s.lift * field;
-                if (Noise.hash01(i, j, key, DRAW.KEEP) > chance) continue;
+                if (Noise.hash01(i, j, key, DRAW.KEEP) > ISLAND_RULES.KEEP) continue;
                 const u1 = Math.max(1e-9, Noise.hash01(i, j, key, DRAW.SIZE_A));
                 const u2 = Noise.hash01(i, j, key, DRAW.SIZE_B);
                 const normal = Math.sqrt(-2 * Math.log(u1)) * Math.cos(TAU * u2);
@@ -144,15 +135,6 @@ export class Islands {
     }
 
     /**
-     * The lift field at a map point, 0 to 1: noise about 0.5, moved by painted lift.
-     * @returns {number}
-     */
-    static liftAt(x, y, kmPerPx, key, painted = null) {
-        const noise = Noise.fbm(x, y, ISLAND_RULES.LIFT_KM / kmPerPx, 3, key + 3);
-        return Math.max(0, Math.min(1, 0.5 + ISLAND_RULES.LIFT_CONTRAST * noise + ISLAND_RULES.PAINTED * (painted ? painted(x, y) : 0)));
-    }
-
-    /**
      * **Random map** on the Aerial map (Layers 4c, Ken's answer 1): a scatter of islands as Remake
      * islands… would make them with another seed (`seed`, drawn afresh by the caller), but added to
      * the map, never in place of its islands: an island whose heart lies on land the map's masks
@@ -161,10 +143,10 @@ export class Islands {
      * @param {object} spec - As build's, with `masks`, the map's land masks now.
      * @returns {object[]} build's records, those left.
      */
-    static scatter({ frame, seed, settings = {}, painted = null, masks = [] }) {
+    static scatter({ frame, seed, settings = {}, masks = [] }) {
         const onLand = Islands.#landOf(masks);
         const skipped = new Set();
-        return Islands.build({ frame, seed, settings, painted }).filter((record) => {
+        return Islands.build({ frame, seed, settings }).filter((record) => {
             if (record.kind === "satellite" && skipped.has(record.island)) return false;
             if (!onLand(record.x, record.y)) return true;
             if (record.kind === "island") skipped.add(record.id);
@@ -177,7 +159,7 @@ export class Islands {
      * open sky, no satellites, its size drawn as build draws an island's (about Island size), its
      * outline the generated islands' turning walk. Its heart and its rim are kept off the land the
      * masks make; after `TRIES` places with no room, null.
-     * @param {object} spec - As build's (no `painted`), with `masks`.
+     * @param {object} spec - As build's, with `masks`.
      * @returns {object|null} One record, as build's.
      */
     static one({ frame, seed, settings = {}, masks = [] }) {
