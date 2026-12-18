@@ -189,8 +189,8 @@ test("every tool with an editing state, and every tool whose Select picks, is a 
 test("a map type's own Next (FA4c 1.3): since B3c every tool's Next is offered on each of its maps (Links leads to Labels below too); one to a tool that map type lacks is refused", () => {
     const links = WORLD_DEFINITION.tools.find((tool) => tool.id === "links");
     assert.equal(links.next.tool, "labels");
-    // Labels is on an Underground map too (B3c); on the Aerial map Links leads to Cartography until Labels is registered there (Layers 4b)
-    assert.deepEqual(Object.keys(links.nexts), ["aerial"]);
+    // Labels is on an Underground map too (B3c) and on the Aerial map (Layers 4b), so Links leads there on every map
+    assert.equal(links.nexts, null);
     for (const each of WORLD_DEFINITION.tools) {
         for (const type of each.mapTypes) {
             const to = each.nexts?.[type] ?? each.next;

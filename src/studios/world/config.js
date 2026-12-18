@@ -1636,6 +1636,17 @@ export const WORLD_CONFIG = {
         // LABELS.DEFAULT_STYLES), so its name looks like the map's other route names rather than
         // the larger default label. A map that no longer has the style starts it with the default.
         LABEL_STYLES: Object.freeze({ road: "label-style-road", sea: "label-style-sea-lane", river: "label-style-sea-lane" }),
+        // The Aerial map's air lanes (Layers 4b): its run's sea routes, drawn across the sea of cloud
+        // in a sky blue its pale cloud shows. Their transport is the sea's, so a sea route drawn by
+        // hand may take them. Seeded as the Aerial map's run first needs them (StyleSeeds), never
+        // given to a new world, so a world with no Aerial map keeps the styles it had
+        // An air route's name on the Aerial map (Ken's 4b tests): Sea lane's label style as it is,
+        // named Sky lane, seeded as a route drawn there first needs it (RouteTool)
+        SKY_LABEL_STYLE: Object.freeze({ id: "label-style-sky-lane", nameKey: "FILRODENSWMB.LABELS.StyleSkyLane", fontFamily: "Noto Serif", fontSize: 1.4, fillColor: "#2e5f8a", maxChars: 0, justify: "center", bold: false, italic: true }),
+        SKY_STYLES: Object.freeze([
+            Object.freeze({ id: "route-style-sky-lane", nameKey: "FILRODENSWMB.UI.RouteStyleSkyLane", transport: "sea", color: "#3f78b5", thickness: 1.5, style: "dashed", outline: false, smoothing: false }),
+            Object.freeze({ id: "route-style-minor-sky-lane", nameKey: "FILRODENSWMB.UI.RouteStyleMinorSkyLane", transport: "sea", color: "#3f78b5", thickness: 1, style: "dotted", outline: false, smoothing: false }),
+        ]),
     },
     // A custom river's name (see RiverLabels): drawn along the traced river nearest its guide, the
     // guide read every COURSE_STEP_PX and each point moved onto the traced river within SNAP_PX;
@@ -2435,6 +2446,38 @@ export const WORLD_CONFIG = {
             // tunnel's own, so a road is cut there, and a piece shorter than MIN_ROAD_CELLS cells is left out
             MIN_ROAD_CELLS: 3,
         }),
+        // The Aerial map's own run (Layers 4b, plan §1 and §8, question 6): the Surface map's run on
+        // the Aerial map's terrain, with the world's ages as the sky takes them (EVENTS)
+        SKY: Object.freeze({
+            // Whether each event kind of the world's ages reaches the sky: culture, when its people
+            // lives in the sky; only, when it lives only there; always; under, when its place lies
+            // under an island; held, when a realm of the Aerial map holds its place (found by a
+            // pass without it first)
+            EVENTS: Object.freeze({
+                invasion: "only",
+                arrival: "culture",
+                migration: "only",
+                colonisation: "only",
+                plague: "always",
+                famine: "always",
+                disaster: "under",
+                collapse: "held",
+                civilWar: "held",
+                union: "held",
+                tradeBoom: "always",
+                tradeWar: "held",
+            }),
+            // The Aerial map's run's revision (RUN_REVISIONS.aerial), and the Surface map's rules
+            // (GENERATOR.REVISION) each of its revisions follows, so a later surface revision never
+            // changes the Aerial map's run without its own
+            REVISION: 1,
+            SURFACE_RULES: Object.freeze({ 1: 3 }),
+            // The route style each transport and class takes on the Aerial map, where it differs
+            // from the Surface map's (ROUTE_STYLES): its sea lanes are air lanes (ROUTES.SKY_STYLES)
+            ROUTE_STYLES: Object.freeze({
+                sea: Object.freeze({ trunk: "route-style-sky-lane", main: "route-style-sky-lane", minor: "route-style-minor-sky-lane" }),
+            }),
+        }),
         // Cultures. With the single default culture every culture effect is neutral.
         CULTURES: Object.freeze({
             DEFAULT: Object.freeze({ name: "", color: "#8a8a8a", nameBase: "Human Generic", openness: 0.5, density: 1, habitat: Object.freeze({}) }),
@@ -2450,9 +2493,10 @@ export const WORLD_CONFIG = {
                 // How readily its people open and work a deposit (U-surface): -1 shuns, 1 eager
                 miningAffinity: Object.freeze({ min: -1, max: 1, default: 0 }),
             }),
-            // Where a culture lives (U-surface): on the surface, above and below, or underground
-            // only. Absent means surface, so a culture saved before reads as it did. Saved with
-            // cultures, so they must never be renamed
+            // Where a culture lived as saved before Lives (U-surface): on the surface, above and
+            // below, or underground only; read as Lives' ticks (GeneratorSettings.livesOf). Absent
+            // means surface, so a culture saved before reads as it did. Saved with cultures, so
+            // they must never be renamed
             DWELLINGS: Object.freeze(["surface", "both", "underground"]),
             // Mining affinity read as a word (the culture inspector and the Cultures table): the
             // first whose `below` the value is under

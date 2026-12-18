@@ -5,7 +5,7 @@ import { MARKS, NEEDS_ORDER } from "./Marks.js";
 import { MAP_ORDER, MapRuns } from "./MapRuns.js";
 
 /** Each map type's icon in an item (the layer switcher's). A settlement map's is its own. */
-const MAP_ICONS = Object.freeze({ geology: "strata", surface: "landscape", underground: "underground", settlement: "location-city" });
+const MAP_ICONS = Object.freeze({ geology: "strata", surface: "landscape", underground: "underground", aerial: "cloud", settlement: "location-city" });
 
 /** The could-be-done states and offers an item can say, in the order they are listed. */
 const COULD_ORDER = Object.freeze(["noRun", "terrain", "cultures", "pins"]);
@@ -247,6 +247,7 @@ export const MapNotices = Object.freeze({
         const named = (map) => {
             if (map.type === "surface") return i18n.localize("FILRODENSWMB.UI.LayerSurfaceFull");
             if (map.type === "geology") return i18n.localize("FILRODENSWMB.UI.LayerGeologyFull");
+            if (map.type === "aerial") return map.name || i18n.localize("FILRODENSWMB.UI.LayerAerialFull");
             return map.name ? i18n.format("FILRODENSWMB.UI.LayerUndergroundNamed", { name: map.name }) : i18n.format("FILRODENSWMB.UI.LayerUndergroundFullNumbered", { number: map.number ?? 1 });
         };
         for (const map of [...maps].sort((a, b) => MAP_ORDER.indexOf(a.type) - MAP_ORDER.indexOf(b.type))) {

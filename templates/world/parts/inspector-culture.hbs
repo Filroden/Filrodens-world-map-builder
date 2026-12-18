@@ -49,18 +49,21 @@
 {{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
 
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="cultureHabitat" title="FILRODENSWMB.UI.CultureHabitat"}}
-    {{!-- Where it lives (U-surface, board M1b): on the surface, above and below, or underground only --}}
+    {{!-- Where it lives (Layers 4b, in place of Dwelling): a tick for each kind of map a people can
+        live on (CultureEditor.livesChoices); the only one ticked can't be unticked, and is outlined
+        rather than greyed (Ken's 4b tests), its tooltip saying why --}}
     <div class="fwmb-form-group">
-        <label class="fwmb-label" for="fwmb-inspector-culture-dwelling">{{localize "FILRODENSWMB.UI.CultureDwelling"}}</label>
-        <div class="fwmb-form-fields">
-            <select id="fwmb-inspector-culture-dwelling" name="cultureDwelling">
-                {{#each dwellings}}
-                <option value="{{this.value}}" {{#if this.selected}}selected{{/if}}>{{localize this.label}}</option>
-                {{/each}}
-            </select>
+        <span class="fwmb-label" id="fwmb-inspector-culture-lives">{{localize "FILRODENSWMB.UI.CultureLives"}}</span>
+        <div class="fwmb-form-fields fwmb-culture-lives" role="group" aria-labelledby="fwmb-inspector-culture-lives">
+            {{#each lives}}
+            <label class="fwmb-checkbox-label" data-tooltip="{{#if this.locked}}{{localize 'FILRODENSWMB.UI.CultureLivesHeld'}}{{else}}{{localize this.hint}}{{/if}}">
+                <input type="checkbox" class="fwmb-checkbox" name="cultureLives" value="{{this.value}}" {{#if this.checked}}checked{{/if}} {{#if this.locked}}disabled{{/if}} />
+                {{localize this.label}}
+            </label>
+            {{/each}}
         </div>
     </div>
-    {{#each dwellings}}{{#if this.selected}}<p class="fwmb-hint">{{localize this.hint}}</p>{{/if}}{{/each}}
+    <p class="fwmb-hint">{{localize "FILRODENSWMB.UI.CultureLivesHint"}}</p>
     <p class="fwmb-hint">{{localize "FILRODENSWMB.UI.CultureHabitatHint"}}</p>
     <div class="fwmb-form-group">
         <label class="fwmb-label" for="fwmb-inspector-culture-climate">{{localize "FILRODENSWMB.UI.CultureClimate"}}</label>

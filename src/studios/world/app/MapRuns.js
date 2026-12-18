@@ -2,10 +2,12 @@ import { platform } from "../../../platform/index.js";
 import { Measure } from "../../../kernel/data/Measure.js";
 import { WorldRecord } from "../../../kernel/worlds/WorldRecord.js";
 import { culturesBelow, panelSettings, resolveUnderground } from "../generator/GeneratorSettings.js";
+import { AerialFile } from "../layers/AerialFile.js";
 import { UndergroundFile } from "../layers/UndergroundFile.js";
+import { AerialGeneration } from "./AerialGeneration.js";
 import { BandGeneration } from "./BandGeneration.js";
 import { Generation } from "./Generation.js";
-import { RunInputs, SURFACE_INPUTS, UNDERGROUND_INPUTS } from "./RunInputs.js";
+import { AERIAL_INPUTS, RunInputs, SURFACE_INPUTS, UNDERGROUND_INPUTS } from "./RunInputs.js";
 import { RUN_REVISIONS, RunRevisions } from "./RunRevisions.js";
 import { RunSources } from "./RunSources.js";
 import { SettlementMaps } from "./SettlementMaps.js";
@@ -14,8 +16,7 @@ import { SettlementMaps } from "./SettlementMaps.js";
  * The order the world's maps are brought up to date (board S2): the Geology map first (its rock is
  * made from the Surface map's terrain, not its run, and a run reads the deposits in it), then the
  * surface, which everything else reads, then what lies under it and over it, then the settlement
- * maps, which read the maps they sit on. The Aerial map's run (Layers 4) takes its place by
- * registering in MAP_RUNS.
+ * maps, which read the maps they sit on. The Aerial map's run (Layers 4b) takes its place there.
  */
 export const MAP_ORDER = Object.freeze(["geology", "surface", "underground", "aerial", "settlement"]);
 
@@ -75,6 +76,10 @@ const CHANGED_KINDS = Object.freeze({
     caverns: "FILRODENSWMB.UI.GenerateChangedCaverns",
     homelands: "FILRODENSWMB.UI.GenerateChangedHomelands",
     belowCultures: "FILRODENSWMB.UI.GenerateChangedBelowCultures",
+    // The Aerial map's run's own (Layers 4b; see AERIAL_INPUTS)
+    skyCultures: "FILRODENSWMB.UI.GenerateChangedSkyCultures",
+    islands: "FILRODENSWMB.UI.GenerateChangedIslands",
+    climate: "FILRODENSWMB.UI.GenerateChangedClimate",
     settings: "FILRODENSWMB.UI.GenerateChangedSettings",
     surfaceRun: "FILRODENSWMB.UI.GenerateChangedSurfaceRun",
     above: "FILRODENSWMB.UI.GenerateChangedAbove",
@@ -439,6 +444,118 @@ export const UNDERGROUND_RUN = Object.freeze({
     revision: RUN_REVISIONS.underground,
 });
 
+/**
+ * The Aerial map (Layers 4b): the surface's climate refreshed (Refresh from surface…, AerialStudio),
+ * and its run (AerialGeneration). Out of date when its climate is (the surface's digest changed) or
+ * what its run read has changed (AERIAL_INPUTS); Update all refreshes it first, then runs it again
+ * where it has a run (or one was asked for). With no run in a world with peoples living in the sky
+ * it could be done; with none in the sky it is quiet. A held regional world's shows its parent's.
+ */
+export const AERIAL_RUN = Object.freeze({
+    maps(app) {
+        const aerial = app.aerial;
+        const format = (key, values) => platform.i18n.format(key, values);
+        if (aerial?.leftOut) {
+            const name = AerialFile.names(aerial.leftOut, format).full;
+            return [{ id: aerial.leftOut.mapId, type: "aerial", name, short: name, state: "leftOut", leftOut: aerial.leftOut, also: [], offers: [] }];
+        }
+        const map = aerial?.made;
+        if (!map) return [];
+        const base = { id: map.id, type: "aerial", name: map.names.full, short: map.names.full, also: [], offers: [] };
+        const run = map.document?.modelRun ?? null;
+        if (map.file?.carried) return [{ ...base, state: "current", climate: false, run: !!run }];
+        const climate = !!map.stale;
+        const sky = AerialGeneration.cultures(app).length > 0;
+        if (!run) return [{ ...base, state: climate ? "stale" : sky ? "noRun" : "current", climate, run: false }];
+        const older = RunRevisions.isOlder("aerial", app, run);
+        const { changed, flagged } = AerialGeneration.onMap(app, map, () => ({ changed: RunInputs.changed(app, AERIAL_INPUTS), flagged: app.uiState?.generatorStale === true }));
+        if (climate || changed.length || flagged) return [{ ...base, state: "stale", also: older ? ["older"] : [], climate, run: true, changed }];
+        return [{ ...base, state: older ? "older" : "current", climate: false, run: true, changed: [] }];
+    },
+    steps: (map) => [map?.climate ? "refresh" : null, map?.run || map?.state === "noRun" ? "run" : null].filter(Boolean),
+    /**
+     * Its climate refreshed from the surface where out of date, then its run where it has one or one
+     * was asked for: shown first (its terrain is made only while in view), then the map left in view
+     * shown again. A run cancelled stops Update all.
+     */
+    async run(app, maps) {
+        let ran = false;
+        const chosen = maps[0];
+        const map = chosen ? app.aerial?.find(chosen.id) : null;
+        if (!map) return { ran, stop: false };
+        if (map.stale) {
+            if (!(await app.refreshLayerNow?.("aerial", chosen.id))) return { ran, stop: false };
+            ran = true;
+        }
+        const wanted = !chosen.refreshOnly && (!!map.document?.modelRun || chosen.state === "noRun");
+        if (!wanted || !AerialGeneration.cultures(app).length) return { ran, stop: false };
+        const away = app.document !== map.document ? app.document : null;
+        if (away && typeof app.showLayer === "function") await app.showLayer(map.id);
+        const done = await AerialGeneration.run(app, map, { confirmed: true });
+        if (away && app.document !== away) {
+            if (away === app.surfaceDocument) await app.showMap?.();
+            else {
+                const back = app.worldMaps?.().find((entry) => entry.document === away);
+                if (back) await app.showLayer(back.id);
+            }
+        }
+        if (!done) return { ran, stop: true };
+        return { ran: true, stop: false };
+    },
+    reason(map, state) {
+        const { i18n } = platform;
+        if (state === "leftOut") return leftOutReason(map.leftOut);
+        if (state === "noRun") return i18n.localize("FILRODENSWMB.UI.NoticeAerialNoRun");
+        if (state === "older") return i18n.localize("FILRODENSWMB.UI.NoticeOlderAerial");
+        const lines = [];
+        if (map.climate) lines.push(i18n.localize("FILRODENSWMB.UI.NoticeAerialStale"));
+        if (map.run) {
+            const kinds = (map.changed ?? []).map((kind) => AERIAL_KIND_NAMES[kind] ?? kind).filter((kind) => CHANGED_KINDS[kind]);
+            if (kinds.length) lines.push(i18n.format("FILRODENSWMB.UI.NoticeSurfaceStale", { changes: listOf(kinds.map((kind) => i18n.localize(CHANGED_KINDS[kind]))) }));
+            else if (!map.climate) lines.push(i18n.localize("FILRODENSWMB.UI.NoticeSurfaceStaleAny"));
+        }
+        // A saved world's card (Worlds) knows only its state
+        return lines.length ? lines.join(" ") : i18n.localize("FILRODENSWMB.UI.NoticeAerialStale");
+    },
+    tooltip(_map, state) {
+        if (state === "older") return platform.i18n.localize("FILRODENSWMB.UI.NoticeOlderAerialHint");
+        return null;
+    },
+    /** Make it again… when left out; Refresh from surface… while its climate is out of date; else a Go to its Peoples and realms. */
+    act(map, app, key) {
+        if (map.state === "leftOut") return makeAgain(app, "remakeAerial", map.id);
+        if (key === "needs" && map.climate) return act("FILRODENSWMB.UI.RefreshFromSurface", "sync", "refreshFromSurface", { mapType: "aerial", mapId: map.id }, { off: viewOnlyOff(app), busy: !!app.aerial?.find?.(map.id)?.busy });
+        return goTo("generate", "FILRODENSWMB.UI.ToolGenerate", { map: map.id });
+    },
+    // Its climate out of date at every tool's head; its run's states where its run is read
+    shows(key, map) {
+        if (key === "needs") return map?.climate ? "every" : ["generate", "inspect", "influences"];
+        return "overview";
+    },
+    effect(map) {
+        const { i18n } = platform;
+        if (map.state === "leftOut") return i18n.localize("FILRODENSWMB.UI.UpdateAllRemakeElsewhere");
+        if (map.state === "noRun") return i18n.localize("FILRODENSWMB.UI.UpdateAllFirstRun");
+        if (map.climate) return i18n.localize(map.run ? "FILRODENSWMB.UI.UpdateAllCavernsThenRun" : "FILRODENSWMB.UI.UpdateAllRefreshed");
+        return i18n.localize(map.state === "older" || map.also?.includes("older") ? "FILRODENSWMB.UI.UpdateAllGeneratedOlder" : "FILRODENSWMB.UI.UpdateAllGenerated");
+    },
+    /**
+     * What its run reads (its guard): only its own climate, refreshed first when out of date, never
+     * asked about (as a band's caverns). It reads no other map's run.
+     */
+    reads(app) {
+        const map = AERIAL_RUN.maps(app)[0];
+        if (!map || map.state === "leftOut" || !map.climate) return [];
+        return [{ ...map, state: "stale", refreshOnly: true, refreshFirst: true }];
+    },
+    ready: (app) => AerialGeneration.ready(app),
+    inputs: AERIAL_INPUTS,
+    revision: RUN_REVISIONS.aerial,
+});
+
+/** The Aerial map's changed kinds as its reason names them: its cultures those living in the sky, its features its islands. */
+const AERIAL_KIND_NAMES = Object.freeze({ cultures: "skyCultures", features: "islands" });
+
 /** Settlement maps: each made again from its pin as it is now (SettlementMaps, LocalController.regenerate). */
 export const SETTLEMENT_RUN = Object.freeze({
     maps(app, { compute = false } = {}) {
@@ -490,7 +607,7 @@ export const SETTLEMENT_RUN = Object.freeze({
 });
 
 /** The runs by map type, in MAP_ORDER. */
-export const MAP_RUNS = Object.freeze({ geology: GEOLOGY_RUN, surface: SURFACE_RUN, underground: UNDERGROUND_RUN, settlement: SETTLEMENT_RUN });
+export const MAP_RUNS = Object.freeze({ geology: GEOLOGY_RUN, surface: SURFACE_RUN, underground: UNDERGROUND_RUN, aerial: AERIAL_RUN, settlement: SETTLEMENT_RUN });
 
 export const MapRuns = Object.freeze({
     /** A map type's run, or null. */

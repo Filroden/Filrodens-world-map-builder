@@ -55,8 +55,14 @@ export const MapMarks = Object.freeze({
         const map = app.worldMap?.(id) ?? null;
         if (!map) return [];
         if (map.type === "geology") return this.geology(app);
-        // An Underground map (Sub B2a2): Out of date by its own digest; it has no run until B3
-        if (map.type === "underground") return this.of({ undergroundStale: !!map.map?.stale });
+        // An Underground map (its digest and, from B3b, its run) or the Aerial map (4b): by its
+        // kind's run as the notice block reads it (MapRuns), so the switcher, the overview and the
+        // notices agree (Ken's 4b tests: Warmth and a new island marked only Peoples and realms)
+        if (map.type === "underground" || map.type === "aerial") {
+            const run = app.definition?.runFor?.(map.type)?.maps?.(app)?.find((each) => each.id === id || each.id === map.id) ?? null;
+            if (!run) return this.of({ undergroundStale: !!map.map?.stale });
+            return this.of({ leftOut: run.state === "leftOut", undergroundStale: run.state === "stale" || !!map.map?.stale, hasRun: true, older: run.state === "older" || !!run.also?.includes("older") });
+        }
         // The run read is the Surface map's, whichever map is in view (an Underground map's document may be; Sub B2b1)
         const read = () => this.state(app, { regionalStale });
         return this.of(app.onSurface ? app.onSurface(read) : read());

@@ -327,7 +327,7 @@ export class BandGeneration {
             Generation.apply(app, result, settings.output, {
                 // Its places take the Surface map's tiers and styles, by the same rules (Ken's B3c
                 // tests: one set of styles above and below)
-                band: {
+                layer: {
                     inputs: UNDERGROUND_INPUTS,
                     quiet: !inView,
                     placed: (pins) => {

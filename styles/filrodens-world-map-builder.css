@@ -10883,6 +10883,18 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
     color: var(--fwmb-text-muted);
     cursor: default;
 }
+/* A row of ticks that keeps at least one (a culture's Lives): the one held is outlined, not
+   greyed, so it doesn't read as an error (Ken's 4b tests); its tooltip says why */
+.fwmb .fwmb-culture-lives .fwmb-checkbox-label:has(> .fwmb-checkbox:disabled) {
+    color: inherit;
+}
+.fwmb .fwmb-culture-lives .fwmb-checkbox:disabled {
+    opacity: 1;
+    cursor: default;
+    outline: var(--fwmb-size-2, 2px) solid var(--fwmb-fill-accent);
+    outline-offset: 1px;
+    border-radius: var(--fwmb-size-2, 2px);
+}
 
 .fwmb .fwmb-text-truncate {
     min-width: 0;

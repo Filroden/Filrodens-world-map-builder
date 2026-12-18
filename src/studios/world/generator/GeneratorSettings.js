@@ -171,10 +171,50 @@ export function panelAges(ages) {
 
 // ---------- where cultures live, and the Underground section (U-surface) ----------
 
-/** A culture's Dwelling: one of CULTURES.DWELLINGS, "surface" when missing or unknown. */
+/** Where an older culture's Dwelling (CULTURES.DWELLINGS) says it lives, as Lives' ticks. */
+const LIVES_OF_DWELLING = Object.freeze({ surface: Object.freeze(["surface"]), both: Object.freeze(["surface", "underground"]), underground: Object.freeze(["underground"]) });
+
+/**
+ * Where a culture lives (Layers 4b, Ken's §10 answer 5): the map kinds it lives on, each by its map
+ * type ("surface", "underground", "aerial"; each kind registers its tick, its kind's `lives`). Kept
+ * as `lives` once the field is edited; a culture saved before, with a Dwelling or none, reads as
+ * that Dwelling's ticks, so a world reads as it did without a change to its file. Never empty:
+ * Surface where none is ticked.
+ * @param {object} [culture]
+ * @returns {string[]}
+ */
+export function livesOf(culture) {
+    if (Array.isArray(culture?.lives)) {
+        const ticked = [...new Set(culture.lives.filter((type) => typeof type === "string" && type))];
+        if (ticked.length) return ticked;
+    }
+    return [...(LIVES_OF_DWELLING[culture?.dwelling] ?? LIVES_OF_DWELLING.surface)];
+}
+
+/** Whether a culture lives on a map kind (see livesOf). */
+export function livesOn(culture, type) {
+    return livesOf(culture).includes(type);
+}
+
+/**
+ * A culture's Dwelling as the Surface map's run reads it (U-surface), from where it lives (see
+ * livesOf): "both" on the surface and below, "underground" below and not on the surface, else
+ * "surface" (a culture of the sky alone is left out of that run; see culturesOnGround).
+ */
 export function dwellingOf(culture) {
-    const { DWELLINGS } = FILRODENSWMB.GENERATOR.CULTURES;
-    return DWELLINGS.includes(culture?.dwelling) ? culture.dwelling : DWELLINGS[0];
+    const lives = livesOf(culture);
+    if (lives.includes("underground")) return lives.includes("surface") ? "both" : "underground";
+    return "surface";
+}
+
+/** The cultures the Surface map's run reads: those living on the surface or below (not the sky's alone). */
+export function culturesOnGround(cultures) {
+    return (cultures ?? []).filter((culture) => livesOn(culture, "surface") || livesOn(culture, "underground"));
+}
+
+/** The cultures that live in the sky, in part or only (the Aerial map's peoples). */
+export function culturesInSky(cultures) {
+    return (cultures ?? []).filter((culture) => livesOn(culture, "aerial"));
 }
 
 /** A culture's mining affinity, -1 to 1, its default (neutral) when missing. */
@@ -191,7 +231,7 @@ export function miningWordOf(value) {
 
 /** The cultures that live underground, in part or only. */
 export function culturesBelow(cultures) {
-    return (cultures ?? []).filter((culture) => dwellingOf(culture) !== "surface");
+    return (cultures ?? []).filter((culture) => livesOn(culture, "underground"));
 }
 
 /**
@@ -231,7 +271,7 @@ export function resolveUnderground(underground, cultures) {
  * @returns {{surface: object[], underground: object[], unplaced: object[]}}
  */
 export function culturesByRun(cultures, { settlements }) {
-    const list = cultures ?? [];
+    const list = culturesOnGround(cultures);
     const surface = list.filter((culture) => dwellingOf(culture) !== "underground");
     if (!settlements) return { surface, underground: [], unplaced: list.filter((culture) => dwellingOf(culture) === "underground") };
     return { surface, underground: culturesBelow(list), unplaced: [] };

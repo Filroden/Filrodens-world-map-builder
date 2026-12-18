@@ -1,7 +1,7 @@
 import { WorldEditors } from "./WorldEditors.js";
 import { FILRODENSWMB } from "../../../config.js";
 import { platform } from "../../../platform/index.js";
-import { culturesBelow } from "../generator/GeneratorSettings.js";
+import { culturesBelow, culturesInSky, culturesOnGround } from "../generator/GeneratorSettings.js";
 
 /**
  * The cultures' homelands on the map, and picking one there.
@@ -17,7 +17,9 @@ import { culturesBelow } from "../generator/GeneratorSettings.js";
  * - **Each map's own** (decision 29; B3b): the Surface map's homelands are on each culture
  *   (`culture.homelands`), an Underground map's in its file (`homelands`, by culture id), read and
  *   written through `of` and `#set` only, so a world's cultures are unchanged by a band's. On a
- *   band only the cultures living below are listed, and a homeland goes on its open floor.
+ *   band only the cultures living below are listed, and a homeland goes on its open floor. The
+ *   Aerial map's are in its file too (Layers 4b), for the cultures living in the sky, on its islands.
+ * A layer map's homelands are in its run's own fingerprint, so placing one marks only its run.
  */
 export class CultureMarkers {
     /** The culture whose homeland the next click adds, by studio. */
@@ -36,22 +38,38 @@ export class CultureMarkers {
         return app.underground?.ordered?.find((map) => map.document === app.document) ?? null;
     }
 
+    /** The Aerial map whose document is the studio's (Layers 4b), or null on any other map. */
+    static #aerial(app) {
+        const map = app.aerial?.made ?? null;
+        return map && map.document === app.document ? map : null;
+    }
+
+    /** The layer map in view holding its own homelands (an Underground map or the Aerial map), or null on the Surface map. */
+    static #holder(app) {
+        return this.#band(app) ?? this.#aerial(app);
+    }
+
+    /** After a homeland changes: the Surface map's run is out of date; a layer map's by its own fingerprint. */
+    static #changed(app) {
+        if (!this.#holder(app)) app.markGeneratorStale?.();
+    }
+
     /**
      * A culture's homelands on the map in view: the Surface map's on the culture, an Underground
-     * map's in its file.
+     * map's or the Aerial map's in its file.
      * @param {object} app
      * @param {{id: string, homelands?: {x: number, y: number}[]}} culture
      * @returns {{x: number, y: number}[]}
      */
     static of(app, culture) {
-        const band = this.#band(app);
+        const band = this.#holder(app);
         if (band) return band.file?.homelands?.[culture.id] ?? [];
         return culture.homelands ?? [];
     }
 
     /** Writes a culture's homelands on the map in view (see of); none on a band leaves its key out. */
     static #set(app, culture, points) {
-        const band = this.#band(app);
+        const band = this.#holder(app);
         if (!band) {
             culture.homelands = points;
             return;
@@ -63,10 +81,15 @@ export class CultureMarkers {
         band.changed = true;
     }
 
-    /** The cultures whose homelands the map in view places: every culture on the Surface map, those living below on a band. */
+    /**
+     * The cultures whose homelands the map in view places: on the Surface map every culture living
+     * on the ground (Lives), those living below on a band, those living in the sky on the Aerial map.
+     */
     static cultures(app) {
         const all = app.uiState?.cultures ?? [];
-        return this.#band(app) ? culturesBelow(all) : all;
+        if (this.#band(app)) return culturesBelow(all);
+        if (this.#aerial(app)) return culturesInSky(all);
+        return culturesOnGround(all);
     }
 
     /**
@@ -162,7 +185,7 @@ export class CultureMarkers {
             return;
         }
         if (!this.isLand(app, x, y)) {
-            platform.notify.warn(platform.i18n.localize(this.#band(app) ? "FILRODENSWMB.UI.CultureHomelandInRock" : "FILRODENSWMB.UI.CultureHomelandOnWater"));
+            platform.notify.warn(platform.i18n.localize(this.#band(app) ? "FILRODENSWMB.UI.CultureHomelandInRock" : this.#aerial(app) ? "FILRODENSWMB.UI.CultureHomelandOffIsland" : "FILRODENSWMB.UI.CultureHomelandOnWater"));
             return;
         }
         if (this.of(app, culture).length >= FILRODENSWMB.GENERATOR.CULTURES.MAX_HOMELANDS) {
@@ -177,7 +200,7 @@ export class CultureMarkers {
         // 2026-11-20: a culture may start in several places); elsewhere one click places one
         const full = points.length >= FILRODENSWMB.GENERATOR.CULTURES.MAX_HOMELANDS;
         if (app.activeTool !== "generate" || full) this.stopPick(app);
-        app.markGeneratorStale?.();
+        this.#changed(app);
         app.markDirty();
         app.view?.render(["context", "editToolbar"]);
     }
@@ -217,7 +240,7 @@ export class CultureMarkers {
         const points = culture ? this.of(app, culture) : [];
         if (!culture || !Number.isInteger(index) || !points[index]) return;
         this.#set(app, culture, points.filter((_, at) => at !== index));
-        app.markGeneratorStale?.();
+        this.#changed(app);
         app.markDirty();
         app.view?.render(["context"]);
     }
@@ -228,7 +251,7 @@ export class CultureMarkers {
         const culture = (app.uiState.cultures ?? []).find((each) => each.id === cultureId);
         if (!culture || !this.of(app, culture).length) return;
         this.#set(app, culture, []);
-        app.markGeneratorStale?.();
+        this.#changed(app);
         app.markDirty();
         app.view?.render(["context"]);
     }

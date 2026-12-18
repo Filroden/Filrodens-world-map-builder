@@ -5,6 +5,7 @@ import { WorldEditors } from "./WorldEditors.js";
 import { FILRODENSWMB } from "../../../config.js";
 import { MAP_TYPES } from "../../../kernel/worlds/WorldRecord.js";
 import { GeneratorRevision } from "../generator/GeneratorRevision.js";
+import { AerialGeneration } from "./AerialGeneration.js";
 import { BandGeneration } from "./BandGeneration.js";
 import { BandReads } from "./BandReads.js";
 import { RunRevisions } from "./RunRevisions.js";
@@ -18,7 +19,7 @@ import { mapUnitOf } from "../data/MapScale.js";
 import { Generation } from "./Generation.js";
 import { Inspector } from "./Inspector.js";
 import { Regeneration, isKept } from "./Regeneration.js";
-import { RunInputs, UNDERGROUND_INPUTS } from "./RunInputs.js";
+import { AERIAL_INPUTS, RunInputs, UNDERGROUND_INPUTS } from "./RunInputs.js";
 import { WorldTables } from "./WorldTables.js";
 
 /** Why a run could not build on a settlement pin as its style asked (see Pipeline.markSeatPlaces), in the order the notices list them. */
@@ -72,6 +73,10 @@ const ROUTE_FIELDS = Object.freeze({ road: "FILRODENSWMB.UI.GenerateRoutesRoad",
 /** The Output switches an Underground map's run reads (B3b): its places by tier, and roads on its floors (no rivers, sea or places below a band). */
 const BAND_PLACE_FIELDS = Object.freeze(["city", "largeTown", "town", "castle"]);
 const BAND_ROUTE_FIELDS = Object.freeze(["road"]);
+/** The Output switches the Aerial map's run reads (Layers 4b): its places by tier (no mines, nothing below), and its roads, river trade and air lanes. */
+const AERIAL_PLACE_FIELDS = Object.freeze(["city", "largeTown", "town", "castle"]);
+/** The Aerial map's names for its switches where they differ: its sea lanes are air lanes. */
+const AERIAL_ROUTE_LABELS = Object.freeze({ sea: "FILRODENSWMB.UI.GenerateRoutesAir" });
 
 const SECONDS_PER_MINUTE = 60;
 const SLIDER_STEP = 0.05;
@@ -86,6 +91,11 @@ export class GeneratePanel {
         return BandReads.bandIn(app);
     }
 
+    /** The Aerial map in view whose Peoples and realms this is (Layers 4b), or null. */
+    static aerial(app) {
+        return AerialGeneration.mapIn(app);
+    }
+
     /**
      * The map's Generate settings, valid and complete (written back so the panel and a run agree):
      * the Surface map's in the UI state; an Underground map's its own over the Surface map's (see
@@ -94,6 +104,8 @@ export class GeneratePanel {
     static settings(app) {
         const band = this.band(app);
         if (band) return BandGeneration.settings(app, band);
+        const aerial = this.aerial(app);
+        if (aerial) return AerialGeneration.settings(app, aerial);
         app.uiState.generatorSettings = panelSettings(app.uiState.generatorSettings);
         return app.uiState.generatorSettings;
     }
@@ -106,11 +118,13 @@ export class GeneratePanel {
     static store(app, settings) {
         const checked = panelSettings(settings);
         const band = this.band(app);
-        if (!band) {
+        const aerial = band ? null : this.aerial(app);
+        if (!band && !aerial) {
             app.uiState.generatorSettings = checked;
             return checked;
         }
-        BandGeneration.keepSettings(band, checked);
+        if (band) BandGeneration.keepSettings(band, checked);
+        else AerialGeneration.keepSettings(aerial, checked);
         app.uiState.generatorSettings = panelSettings({ ...app.uiState.generatorSettings, ages: checked.ages });
         return checked;
     }
@@ -129,23 +143,27 @@ export class GeneratePanel {
         const settings = this.settings(app);
         const hasRun = !!app.modelRun;
         const band = this.band(app);
+        // The Aerial map's (Layers 4b): its own run, its sections as the Surface map's but its own Output and Results
+        const aerial = band ? null : this.aerial(app);
         // Out of date: what the run read has changed, the map's own routes, pins, regions and rivers included
-        const stale = band ? RunInputs.stale(app, UNDERGROUND_INPUTS) : RunInputs.stale(app);
+        const stale = band ? RunInputs.stale(app, UNDERGROUND_INPUTS) : aerial ? RunInputs.stale(app, AERIAL_INPUTS) || !!aerial.stale : RunInputs.stale(app);
         // A map made with an older generator keeps its rules (in Travel and Fill in too) until it
         // is generated again: one notice for every change since (see GeneratorRevision)
-        const older = band ? RunRevisions.isOlder("underground", app, app.modelRun) : GeneratorRevision.isOlder(app.uiState);
+        const older = band ? RunRevisions.isOlder("underground", app, app.modelRun) : aerial ? RunRevisions.isOlder("aerial", app, app.modelRun) : GeneratorRevision.isOlder(app.uiState);
         // On a regional map holding its parent's run, Fill in only: the settings carried from the
         // parent are shown read only, for when the map leaves its parent (see Generation.heldByParent);
         // a held regional world's band shows its parent's run, read only too
-        const held = band ? !!band.carried : Generation.heldByParent(app);
+        const held = band ? !!band.carried : aerial ? !!aerial.file?.carried : Generation.heldByParent(app);
         const mapSeed = this.mapSeed(app);
-        const placeFields = band ? Object.entries(PLACE_FIELDS).filter(([field]) => BAND_PLACE_FIELDS.includes(field)) : Object.entries(PLACE_FIELDS);
-        const routeFields = band ? Object.entries(ROUTE_FIELDS).filter(([field]) => BAND_ROUTE_FIELDS.includes(field)) : Object.entries(ROUTE_FIELDS);
+        const placeFields = band ? Object.entries(PLACE_FIELDS).filter(([field]) => BAND_PLACE_FIELDS.includes(field)) : aerial ? Object.entries(PLACE_FIELDS).filter(([field]) => AERIAL_PLACE_FIELDS.includes(field)) : Object.entries(PLACE_FIELDS);
+        const routeFields = band ? Object.entries(ROUTE_FIELDS).filter(([field]) => BAND_ROUTE_FIELDS.includes(field)) : aerial ? Object.entries(ROUTE_FIELDS).map(([field, label]) => [field, AERIAL_ROUTE_LABELS[field] ?? label]) : Object.entries(ROUTE_FIELDS);
         return {
             held,
             band: !!band,
-            // An Underground map with no people living below has nothing to run: said quietly (could be done, never counted)
-            quiet: band && !BandGeneration.cultures(app).length ? "FILRODENSWMB.UI.BandNoCulturesLine" : null,
+            aerial: !!aerial,
+            // An Underground map with no people living below, or an Aerial map with none living in
+            // the sky, has nothing to run: said quietly (could be done, never counted)
+            quiet: band && !BandGeneration.cultures(app).length ? "FILRODENSWMB.UI.BandNoCulturesLine" : aerial && !AerialGeneration.cultures(app).length ? "FILRODENSWMB.UI.AerialNoCulturesLine" : null,
             // The seed the run uses reads as a value (FA5a, Ken's call 16): its own, or the map's
             // when it has none, which it follows; the placeholder only once the field is emptied
             seed: settings.seed || mapSeed,
@@ -158,7 +176,7 @@ export class GeneratePanel {
             // carries no marks: the Run section's notice block just below says the run's state, with
             // its reason (FA5a, 2.10)
             runBadge: held ? "FILRODENSWMB.UI.GenerateHeldBadge" : null,
-            notices: band ? this.#bandNotices(app) : this.#notices(app),
+            notices: band || aerial ? this.#bandNotices(app) : this.#notices(app),
             // The Run section's notice block (FA4a, decision 69): this map's items (Generate is their
             // act), then each map the run reads that is out of date (U-surface, board M2; FA3, 8.2)
             runNotices: held ? null : this.runNotices(app),
@@ -180,8 +198,8 @@ export class GeneratePanel {
             },
             ages: this.#ages(app, settings.ages, held),
             // The Surface map's Underground section; a band's run is its own (b3-plan.md §3)
-            underground: band ? null : this.#underground(app, settings, held),
-            results: hasRun ? (band ? this.bandResults(app) : this.results(app)) : null,
+            underground: band || aerial ? null : this.#underground(app, settings, held),
+            results: hasRun ? (band ? this.bandResults(app) : aerial ? this.aerialResults(app, aerial) : this.results(app)) : null,
             // Remove generated content, while anything a run made is on the map
             canRemove: Object.values(Generation.counts(app)).some((count) => count > 0),
         };
@@ -346,9 +364,12 @@ export class GeneratePanel {
     static runNotices(app) {
         const entries = MapNotices.entries(app);
         const band = this.band(app);
-        const own = MapNotices.items(app, { scope: "map", mapId: band ? band.id : app.mapId, tool: "generate", at: "panel", others: false, entries });
+        const aerial = band ? null : this.aerial(app);
+        const layer = band ?? aerial;
+        const own = MapNotices.items(app, { scope: "map", mapId: layer ? layer.id : app.mapId, tool: "generate", at: "panel", others: false, entries });
         const strip = (list) => (list ?? []).map((item) => ({ ...item, act: null }));
-        const stale = new Set(GenerateGuard.readsOf(app, band ? MAP_TYPES.UNDERGROUND : MAP_TYPES.SURFACE).filter((read) => read.state === "stale" && read.id !== band?.id).map((read) => read.id));
+        const type = band ? MAP_TYPES.UNDERGROUND : aerial ? MAP_TYPES.AERIAL : MAP_TYPES.SURFACE;
+        const stale = new Set(GenerateGuard.readsOf(app, type).filter((read) => read.state === "stale" && read.id !== layer?.id).map((read) => read.id));
         const first = platform.i18n.localize("FILRODENSWMB.UI.NoticeReadFirst");
         const reads = entries
             .filter((map) => stale.has(map.id))
@@ -526,6 +547,30 @@ export class GeneratePanel {
             // What the run did with the settlement pins (moved here from Run: UC, board U3)
             notices: [...this.#seatNotices(app), ...this.#regionNotices(app), ...(below?.notices ?? [])],
         };
+    }
+
+    /**
+     * What the Aerial map's last run left on it (Layers 4b): the Surface map's Results, its sea
+     * lanes read as air lanes, with its own row: the islands settled (a settlement of the run
+     * standing on them) of those it holds. Items deleted since are not counted.
+     * @param {object} app
+     * @param {object} map - The AerialMap.
+     */
+    static aerialResults(app, map) {
+        const results = this.results(app);
+        const run = app.modelRun?.run;
+        const settled = new Set();
+        for (const pin of app.mapPins ?? []) {
+            if (pin.generated?.run !== run || (pin.generated.kind ?? "town") !== "town") continue;
+            const island = map.islandAt(pin.x, pin.y);
+            if (island) settled.add(island.id);
+        }
+        const summary = map.summary ?? { islands: 0, satellites: 0, drawn: 0 };
+        const islands = summary.islands + summary.satellites + summary.drawn;
+        const lang = platform.i18n.lang;
+        const rows = results.rows.map((row) => (row.label === "FILRODENSWMB.UI.GenerateResultSeaLanes" ? { ...row, label: "FILRODENSWMB.UI.GenerateResultAirLanes" } : row));
+        rows.unshift({ label: "FILRODENSWMB.UI.GenerateResultIslandsSettled", value: platform.i18n.format("FILRODENSWMB.UI.GenerateResultOf", { count: settled.size.toLocaleString(lang), total: islands.toLocaleString(lang) }) });
+        return { ...results, rows, below: null };
     }
 
     /**
@@ -737,13 +782,15 @@ export class GeneratePanel {
         // Turning duchies off takes counties with them, which the panel shows; an age's change
         // changes what a run makes
         if (path[0] === "output") app.view?.render(["context"]);
-        if (path[0] === "ages" || path[0] === "world") app.markGeneratorStale?.();
+        // The ages are the world's (the Surface map's run reads them); a layer map's World is its own,
+        // its run out of date for it by its own fingerprint
+        if (path[0] === "ages" || (path[0] === "world" && !this.band(app) && !this.aerial(app))) app.markGeneratorStale?.();
         return true;
     }
 
     /** Randomise: a new seed for the next run. */
     static randomizeSeed(app) {
-        if (Generation.heldByParent(app) || this.band(app)?.carried) return;
+        if (Generation.heldByParent(app) || this.band(app)?.carried || this.aerial(app)?.file?.carried) return;
         const settings = this.settings(app);
         settings.seed = platform.utils.randomID();
         this.store(app, settings);
@@ -768,6 +815,16 @@ export class GeneratePanel {
             if (first === null) return false;
             if (first.length) await UpdateAll.runMaps(app, first, { follow: false });
             const done = await BandGeneration.run(app, band);
+            if (done) app.view?.render(["context"]);
+            return done;
+        }
+        // The Aerial map's own run (Layers 4b): its guard reads only its own climate
+        const aerial = this.aerial(app);
+        if (aerial) {
+            const first = await GenerateGuard.before(app, aerial.names.full, MAP_TYPES.AERIAL);
+            if (first === null) return false;
+            if (first.length) await UpdateAll.runMaps(app, first, { follow: false });
+            const done = await AerialGeneration.run(app, aerial);
             if (done) app.view?.render(["context"]);
             return done;
         }

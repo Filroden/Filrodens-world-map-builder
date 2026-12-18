@@ -39,6 +39,9 @@ export const UNDERGROUND_KIND = Object.freeze({
     /** What the maps of its type are called together: the shortcuts sheet's heading over their tools (a key). */
     sheetTitle: "FILRODENSWMB.UI.ShortcutsUndergroundMaps",
 
+    /** Its tick in a culture's Lives (Layers 4b): living below, on every Underground map and the Surface map's rock country. */
+    lives: Object.freeze({ label: "FILRODENSWMB.UI.CultureLivesBelow", hint: "FILRODENSWMB.UI.CultureLivesBelowHint" }),
+
     /** What its page says it is (see MapPages). */
     lede: () => platform.i18n.localize("FILRODENSWMB.JOURNAL.LedeUnderground"),
 

@@ -73,8 +73,8 @@ export function smooth(a, b, value) {
 /**
  * Builds the model cells.
  * @param {import("./GeneratorInput.js").GeneratorInput} input
- * @param {{density?: number}} [world] - The world settings (density scales the peak density, and
- *     from REVISION_3 the fishing).
+ * @param {{density?: number, fishing?: boolean}} [world] - The world settings (density scales the peak density, and
+ *     from REVISION_3 the fishing; fishing false, none at all, as on the Aerial map).
  * @param {object} [rules] - The model's rules (GeneratorRevision.rules); the input's revision's by default.
  * @returns {ModelCells}
  */
@@ -84,7 +84,10 @@ export function buildModelCells(input, world = {}, rules = GeneratorRevision.rul
     const density = world.density ?? 1;
     const sums = sumPixels(input, raster, density * FILRODENSWMB.GENERATOR.VALUES.PEAK_DENSITY);
     // The density scales the sea's people as the land's (REVISION_3; see GeneratorRevision.rules)
-    const fed = rules.fishingScales ? { ...rules, fishingDensity: rules.fishingDensity * density } : rules;
+    let fed = rules.fishingScales ? { ...rules, fishingDensity: rules.fishingDensity * density } : rules;
+    // No fishing where the sea is a sea of cloud (the Aerial map's, Layers 4b; Ken's tests: a food
+    // zone round each island)
+    if (world.fishing === false) fed = { ...fed, fishingDensity: 0 };
     const cells = finishCells(input, raster, sums, neighbours, fed);
     if (rules.shorePins) markShorePixels(cells, input, raster);
     return cells;

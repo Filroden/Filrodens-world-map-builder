@@ -3,7 +3,7 @@ import { GeologyTypes } from "../layers/GeologyTypes.js";
 import { MaskSettings } from "../generation/MaskSettings.js";
 import { riverList } from "../generator/GeneratorInput.js";
 import { INFLUENCE_KINDS, NO_INFLUENCE } from "../mesh/Influences.js";
-import { culturesBelow, panelSettings, resolveUnderground } from "../generator/GeneratorSettings.js";
+import { culturesBelow, culturesInSky, panelSettings, resolveUnderground } from "../generator/GeneratorSettings.js";
 import { BandReads } from "./BandReads.js";
 import { Regeneration } from "./Regeneration.js";
 import { RunSources } from "./RunSources.js";
@@ -112,6 +112,50 @@ export const UNDERGROUND_INPUTS = Object.freeze({
     flagged: () => false,
 });
 
+/**
+ * The Aerial map's run's fingerprint (Layers 4b), read with its document in the studio's hands (in
+ * view, or through onMap): the Surface map's own kinds on its document (its routes, settlement
+ * pins, regions, rivers, drawn features (its islands, as guided land masks, among them) and
+ * influences), and its own:
+ * - homelands: its homelands, by culture;
+ * - cultures: the world's cultures living in the sky, as the run reads them;
+ * - settings: its Peoples and realms settings and the world's ages;
+ * - climate: the surface's temperature it was made from (its digest's hash) and its Warmth.
+ * Its lasting flag is its own (`generatorStale` in its own settings: its terrain's changes set it),
+ * never the Surface map's; it reads no other map's run. Its terrain is made only once it is shown,
+ * so until then what is read from it (its regions' land cells, its rivers, its influences on its
+ * mesh) can't be told and counts as unchanged (`unread`): opened again, its run stays current.
+ */
+export const AERIAL_INPUTS = Object.freeze({
+    kinds: Object.freeze(["routes", "seats", "regions", "rivers", "features", "influences", "homelands", "cultures", "settings", "climate"]),
+    optional: Object.freeze([]),
+    read: Object.freeze({
+        routes: SURFACE_INPUTS.read.routes,
+        seats: SURFACE_INPUTS.read.seats,
+        regions: SURFACE_INPUTS.read.regions,
+        rivers: SURFACE_INPUTS.read.rivers,
+        features: SURFACE_INPUTS.read.features,
+        influences: SURFACE_INPUTS.read.influences,
+        homelands: (app) => aerialHash(app, (map) => map.file?.homelands ?? {}),
+        cultures: (app) => hashText(JSON.stringify(culturesInSky(app.uiState?.cultures ?? []).map((culture) => ({ ...culture, homelands: undefined })))),
+        settings: (app) =>
+            aerialHash(app, (map) => {
+                const world = app.worldState ?? app.uiState ?? {};
+                const settings = panelSettings({ ...(world.generatorSettings ?? {}), ...(map.file?.runSettings ?? {}), ages: world.generatorSettings?.ages });
+                return [settings.seed, settings.nameBase, settings.world, settings.ages];
+            }),
+        climate: (app) => aerialHash(app, (map) => [map.file?.madeFrom ?? null, map.file?.settings?.warmth ?? null]),
+    }),
+    saved: (app) => app.modelRun?.inputs ?? null,
+    unread: (app) => (app.meshSession?.aggregates && app.currentRiverData ? [] : app.meshSession ? ["regions", "rivers"] : ["regions", "rivers", "influences"]),
+});
+
+/** A kind's fingerprint on the Aerial map whose document is the studio's: the hash of none off it. */
+const aerialHash = (app, read) => {
+    const map = app.aerial?.made;
+    return map && map.document === app.document ? hashText(JSON.stringify(read(map))) : new Hash().add(NO_REGION).hex;
+};
+
 /** A kind's fingerprint on the band whose document is the studio's: the hash of none off a band. */
 const bandHash = (app, read) => {
     const map = BandReads.bandIn(app);
@@ -174,7 +218,9 @@ export class RunInputs {
         const now = this.of(app, { geology: saved.geology !== undefined, inputs });
         // A kind a run was saved without counts as what such a run read, where the inputs say (`added`)
         const was = (kind) => saved[kind] ?? inputs.added?.[kind]?.();
-        return inputs.kinds.filter((kind) => was(kind) !== undefined && was(kind) !== now[kind]);
+        // A kind that can't be read yet (`unread`: the Aerial map's terrain not made) counts as unchanged
+        const unread = new Set(inputs.unread?.(app) ?? []);
+        return inputs.kinds.filter((kind) => !unread.has(kind) && was(kind) !== undefined && was(kind) !== now[kind]);
     }
 
     /**

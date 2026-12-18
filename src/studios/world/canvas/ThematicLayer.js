@@ -48,8 +48,11 @@ float decodeId(vec4 texel) {
 }
 
 void main() {
-    float wet = uHasAux > 0.5 ? texture2D(uAux, vUvs).g * 255.0 : 0.0;
-    if (wet >= 0.5) discard;
+    // A sea of cloud (the Aerial map's) is marked by the packed image's alpha (0), which
+    // premultiplying on upload leaves with no depth byte: it is water too (Ken's 4b tests)
+    vec4 aux = uHasAux > 0.5 ? texture2D(uAux, vUvs) : vec4(0.0, 0.0, 0.0, 1.0);
+    float wet = aux.g * 255.0;
+    if (wet >= 0.5 || aux.a < 0.5) discard;
 
     float cell = decodeId(texture2D(uCellIds, vUvs));
     float row = floor(cell / uValuesSize.x);

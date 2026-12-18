@@ -22,7 +22,7 @@
         <div class="fwmb-form-fields">
             <select id="fwmb-inspector-mask-type" name="maskOperation">
                 <option value="add" {{#if (eq operation "add")}}selected{{/if}}>{{localize "FILRODENSWMB.UI.LandMaskTypeLand"}}</option>
-                <option value="subtract" {{#if (eq operation "subtract")}}selected{{/if}}>{{localize "FILRODENSWMB.UI.LandMaskTypeOcean"}}</option>
+                <option value="subtract" {{#if (eq operation "subtract")}}selected{{/if}}>{{#if sky}}{{localize "FILRODENSWMB.UI.LandMaskTypeSky"}}{{else}}{{localize "FILRODENSWMB.UI.LandMaskTypeOcean"}}{{/if}}</option>
                 {{#if coastOnly}}<option value="settings" {{#if (eq operation "settings")}}selected{{/if}}>{{localize "FILRODENSWMB.UI.LandMaskTypeCoast"}}</option>{{/if}}
             </select>
         </div>

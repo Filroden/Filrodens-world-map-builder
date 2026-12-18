@@ -60,14 +60,14 @@ export class WorldTables {
                 selected: row.selected,
                 data: { id: row.id },
                 action: "openCulture",
-                cells: [{ name: { text: row.name, swatch: row.color } }, { text: row.names }, { text: localize(row.dwelling) }, { text: localize(row.mining) }],
+                cells: [{ name: { text: row.name, swatch: row.color } }, { text: row.names }, { text: row.lives }, { text: localize(row.mining) }],
                 actions: [{ ...rename(row.name), action: "renameCulture" }, { ...duplicate(row.name), action: "duplicateCulture" }, remove("deleteCulture", row.name)],
             };
         });
         if (list.empty) rows.push({ note: "FILRODENSWMB.UI.CulturesEmpty" });
         return WorldTable.of({
             label: "FILRODENSWMB.UI.SectionGenerateCultures",
-            columns: [column("FILRODENSWMB.UI.CultureColumn"), column("FILRODENSWMB.UI.GenerateNameStyle"), column("FILRODENSWMB.UI.CultureDwelling"), column("FILRODENSWMB.UI.CultureMining")],
+            columns: [column("FILRODENSWMB.UI.CultureColumn"), column("FILRODENSWMB.UI.GenerateNameStyle"), column("FILRODENSWMB.UI.CultureLives"), column("FILRODENSWMB.UI.CultureMining")],
             groups: [group({ rows })],
             data: { "culture-list": "" },
         });

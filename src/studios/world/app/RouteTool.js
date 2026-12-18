@@ -1,5 +1,7 @@
 import { FILRODENSWMB } from "../../../config.js";
 import { FieldSpecs } from "./FieldSpecs.js";
+import { InspectorFields } from "./InspectorFields.js";
+import { StyleSeeds } from "./StyleSeeds.js";
 import { MapStateManager } from "./MapStateManager.js";
 import { MeshIntegration } from "./MeshIntegration.js";
 import { Inspector } from "./Inspector.js";
@@ -142,7 +144,7 @@ export class RouteTool {
         return {
             modes: ROUTE_TOOL_MODES.map((value) => ({ value, active: value === mode, icon: MODE_ICONS[value], label: MODE_LABELS[value] })),
             legModes: ROUTE_MODES.filter((value) => value !== "trace").map((value) => ({ value, selected: value === state.routeMode, label: `FILRODENSWMB.UI.RouteLeg${capitalise(value)}` })),
-            transports: (app.mapType === TUNNEL_MAP ? [FILRODENSWMB.ROUTES.TUNNEL_TRANSPORT] : DRAWN_TRANSPORTS).map((value) => ({ value, selected: value === this.transport(app), label: `FILRODENSWMB.UI.Transport${capitalise(value)}` })),
+            transports: (app.mapType === TUNNEL_MAP ? [FILRODENSWMB.ROUTES.TUNNEL_TRANSPORT] : DRAWN_TRANSPORTS).map((value) => ({ value, selected: value === this.transport(app), label: InspectorFields.transportKey(app, value, { [value]: `FILRODENSWMB.UI.Transport${capitalise(value)}` }) })),
             activeRoute: route ? { id: route.id, name: route.name } : null,
             // A tunnel passes every cell, so Span water is not offered for one
             tunnels: app.mapType === TUNNEL_MAP,
@@ -387,7 +389,12 @@ export class RouteTool {
     static #newRouteFields(app) {
         const state = app.uiState;
         const transport = this.transport(app);
-        const chosen = (state.customRouteStyles ?? []).find((candidate) => candidate.id === state.activeRouteQuickStyle) ?? null;
+        const styles = state.customRouteStyles ?? [];
+        const offered = InspectorFields.forTransport(transport, app);
+        // The bar's style where it is offered to this transport here; an air lane with none chosen,
+        // or one not offered, in Sky lane (Layers 4b; Ken's tests: No style drew it as the map's default line)
+        const picked = styles.find((candidate) => candidate.id === state.activeRouteQuickStyle) ?? null;
+        const chosen = (!picked || !offered(picked)) && transport === "sea" && InspectorFields.skyMap(app) ? (styles.find((candidate) => candidate.id === FILRODENSWMB.ROUTES.SKY_STYLES[0].id) ?? null) : picked;
         // A tunnel starts in the bar's style only when that style is for tunnels; else in Main tunnel's (Sub B2b1)
         const tunnel = transport === FILRODENSWMB.ROUTES.TUNNEL_TRANSPORT;
         const style = tunnel && chosen?.transport !== transport ? ((state.customRouteStyles ?? []).find((candidate) => candidate.id === FILRODENSWMB.ROUTES.TUNNEL_STYLES.main) ?? null) : chosen;
@@ -409,9 +416,15 @@ export class RouteTool {
         };
     }
 
-    /** A new route's label: its transport's label style (see ROUTES.LABEL_STYLES), or null for the default. */
+    /**
+     * A new route's label: its transport's label style (see ROUTES.LABEL_STYLES), or null for the
+     * default. An air route's (a sea route on a map of open sky) is Sky lane, added from its seed
+     * (ROUTES.SKY_LABEL_STYLE) the first time.
+     */
     static #newRouteLabel(app, transport) {
-        const id = FILRODENSWMB.ROUTES.LABEL_STYLES[transport];
+        const sky = transport === "sea" && InspectorFields.skyMap(app);
+        const id = sky ? FILRODENSWMB.ROUTES.SKY_LABEL_STYLE.id : FILRODENSWMB.ROUTES.LABEL_STYLES[transport];
+        if (sky) StyleSeeds.ensure(app, { set: "customLabelStyles", seeds: [FILRODENSWMB.ROUTES.SKY_LABEL_STYLE] });
         const style = (app.uiState.customLabelStyles ?? []).find((candidate) => candidate.id === id);
         return style ? { quickStyle: style.id, ...FieldSpecs.labelStyleFields(style), visibility: "all" } : null;
     }

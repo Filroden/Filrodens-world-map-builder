@@ -389,9 +389,9 @@ export class LandMaskEditor {
         return mask.operation === "subtract" || mask.operation === MaskSettings.COAST_ONLY ? mask.operation : "add";
     }
 
-    /** The localisation key naming a mask's type. */
-    static typeLabel(mask) {
-        return { subtract: "FILRODENSWMB.UI.LandMaskTypeOcean", settings: "FILRODENSWMB.UI.LandMaskTypeCoast" }[LandMaskEditor.operationOf(mask)] ?? "FILRODENSWMB.UI.LandMaskTypeLand";
+    /** The localisation key naming a mask's type: Ocean reads Sky on a map of open sky (the Aerial map's, Layers 4b). */
+    static typeLabel(mask, app = null) {
+        return { subtract: app?.uiState?.cloudSea === true ? "FILRODENSWMB.UI.LandMaskTypeSky" : "FILRODENSWMB.UI.LandMaskTypeOcean", settings: "FILRODENSWMB.UI.LandMaskTypeCoast" }[LandMaskEditor.operationOf(mask)] ?? "FILRODENSWMB.UI.LandMaskTypeLand";
     }
 
     /**
@@ -433,14 +433,14 @@ export class LandMaskEditor {
         icon: "landscape",
         template: `${TEMPLATES}inspector-land-mask.hbs`,
         find: (app, { id }) => app.landMasks?.find((mask) => mask.id === id) ?? null,
-        header: (_app, mask) => ({
+        header: (app, mask) => ({
             title: mask.name,
-            subtitle: platform.i18n.format("FILRODENSWMB.UI.InspectorSubtitleLandMask", { type: platform.i18n.localize(LandMaskEditor.typeLabel(mask)) }),
+            subtitle: platform.i18n.format("FILRODENSWMB.UI.InspectorSubtitleLandMask", { type: platform.i18n.localize(LandMaskEditor.typeLabel(mask, app)) }),
         }),
         context: (app, mask) => {
             const operation = LandMaskEditor.operationOf(mask);
             // Coast only is offered where masks have coast settings (and kept for a mask that is one)
-            return { mask, operation, coastOnly: LandMaskEditor.#hasCoast(app) || operation === MaskSettings.COAST_ONLY, coast: LandMaskEditor.#coast(app, mask) };
+            return { mask, operation, sky: app.uiState?.cloudSea === true, coastOnly: LandMaskEditor.#hasCoast(app) || operation === MaskSettings.COAST_ONLY, coast: LandMaskEditor.#coast(app, mask) };
         },
         apply: (app, mask, _ref, form) => {
             const elements = form.elements;

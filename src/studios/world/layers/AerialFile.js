@@ -3,6 +3,7 @@ import { Blobs } from "../../../kernel/data/Blobs.js";
 import { RULES, clean, cleanContext } from "../data/MapRules.js";
 import { MapSettings } from "../app/MapSettings.js";
 import { LayerFile } from "./LayerFile.js";
+import { UndergroundFile } from "./UndergroundFile.js";
 import { ISLAND_DEFAULTS, ISLAND_ID, ISLAND_LIMITS } from "./Islands.js";
 
 /**
@@ -29,10 +30,16 @@ import { ISLAND_DEFAULTS, ISLAND_ID, ISLAND_LIMITS } from "./Islands.js";
  *       history: [entry, …],           // its terrain and biome strokes (BrushEngine's)
  *       rivers: [river, …], faults: [fault, …],
  *       cartography: {}, decorations: [],      // its own, when it has them (LayerFile)
+ *       mesh,                          // its mesh's block (Schema.createMeshBlock), from its terrain's first making (4b)
+ *       pins, roads, labels, layerSets, owners, influences, run,   // its run's and Populate's (4b), only what it has
+ *       homelands: { cultureId: [{x, y}] },   // its homelands for the cultures of the sky (4b)
+ *       carried: true, parentRun,      // a regional world's (4b): its parent's sky carried at the cut, with a copy of its run (RunCells.forRegion)
+ *       runSettings: { seed, nameBase, world, output },   // its own Peoples and realms settings, once changed or run (4b)
  *     }
  *
- * Its run and Populate content (4b) join it as the Underground map's do. Read and written only
- * here; reading checks every field, as files come from saved worlds, backups and imported files.
+ * Its run and Populate content (4b) are read as the Underground map's are (UndergroundFile.content).
+ * Read and written only here; reading checks every field, as files come from saved worlds,
+ * backups and imported files.
  */
 export const AERIAL_FILE_VERSION = 1;
 
@@ -103,6 +110,17 @@ export class AerialFile {
         };
         const strokes = AerialFile.strokes(raw.strokes);
         if (strokes.length) out.strokes = strokes;
+        // Its mesh's block (4b), made the first time its terrain is made, and its run's content and
+        // Populate's, each read as an Underground map's (UndergroundFile.content)
+        const mesh = UndergroundFile.mesh(raw.mesh);
+        if (mesh) out.mesh = mesh;
+        Object.assign(out, UndergroundFile.content(raw));
+        // A regional world's (4b): carried from its parent, never made, remade or run here, with its parent's run on its area
+        if (raw.carried === true) {
+            out.carried = true;
+            const parentRun = raw.parentRun && typeof raw.parentRun === "object" ? clean(raw.parentRun, RULES.parentRun, cleanContext(() => null)) : null;
+            if (parentRun) out.parentRun = parentRun;
+        }
         Object.assign(out, LayerFile.cartographyOf(raw));
         return { file: out };
     }
@@ -121,8 +139,8 @@ export class AerialFile {
     static write(file) {
         const checked = AerialFile.read(file);
         if (!checked) throw new Error("not an Aerial map's file");
-        // The climate's bytes as text, as a file is kept as JSON
-        return { ...structuredClone({ ...checked, climate: null }), climate: AerialFile.climateOut(checked.climate) };
+        // The climate's bytes as text, as a file is kept as JSON; its own settings nested (see ownOut)
+        return { ...structuredClone({ ...checked, climate: null, own: AerialFile.ownOut(checked.own) }), climate: AerialFile.climateOut(checked.climate) };
     }
 
     /** Map setup's settings read safely: each in its range (ISLAND_LIMITS), else its default. */
@@ -144,10 +162,30 @@ export class AerialFile {
         const out = {};
         if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
         for (const key of MapSettings.OWN) {
-            const value = raw[key];
+            // A key with dots ("noise.offsetX") as written before 4b's fix, or nested as written now
+            const value = key in raw ? raw[key] : key.split(".").reduce((at, part) => (at && typeof at === "object" ? at[part] : undefined), raw);
             if (typeof value === "number" && Number.isFinite(value)) out[key] = value;
             else if (typeof value === "boolean") out[key] = value;
             else if (typeof value === "string") out[key] = value.slice(0, LayerFile.MAX_SEED);
+        }
+        return out;
+    }
+
+    /**
+     * Its own settings as a file holds them: a key with dots ("noise.elevation.scale", as the UI
+     * state names it) nested by its parts. Foundry's store expands a key with dots into nested
+     * objects as it saves, so one written flat came back without it (Ken's 4b tests: a reopened
+     * Aerial map's terrain made flat, its noise settings gone); `own` reads either form.
+     * @param {object} own - Its own settings, keys as MapSettings.OWN names them.
+     * @returns {object}
+     */
+    static ownOut(own) {
+        const out = {};
+        for (const [key, value] of Object.entries(own ?? {})) {
+            const parts = key.split(".");
+            let at = out;
+            for (const part of parts.slice(0, -1)) at = at[part] = at[part] && typeof at[part] === "object" ? at[part] : {};
+            at[parts.at(-1)] = value;
         }
         return out;
     }
@@ -181,9 +219,19 @@ export class AerialFile {
         if (!raw || typeof raw !== "object") return null;
         const { columns, rows, block } = raw;
         if (![columns, rows, block].every((n) => Number.isInteger(n) && n > 0) || columns * rows > MAX_SAMPLES) return null;
-        const values = raw.values instanceof Uint8Array ? raw.values : typeof raw.values === "string" ? Blobs.fromBase64(raw.values) : null;
+        const values = raw.values instanceof Uint8Array ? raw.values : typeof raw.values === "string" ? Blobs.fromBase64(raw.values) : AerialFile.#bytes(raw.values);
         if (!values || values.length !== columns * rows) return null;
         return { columns, rows, block, values: new Uint8Array(values) };
+    }
+
+    /**
+     * Bytes written as a list or as an object of numbers (a typed array through JSON, as a world
+     * file exported before 4b's fix wrote them), or null when any is not a byte.
+     */
+    static #bytes(raw) {
+        if (!raw || typeof raw !== "object") return null;
+        const list = Array.isArray(raw) ? raw : Object.values(raw);
+        return list.every((value) => Number.isInteger(value) && value >= 0 && value <= 255) ? Uint8Array.from(list) : null;
     }
 
     /** The climate grid as it is saved (its bytes as base64). */

@@ -239,7 +239,7 @@ test("a height on the Aerial map reads as two figures through one Measure call, 
 test("the settings split: a map's own settings are saved settings; its view reads and writes its own and passes the world's through", () => {
     const saved = new Set(MapSerializer.SAVED_SETTINGS);
     const ownOnly = ["springsBaked", "cloudSea", "climateBase"];
-    for (const key of MapSettings.OWN) if (!ownOnly.includes(key)) assert.ok(saved.has(key) || key === "generatorSettings", `${key} is a saved setting`);
+    for (const key of MapSettings.OWN) if (!ownOnly.includes(key)) assert.ok(saved.has(key), `${key} is a saved setting`);
     // The world's: cultures, biomes, styles, climate, unit and grid
     for (const key of ["cultures", "customBiomes", "customPinStyles", "globalTemp", "altCooling", "mapUnit", "gridType", "latTop"]) assert.ok(!MapSettings.isOwn(key), `${key} is the world's`);
     const world = { mapSeed: "surface", seaLevel: 0.4, cultures: ["a"], globalTemp: 0.5 };
@@ -253,4 +253,41 @@ test("the settings split: a map's own settings are saved settings; its view read
     assert.deepEqual([world.seaLevel, own.seaLevel, world.globalTemp], [0.4, 0.3, 0.6], "its own written to it, the world's to the world");
     assert.deepEqual(Object.keys(view).sort(), ["cultures", "globalTemp", "mapSeed", "seaLevel"]);
     assert.equal(AerialMap.ownFor(world, "x").oceanRidges, 0);
+});
+
+test("its own settings survive Foundry's store (Ken's 4b tests): written nested, read flat or nested, and a key lost read from the world", () => {
+    const own = { mapSeed: "s-sky", seaLevel: 0.35, "noise.offsetX": 3, "noise.offsetY": 4, "noise.elevation.scale": 500, "noise.elevation.octaves": 8, "noise.elevation.stretch": 1.75, cloudSea: true };
+    const written = AerialFile.write({ ...AerialFile.create({ seed: "s-sky", band: { base: 4, top: 7 }, own }), madeAt: "2026-12-18T00:00:00.000Z" });
+    assert.ok(!Object.keys(written.own).some((key) => key.includes(".")), "no key with a dot in the file");
+    assert.deepEqual(written.own.noise, { offsetX: 3, offsetY: 4, elevation: { scale: 500, octaves: 8, stretch: 1.75 } });
+    // Foundry's update expands a key with dots into nested objects: a file written flat (before the fix) or nested reads the same
+    const expand = (object) => {
+        const out = {};
+        for (const [key, value] of Object.entries(object)) {
+            const parts = key.split(".");
+            let at = out;
+            for (const part of parts.slice(0, -1)) at = at[part] ??= {};
+            at[parts.at(-1)] = value;
+        }
+        return out;
+    };
+    assert.deepEqual(AerialFile.read(written).own, AerialFile.own(own));
+    assert.deepEqual(AerialFile.own(expand(own)), AerialFile.own(own));
+    // A map saved in Foundry before the fix lost them: its settings view reads the world's, in reads and in a copy
+    const world = { seaLevel: 0.4, "noise.offsetX": 0, "noise.elevation.scale": 400, latTop: 60 };
+    const view = MapSettings.view({ seaLevel: 0.35 }, () => world);
+    assert.equal(view["noise.elevation.scale"], 400);
+    assert.equal(view.seaLevel, 0.35);
+    assert.deepEqual({ ...view }, { "noise.offsetX": 0, "noise.elevation.scale": 400, latTop: 60, seaLevel: 0.35 });
+});
+
+test("its climate through a world file (Ken's 4b tests): written as text, and one exported as an object of numbers still read", () => {
+    const climate = { columns: 2, rows: 1, block: 8, values: Uint8Array.from([7, 250]) };
+    const file = AerialFile.write({ ...AerialFile.create({ seed: "s-sky", band: { base: 4, top: 7 } }), climate });
+    assert.equal(typeof file.climate.values, "string");
+    assert.deepEqual([...AerialFile.read(JSON.parse(JSON.stringify(file))).climate.values], [7, 250]);
+    const exported = JSON.parse(JSON.stringify({ ...file, climate }));
+    assert.deepEqual(exported.climate.values, { 0: 7, 1: 250 });
+    assert.deepEqual([...AerialFile.read(exported).climate.values], [7, 250]);
+    assert.equal(AerialFile.climate({ ...climate, values: { 0: 7, 1: 300 } }), null, "not bytes");
 });

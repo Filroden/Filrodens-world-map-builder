@@ -593,6 +593,14 @@ export class SettlementMaps {
             const line = platform.i18n.localize("FILRODENSWMB.UI.SettlementCardUnderground");
             return { none: true, hint: line, off: line };
         }
+        // A map whose kind has no settlement maps yet (the Aerial map's, decision 78, until L-under
+        // registers a settlement's inset and report rows): the button shown, off, with its line
+        const kind = app.definition?.mapKindFor?.(app.mapType) ?? null;
+        if (kind?.settlementMaps === false) {
+            if (!SettlementSource.isSettlement(app, pin)) return null;
+            const line = platform.i18n.localize("FILRODENSWMB.UI.SettlementCardOtherMap");
+            return { none: true, hint: line, off: line };
+        }
         if (!SettlementSource.isSettlement(app, pin)) return null;
         const { i18n } = platform;
         const controller = this.existing(app);

@@ -142,6 +142,57 @@ export class RegionalExtractor {
     }
 
     /**
+     * A terrain map of a layer's own (the Aerial map's, Layers 4b) as a regional world cut from it
+     * takes it, read on the document in view (through MapStudio.onMap), by the crop the Surface
+     * map's cut fitted (createPayload's plan): its own settings scaled to the crop as the Surface
+     * map's are, its strokes, faults, rivers and land masks moved into the crop's pixels, its pins,
+     * labels and decorations in the crop, its regions (with who holds each cell), routes and
+     * influences on the regional map's own mesh (a block made from `mesh`, kept with it), and a
+     * copy of its run on the crop (RunCells.forRegion). Its mesh session must be open; its terrain
+     * need not be made (its strokes then as saved, a slope stroke keeping its own anchor).
+     * @param {object} app - The studio, the layer's document in view.
+     * @param {{cropBox: object, zoomScale: number, targetWidth: number, targetHeight: number, gridSize: number}} plan
+     * @param {{seed: string, params: object, world: object|null}} mesh - The regional map's mesh as the layer opens it there.
+     * @param {object[]} [strokes] - Its strokes as saved, where its terrain isn't made (no brush engine).
+     * @returns {{own: object, history: object[], faults: object[], rivers: object[], masks: object[], pins: object[], roads: object[], labels: object[], decorations: object[], layerSets: object[], owners: Object<string, string>|null, influences: string|null, mesh: object, parentRun: object|null}}
+     */
+    static forLayer(app, plan, mesh, strokes = []) {
+        const { cropBox, zoomScale, targetWidth, targetHeight, gridSize } = plan;
+        const state = platform.utils.deepClone(app.uiState);
+        this.#applyScaleToState(state, cropBox, zoomScale, targetWidth, targetHeight, app.mapHeight, gridSize);
+        const { params } = MapStateManager.getDerivedMapParameters(platform.utils.deepClone(state), app.customBiomeColors ?? {});
+        const translate = (list) => this.#translateVectorList(list ?? [], cropBox, zoomScale, targetWidth, targetHeight);
+        const pins = translate(app.mapPins);
+        const labels = translate(app.mapLabels).map(({ feature: _feature, ...label }) => label);
+        const session = app.meshSession;
+        let fields = { layerSets: [], mapRoutes: [], mapPins: pins, influences: null, mesh: null };
+        let owners = null;
+        if (session) {
+            session.setLayerSets(app.layerSets ?? []);
+            const childMapData = { mapWidth: targetWidth, mapHeight: targetHeight, seed: mesh.seed, params: mesh.params, world: mesh.world };
+            const carried = extractRegionalVectors({ session, layerSets: app.layerSets, routes: app.mapRoutes, pins, influences: session.influences ?? null, childMapData, crop: { x: cropBox.x, y: cropBox.y }, zoom: zoomScale });
+            fields = carried.fields;
+            owners = carried.owners;
+        }
+        return {
+            own: state,
+            history: StrokeHistory.translate(app.brushEngine?.history ?? strokes, cropBox, zoomScale, targetWidth, targetHeight, this.#resolveAnchors(app, params.seaLevel)),
+            faults: this.#translateFaults(app.tectonicFaults ?? [], cropBox, zoomScale, targetWidth, targetHeight),
+            rivers: this.guideRivers(app, this.#scaleRiverWidths(translate(app.manualRivers), zoomScale), cropBox),
+            masks: this.#translateLandMasks(app.landMasks ?? [], cropBox, zoomScale),
+            pins: fields.mapPins,
+            roads: fields.mapRoutes,
+            labels,
+            decorations: this.carryDecorations(app.mapDecorations ?? [], { width: app.mapWidth, height: app.mapHeight }, { width: targetWidth, height: targetHeight }, translate),
+            layerSets: fields.layerSets,
+            owners: fields.layerSets.length ? owners : null,
+            influences: fields.influences ?? null,
+            mesh: fields.mesh,
+            parentRun: RunCells.forRegion(app, cropBox, zoomScale),
+        };
+    }
+
+    /**
      * What a cut delivered, kept with the regional world's map as its `cutBase` blob (see
      * RegionalRecord and Blobs): the land inputs (the strokes, faults, rivers and masks), the
      * pins, routes, labels and decorations, the region levels with their owners, and the

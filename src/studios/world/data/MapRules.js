@@ -462,6 +462,9 @@ const CULTURE = obj({
     // Where it lives and how readily it mines (U-surface): absent on a culture saved before, which
     // reads as on the surface and neutral
     dwelling: enumOf(FILRODENSWMB.GENERATOR.CULTURES.DWELLINGS),
+    // Where it lives (Layers 4b, Lives): the map kinds it lives on, by map type; absent on a culture
+    // saved before, which reads as its Dwelling (GeneratorSettings.livesOf)
+    lives: list(key),
     miningAffinity: num({ min: FILRODENSWMB.GENERATOR.CULTURES.FIELDS.miningAffinity.min, max: FILRODENSWMB.GENERATOR.CULTURES.FIELDS.miningAffinity.max }),
 });
 
@@ -1002,8 +1005,8 @@ const MODEL_RUN = obj({
     ages: obj({ asked: int(1, 100), run: int(1, 100) }),
     // The settlement pins the run built on (see Pipeline.markSeatPlaces): how many, and each it could not honour
     // A fingerprint of the map's own items the run read, as it left them (see RunInputs)
-    // An Underground map's run's own kinds besides (B3b; see RunInputs' UNDERGROUND_INPUTS)
-    inputs: obj({ routes: key, seats: key, regions: key, cultures: key, rivers: key, features: key, influences: key, geology: key, caverns: key, homelands: key, settings: key, surfaceRun: key, above: key }, { nullable: true }),
+    // An Underground map's run's own kinds besides (B3b; see RunInputs' UNDERGROUND_INPUTS), and the Aerial map's (Layers 4b; AERIAL_INPUTS)
+    inputs: obj({ routes: key, seats: key, regions: key, cultures: key, rivers: key, features: key, influences: key, geology: key, caverns: key, homelands: key, settings: key, surfaceRun: key, above: key, climate: key }, { nullable: true }),
     seats: obj(
         {
             used: int(0, 1e6),
@@ -1050,6 +1053,17 @@ const MODEL_RUN = obj({
         },
         { nullable: true },
     ),
+    // The Aerial map's run (Layers 4b; see AerialGeneration): the sky rules it followed, and its report
+    aerialRevision: int(1, 1000),
+    sky: obj(
+        {
+            events: obj({ kept: int(0, 1e6), dropped: list(obj({ age: int(0, 100), kind: key, why: key })) }),
+            islands: int(0, 1e6),
+            settled: int(0, 1e6),
+            lanes: int(0, 1e6),
+        },
+        { nullable: true },
+    ),
 });
 
 /** The rules, by kind. `map` is a whole saved map; the rest are the objects inside it. */
@@ -1082,6 +1096,8 @@ export const RULES = Object.freeze({
     pinStyle: PIN_STYLE,
     params: PARAMS,
     modelRun: MODEL_RUN,
+    // A regional map's copy of the run it was cut from (a held Aerial map's in its file, Layers 4b)
+    parentRun: PARENT_RUN,
     // Peoples and realms' settings as a map keeps them (an Underground map's own, B3b)
     generatorPanel: GENERATOR_PANEL,
     // The influences painted on a map (an Underground map's in its file, B3c)

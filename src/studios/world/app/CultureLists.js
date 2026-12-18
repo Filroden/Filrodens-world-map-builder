@@ -4,7 +4,7 @@ import { WorldEditors } from "./WorldEditors.js";
 import { WorldTables } from "./WorldTables.js";
 import { FILRODENSWMB } from "../../../config.js";
 import { CultureEditor } from "./CultureEditor.js";
-import { dwellingOf, miningAffinityOf, miningWordOf } from "../generator/GeneratorSettings.js";
+import { miningAffinityOf, miningWordOf } from "../generator/GeneratorSettings.js";
 import { Inspector } from "./Inspector.js";
 import { ListNav } from "../../../shell/ListNav.js";
 import { Sanitize } from "../../../kernel/data/Sanitize.js";
@@ -54,7 +54,7 @@ export class CultureLists {
                 names: platform.i18n.localize(`FILRODENSWMB.NameBase.${String(culture.nameBase ?? "").replaceAll(" ", "")}`),
                 homelands: (culture.homelands ?? []).length,
                 // Where it lives and how readily it mines, as the inspector names them (board M1)
-                dwelling: CultureEditor.dwellingChoices(dwellingOf(culture)).find((choice) => choice.selected).label,
+                lives: CultureEditor.livesWords(culture),
                 mining: `FILRODENSWMB.UI.CultureMining${miningWordOf(miningAffinityOf(culture))}`,
                 selected: shown?.kind === CultureEditor.KIND && shown.ref.id === culture.id,
             };

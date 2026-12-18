@@ -4,7 +4,7 @@ import { buildGeneratorPayload } from "../generator/GeneratorInput.js";
 import { GeneratorRevision } from "../generator/GeneratorRevision.js";
 import { materialise } from "../generator/Materialise.js";
 import { createPoliticalSet } from "../generator/MaterialiseRegions.js";
-import { panelSettings } from "../generator/GeneratorSettings.js";
+import { culturesOnGround, panelSettings } from "../generator/GeneratorSettings.js";
 import { encodeModelRun } from "../generator/ModelRun.js";
 import { Geology } from "../layers/Geology.js";
 import { effectiveKmPerPx } from "../mesh/Schema.js";
@@ -225,9 +225,10 @@ export class Generation {
      *     revision: the rules to follow instead of the map's; userRegions: the map's own regions a
      *     run builds round (see userRegions), which only a run needs; influences: whether to carry
      *     the painted influences (see Influences), which Travel's network and the Influences tool's
-     *     own capacity layer leave out (neither reads them).
+     *     own capacity layer leave out (neither reads them); cultures: the cultures it reads, those
+     *     living on the ground by default (a culture of the sky alone is the Aerial map's; Layers 4b).
      */
-    static payload(app, settings = panelSettings(app.uiState.generatorSettings), { revision = GeneratorRevision.of(app.uiState), userRegions = null, influences = true, below = null } = {}) {
+    static payload(app, settings = panelSettings(app.uiState.generatorSettings), { revision = GeneratorRevision.of(app.uiState), userRegions = null, influences = true, below = null, cultures = culturesOnGround(app.uiState.cultures) } = {}) {
         const mesh = app.meshSession.mesh;
         const { params } = MapStateManager.getDerivedMapParameters(app.uiState, app.customBiomeColors);
         const payload = buildGeneratorPayload({
@@ -239,7 +240,8 @@ export class Generation {
             biomeParams: { customBiomeRules: params.customBiomeRules, biomePalette: params.biomePalette, biomeSides: params.biomeSides },
             customBiomes: app.uiState.customBiomes ?? [],
             mapSeed: app.uiState.mapSeed,
-            settings: { seed: settings.seed || undefined, nameBase: settings.nameBase, world: settings.world, ages: settings.ages, cultures: app.uiState.cultures ?? [], ...(settings.underground ? { underground: structuredClone(settings.underground) } : {}) },
+            // A sea of cloud (the Aerial map's) feeds no one: no fishing
+            settings: { seed: settings.seed || undefined, nameBase: settings.nameBase, world: app.uiState.cloudSea === true ? { ...settings.world, fishing: false } : settings.world, ages: settings.ages, cultures, ...(settings.underground ? { underground: structuredClone(settings.underground) } : {}) },
             seats: RunSources.seats(app),
             revision,
             userRegions,
@@ -303,12 +305,16 @@ export class Generation {
      * @param {object} app
      * @param {object} result - A generator run.
      * @param {object} [output] - What to write (see GeneratorSettings.resolveOutput); all of it when left out.
-     * @param {{geology?: boolean, band?: object|null}} [read] - geology: the run read the Geology map (see belowReads), so its
-     *     fingerprint keeps it; band: an Underground map's run (B3b; see BandGeneration.apply), which writes
-     *     its pins by its own tiers and styles, gives them their records and gates (`placed`), keeps its
-     *     own fingerprint (`inputs`) and revision (`written`), and leaves the Surface map's rules alone.
+     * @param {{geology?: boolean, layer?: object|null}} [read] - geology: the run read the Geology map (see belowReads), so its
+     *     fingerprint keeps it; layer: a layer map's own run (an Underground map's, B3b, see
+     *     BandGeneration.apply; the Aerial map's, Layers 4b, see AerialGeneration.apply), which may
+     *     write its pins by its own tiers and styles (`pinStyleFor`, `tiers`) and its routes by its own
+     *     styles (`routeStyleFor`), gives its pins their records (`placed`), keeps its own fingerprint
+     *     (`inputs`) and revision (`written`), may add links (`links`) and draw nothing (`quiet`), and
+     *     leaves the Surface map's rules alone.
      */
-    static apply(app, result, output = {}, { geology = false, band = null } = {}) {
+    static apply(app, result, output = {}, { geology = false, layer = null } = {}) {
+        const band = layer;
         const before = VectorHistory.snapshot(app);
         if (output.defaultStyles) this.resetStyles(app);
         this.ensureLabelStyles(app);
@@ -325,7 +331,7 @@ export class Generation {
             layerSets: app.layerSets ?? [],
             names: this.names(),
             watersPx: this.watersPx(session.mesh.kmPerPx),
-            routeStyleFor: this.routeStyleFinder(app),
+            routeStyleFor: band?.routeStyleFor ?? this.routeStyleFinder(app),
             routeStyleFields: (style) => MapDialogManager.routeStyleFields(style),
             pinStyleFor: band?.pinStyleFor ?? this.pinStyleFinder(app),
             applyPinStyle: (pin, style) => PinStyles.apply(app, pin, style),
@@ -557,8 +563,9 @@ export class Generation {
             const style = labelIds.has(id) ? (app.uiState.customLabelStyles ?? []).find((candidate) => candidate.id === id) : null;
             if (style) reset(style, fields, "Label");
         }
-        const routeIds = new Set(Object.values(FILRODENSWMB.GENERATOR.ROUTE_STYLES).flatMap((byClass) => Object.values(byClass)));
-        for (const { id, nameKey: _name, ...fields } of FILRODENSWMB.ROUTES.DEFAULT_STYLES) {
+        // The air lanes' styles too (Layers 4b), seeded once the Aerial map's run first made them
+        const routeIds = new Set([FILRODENSWMB.GENERATOR.ROUTE_STYLES, FILRODENSWMB.GENERATOR.SKY.ROUTE_STYLES].flatMap((styles) => Object.values(styles).flatMap((byClass) => Object.values(byClass))));
+        for (const { id, nameKey: _name, ...fields } of [...FILRODENSWMB.ROUTES.DEFAULT_STYLES, ...FILRODENSWMB.ROUTES.SKY_STYLES]) {
             const style = routeIds.has(id) ? (app.uiState.customRouteStyles ?? []).find((candidate) => candidate.id === id) : null;
             if (style) reset(style, fields, "Route");
         }

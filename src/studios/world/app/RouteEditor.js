@@ -66,7 +66,7 @@ export class RouteEditor {
             // An unnamed route's stand-in (FA5c), muted as in its list
             title: route.name || RouteStandIn.of(app, route),
             standIn: !route.name,
-            subtitle: platform.i18n.format("FILRODENSWMB.UI.InspectorSubtitleRoute", { transport: platform.i18n.localize(TRANSPORT_LABELS[route.transport] ?? TRANSPORT_LABELS.road) }),
+            subtitle: platform.i18n.format("FILRODENSWMB.UI.InspectorSubtitleRoute", { transport: platform.i18n.localize(InspectorFields.transportKey(app, route.transport, TRANSPORT_LABELS)) }),
             swatch: route.color,
         }),
         context: (app, route) => RouteEditor.#context(app, route),
@@ -94,7 +94,7 @@ export class RouteEditor {
             route,
             visibilities: RegionPanel.visibilityChoices(route.visibility),
             legModes: choices(ROUTE_MODES, LEG_MODE_LABELS, route.mode),
-            transportLabel: TRANSPORT_LABELS[route.transport] ?? TRANSPORT_LABELS.road,
+            transportLabel: InspectorFields.transportKey(app, route.transport, TRANSPORT_LABELS),
             // The Generated section is a generated route's (a drawn route has no Lock to give)
             generated: route.generated ? GeneratedDetails.forRoute(app, route) : null,
             generatedLocked: route.generated?.locked === true,
@@ -105,7 +105,7 @@ export class RouteEditor {
             thicknessStep: ROUTE_THICKNESS_STEP,
             detail: { ...FILRODENSWMB.MESH.ROUTE_DRAW.DETAIL, value: RouteTool.detail(app) },
             // The styles for the route's transport (and those for any); one it follows is kept
-            lineStyles: InspectorFields.styleChoices(app.uiState.customRouteStyles, route.quickStyle, InspectorFields.forTransport(route.transport ?? "road")),
+            lineStyles: InspectorFields.styleChoices(app.uiState.customRouteStyles, route.quickStyle, InspectorFields.forTransport(route.transport ?? "road", app)),
             lineStyleName: InspectorFields.styleName(app.uiState.customRouteStyles, route.quickStyle),
             label,
             labelChoices: InspectorFields.labelChoices(app, label),

@@ -923,12 +923,13 @@ export class MapStudio {
 
         // Each of these runs a moment after the edit that scheduled it, by which time the studio
         // may have been closed; see #whileOpen
-        this.debouncedGenerateTerrain = platform.utils.debounce(this.#whileOpen(() => this.generateTerrain()), FILRODENSWMB.UI.DEBOUNCE_MS.TERRAIN);
-        this.debouncedGenerateClimate = platform.utils.debounce(this.#whileOpen((bounds) => this.generateClimate(bounds)), FILRODENSWMB.UI.DEBOUNCE_MS.CLIMATE);
-        this.debouncedGenerateFeatures = platform.utils.debounce(this.#whileOpen((bounds) => this.generateFeatures(bounds)), FILRODENSWMB.UI.DEBOUNCE_MS.FEATURES);
+        // A terrain change runs on the terrain it was made on (Layers 4b; see #onItsTerrain)
+        this.debouncedGenerateTerrain = this.#onItsTerrain(() => this.generateTerrain(), FILRODENSWMB.UI.DEBOUNCE_MS.TERRAIN);
+        this.debouncedGenerateClimate = this.#onItsTerrain((bounds) => this.generateClimate(bounds), FILRODENSWMB.UI.DEBOUNCE_MS.CLIMATE);
+        this.debouncedGenerateFeatures = this.#onItsTerrain((bounds) => this.generateFeatures(bounds), FILRODENSWMB.UI.DEBOUNCE_MS.FEATURES);
 
-        this.debouncedCanvasTerrain = platform.utils.debounce(this.#whileOpen(() => this.generateTerrain()), FILRODENSWMB.UI.DEBOUNCE_MS.CANVAS);
-        this.debouncedCanvasClimate = platform.utils.debounce(this.#whileOpen((bounds) => this.generateClimate(bounds)), FILRODENSWMB.UI.DEBOUNCE_MS.CANVAS);
+        this.debouncedCanvasTerrain = this.#onItsTerrain(() => this.generateTerrain(), FILRODENSWMB.UI.DEBOUNCE_MS.CANVAS);
+        this.debouncedCanvasClimate = this.#onItsTerrain((bounds) => this.generateClimate(bounds), FILRODENSWMB.UI.DEBOUNCE_MS.CANVAS);
 
         this.debouncedRepaintCanvas = platform.utils.debounce(this.#whileOpen(() => this._repaintCanvas()), FILRODENSWMB.UI.DEBOUNCE_MS.DISPLAY);
 
@@ -938,7 +939,7 @@ export class MapStudio {
             if (this.activeTool === "biomes") this.view?.render(["context"]);
         }), FILRODENSWMB.UI.DEBOUNCE_MS.DISPLAY);
 
-        this.debouncedHistoryRebuild = platform.utils.debounce(this.#whileOpen(() => this.#requestChangedTerrain("Brush stroke rebuild")), FILRODENSWMB.UI.DEBOUNCE_MS.CANVAS);
+        this.debouncedHistoryRebuild = this.#onItsTerrain(() => this.#requestChangedTerrain("Brush stroke rebuild"), FILRODENSWMB.UI.DEBOUNCE_MS.CANVAS);
 
         // Every refresh that uses the scratch buffer restarts this timer. The buffer is only ever
         // used inside single synchronous steps and refilled before each use, so it can be dropped
@@ -1687,6 +1688,7 @@ export class MapStudio {
         const shownUnderground = underground.find((segment) => segment.current) ?? null;
         // Its Aerial map once made (Layers 4): last in the switcher (the UI decision record), on top of the stack
         const aerial = noWorld || creating || unmade ? null : AerialStudio.segment(this, onAerial);
+        this.#aerialMarksDrawn = aerial?.markWords ?? "";
         const current = inWorld && !inSettlement ? world : onGeology ? geology : onAerial && aerial ? aerial : (shownUnderground ?? surface);
         const add = AerialStudio.addMapState(this);
         // The map stack (Sub B2a2b1; board Sb10 B and C): the stack button's popover and the folded
@@ -1916,8 +1918,9 @@ export class MapStudio {
         };
     }
 
-    /** The Surface segment's marks as the world bar last drew them (see #refreshSurfaceMarks). */
+    /** The Surface and Aerial segments' marks as the world bar last drew them (see #refreshSurfaceMarks). */
     #surfaceMarksDrawn = "";
+    #aerialMarksDrawn = "";
 
     /**
      * Redraws the world bar when the Surface map's marks (MapMarks) have changed since it was drawn:
@@ -1928,7 +1931,10 @@ export class MapStudio {
         // The Surface map cannot change while a settlement map is open: its marks stay as drawn
         if (regions.includes("worldbar") || !this.worldOpen || !this.surfaceMade || this.#creatingWorld || this.inSettlement) return;
         const marks = MapMarks.named(MapMarks.of(MapMarks.state(this, { regionalStale: !!this.world?.held && this.#staleLines.length > 0 })));
-        if (marks.map((mark) => mark.label).join(", ") !== this.#surfaceMarksDrawn) this.view?.render(["worldbar"]);
+        if (marks.map((mark) => mark.label).join(", ") !== this.#surfaceMarksDrawn) return void this.view?.render(["worldbar"]);
+        // The Aerial map's too, by its own run (Ken's 4b tests: a new island or Warmth left it unmarked)
+        const aerial = this.aerial?.made;
+        if (aerial && MapMarks.named(MapMarks.forMap(this, aerial.id)).map((mark) => mark.label).join(", ") !== this.#aerialMarksDrawn) this.view?.render(["worldbar"]);
     }
 
     /**
@@ -2117,6 +2123,36 @@ export class MapStudio {
      */
     #whileOpen(work) {
         return (...args) => (this.#isOpen ? work(...args) : undefined);
+    }
+
+    /**
+     * A terrain change run a moment after the edit that asked for it (debounced, while the studio is
+     * open), only on the terrain it was asked for on (Layers 4b, 4a's known limit): a world has two
+     * terrains (the Surface map's and the Aerial map's), and the queue works on the document in view,
+     * so a change asked for on one map and due after the other is shown would run on the wrong one.
+     * Then it waits instead: its document is marked (`terrainPending`) and made again when next shown
+     * (#drawSky). An Underground map shares the Surface map's terrain, so a change runs across them.
+     */
+    #onItsTerrain(work, ms) {
+        let asked = null;
+        const fire = platform.utils.debounce(
+            this.#whileOpen((...args) => {
+                const document = asked;
+                asked = null;
+                if (document && document.terrain !== this.document?.terrain) {
+                    document.terrainPending = true;
+                    return undefined;
+                }
+                return work(...args);
+            }),
+            ms,
+        );
+        return (...args) => {
+            // One asked for on another terrain and not yet run is made when that map is next shown
+            if (asked && asked.terrain !== this.document?.terrain) asked.terrainPending = true;
+            asked = this.document;
+            fire(...args);
+        };
     }
 
     markDirty() {
@@ -2365,7 +2401,7 @@ export class MapStudio {
 
         // The bar's next-route style: the styles for the bar's transport (and those for any),
         // keeping the one chosen
-        const offeredRouteStyle = InspectorFields.forTransport(RouteTool.transport(this));
+        const offeredRouteStyle = InspectorFields.forTransport(RouteTool.transport(this), this);
         context.routeStyles = (this.uiState.customRouteStyles || [])
             .filter((style) => style.id === this.uiState.activeRouteQuickStyle || offeredRouteStyle(style))
             .map((style) => ({
@@ -2444,7 +2480,7 @@ export class MapStudio {
             context.landMasks = [...(this.landMasks || [])].map((m) => {
                 const operation = LandMaskEditor.operationOf(m);
                 const swatchColor = { subtract: oceanColor, settings: coastColor }[operation] ?? landColor;
-                return { ...m, swatchColor, typeLabel: LandMaskEditor.typeLabel(m), coastOnly: operation === "settings", isActive: m.id === this.activeLandMaskId };
+                return { ...m, swatchColor, typeLabel: LandMaskEditor.typeLabel(m, this), coastOnly: operation === "settings", isActive: m.id === this.activeLandMaskId };
             });
             context.landMasksReorderable = context.landMasks.length > 1;
 
@@ -2474,8 +2510,9 @@ export class MapStudio {
             if (this.activeTool === "climate" && this.world?.held) context.climateHeld = platform.i18n.format("FILRODENSWMB.UI.ClimateHeld", { name: (await this.#heldSourceName()) ?? "" });
             if (this.activeTool === "generate") {
                 // On an Underground map (B3b) no Fill in: in-fill below is not offered in v5.0
-                const onBand = this.mapType === MAP_TYPES.UNDERGROUND;
-                context.generate = { ...GeneratePanel.context(this), infill: onBand ? null : Infilling.context(this), fromWorld: this.#readFromWorld(), homelands: CultureMarkers.rows(this) };
+                // Fill in is the Surface map's (a regional map's); an Underground or Aerial map has its own run only
+                const onLayer = this.mapType === MAP_TYPES.UNDERGROUND || this.mapType === MAP_TYPES.AERIAL;
+                context.generate = { ...GeneratePanel.context(this), infill: onLayer ? null : Infilling.context(this), fromWorld: this.#readFromWorld(), homelands: CultureMarkers.rows(this) };
             }
             // The world's cultures and ages (S0 step 4b), as Peoples and realms drew them before
             if (this.activeTool === "worldCultures") context.cultureList = CultureLists.context(this);
@@ -2612,7 +2649,9 @@ export class MapStudio {
     async #listContext(type, context) {
         // The pins and routes lists offer Kept (their rows carry the Lock's edited and locked)
         const { kinds, kept = false, template, shown } = MapStudio.#LISTS[type];
-        const view = ListQuery.view(this, type, this.#listRows(type), kinds, { kept });
+        // On a map of open sky (the Aerial map's) sea routes are air routes (Layers 4b)
+        const named = type === "route" && this.uiState.cloudSea === true ? { ...kinds, sea: "FILRODENSWMB.UI.TransportAir" } : kinds;
+        const view = ListQuery.view(this, type, this.#listRows(type), named, { kept });
         const rowsContext = { rows: view.rows, massEdit: !!this.massEditMode[type], noMatches: view.controls.noMatches };
         const { version } = await ListQuery.html(this, type, `${TEMPLATE_ROOT}${template}`, rowsContext, shown);
         const inspected = context.inspected ?? {};
@@ -4491,7 +4530,8 @@ export class MapStudio {
         const number = this.landMasks.length + 1;
         return {
             id: platform.utils.randomID(),
-            name: { subtract: `Ocean Hole ${number}`, settings: `Coast ${number}` }[operation] ?? `Landmass ${number}`,
+            // On a map of open sky (the Aerial map's) its holes are sky (Layers 4b)
+            name: { subtract: this.uiState.cloudSea === true ? `Open Sky ${number}` : `Ocean Hole ${number}`, settings: `Coast ${number}` }[operation] ?? `Landmass ${number}`,
             operation,
             points,
         };
@@ -6193,9 +6233,18 @@ export class MapStudio {
         if (CultureMarkers.TOOLS.has(this.activeTool)) this.view?.render(["context"]);
     }
 
-    /** The same, for what changes the generator's input outside the studio's own handlers (a custom biome's Behaves like, the cultures). */
+    /**
+     * The same, for what changes the generator's input outside the studio's own handlers (a custom
+     * biome's Behaves like, the cultures, the ages): the world's, and so the Surface map's run,
+     * whichever map is in view (Layers 4b: the Aerial map's run is out of date for them by its own
+     * fingerprint, see AERIAL_INPUTS).
+     */
     markGeneratorStale() {
-        this.#markGeneratorStale();
+        // The Travel tool's network is built from the same input (see TravelNetwork)
+        this.travelInputs = (this.travelInputs ?? 0) + 1;
+        if (!this.onSurface(() => !!this.modelRun) || this.worldState.generatorStale) return;
+        this.worldState.generatorStale = true;
+        if (CultureMarkers.TOOLS.has(this.activeTool)) this.view?.render(["context"]);
     }
 
     /**
@@ -7200,7 +7249,11 @@ export class MapStudio {
             if (aerial && drawn === this.#surface) this.canvasEngine.snapshotBelow();
             this.#terrainDrawnFor = terrainOf;
             if (aerial && !aerial.terrainMade) void this.#makeAerialTerrain(aerial);
-            else if (this.currentElevationData) void this._repaintCanvas(null, { verifyPeak: true });
+            else if (terrainOf.terrainPending) {
+                // Its terrain changed while another map was in view (4b: Update all's refresh, an edit's change due after the switch)
+                terrainOf.terrainPending = false;
+                void this.generateTerrain();
+            } else if (this.currentElevationData) void this._repaintCanvas(null, { verifyPeak: true });
         }
         this.canvasEngine.showSky(aerial ? { surface: aerial.view.surface, opacity: aerial.view.opacity } : null);
     }
@@ -7211,9 +7264,16 @@ export class MapStudio {
      * its islands (its land masks) by the Guided pipeline, its climate the surface's below.
      * @param {object} aerial - The AerialMap.
      */
-    async #makeAerialTerrain(aerial) {
-        if (aerial.terrainMade) return;
+    #makeAerialTerrain(aerial) {
+        if (aerial.terrainMade) return aerial.making ?? Promise.resolve();
         aerial.terrainMade = true;
+        aerial.making = this.#aerialTerrain(aerial).finally(() => {
+            aerial.making = null;
+        });
+        return aerial.making;
+    }
+
+    async #aerialTerrain(aerial) {
         const document = aerial.document;
         this.onMap(document, () => {
             MapStateManager.allocateBuffers(this);
@@ -7221,14 +7281,39 @@ export class MapStudio {
             this.brushEngine.history = aerial.strokesSaved ?? [];
             this.brushEngine.redoStack = [];
         });
-        aerial.strokesSaved = null;
+        // Its mesh (4b): its run, regions, routes and influences are kept on it, its per-cell
+        // summaries read from its terrain once made (MeshIntegration.prepareRender)
+        await aerial.openMesh();
+        this.onMap(document, () => {
+            MeshIntegration.markTerrainChanged(this);
+            aerial.meshSession?.setRiverImage?.(this.bufferRivers);
+        });
         // Generated while it is in view (the queue runs on the document in view); one shown later finds it made
         if (this.document !== document) {
             aerial.terrainMade = false;
             return;
         }
+        aerial.strokesSaved = null;
         await this.generateTerrain();
         this.#syncReadout();
+        if (this.document === document) this._repaintVectors?.();
+    }
+
+    /**
+     * Waits until the Aerial map's terrain is made and its mesh has its per-cell summaries (4b): a
+     * run reads both. Its terrain is made only while it is in view (see #makeAerialTerrain).
+     * @param {object} aerial
+     * @returns {Promise<boolean>} Whether it is ready.
+     */
+    async aerialReady(aerial) {
+        if (!aerial) return false;
+        if (this.document === aerial.document) await this.#makeAerialTerrain(aerial);
+        await this.#terrainSettled();
+        return this.onMap(aerial.document, () => {
+            if (!this.meshSession || !this.currentElevationData) return false;
+            MeshIntegration.prepareRender(this);
+            return !!this.meshSession.aggregates;
+        });
     }
 
     /**
@@ -7243,6 +7328,8 @@ export class MapStudio {
         else {
             this.#drawSky();
             if (terrain && this.aerialShown?.terrainMade) void this.landMasksChanged(true);
+            // Made again when next shown (4b: refreshed by Update all while another map is in view)
+            else if (terrain && this.aerial.made?.terrainMade) this.aerial.made.document.terrainPending = true;
         }
         this.#syncMapControls();
         this.#updateHistoryButtons();
@@ -7690,6 +7777,17 @@ export class MapStudio {
             if (!entry || !target || !this.definition.offers(tool, MAP_TYPES.UNDERGROUND)) return;
             Inspector.close(this);
             await this.showLayer(target.id);
+            await this.switchTool(tool, { force: true });
+            await this.view?.render(["worldbar", "toolbar", "context"]);
+            this.#openSection(section);
+            return;
+        }
+        // On the Aerial map (Layers 4b: its run's notices name it)
+        const aerial = map && !band ? (this.aerial?.find?.(map) ?? null) : null;
+        if (aerial?.exists) {
+            if (!entry || !this.definition.offers(tool, MAP_TYPES.AERIAL)) return;
+            Inspector.close(this);
+            await this.showLayer(aerial.id);
             await this.switchTool(tool, { force: true });
             await this.view?.render(["worldbar", "toolbar", "context"]);
             this.#openSection(section);

@@ -93,7 +93,9 @@ void main() {
     if (style > 0.5) pattern = hatchLine(position.x + position.y);
     if (style > 1.5) pattern = max(pattern, hatchLine(position.x - position.y));
 
-    float wet = uHasAux > 0.5 ? clamp(texture2D(uAux, vUvs).g * 255.0, 0.0, 1.0) : 0.0;
+    // A sea of cloud (the Aerial map's) is marked by an alpha of 0, its depth byte lost to premultiplying: water too
+    vec4 aux = uHasAux > 0.5 ? texture2D(uAux, vUvs) : vec4(0.0, 0.0, 0.0, 1.0);
+    float wet = max(clamp(aux.g * 255.0, 0.0, 1.0), 1.0 - aux.a);
     float alpha = colour.a * uOpacity * pattern * mix(1.0, uWaterTint, wet);
     if (alpha <= 0.0) discard;
     gl_FragColor = vec4(colour.rgb * alpha, alpha);

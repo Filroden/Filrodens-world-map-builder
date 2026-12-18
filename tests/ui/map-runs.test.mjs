@@ -27,13 +27,12 @@ const minimal = (extra) => ({ id: "t", label: "T", mapTypes: ["a", "b"], stages:
 const run = { maps: () => [], run: async () => ({}), reads: () => [], reason: () => null, act: () => null, shows: () => "overview", effect: () => null };
 
 test("every kind of the world's maps registers its run, in the order maps are brought up to date; the registry refuses a run without its members (FA3, 8.1)", () => {
-    assert.deepEqual(Object.keys(MAP_RUNS), MAP_ORDER.filter((type) => type !== "aerial"), "Geology, Surface, Underground, then settlement maps");
+    assert.deepEqual(Object.keys(MAP_RUNS), MAP_ORDER, "Geology, Surface, Underground, Aerial (Layers 4b), then settlement maps");
     for (const type of Object.keys(MAP_RUNS)) {
         const registered = WORLD_DEFINITION.runFor(type);
         assert.equal(registered, MAP_RUNS[type], type);
         for (const member of ["maps", "run", "reads", "reason", "act", "shows", "effect"]) assert.equal(typeof registered[member], "function", `${type}.${member}`);
     }
-    assert.equal(WORLD_DEFINITION.runFor("aerial"), null, "none until Layers 4 adds it");
     assert.equal(defineStudio(minimal({ runs: { a: run } })).runFor("a"), run);
     assert.throws(() => defineStudio(minimal({ runs: { a: { ...run, reads: undefined } } })), /the run for a has no reads\(\)/);
     // What its notice block item says and does (FA4a): each refused when missing

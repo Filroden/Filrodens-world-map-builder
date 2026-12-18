@@ -4,6 +4,11 @@ import { platform } from "../../../platform/index.js";
 import { LayerCartography } from "../app/MapCartography.js";
 import { MapDocument } from "../app/MapDocument.js";
 import { MapSettings } from "../app/MapSettings.js";
+import { MeshLoader } from "../mesh/MeshLoader.js";
+import { Mesh, MeshBuilder } from "../mesh/MeshBuilder.js";
+import { MeshSession } from "../mesh/MeshSession.js";
+import { decodeOwners } from "../mesh/OwnerLayer.js";
+import { createMeshBlock } from "../mesh/Schema.js";
 import { Frame } from "./Frame.js";
 import { PaintStrokes } from "../tools/PaintStrokes.js";
 import { AerialFile } from "./AerialFile.js";
@@ -57,8 +62,8 @@ export class AerialMap {
         this.#app = app;
         /** The saved map's id, or null before its first save. */
         this.mapId = mapId;
-        const { masks = [], history = [], rivers = [], faults = [], own = {}, cartography = null, decorations = [], ...rest } = file;
-        /** Its file, less what its document holds (its masks, strokes, rivers, faults and decorations). */
+        const { masks = [], history = [], rivers = [], faults = [], own = {}, cartography = null, decorations = [], pins = [], roads = [], labels = [], layerSets = [], owners = null, influences = null, run = null, parentRun = null, ...rest } = file;
+        /** Its file, less what its document holds (its masks, strokes, rivers, faults, decorations, and its run's and Populate's content). */
         this.file = rest;
         /** Its own settings (MapSettings.OWN), the climate beneath among them; read through its document's settings view. */
         this.own = { ...own, cloudSea: true };
@@ -69,6 +74,17 @@ export class AerialMap {
         this.document.manualRivers = rivers;
         this.document.tectonicFaults = faults;
         this.document.mapDecorations = decorations;
+        // Its run's places, routes, regions and labels and the reader's own (4b), as the Surface map's document holds them
+        this.document.mapPins = pins;
+        this.document.mapRoutes = roads;
+        this.document.mapLabels = labels;
+        this.document.layerSets = layerSets;
+        this.document.modelRun = run;
+        // A regional world's: its parent's run on its area, carried at the cut (4b), as a regional Surface map's
+        this.document.parentRun = parentRun;
+        /** Its region sets' owner arrays and its influences as saved, until its mesh opens (see openMesh). */
+        this.#owners = owners;
+        this.#influences = influences;
         /** Its brush strokes as saved, handed to its brush engine when its terrain is first made. */
         this.strokesSaved = history;
         /** Its own scale bar and border (FA4d; see LayerCartography). */
@@ -95,6 +111,8 @@ export class AerialMap {
     }
 
     #app;
+    #owners;
+    #influences;
 
     /** Its id in the open world: its saved id, or its type before its first save. */
     get id() {
@@ -386,6 +404,55 @@ export class AerialMap {
         return counts;
     }
 
+    // ------------------------------------------------------------------ its mesh (4b)
+
+    static #loader = null;
+
+    /** Its mesh session (its document's), once its terrain has been made this session. */
+    get meshSession() {
+        return this.document.meshSession;
+    }
+
+    /**
+     * Opens its mesh session (4b), as its terrain is first made (MapStudio#makeAerialTerrain): its
+     * mesh from its saved block, or a block made for the world's frame and its own seed and kept in
+     * its file (made the same again from the same seed, so a map saved before 4b is not marked
+     * changed for it), with its region sets' owners and its influences as saved, each that fits.
+     * Its per-cell summaries are read from its terrain once made (MeshIntegration.prepareRender).
+     * @returns {Promise<object>} The session.
+     */
+    async openMesh() {
+        if (this.document.meshSession) return this.document.meshSession;
+        const app = this.#app;
+        const meshData = { mapWidth: app.mapWidth, mapHeight: app.mapHeight, seed: this.own.mapSeed ?? this.file.seed, params: { latTop: app.worldState?.latTop, latBottom: app.worldState?.latBottom }, world: app.worldState?.world ?? null };
+        const fits = this.file.mesh && this.file.mesh.width === app.mapWidth && this.file.mesh.height === app.mapHeight && this.file.mesh.version === FILRODENSWMB.MESH.ALGORITHM_VERSION;
+        const block = fits ? this.file.mesh : createMeshBlock(meshData);
+        this.file = { ...this.file, mesh: block };
+        const params = MeshBuilder.paramsFor({ ...meshData, mesh: block });
+        AerialMap.#loader ??= MeshLoader.create().catch(() => null);
+        const loader = await AerialMap.#loader;
+        const data = loader ? await loader.load(params).catch(() => null) : null;
+        if (this.document.meshSession) return this.document.meshSession;
+        const mesh = new Mesh(params, data);
+        const owners = {};
+        for (const [levelId, encoded] of Object.entries(this.#owners ?? {})) {
+            try {
+                const array = decodeOwners(encoded);
+                if (array.length === mesh.cellCount) owners[levelId] = array;
+            } catch {
+                // An owner array that can't be read leaves its level's regions unclaimed
+            }
+        }
+        this.#owners = null;
+        const influences = this.#influences;
+        this.#influences = null;
+        const session = new MeshSession({ mesh, meshBlock: block, layerSets: this.document.layerSets ?? [], owners, influences });
+        this.document.meshSession = session;
+        // A run saved for other cells (a mesh made again) is no longer the map's
+        if (this.document.modelRun && this.document.modelRun.cellCount !== mesh.modelCount) this.document.modelRun = null;
+        return session;
+    }
+
     // ------------------------------------------------------------------ saving
 
     /** Its file as it is now: its own fields, its document's content and its own settings. */
@@ -401,7 +468,34 @@ export class AerialMap {
             rivers: document.manualRivers ?? [],
             faults: document.tectonicFaults ?? [],
             ...this.cartography.fileFields(document.mapDecorations),
+            ...this.#content(),
         });
+    }
+
+    /** Its run's and Populate's content as its file holds it (4b; see UndergroundFile.content): only what it has. */
+    #content() {
+        const document = this.document;
+        const session = this.meshSession;
+        const out = {};
+        if (document.mapRoutes?.length) out.roads = document.mapRoutes;
+        if (document.mapPins?.length) {
+            session?.assignPinCells?.(document.mapPins);
+            out.pins = document.mapPins;
+        }
+        if (document.mapLabels?.length) out.labels = document.mapLabels;
+        if (document.layerSets?.length) {
+            out.layerSets = document.layerSets;
+            if (session) {
+                session.setLayerSets(document.layerSets);
+                out.owners = session.encodeOwners();
+            } else if (this.#owners) out.owners = this.#owners;
+        }
+        // Its influences, only when any is painted, so a map never painted saves no field
+        const influences = session ? session.influences?.encode() : this.#influences;
+        if (influences) out.influences = influences;
+        if (document.modelRun) out.run = document.modelRun;
+        if (document.parentRun) out.parentRun = document.parentRun;
+        return out;
     }
 
     /**

@@ -19,7 +19,9 @@ export class MapSettings {
     /**
      * A map's own settings: how its terrain is made (engine, rules, seed, sea level, noise of its
      * ground, coast, relief, rivers and springs), how its terrain and water are drawn, and its run's
-     * state and Peoples and realms settings (each map's own, B3b).
+     * state. Its Peoples and realms settings are the world's (their ages are always the world's): a
+     * map with its own keeps its own in its file over them, as a band does (Layers 4b; see
+     * AerialGeneration.settings), so the world pages reading the ages read the world's on any map.
      */
     static OWN = Object.freeze([
         "generationEngine", "terrainVersion", "terrainUpgradeDismissed", "mapSeed", "flatTexture", "seaLevel",
@@ -27,7 +29,7 @@ export class MapSettings {
         "tectonicPlates", "coastlineFracture", "continentalGrouping", "shelfRange", "coastalPlain", "continentScale", "oceanScale", "oceanRidges",
         "riverDensity", "springsBaked", "maxLakeSize", "springAltOffset", "springMoistMin", "meanderJitter", "riverMeander", "riverWidthScale",
         "contourInterval", "reliefShading", "reliefEmphasis", "seabedRelief", "waterClarity", "waterHue", "waterSaturation",
-        "generatorStale", "generatorRevision", "generatorSettings",
+        "generatorStale", "generatorRevision",
         // A terrain map's own beyond the Surface map's (none of them in the Surface map's settings):
         // a sea drawn as a sea of cloud, and the temperature beneath it (the Aerial map's)
         "cloudSea", "climateBase",
@@ -64,18 +66,20 @@ export class MapSettings {
      */
     static view(own, world) {
         const mine = (key) => typeof key === "string" && MapSettings.#own.has(key);
+        // A key the map doesn't hold reads the world's (an Aerial map saved in Foundry before 4b's fix lost its noise settings)
+        const held = (target, key) => mine(key) && key in target;
         return new Proxy(own, {
-            get: (target, key) => (mine(key) ? target[key] : world()[key]),
+            get: (target, key) => (held(target, key) ? target[key] : world()[key]),
             set: (target, key, value) => {
                 if (mine(key)) target[key] = value;
                 else world()[key] = value;
                 return true;
             },
-            has: (target, key) => (mine(key) ? key in target : key in world()),
+            has: (target, key) => key in target || key in world(),
             deleteProperty: (target, key) => (mine(key) ? delete target[key] : delete world()[key]),
-            ownKeys: (target) => [...new Set([...Reflect.ownKeys(world()).filter((key) => !mine(key)), ...Reflect.ownKeys(target)])],
+            ownKeys: (target) => [...new Set([...Reflect.ownKeys(world()).filter((key) => !held(target, key)), ...Reflect.ownKeys(target)])],
             getOwnPropertyDescriptor: (target, key) => {
-                const source = mine(key) ? target : world();
+                const source = held(target, key) ? target : world();
                 if (!Object.prototype.hasOwnProperty.call(source, key)) return undefined;
                 return { value: source[key], writable: true, enumerable: true, configurable: true };
             },

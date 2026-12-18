@@ -254,7 +254,7 @@ export class GeneratedDetails {
      */
     static forRoute(app, route, { journal = false } = {}) {
         return this.#rows([
-            ["FILRODENSWMB.UI.GeneratedRouteKind", this.routeKindName(route)],
+            ["FILRODENSWMB.UI.GeneratedRouteKind", this.routeKindName(route, app)],
             ["FILRODENSWMB.UI.GeneratedRouteClass", this.routeClassName(route)],
             ["FILRODENSWMB.UI.GeneratedLength", this.lengthOf(app, route)],
             ["FILRODENSWMB.UI.GeneratedNextRun", route.generated ? this.#fate(route) : null],
@@ -262,9 +262,10 @@ export class GeneratedDetails {
     }
 
     /** A route's kind as a reader names it: an old road, or its transport (road, river route, sea lane). */
-    static routeKindName(route) {
+    static routeKindName(route, app = null) {
         if (route.generated?.oldRoad) return platform.i18n.localize("FILRODENSWMB.UI.RouteStyleOldRoad");
-        const transport = TRANSPORTS[route.transport ?? "road"];
+        // An air lane on a map of open sky (the Aerial map's, Layers 4b)
+        const transport = route.transport === "sea" && app?.uiState?.cloudSea === true ? "FILRODENSWMB.UI.TransportAir" : TRANSPORTS[route.transport ?? "road"];
         return transport ? platform.i18n.localize(transport) : null;
     }
 

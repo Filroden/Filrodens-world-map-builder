@@ -51,6 +51,8 @@ const GEOLOGY = ["geology"];
 const UNDERGROUND = ["underground"];
 /** The Surface map and every Underground map: the tools of a map with a run of its own (B3, decision 64). */
 const BELOW_TOO = ["surface", "underground"];
+/** Every map with a run of its own: the Surface map, every Underground map and the Aerial map (Layers 4b), its Populate tools. */
+const RUN_MAPS = ["surface", "underground", "aerial"];
 // The Surface map's shaping tools offered on the Aerial map too (Layers 4): Map setup (its own
 // setup in place of the Terrain card, the land masks its islands), Terrain, Biomes and Features
 const SKY_TOO = ["surface", "aerial"];
@@ -99,16 +101,17 @@ export const WORLD_DEFINITION = defineStudio({
         tool("climate", "shape", "temperature", "FILRODENSWMB.UI.ToolClimate", { next: next("biomes", "FILRODENSWMB.UI.NextReasonClimate") }),
         tool("biomes", "shape", "forest", "FILRODENSWMB.UI.ToolBiomes", { mapTypes: SKY_TOO, next: next("features", "FILRODENSWMB.UI.NextReasonBiomes"), stateWord: "painting" }),
         // Select starts editing in River (see PickTool.settleForEditing)
-        tool("features", "shape", "ssid-chart", "FILRODENSWMB.UI.ToolFeatures", { mapTypes: SKY_TOO, next: next("influences", "FILRODENSWMB.UI.NextReasonFeatures"), nexts: { aerial: next("links", "FILRODENSWMB.UI.NextReasonAerialFeatures") }, stateWord: { select: "drawing", spring: "placing", river: "drawing", fault: "drawing" } }),
-        tool("influences", "populate", "tune", "FILRODENSWMB.UI.ToolInfluences", { mapTypes: BELOW_TOO, next: next("generate", "FILRODENSWMB.UI.NextReasonInfluences"), stateWord: "painting" }),
-        // Also on an Underground map (B3b): the band's own run, its sections chosen by map type (GeneratePanel)
-        tool("generate", "populate", "generate", "FILRODENSWMB.UI.ToolGenerate", { mapTypes: BELOW_TOO, ledes: { underground: "FILRODENSWMB.UI.LedeGenerateUnderground" }, next: next("regions", "FILRODENSWMB.UI.NextReasonGenerate") }),
-        tool("regions", "populate", "pentagon", "FILRODENSWMB.UI.ToolRegions", { mapTypes: BELOW_TOO, next: next("infrastructure", "FILRODENSWMB.UI.NextReasonRegions"), stateWord: "painting" }),
+        tool("features", "shape", "ssid-chart", "FILRODENSWMB.UI.ToolFeatures", { mapTypes: SKY_TOO, next: next("influences", "FILRODENSWMB.UI.NextReasonFeatures"), stateWord: { select: "drawing", spring: "placing", river: "drawing", fault: "drawing" } }),
+        // The Populate tools on every map with a run (the Aerial map's in Layers 4b)
+        tool("influences", "populate", "tune", "FILRODENSWMB.UI.ToolInfluences", { mapTypes: RUN_MAPS, next: next("generate", "FILRODENSWMB.UI.NextReasonInfluences"), stateWord: "painting" }),
+        // Also on an Underground map (B3b) and the Aerial map (Layers 4b): its own run, its sections chosen by map type (GeneratePanel)
+        tool("generate", "populate", "generate", "FILRODENSWMB.UI.ToolGenerate", { mapTypes: RUN_MAPS, ledes: { underground: "FILRODENSWMB.UI.LedeGenerateUnderground", aerial: "FILRODENSWMB.UI.LedeGenerateAerial" }, next: next("regions", "FILRODENSWMB.UI.NextReasonGenerate") }),
+        tool("regions", "populate", "pentagon", "FILRODENSWMB.UI.ToolRegions", { mapTypes: RUN_MAPS, next: next("infrastructure", "FILRODENSWMB.UI.NextReasonRegions"), stateWord: "painting" }),
         // Also on an Underground map (Sub B2b1): its tunnels, in Route mode only until its places (B3)
-        tool("infrastructure", "populate", "location-city", "FILRODENSWMB.UI.ToolInfrastructure", { mapTypes: BELOW_TOO, ledes: { underground: "FILRODENSWMB.UI.LedeInfrastructureUnderground" }, next: next("links", "FILRODENSWMB.UI.NextReasonInfrastructure"), stateWord: { pin: "placing", route: "drawing" } }),
+        tool("infrastructure", "populate", "location-city", "FILRODENSWMB.UI.ToolInfrastructure", { mapTypes: RUN_MAPS, ledes: { underground: "FILRODENSWMB.UI.LedeInfrastructureUnderground", aerial: "FILRODENSWMB.UI.LedeInfrastructureAerial" }, next: next("links", "FILRODENSWMB.UI.NextReasonInfrastructure"), stateWord: { pin: "placing", route: "drawing" } }),
         // The world's links between its maps (Sub B2b3; boards Sb6 and Sb6b): cave mouths and shafts
-        tool("links", "populate", "link-vertical", "FILRODENSWMB.UI.LinksTool", { mapTypes: LINKED, lede: "FILRODENSWMB.UI.LinksToolHint", next: next("labels", "FILRODENSWMB.UI.NextReasonLinks"), nexts: { aerial: next("cartography", "FILRODENSWMB.UI.NextReasonAerialLinks") }, stateWord: "placing" }),
-        tool("labels", "populate", "insert-text", "FILRODENSWMB.UI.ToolLabels", { mapTypes: BELOW_TOO, next: next("cartography", "FILRODENSWMB.UI.NextReasonLabels"), stateWord: "placing" }),
+        tool("links", "populate", "link-vertical", "FILRODENSWMB.UI.LinksTool", { mapTypes: LINKED, lede: "FILRODENSWMB.UI.LinksToolHint", next: next("labels", "FILRODENSWMB.UI.NextReasonLinks"), stateWord: "placing" }),
+        tool("labels", "populate", "insert-text", "FILRODENSWMB.UI.ToolLabels", { mapTypes: RUN_MAPS, next: next("cartography", "FILRODENSWMB.UI.NextReasonLabels"), stateWord: "placing" }),
         // On every map (FA4d, §8 question 9): each map its own scale bar, border and decorations (see MapCartography)
         tool("cartography", "finish", "explore", "FILRODENSWMB.UI.ToolCartography", { mapTypes: ALL, next: next("export", "FILRODENSWMB.UI.NextReasonCartography"), stateWord: "placing" }),
         tool("export", "finish", "png", "FILRODENSWMB.UI.ToolExport", { mapTypes: ALL }),
@@ -184,8 +187,9 @@ export const WORLD_DEFINITION = defineStudio({
             thematic: { layers: FILRODENSWMB.THEMATIC.LAYERS.map((layer) => layer.id).filter((id) => id !== "cleared"), lines: [...FILRODENSWMB.THEMATIC.LINES] },
         },
         // The Aerial map (Layers 4a): its terrain and biomes as the Surface map's, its links, its
-        // Cartography, the map aids and the surface beneath its sea of cloud; its run's parts in 4b
-        aerial: { menus: ["visibility", "show"], show: ["terrain", "biomes", "links", "cartography", "aids", "otherMaps", "otherMapsOpacity"] },
+        // Cartography, the map aids and the surface beneath its sea of cloud; its run's places and
+        // air lanes, regions, labels and the detail level (4b); Thematic views in 4c
+        aerial: { menus: ["visibility", "show"], show: ["terrain", "biomes", "infrastructure", "links", "regions", "labels", "cartography", "aids", "detail", "otherMaps", "otherMapsOpacity"] },
     },
     // What each map type's Report holds as its legend (see MapLegends)
     legend: { surface: SURFACE_LEGEND, geology: GEOLOGY_LEGEND, underground: UNDERGROUND_LEGEND, aerial: SURFACE_LEGEND },

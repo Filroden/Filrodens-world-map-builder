@@ -25,6 +25,11 @@ import { AERIAL_KIND } from "../layers/AerialKind.js";
  *   null before it is made; a layer map also has `lede()`, its page's line saying what it is, for
  *   a page with no figures yet.
  *
+ * A kind may have:
+ * - `lives`: `{label, hint}`, its tick in a culture's Lives (Layers 4b, Ken's §10 answer 5): a
+ *   culture lives on the maps whose ticks it has (GeneratorSettings.livesOf);
+ * - `settlementMaps: false`: its pins have no settlement maps (decision 78; SettlementMaps.pinCard).
+ *
  * A layer map (`layer: true`) has besides:
  * - `file`: its file's reader and writer (`check`, `read`, `write`; its header on LayerFile);
  * - `ready(app)`, `save(app, {asNew})`, `removed(app)`: waiting for it to load, what a save hands
@@ -81,6 +86,15 @@ export class MapKinds {
     /** Every kind, in order. */
     static all() {
         return MapKinds.#order().map((type) => MapKinds.#kinds[type]);
+    }
+
+    /**
+     * The ticks of a culture's Lives (Layers 4b): each kind registering `lives`, in order, keyed by
+     * its map type (the value a culture's `lives` holds).
+     * @returns {{value: string, label: string, hint: string}[]}
+     */
+    static lives() {
+        return MapKinds.all().filter((kind) => kind.lives).map((kind) => ({ value: kind.type, ...kind.lives }));
     }
 
     /** The layer maps' kinds (those with a file of their own), in order. */

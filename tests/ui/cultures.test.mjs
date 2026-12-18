@@ -580,32 +580,64 @@ test("on a held regional world the Names section is read only: a choice changes 
     assert.ok(!("names" in culture(app)));
 });
 
-test("Dwelling and Mining affinity (U-surface, boards M1 and M1b): drawn, applied with no undo step, written only once left, and a run out of date once either changes what it reads (U2)", async () => {
+/** Lives' ticks in the inspector, by map type. */
+const livesBoxes = (app) => Object.fromEntries([...form(app).querySelectorAll('input[name="cultureLives"]')].map((box) => [box.value, box]));
+
+test("Lives and Mining affinity (Layers 4b in place of Dwelling; U-surface, boards M1 and M1b): drawn, applied with no undo step, written only once left, and a run out of date once either changes what it reads (U2)", async () => {
     const app = await withCulture();
     const fields = form(app).elements;
-    assert.deepEqual([...fields.cultureDwelling.options].map((option) => option.value), ["surface", "both", "underground"]);
-    assert.equal(fields.cultureDwelling.value, "surface");
+    // A tick for each map kind a people can live on, in the kinds' order; Surface by default, and the only one ticked can't be unticked
+    let boxes = livesBoxes(app);
+    assert.deepEqual(Object.keys(boxes), ["surface", "underground", "aerial"]);
+    assert.deepEqual(Object.values(boxes).map((box) => box.checked), [true, false, false]);
+    assert.ok(boxes.surface.disabled, "the last tick is kept");
+    assert.match(form(app).textContent, /CultureLivesSurface/);
+    assert.match(form(app).textContent, /CultureLivesHint/);
     assert.equal(fields.cultureMining.value, "0");
     assert.match(form(app).textContent, /CultureMiningNeutral/, "its word beside its number");
-    assert.match(form(app).textContent, /CultureDwellingSurfaceHint/, "the chosen Dwelling's line");
     // Another field's change writes neither, so a culture never set there saves as before
     await commitField(fields.cultureOpenness, "0.3");
-    assert.ok(!("dwelling" in culture(app)) && !("miningAffinity" in culture(app)));
+    assert.ok(!("lives" in culture(app)) && !("dwelling" in culture(app)) && !("miningAffinity" in culture(app)));
     const stale = app.stale;
-    await commitField(form(app).elements.cultureDwelling, "underground");
+    await commitField(livesBoxes(app).underground, true);
     await commitField(form(app).elements.cultureMining, "0.8");
-    assert.equal(culture(app).dwelling, "underground");
+    assert.deepEqual(culture(app).lives, ["surface", "underground"]);
     assert.equal(culture(app).miningAffinity, 0.8);
     assert.equal(app.stale, stale + 2, "the run reads both (U2a)");
     assert.match(form(app).textContent, /CultureMiningEager/);
-    assert.match(form(app).textContent, /CultureDwellingUndergroundHint/);
-    // Back to Surface: kept as set
-    await commitField(form(app).elements.cultureDwelling, "surface");
-    assert.equal(culture(app).dwelling, "surface");
+    boxes = livesBoxes(app);
+    assert.ok(!boxes.surface.disabled && !boxes.underground.disabled, "two ticked: either can go");
+    // Living in the sky as well: it still lives on the ground, and what the run reads of it changed
+    await commitField(livesBoxes(app).aerial, true);
+    assert.deepEqual(culture(app).lives, ["surface", "underground", "aerial"]);
+    assert.equal(app.stale, stale + 3);
     noUndo(app);
 });
 
-test("the Cultures table names each culture's Dwelling and Mining affinity; the page's Could be done item counts cultures below while Underground settlements is off (FA4a)", async () => {
+test("Lives (Layers 4b): an older culture's Dwelling reads as its ticks with no change saved; once ticked, the Dwelling goes; a culture of the sky alone, before and after, leaves the Surface map's run as it is", async () => {
+    const app = await withCulture();
+    culture(app).dwelling = "both";
+    await CultureEditor.open(app, culture(app).id);
+    assert.deepEqual(Object.values(livesBoxes(app)).map((box) => box.checked), [true, true, false], "Both reads as Surface and Below");
+    // Unticking Surface: written as ticks, and the Dwelling read no more
+    await commitField(livesBoxes(app).surface, false);
+    assert.deepEqual(culture(app).lives, ["underground"]);
+    assert.ok(!("dwelling" in culture(app)));
+    // Into the sky alone: the Surface map's run read it before, so it is out of date once more
+    let stale = app.stale;
+    await commitField(livesBoxes(app).aerial, true);
+    await commitField(livesBoxes(app).underground, false);
+    assert.deepEqual(culture(app).lives, ["aerial"]);
+    assert.equal(app.stale, stale + 2);
+    // A sky culture's habitat changes only the Aerial map's run (its own fingerprint), not the Surface map's
+    stale = app.stale;
+    await commitField(form(app).elements.cultureOpenness, "0.9");
+    assert.equal(culture(app).openness, 0.9);
+    assert.equal(app.stale, stale, "the Surface map's run never read it");
+    noUndo(app);
+});
+
+test("the Cultures table names each culture's Lives and Mining affinity; the page's Could be done item counts cultures below while Underground settlements is off (FA4a)", async () => {
     const app = studio();
     app.surfaceMade = true;
     await addCulture(app, "Valefolk");
@@ -614,7 +646,11 @@ test("the Cultures table names each culture's Dwelling and Mining affinity; the 
     await drawPanel(app);
     const cells = [...app.root.querySelectorAll("tr[data-list-item]")].map((row) => [...row.querySelectorAll("td")].slice(2, 4).map((cell) => cell.textContent.trim()));
     // By name (FA5b): Stonefolk, then Valefolk
-    assert.deepEqual(cells, [["FILRODENSWMB.UI.CultureDwellingUnderground", "FILRODENSWMB.UI.CultureMiningShuns"], ["FILRODENSWMB.UI.CultureDwellingSurface", "FILRODENSWMB.UI.CultureMiningNeutral"]]);
+    assert.deepEqual(cells, [["FILRODENSWMB.UI.CultureLivesBelow", "FILRODENSWMB.UI.CultureMiningShuns"], ["FILRODENSWMB.UI.CultureLivesSurface", "FILRODENSWMB.UI.CultureMiningNeutral"]]);
+    // Several ticks are named in order
+    culture(app, 1).lives = ["aerial", "underground"];
+    assert.equal(CultureEditor.livesWords(culture(app, 1)), "FILRODENSWMB.UI.CultureLivesBelow, FILRODENSWMB.UI.CultureLivesSky");
+    culture(app, 1).lives = ["underground"];
     assert.ok(!app.root.querySelector(".fwmb-cultures-notices"), "following the cultures, settlements are on: no item");
     app.uiState.generatorSettings.underground = { settlements: false };
     await drawPanel(app);
@@ -630,10 +666,10 @@ test("the Cultures table names each culture's Dwelling and Mining affinity; the 
     assert.equal(CultureLists.notices(app), null, "no Surface map, no item");
 });
 
-test("on a held regional world Dwelling and Mining affinity are read only", async () => {
+test("on a held regional world Lives and Mining affinity are read only", async () => {
     const app = await withCulture();
     app.world = { held: true };
-    await commitField(form(app).elements.cultureDwelling, "both");
+    await commitField(livesBoxes(app).underground, true);
     await commitField(form(app).elements.cultureMining, "0.5");
-    assert.ok(!("dwelling" in culture(app)) && !("miningAffinity" in culture(app)));
+    assert.ok(!("lives" in culture(app)) && !("miningAffinity" in culture(app)));
 });

@@ -22,7 +22,8 @@ export class AerialTransfer {
         if (!card) return [];
         const raw = await platform.store.loadMapData(card.id);
         const checked = AerialFile.check(raw);
-        if (checked.file) return [{ file: checked.file, blobs: [] }];
+        // As it is written (its climate's bytes as text), so it leaves as JSON whole (Ken's 4b tests: a typed array went out as an object of numbers)
+        if (checked.file) return [{ file: AerialFile.write(checked.file), blobs: [] }];
         return raw === null || raw === undefined ? [] : [{ file: raw, card: LayerFile.card(card), carried: true, blobs: [] }];
     }
 

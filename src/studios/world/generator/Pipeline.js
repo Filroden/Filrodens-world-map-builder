@@ -4,6 +4,7 @@ import { buildModelCells } from "./CellValues.js";
 import { CellGraph, EDGE } from "./CellGraph.js";
 import { biomeZones } from "./CultureClimate.js";
 import { runBand } from "./BandRun.js";
+import { runSky } from "./SkyRun.js";
 import { engineCultures, engineZones, modelCellAt } from "./CultureInput.js";
 import { resolveCultures, sharesOf, spreadCultures, townMix } from "./Cultures.js";
 import { feedbackPass } from "./Feedback.js";
@@ -79,12 +80,16 @@ export class GenerationCancelled extends Error {
  *     payload's revision's, for checks that a rule's legacy setting gives the older run.
  * An Underground map's run (B3b, case A) is this run on its band's cells (`payload.band`; see
  * BandRun), which take the place of the cells read from terrain: no case B of its own, the
- * people-below rule, each tunnel an edge at its winding length.
+ * people-below rule, each tunnel an edge at its winding length. The Aerial map's run (Layers 4b)
+ * is this run on its own terrain, with the world's ages as the sky takes them (`payload.sky`; see
+ * SkyRun).
  *
  * @returns {Promise<object>} The run's result (see assembleResult).
  */
 export function runGenerator(payload, options = {}) {
-    return payload?.band && !payload.band.pass ? runBand(payload, options, runGenerator) : runModel(payload, options);
+    if (payload?.band && !payload.band.pass) return runBand(payload, options, runGenerator);
+    if (payload?.sky && !payload.sky.pass) return runSky(payload, options, runGenerator);
+    return runModel(payload, options);
 }
 
 /** The run itself (see runGenerator), on the Surface map's cells or a band's. */

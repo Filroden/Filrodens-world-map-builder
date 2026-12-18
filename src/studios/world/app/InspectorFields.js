@@ -121,8 +121,28 @@ export class InspectorFields {
      * @param {string|undefined} transport
      * @returns {(style: object) => boolean}
      */
-    static forTransport(transport) {
-        return (style) => !style.transport || style.transport === transport;
+    static forTransport(transport, app = null) {
+        // On a map of open sky (the Aerial map's, Layers 4b) a sea route is an air lane: the Sea lane
+        // styles are left off it, and the Sky lane styles off every other map (Ken's tests)
+        const leftOff = new Set((InspectorFields.skyMap(app) ? FILRODENSWMB.ROUTES.DEFAULT_STYLES : FILRODENSWMB.ROUTES.SKY_STYLES).filter((style) => style.transport === "sea").map((style) => style.id));
+        return (style) => (!style.transport || style.transport === transport) && !leftOff.has(style.id);
+    }
+
+    /** Whether the map in view is one of open sky (its sea a sea of cloud: the Aerial map's). */
+    static skyMap(app) {
+        return app?.uiState?.cloudSea === true;
+    }
+
+    /**
+     * The localisation key naming a route's transport: a sea route is an Air route on a map of open
+     * sky (Layers 4b).
+     * @param {object|null} app
+     * @param {string} transport
+     * @param {object} keys - The keys by transport.
+     */
+    static transportKey(app, transport, keys) {
+        if (transport === "sea" && InspectorFields.skyMap(app)) return keys.air ?? "FILRODENSWMB.UI.TransportAir";
+        return keys[transport] ?? keys.road;
     }
 
     /** The name of the style an object follows, for its group's badge, or null when it is Custom. */

@@ -1,7 +1,8 @@
 import { platform } from "../../../platform/index.js";
+import { InspectorFields } from "./InspectorFields.js";
 
 /** A route's kind as its stand-in says it, by its transport (a tunnel has its own: see MapStudio's list). */
-const KINDS = Object.freeze({ road: "FILRODENSWMB.UI.RouteStandInRoad", river: "FILRODENSWMB.UI.RouteStandInRiver", sea: "FILRODENSWMB.UI.RouteStandInSea" });
+const KINDS = Object.freeze({ road: "FILRODENSWMB.UI.RouteStandInRoad", river: "FILRODENSWMB.UI.RouteStandInRiver", sea: "FILRODENSWMB.UI.RouteStandInSea", air: "FILRODENSWMB.UI.RouteStandInAir" });
 /** How near an end a named pin must be to name it, as a share of the map's longer side. */
 const END_REACH = 0.03;
 
@@ -21,7 +22,7 @@ export class RouteStandIn {
      */
     static of(app, route, places = RouteStandIn.places(app)) {
         const i18n = platform.i18n;
-        const kind = i18n.localize(route.generated?.oldRoad ? "FILRODENSWMB.UI.RouteStyleOldRoad" : (KINDS[route.transport] ?? KINDS.road));
+        const kind = i18n.localize(route.generated?.oldRoad ? "FILRODENSWMB.UI.RouteStyleOldRoad" : InspectorFields.transportKey(app, route.transport, KINDS));
         const unnamed = i18n.format("FILRODENSWMB.UI.RouteStandInUnnamed", { kind });
         const line = app.meshSession?.routeLine?.(route) ?? [];
         if (line.length < 2) return unnamed;

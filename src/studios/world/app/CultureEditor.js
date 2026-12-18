@@ -4,13 +4,14 @@ import { typed } from "../data/MapRules.js";
 import { elevationReading, mapUnitOf } from "../data/MapScale.js";
 import { niceDistance, stepPlaces } from "../../../kernel/data/MapUnit.js";
 import { ProceduralEngine } from "../generation/ProceduralEngine.js";
-import { dwellingOf, miningAffinityOf, miningWordOf } from "../generator/GeneratorSettings.js";
+import { livesOf, livesOn, miningAffinityOf, miningWordOf } from "../generator/GeneratorSettings.js";
 import { biomeZones, CLIMATES, climateOf, landBiomeIds, zoneCoverage } from "../generator/CultureClimate.js";
 import { ColorMath } from "../../../kernel/util/ColorMath.js";
 import { CultureMarkers } from "./CultureMarkers.js";
 import { GeneratePanel } from "./GeneratePanel.js";
 import { Inspector } from "./Inspector.js";
 import { InspectorFields } from "./InspectorFields.js";
+import { MapKinds } from "./MapKinds.js";
 import { MapStateManager } from "./MapStateManager.js";
 import { RuleEditorDialog } from "./RuleEditorDialog.js";
 import { platform } from "../../../platform/index.js";
@@ -71,13 +72,6 @@ const choiceKey = (stem, value) => `FILRODENSWMB.UI.${stem}${value.replace(/(^|-
 const STEP = 0.01;
 const DENSITY_STEP = 0.05;
 
-/** Each Dwelling's name and the line said under the field (CULTURES.DWELLINGS; board M1b). */
-const DWELLING_STRINGS = Object.freeze({
-    surface: { label: "FILRODENSWMB.UI.CultureDwellingSurface", hint: "FILRODENSWMB.UI.CultureDwellingSurfaceHint" },
-    both: { label: "FILRODENSWMB.UI.CultureDwellingBoth", hint: "FILRODENSWMB.UI.CultureDwellingBothHint" },
-    underground: { label: "FILRODENSWMB.UI.CultureDwellingUnderground", hint: "FILRODENSWMB.UI.CultureDwellingUndergroundHint" },
-});
-
 /** The relief quick picks, by their top (elevation units; FIELDS.relief.max is the track's end). */
 const RELIEF_ZONES = Object.freeze([
     Object.freeze({ key: "Flat", to: 0.02 }),
@@ -123,9 +117,22 @@ export class CultureEditor {
         };
     }
 
-    /** Dwelling's three choices (board M1b), the culture's chosen, with the line said under the field. */
-    static dwellingChoices(chosen) {
-        return FILRODENSWMB.GENERATOR.CULTURES.DWELLINGS.map((value) => ({ value, ...DWELLING_STRINGS[value], selected: value === chosen }));
+    /**
+     * Lives' ticks (Layers 4b, Ken's §10 answer 5, in place of Dwelling): one for each map kind a
+     * culture can live on (MapKinds.lives), the culture's ticked. The only one ticked can't be
+     * unticked (a culture lives somewhere).
+     * @param {object} culture
+     * @returns {{value: string, label: string, hint: string, checked: boolean, locked: boolean}[]}
+     */
+    static livesChoices(culture) {
+        const lives = livesOf(culture);
+        return MapKinds.lives().map((kind) => ({ ...kind, checked: lives.includes(kind.value), locked: lives.length === 1 && lives[0] === kind.value }));
+    }
+
+    /** Where a culture lives, in words: its ticks' names in order (a list's Lives column). */
+    static livesWords(culture) {
+        const words = this.livesChoices(culture).filter((choice) => choice.checked).map((choice) => platform.i18n.localize(choice.label));
+        return words.join(", ");
     }
 
     /** The template's context. */
@@ -154,7 +161,7 @@ export class CultureEditor {
             },
             // Mining affinity's word, beside its number (board M1)
             miningWord: platform.i18n.localize(`FILRODENSWMB.UI.CultureMining${miningWordOf(miningAffinityOf(culture))}`),
-            dwellings: this.dwellingChoices(dwellingOf(culture)),
+            lives: this.livesChoices(culture),
             bands: {
                 // Relief is a height difference: read in the world's unit, the handles keeping their step
                 relief: { ...band(habitat.relief, 0, reliefMax), min: 0, max: reliefMax, step: STEP / 2, zones: reliefZones, measure: this.#reliefMeasure(app) },
@@ -334,11 +341,14 @@ export class CultureEditor {
         habitat.coast = number("habitatCoast", habitat.coast ?? 0);
         habitat.river = number("habitatRiver", habitat.river ?? 0);
         const name = String(form.elements.cultureName?.value ?? "").trim();
-        // Dwelling and Mining affinity (U-surface): written once they leave their defaults, or once
-        // the culture has them, so a culture never edited there saves as it did
+        // Lives (Layers 4b) and Mining affinity (U-surface): written once they leave what the culture
+        // reads as, or once the culture has them, so a culture never edited there saves as it did. A
+        // form with no tick (the last one can't be unticked) keeps the culture's
         const underground = {};
-        const dwelling = form.elements.cultureDwelling?.value;
-        if (dwelling && (dwelling !== dwellingOf({}) || "dwelling" in culture)) underground.dwelling = dwelling;
+        const boxes = [...form.querySelectorAll('input[name="cultureLives"]')];
+        const ticked = boxes.filter((box) => box.checked).map((box) => box.value);
+        const before = livesOf(culture);
+        if (boxes.length && ticked.length && ("lives" in culture || ticked.length !== before.length || ticked.some((type) => !before.includes(type)))) underground.lives = ticked;
         const mining = number("cultureMining", miningAffinityOf(culture));
         if (mining !== FIELDS.miningAffinity.default || "miningAffinity" in culture) underground.miningAffinity = mining;
         return {
@@ -357,13 +367,19 @@ export class CultureEditor {
      * What Generate reads of a culture, to compare: everything but its name and colour and its names
      * settings (read only by settlement maps' households), its habitat by the climate it means (an
      * older culture's bands and the one zone they become read the same), and its Dwelling and Mining
-     * affinity as the run reads them (U-surface's U2: an unset one and its default read the same).
+     * affinity as the run reads them (U-surface's U2: an unset one and its default read the same),
+     * its Lives by its ticks (an older culture's Dwelling and the ticks it reads as read the same).
      */
     static #generatorReading(culture) {
-        const { name: _name, color: _color, names: _names, households: _households, dwelling: _dwelling, miningAffinity: _mining, habitat = {}, ...rest } = culture;
+        const { name: _name, color: _color, names: _names, households: _households, dwelling: _dwelling, lives: _lives, miningAffinity: _mining, habitat = {}, ...rest } = culture;
         const { mode, biomes, zones } = climateOf(habitat);
         const { relief = null, coast = 0, river = 0 } = habitat;
-        return JSON.stringify([rest, mode, biomes, zones, relief, coast, river, dwellingOf(culture), miningAffinityOf(culture)]);
+        return JSON.stringify([rest, mode, biomes, zones, relief, coast, river, [...livesOf(culture)].sort(), miningAffinityOf(culture)]);
+    }
+
+    /** Whether a culture lives on the ground (the Surface map's run reads it: see culturesOnGround). */
+    static #onGround(culture) {
+        return livesOn(culture, "surface") || livesOn(culture, "underground");
     }
 
     /**
@@ -378,8 +394,13 @@ export class CultureEditor {
         if (!InspectorFields.differs(culture, values)) return false;
         const generatorReads = this.#generatorReading(culture) !== this.#generatorReading({ ...culture, ...values });
         if (WorldEditors.readOnly(app)) return false;
+        // The Surface map's run reads only the cultures living on the ground: a culture of the sky
+        // alone, before and after, leaves it as it is (the Aerial map's run is out of date by its own fingerprint)
+        const ground = CultureEditor.#onGround(culture) || CultureEditor.#onGround({ ...culture, ...values });
         Object.assign(culture, values);
-        if (generatorReads) app.markGeneratorStale?.();
+        // Its ticks are where it lives from now on: the Dwelling it had is read no more
+        if ("lives" in values) delete culture.dwelling;
+        if (generatorReads && ground) app.markGeneratorStale?.();
         else app._repaintVectors?.();
         app.view?.render(["context"]);
         app.markDirty();

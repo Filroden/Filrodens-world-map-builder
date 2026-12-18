@@ -23,6 +23,9 @@ export const SURFACE_KIND = Object.freeze({
     /** The shortcuts sheet's heading over its tools (a key). */
     sheetTitle: "FILRODENSWMB.UI.LayerSurfaceFull",
 
+    /** Its tick in a culture's Lives (Layers 4b; see GeneratorSettings.livesOf). */
+    lives: Object.freeze({ label: "FILRODENSWMB.UI.CultureLivesSurface", hint: "FILRODENSWMB.UI.CultureLivesSurfaceHint" }),
+
     maps(app) {
         // Not made yet: Make the Surface map takes its card's place (the overview)
         if (app.surfaceMade === false) return [];

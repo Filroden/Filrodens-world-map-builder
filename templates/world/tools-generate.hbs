@@ -10,7 +10,9 @@
     "generator.<path>" and kept with the map. The estimate and the notices come from GeneratePanel.
     On an Underground map (generate.band, B3b) the same panel, its sections chosen by map type: no
     Underground section or Fill in, Output's switches the band's, Results its own rows, and a quiet
-    line when no culture lives below.
+    line when no culture lives below. On the Aerial map (generate.aerial, Layers 4b) likewise: its
+    own place and route switches (Air lanes for sea lanes), Results' Islands settled, and a quiet
+    line when no culture lives in the sky; a regional world's (carried) is held, as above.
 --}}
 {{#unless generate.held}}
 <div class="fwmb-generate-action">
@@ -154,7 +156,7 @@
     <p class="fwmb-hint{{#if generate.underground.settlements.quiet}} fwmb-underground-quiet{{/if}}">{{generate.underground.settlements.line}}</p>
     {{#if generate.underground.settlements.cultures}}
     <div class="fwmb-goto">
-        <p>{{localize "FILRODENSWMB.UI.UndergroundDwellingGoto"}} <b>{{localize "FILRODENSWMB.UI.WorldMenuCulturesPath"}}</b></p>
+        <p>{{localize "FILRODENSWMB.UI.UndergroundLivesGoto"}} <b>{{localize "FILRODENSWMB.UI.WorldMenuCulturesPath"}}</b></p>
         <div class="fwmb-goto-row"><button type="button" class="fwmb-btn fwmb-btn--go" data-action="openWorldTool" data-tool="worldCultures">{{localize "FILRODENSWMB.UI.Go"}}</button></div>
     </div>
     {{/if}}

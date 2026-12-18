@@ -7,6 +7,7 @@ import { MapMarks } from "../app/MapMarks.js";
 import { MapPages } from "../app/MapPages.js";
 import { WorldsPanel } from "../app/WorldsPanel.js";
 import { WorldLinks } from "../app/WorldLinks.js";
+import { AerialCut } from "./AerialCut.js";
 import { AerialFile } from "./AerialFile.js";
 import { AERIAL_VIEW } from "./AerialMap.js";
 import { AerialTransfer } from "./AerialTransfer.js";
@@ -28,6 +29,12 @@ export const AERIAL_KIND = Object.freeze({
 
     /** The shortcuts sheet's heading over its tools (a key). */
     sheetTitle: "FILRODENSWMB.UI.LayerAerialFull",
+
+    /** Its tick in a culture's Lives (Layers 4b): living in the sky, on its islands. */
+    lives: Object.freeze({ label: "FILRODENSWMB.UI.CultureLivesSky", hint: "FILRODENSWMB.UI.CultureLivesSkyHint" }),
+
+    /** Its pins have no settlement maps (decision 78): Make settlement map is not offered on them. */
+    settlementMaps: false,
 
     /** What its page says it is (see MapPages). */
     lede: () => platform.i18n.localize("FILRODENSWMB.JOURNAL.LedeAerial"),
@@ -77,13 +84,21 @@ export const AERIAL_KIND = Object.freeze({
     }),
 
     /**
-     * The cut (plan §1): in 4a a regional world takes no Aerial map (one is not added there either;
-     * its sky is carried from its parent with its run in 4b), so the crop fingerprint reads nothing of it.
+     * The cut (plan §1, 4b): a regional world takes its parent's sky, carried (see AerialCut): its
+     * islands and terrain inputs, its run's and Populate's content and a copy of its run on the
+     * crop. One is never added there (Add a map… refuses), and the carried one is never made
+     * again, refreshed or run there.
      */
     cut: Object.freeze({
-        taken: () => null,
-        print: () => null,
-        entries: async () => [],
+        taken: (map, plan) => AerialCut.taken(map, plan),
+        print: (app, plan) => AerialCut.print(app, plan),
+        async entries(app, plan, payload) {
+            const map = app.aerial?.made ?? null;
+            const file = await AerialCut.fileFor(app, plan, payload);
+            if (!map || !file) return [];
+            const title = AERIAL_KIND.title(app, file);
+            return [{ id: null, linkId: map.id, type: MAP_TYPES.AERIAL, title, data: file, changed: true, card: AerialTransfer.card(file), blobs: [], page: await MapPages.bare(title, AERIAL_KIND.lede()) }];
+        },
     }),
 
     transfer: Object.freeze({

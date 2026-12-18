@@ -13,6 +13,8 @@ import { GEOLOGY_VERSION } from "../layers/Geology.js";
  *   the Local studio's registration, as the World studio never imports it.
  * - An Underground map: its run's band rules (GENERATOR.BAND.REVISION; `bandRevision` on its run,
  *   B3b), none while it has no run.
+ * - The Aerial map: its run's sky rules (GENERATOR.SKY.REVISION; `aerialRevision` on its run,
+ *   Layers 4b), none while it has no run.
  *
  * Each entry: `current(app)`, today's revision; `of(source)`, the one a map was made with, from what
  * the map type keeps it in (a uiState, a Geology file, a settlement card), or null when unknown.
@@ -30,6 +32,10 @@ export const RUN_REVISIONS = Object.freeze({
     underground: Object.freeze({
         current: () => FILRODENSWMB.GENERATOR.BAND.REVISION,
         of: (modelRun) => (modelRun ? (Number.isInteger(modelRun.bandRevision) ? modelRun.bandRevision : 1) : null),
+    }),
+    aerial: Object.freeze({
+        current: () => FILRODENSWMB.GENERATOR.SKY.REVISION,
+        of: (modelRun) => (modelRun ? (Number.isInteger(modelRun.aerialRevision) ? modelRun.aerialRevision : 1) : null),
     }),
     settlement: Object.freeze({
         current: (app) => app?.shell?.registry?.get?.("local")?.engineRevision ?? null,

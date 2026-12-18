@@ -44,6 +44,9 @@ const KINDS = Object.freeze([
     { value: "coastMask", label: "FILRODENSWMB.UI.ModeCoast", tooltip: "FILRODENSWMB.UI.DrawCoastMaskHint", coast: true },
 ]);
 
+/** The sea's kind on a map of open sky (Layers 4b, Ken's tests): Sky, not Ocean. */
+const SKY_KIND = Object.freeze({ value: "subtractMask", label: "FILRODENSWMB.UI.ModeSky", tooltip: "FILRODENSWMB.UI.DrawSkyMaskHint" });
+
 /** The tool's state per studio: the draft's flat points, the pointer, a press and a drag under way. */
 const STATE = new WeakMap();
 
@@ -98,9 +101,13 @@ export class MaskTool {
         app.uiState.maskMode = "draw";
     }
 
-    /** The kinds this map offers: Coast only where masks have coast settings (see MaskSettings). */
+    /**
+     * The kinds this map offers: Coast only where masks have coast settings (see MaskSettings); on a
+     * map whose sea is a sea of cloud (the Aerial map's, Layers 4) the sea's kind reads **Sky**.
+     */
     static #kinds(app) {
-        return KINDS.filter((kind) => !kind.coast || TerrainVersion.usesCurrentCoastline(app.uiState));
+        const sky = app.uiState.cloudSea === true;
+        return KINDS.filter((kind) => !kind.coast || TerrainVersion.usesCurrentCoastline(app.uiState)).map((kind) => (sky && kind.value === "subtractMask" ? SKY_KIND : kind));
     }
 
     /** What the bar shows besides its modes (see toolbar-scene.hbs): Draw's kind and what it does, and the draft's points or the mask chosen. */
@@ -112,7 +119,7 @@ export class MaskTool {
             drawing: mode === "draw",
             kinds: MaskTool.#kinds(app).map((entry) => ({ value: entry.value, text: localize(entry.label), selected: entry.value === kind })),
             // What the kind chosen does, the select's tooltip (Coast only's most of all)
-            kindTooltip: localize(KINDS.find((entry) => entry.value === kind).tooltip),
+            kindTooltip: localize(MaskTool.#kinds(app).find((entry) => entry.value === kind)?.tooltip ?? KINDS.find((entry) => entry.value === kind).tooltip),
             draftPoints: state.draft ? state.draft.length / 2 : 0,
             draftLine: state.draft ? Measure.counted("FILRODENSWMB.UI.CavernDraftPoints", state.draft.length / 2) : null,
             chosen: MaskTool.chosenMask(app)?.name ?? null,
