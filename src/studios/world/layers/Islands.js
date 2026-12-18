@@ -64,6 +64,9 @@ export const ISLAND_RULES = Object.freeze({
     PAINTED: 0.5,
 });
 
+/** Random mask's rules (Layers 4c): places tried, points round an island's rim kept off land, and a Sky shape's radius as a share of its island's. */
+const ONE_RULES = Object.freeze({ TRIES: 32, RIM: 8, BITE: 1 / 3 });
+
 /** The hashes' purposes (Y4's, kept). */
 const DRAW = Object.freeze({ SITE_X: 1, SITE_Y: 2, KEEP: 3, SIZE_A: 4, SIZE_B: 5, SATELLITES: 6, ANGLE: 10, OUT: 20, SATELLITE_SIZE: 30, WALK: 101 });
 const TAU = Math.PI * 2;
@@ -147,6 +150,104 @@ export class Islands {
     static liftAt(x, y, kmPerPx, key, painted = null) {
         const noise = Noise.fbm(x, y, ISLAND_RULES.LIFT_KM / kmPerPx, 3, key + 3);
         return Math.max(0, Math.min(1, 0.5 + ISLAND_RULES.LIFT_CONTRAST * noise + ISLAND_RULES.PAINTED * (painted ? painted(x, y) : 0)));
+    }
+
+    /**
+     * **Random map** on the Aerial map (Layers 4c, Ken's answer 1): a scatter of islands as Remake
+     * islands… would make them with another seed (`seed`, drawn afresh by the caller), but added to
+     * the map, never in place of its islands: an island whose heart lies on land the map's masks
+     * already make is left out with its satellites, and a satellite on land too, so nothing piles
+     * on an island that is there.
+     * @param {object} spec - As build's, with `masks`, the map's land masks now.
+     * @returns {object[]} build's records, those left.
+     */
+    static scatter({ frame, seed, settings = {}, painted = null, masks = [] }) {
+        const onLand = Islands.#landOf(masks);
+        const skipped = new Set();
+        return Islands.build({ frame, seed, settings, painted }).filter((record) => {
+            if (record.kind === "satellite" && skipped.has(record.island)) return false;
+            if (!onLand(record.x, record.y)) return true;
+            if (record.kind === "island") skipped.add(record.id);
+            return false;
+        });
+    }
+
+    /**
+     * **Random mask** on the Aerial map with Land chosen (Layers 4c, Ken's answer 2): one island in
+     * open sky, no satellites, its size drawn as build draws an island's (about Island size), its
+     * outline the generated islands' turning walk. Its heart and its rim are kept off the land the
+     * masks make; after `TRIES` places with no room, null.
+     * @param {object} spec - As build's (no `painted`), with `masks`.
+     * @returns {object|null} One record, as build's.
+     */
+    static one({ frame, seed, settings = {}, masks = [] }) {
+        const s = { ...ISLAND_DEFAULTS, ...settings };
+        const key = Noise.seedOf(String(seed ?? ""));
+        const kmPerPx = frame.kmPerPx;
+        const onLand = Islands.#landOf(masks);
+        const smallest = ISLAND_RULES.MIN_RADIUS_PX * kmPerPx;
+        for (let t = 0; t < ONE_RULES.TRIES; t++) {
+            const u1 = Math.max(1e-9, Noise.hash01(t, 0, key, DRAW.SIZE_A));
+            const u2 = Noise.hash01(t, 0, key, DRAW.SIZE_B);
+            const normal = Math.sqrt(-2 * Math.log(u1)) * Math.cos(TAU * u2);
+            const radiusKm = Math.max(smallest, s.sizeKm * Math.min(ISLAND_RULES.MAX_SIZE, Math.max(ISLAND_RULES.MIN_SIZE, Math.exp(ISLAND_RULES.SPREAD * normal))));
+            const radiusPx = radiusKm / kmPerPx;
+            // Wholly on the map where it fits, so an island is never mostly off its edge
+            const margin = Math.min(radiusPx, frame.width / 2, frame.height / 2);
+            const x = margin + Noise.hash01(t, 0, key, DRAW.SITE_X) * (frame.width - 2 * margin);
+            const y = margin + Noise.hash01(t, 0, key, DRAW.SITE_Y) * (frame.height - 2 * margin);
+            const rim = Array.from({ length: ONE_RULES.RIM }, (_, k) => [x + Math.cos((TAU * k) / ONE_RULES.RIM) * radiusPx, y + Math.sin((TAU * k) / ONE_RULES.RIM) * radiusPx]);
+            if (onLand(x, y) || rim.some(([rx, ry]) => onLand(rx, ry))) continue;
+            return Islands.#record({ id: "one", kind: "island", site: [t, 0], x, y, radiusKm, island: "one", key, kmPerPx });
+        }
+        return null;
+    }
+
+    /**
+     * **Random mask** on the Aerial map with Sky or Coast only chosen (Layers 4c, Ken's answer 2):
+     * an outline over one of the islands the masks make, as the Surface map's Ocean shape is made
+     * over land, a third of that island's radius (by its outline's area) about a point inside it, so
+     * it cuts a bay or a lake. Null with no island.
+     * @param {{seed: string, masks: object[]}} spec
+     * @returns {Array<{x: number, y: number}>|null}
+     */
+    static bite({ seed, masks = [] }) {
+        const islands = masks.filter((mask) => mask.operation === "add" && mask.points?.length >= 3);
+        if (!islands.length) return null;
+        const key = Noise.seedOf(String(seed ?? ""));
+        const island = islands[Math.floor(Noise.hash01(0, 0, key, DRAW.KEEP) * islands.length)];
+        const radiusPx = Math.sqrt(Math.abs(Islands.#area(island.points)) / Math.PI) * ONE_RULES.BITE;
+        const xs = island.points.map((point) => point.x);
+        const ys = island.points.map((point) => point.y);
+        const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+        let at = Islands.heartOf(island.points);
+        for (let t = 0; t < ONE_RULES.TRIES; t++) {
+            const x = x0 + Noise.hash01(t, 1, key, DRAW.SITE_X) * (x1 - x0);
+            const y = y0 + Noise.hash01(t, 1, key, DRAW.SITE_Y) * (y1 - y0);
+            if (!Islands.inside(island.points, x, y)) continue;
+            at = { x, y };
+            break;
+        }
+        let k = 0;
+        const random = () => Noise.hash01(0, 2, key, DRAW.WALK, k++);
+        return Caverns.turningWalk(random, Caverns.nodeCount(radiusPx)).map(([ux, uy]) => ({ x: q(at.x + ux * radiusPx), y: q(at.y + uy * radiusPx) }));
+    }
+
+    /** Whether a map point is land by the masks (the last that holds it decides, as the terrain reads them; Coast only shapes none). */
+    static #landOf(masks) {
+        const shaping = (masks ?? []).filter((mask) => mask.operation !== "settings" && mask.points?.length >= 3);
+        return (x, y) => {
+            let land = false;
+            for (const mask of shaping) if (Islands.inside(mask.points, x, y)) land = mask.operation !== "subtract";
+            return land;
+        };
+    }
+
+    /** An outline's signed area, in map pixels squared. */
+    static #area(points) {
+        let sum = 0;
+        for (let a = 0, b = points.length - 1; a < points.length; b = a++) sum += points[b].x * points[a].y - points[a].x * points[b].y;
+        return sum / 2;
     }
 
     /** One island's record, its outline a turning walk with the disc's area. */

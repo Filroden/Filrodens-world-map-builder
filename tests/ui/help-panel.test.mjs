@@ -81,9 +81,10 @@ test("Help holds About, Help and Acknowledgements, every link opening in a new t
     const hrefs = links.map((link) => link.getAttribute("href"));
     for (const url of [FILRODENSWMB.HELP.SPONSOR, FILRODENSWMB.HELP.REPOSITORY, FILRODENSWMB.HELP.LICENCE, FILRODENSWMB.HELP.CHANGELOG, FILRODENSWMB.HELP.WIKI, FILRODENSWMB.HELP.TUTORIAL, FILRODENSWMB.HELP.ISSUE, FILRODENSWMB.HELP.FOUNDRY_PACKAGE]) assert.ok(hrefs.includes(url), url);
     assert.equal(hrefs.includes(FILRODENSWMB.HELP.WEB_VERSION), false, "the web version is not offered on the web");
-    // A fold per group: Everywhere, each map type, then Other (Ken's FA4c tests, 10)
+    // A fold per group: Everywhere, each map type, then Other (Ken's FA4c tests, 10); the Aerial map's
+    // fold holds only what the Surface map's lacks (its Lift brush, Layers 4c)
     const folds = [...dialog.querySelectorAll('[data-section^="helpShortcuts"]:not([data-section="helpShortcuts"]) > summary .fwmb-section-title')].map((title) => title.textContent);
-    assert.deepEqual(folds, ["FILRODENSWMB.UI.ShortcutsEverywhere", "FILRODENSWMB.UI.LayerSurfaceFull", "FILRODENSWMB.UI.LayerGeologyFull", "FILRODENSWMB.UI.ShortcutsUndergroundMaps", "FILRODENSWMB.UI.ShortcutsOther"]);
+    assert.deepEqual(folds, ["FILRODENSWMB.UI.ShortcutsEverywhere", "FILRODENSWMB.UI.LayerSurfaceFull", "FILRODENSWMB.UI.LayerGeologyFull", "FILRODENSWMB.UI.ShortcutsUndergroundMaps", "FILRODENSWMB.UI.LayerAerialFull", "FILRODENSWMB.UI.ShortcutsOther"]);
     assert.ok(dialog.querySelector('[data-inspector-action="copyVersion"]') && dialog.querySelector('[data-inspector-action="showShortcuts"]'));
     assert.equal(app.root.querySelector('[data-action="toggleHelp"]').getAttribute("aria-pressed"), "true");
     Inspector.close(app);

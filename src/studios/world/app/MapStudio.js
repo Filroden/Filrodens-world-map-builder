@@ -4549,6 +4549,16 @@ export class MapStudio {
      */
     _onGenerateRandomLandMask(_event, _target) {
         if (!this.#isMaskDrawingMode()) return;
+        // A map whose kind makes its own (the Aerial map's islands, Layers 4c; see MaskTool.random)
+        const random = MaskTool.random(this);
+        if (random) {
+            this._finishActiveLandMask();
+            if (random.can(this)) {
+                const mask = random.one(this, this.#selectedMaskOperation());
+                if (mask) LandMaskEditor.open(this, mask.id, { created: true });
+            }
+            return;
+        }
 
         const finishedMaskNeedsTerrain = this._finishActiveLandMask();
         const operation = this.#selectedMaskOperation();
@@ -4585,6 +4595,12 @@ export class MapStudio {
     _onGenerateRandomLandMap(_event, _target) {
         if (!this.#isMaskDrawingMode()) return;
         this._finishActiveLandMask();
+        // A map whose kind makes its own (the Aerial map's islands, Layers 4c; see MaskTool.random)
+        const random = MaskTool.random(this);
+        if (random) {
+            if (random.can(this)) random.map(this);
+            return;
+        }
 
         const masks = RandomLandMap.generate({ mapWidth: this.mapWidth, mapHeight: this.mapHeight });
 
@@ -10074,6 +10090,8 @@ export class MapStudio {
             width: this.mapWidth,
             height: this.mapHeight,
             seaLevel: this.uiState["seaLevel"],
+            // A sea of cloud (the Aerial map's, Layers 4c): its islands over a flat plane of cloud
+            cloud: this.uiState.cloudSea === true ? FILRODENSWMB.DISPLAY.CLOUD_SEA.COLOUR : null,
             waterMask: this.bufferWaterMask,
             terrain: this.#terrainBuffers(),
             settings: this.#terrainSettings(),

@@ -97,6 +97,46 @@ test("Lift 0 places islands over land and sea alike; painted lift gathers them",
     assert.ok(left / lifted.length > 0.7, `${left} of ${lifted.length} islands under the painted lift`);
 });
 
+test("Random map and Random mask's islands (Layers 4c): added, never on land already; one island in open sky about Island size; a bite over an island", () => {
+    const frame = p0Frame();
+    const toMask = (record) => ({ id: record.id, operation: "add", points: record.points });
+    const there = Islands.build({ frame, seed: "P0JBVA-sky" });
+    const masks = there.map(toMask);
+    const landOf = (x, y) => masks.some((mask) => Islands.inside(mask.points, x, y));
+    // Random map: build's scatter less every island whose heart is on land, with its islets
+    const scatter = Islands.scatter({ frame, seed: "more", masks });
+    assert.deepEqual(Islands.scatter({ frame, seed: "more", masks }), scatter, "the same for the same draw");
+    assert.ok(scatter.length > 0, "room for more");
+    for (const record of scatter) {
+        if (record.kind === "island") assert.ok(!landOf(record.x, record.y), `${record.id}'s heart in open sky`);
+        else assert.ok(scatter.some((island) => island.id === record.island), "an islet only with its island");
+    }
+    assert.ok(scatter.length < Islands.build({ frame, seed: "more" }).length, "those on land left out");
+    assert.equal(Islands.scatter({ frame, seed: "more", masks: [] }).length, Islands.build({ frame, seed: "more" }).length, "with no land, all of them");
+    // Random mask with Land: one island, wholly on the map, heart and rim off land, about Island size
+    const sizes = [];
+    for (let n = 0; n < 12; n++) {
+        const one = Islands.one({ frame, seed: `one${n}`, settings: { sizeKm: 60 }, masks });
+        assert.ok(one && one.kind === "island" && one.points.length >= 6);
+        assert.ok(!landOf(one.x, one.y), "its heart in open sky");
+        assert.ok(one.points.every((point) => point.x >= -1 && point.y >= -1 && point.x <= frame.width + 1 && point.y <= frame.height + 1), "wholly on the map");
+        sizes.push(one.radiusKm);
+    }
+    const mean = sizes.reduce((sum, size) => sum + size, 0) / sizes.length;
+    assert.ok(mean > 30 && mean < 120, `about Island size (${mean.toFixed(0)} km)`);
+    // No room: the whole map land
+    const all = [{ id: "all", operation: "add", points: [{ x: -1, y: -1 }, { x: frame.width + 1, y: -1 }, { x: frame.width + 1, y: frame.height + 1 }, { x: -1, y: frame.height + 1 }] }];
+    assert.equal(Islands.one({ frame, seed: "full", masks: all }), null);
+    assert.equal(Islands.scatter({ frame, seed: "full", masks: all }).length, 0);
+    // Random mask with Sky or Coast only: a bite centred inside an island, none with no island
+    const bite = Islands.bite({ seed: "bite", masks });
+    assert.ok(bite.length >= 6);
+    const centre = Islands.heartOf(bite);
+    assert.ok(landOf(centre.x, centre.y), "over an island");
+    assert.equal(Islands.bite({ seed: "bite", masks: [] }), null);
+    assert.equal(Islands.bite({ seed: "bite", masks: [{ id: "hole", operation: "subtract", points: all[0].points }] }), null, "a Sky mask is no island");
+});
+
 test("added with its band above the surface's highest ground, its islands land masks, an anchor under each island; one a world", { skip: SURFACE_SKIP }, async () => {
     const app = await studio();
     const holder = app.aerial;

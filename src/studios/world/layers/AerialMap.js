@@ -212,7 +212,7 @@ export class AerialMap {
     /** Its islands made again from its settings and seed, the reader's kept. */
     #remakeIslands() {
         const frame = Frame.of({ mapWidth: this.#app.mapWidth, mapHeight: this.#app.mapHeight, world: this.#app.worldState?.world ?? null });
-        const painted = this.#painted();
+        const painted = this.painted();
         const made = Islands.build({ frame: { width: frame.width, height: frame.height, kmPerPx: frame.kmPerPx }, seed: this.file.seed, settings: this.file.settings, painted });
         let number = 0;
         const toMask = (record) => {
@@ -226,7 +226,7 @@ export class AerialMap {
     }
 
     /** The lift painted (−1 to 1 at a map point), or null with none painted. */
-    #painted() {
+    painted() {
         const strokes = this.file.strokes ?? [];
         if (!strokes.length) return null;
         const width = this.#app.mapWidth;

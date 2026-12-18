@@ -124,13 +124,15 @@ export function groundPace(graph, { speeds, mode, cleared = null }, cell) {
  * snowbound and closed (Infinity), and within SNOW_BAND above it slowed to SNOW_PACE; its rivers
  * are frozen below freezing. Sea and lake below freezing are ice, closed; within COLD_SEA_BAND
  * above it, up to COLD_SEA_SLOW slower, the most at freezing. A cell without a temperature (no
- * pixels) is as on a mild day.
+ * pixels) is as on a mild day. On a map whose water is open sky (`waterFreezes` false, the Aerial
+ * map's, Layers 4c) its water never ices or slows with the cold.
  * @param {object} graph - See TravelGraph (temperature, latitude, water).
- * @param {{season?: string, freezing?: number}} [options] - The season (TRAVEL_TIME.SEASONS) and the
- *     map's freezing threshold (the map's sea ice and snow, see ProceduralEngine).
+ * @param {{season?: string, freezing?: number, waterFreezes?: boolean}} [options] - The season (TRAVEL_TIME.SEASONS) and the
+ *     map's freezing threshold (the map's sea ice and snow, see ProceduralEngine), and false for
+ *     `waterFreezes` where the map's water is open sky.
  * @returns {{season: string, land: Float64Array, water: Float64Array, frozen: Uint8Array}}
  */
-export function travelConditions(graph, { season = "year", freezing = FILRODENSWMB.CLIMATE.FREEZING_THRESHOLD } = {}) {
+export function travelConditions(graph, { season = "year", freezing = FILRODENSWMB.CLIMATE.FREEZING_THRESHOLD, waterFreezes = true } = {}) {
     const T = FILRODENSWMB.TRAVEL_TIME;
     const sign = season === "summer" ? 1 : season === "winter" ? -1 : 0;
     const land = new Float64Array(graph.count).fill(1);
@@ -139,6 +141,8 @@ export function travelConditions(graph, { season = "year", freezing = FILRODENSW
     for (let cell = 0; cell < graph.count; cell++) {
         const base = graph.temperature?.[cell];
         if (!Number.isFinite(base)) continue;
+        // Open sky (the Aerial map's) is neither iced nor slowed by the cold
+        if (!waterFreezes && graph.water?.[cell]) continue;
         const latitude = graph.latitude?.[cell] ?? 0;
         const temperature = base + sign * T.SEASON_SWING * (Math.abs(latitude) / 90);
         if (temperature < freezing) {

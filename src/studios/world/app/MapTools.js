@@ -53,12 +53,14 @@ export const MAP_TOOLS = Object.freeze({
     [MaskTool.ID]: {
         modes: (app, group, mode) => (MaskTool.applies(app) ? [group(ui("ModesMask"), "scene", listed("setMaskMode", MaskTool.toolbarModes(app), mode))] : []),
         bar: (app) => ({ maskBar: MaskTool.applies(app) ? MaskTool.barContext(app) : null }),
-        pointer: (app) => (MaskTool.applies(app) && (app.uiState.isEditMode || MaskTool.mode(app) === "select") ? MaskTool.tool(app) : null),
+        // The Aerial map's Lift brush (Layers 4c) paints with the shared brush while chosen, with editing on
+        pointer: (app) => (MaskTool.lifting(app) ? (app.uiState.isEditMode ? MaskTool.liftTool(app) : null) : MaskTool.applies(app) && (app.uiState.isEditMode || MaskTool.mode(app) === "select") ? MaskTool.tool(app) : null),
+        brush: (app) => MaskTool.applies(app) && MaskTool.lifting(app),
         keys: (app, event) => MaskTool.handleKey(app, event),
         picksWhenOff: (app) => MaskTool.applies(app) && MaskTool.mode(app) === "select",
         sheet: {
             title: ui("ToolCreateMap"),
-            tables: [table("ShortcutsLandMaskSelect", "maskSelect"), table("ShortcutsLandMaskDraw", "maskDraw"), table("ShortcutsLandMaskMove", "maskMove"), table("ShortcutsLandMaskResize", "maskResize")],
+            tables: [table("ShortcutsLandMaskSelect", "maskSelect"), table("ShortcutsLandMaskDraw", "maskDraw"), table("ShortcutsLandMaskMove", "maskMove"), table("ShortcutsLandMaskResize", "maskResize"), { ...table("ShortcutsLift", "maskLift", ["StopStroke"]), mapTypes: ["aerial"] }],
         },
     },
     worldCut: {
@@ -310,10 +312,24 @@ export class MapTools {
         const { EVERYWHERE, AFTER, OTHER } = FILRODENSWMB.UI.SHORTCUTS;
         const entries = Object.entries(MapTools.#tools).filter(([, entry]) => entry.sheet);
         const typesOf = (id) => definition.tool(id)?.mapTypes ?? [definition.mapTypes[0]];
-        const maps = kinds
-            .map((kind) => ({ title: kind.sheetTitle, sections: entries.filter(([id]) => typesOf(id).includes(kind.type)).map(([, entry]) => entry.sheet) }))
-            // A map type whose tools are all an earlier one's (the Aerial map's, the Surface map's; Layers 4) adds no heading of its own
-            .filter((group, index, groups) => group.sections.length && !group.sections.every((section) => groups.slice(0, index).some((earlier) => earlier.sections.includes(section))));
+        // A table may be one map type's only (`mapTypes`: the Aerial map's Lift brush in Map setup, Layers 4c)
+        const sectionFor = (entry, type) => (entry.sheet.tables.some((each) => each.mapTypes) ? { ...entry.sheet, tables: entry.sheet.tables.filter((each) => !each.mapTypes || each.mapTypes.includes(type)) } : entry.sheet);
+        const groups = kinds.map((kind) => {
+            const tools = entries.filter(([id]) => typesOf(id).includes(kind.type));
+            return { title: kind.sheetTitle, ids: tools.map(([id]) => id), sections: tools.map(([, entry]) => sectionFor(entry, kind.type)) };
+        });
+        const maps = groups
+            .map((group, index) => {
+                const earlier = groups.slice(0, index).filter((each) => each.sections.length);
+                // A map type whose tools are all an earlier one's (the Aerial map's, the Surface map's;
+                // Layers 4) adds no heading of its own, but for any table only it has (4c: Lift)
+                if (!earlier.length || !group.ids.every((id) => earlier.some((each) => each.ids.includes(id)))) return group;
+                const seen = new Set(earlier.flatMap((each) => each.sections.flatMap((section) => section.tables.map((each) => `${section.title}|${each.context}`))));
+                const sections = group.sections.map((section) => ({ ...section, tables: section.tables.filter((each) => !seen.has(`${section.title}|${each.context}`)) })).filter((section) => section.tables.length);
+                return { ...group, sections };
+            })
+            .filter((group) => group.sections.length)
+            .map(({ title, sections }) => ({ title, sections }));
         return [{ title: EVERYWHERE.title, sections: [{ ...EVERYWHERE, title: null }] }, ...maps, { title: OTHER, sections: AFTER }];
     }
 }

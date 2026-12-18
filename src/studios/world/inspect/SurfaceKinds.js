@@ -6,6 +6,7 @@ import { DetailLevel } from "../app/DetailLevel.js";
 import { FeatureNames } from "../app/FeatureNames.js";
 import { GeneratedDetails } from "../app/GeneratedDetails.js";
 import { GroundReading } from "../app/GroundReading.js";
+import { InspectorFields } from "../app/InspectorFields.js";
 import { lineDistance, lineReach } from "../app/LineReach.js";
 import { MeshIntegration } from "../app/MeshIntegration.js";
 import { PinStyles } from "../app/PinStyles.js";
@@ -260,7 +261,8 @@ const ROUTES = Object.freeze({
     row(app, item) {
         const [route] = item.routes;
         const many = item.routes.length > 1;
-        const kindName = many ? localize(ROUTE_PLURALS[routeKind(route)] ?? ROUTE_PLURALS.road) : GeneratedDetails.routeKindName(route);
+        // On a map of open sky (the Aerial map's) sea lanes are air lanes (Layers 4c)
+        const kindName = many ? localize(InspectorFields.transportKey(app, routeKind(route), { ...ROUTE_PLURALS, air: "FILRODENSWMB.UI.InspectAirLanes" })) : GeneratedDetails.routeKindName(route);
         return {
             name: route.name || kindName,
             kind: route.name ? kindName : GeneratedDetails.routeClassName(route) ?? kindName,
@@ -286,6 +288,16 @@ const ROUTES = Object.freeze({
 });
 
 // ------------------------------------------------------------------ custom rivers
+
+/** Whether a river's last point lies off the land (below the map's sea level): on the Aerial map, in open sky. */
+function endsInSky(app, river) {
+    const end = river.points?.at(-1);
+    const elevation = app.currentElevationData;
+    if (!end || !elevation) return false;
+    const x = Math.min(app.mapWidth - 1, Math.max(0, Math.round(end.x)));
+    const y = Math.min(app.mapHeight - 1, Math.max(0, Math.round(end.y)));
+    return elevation[y * app.mapWidth + x] < app.uiState.seaLevel;
+}
 
 /** A custom river's visibility is its name's: the guide itself is drawn only while editing (EX1 probe). */
 function riverVisibility(river) {
@@ -315,8 +327,10 @@ const RIVERS = Object.freeze({
     },
     fold(app, { river }) {
         const length = GeneratedDetails.lengthOf(app, river);
+        // On a map of open sky (the Aerial map's, Layers 4c) a river that runs off its island falls from it
+        const falls = InspectorFields.skyMap(app) && endsInSky(app, river) ? [{ label: localize("FILRODENSWMB.UI.InspectRiverEnd"), value: localize("FILRODENSWMB.UI.InspectRiverFalls") }] : [];
         return {
-            rows: length ? [{ label: localize("FILRODENSWMB.UI.GeneratedLength"), value: length }] : [],
+            rows: [...(length ? [{ label: localize("FILRODENSWMB.UI.GeneratedLength"), value: length }] : []), ...falls],
             description: river.description || null,
             edit: InspectEdits.river(river.id),
         };

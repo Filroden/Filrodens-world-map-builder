@@ -167,6 +167,8 @@ export class MapStateManager {
             // A Guided map's land masks in Map setup (see MaskTool, FA4c): the bar's mode, and what Draw makes
             maskMode: "select",
             sceneMode: "addMask",
+            // What the Aerial map's Lift brush paints in Map setup (Layers 4c; see AerialLift): raise, lower or erase
+            aerialLiftKind: "raise",
             // Rock and deposits on the Geology map (see GeologyRockTool): its mode, the rock painted and the deposit type placed
             geologyMode: "select",
             geologyRock: "granite",

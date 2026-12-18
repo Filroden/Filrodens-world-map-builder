@@ -84,6 +84,9 @@ export class Scene3D {
      * @param {number} map.width - Map pixel width.
      * @param {number} map.height - Map pixel height.
      * @param {number} map.seaLevel
+     * @param {number[]|null} [map.cloud] - On a map whose sea is a sea of cloud (the Aerial map's,
+     *     Layers 4c), the cloud's [r, g, b]: everything below its sea level lies flat just under an
+     *     opaque plane of cloud at sea level, so the islands stand over it with nothing beneath.
      * @param {Float32Array} map.waterMask - Each lake pixel's surface elevation, 0 elsewhere.
      * @param {{aux: Uint8Array, surface: Uint8Array, underwater: Uint8Array, rivers: Uint8Array}} map.terrain - The images the flat map is painted from.
      * @param {object} map.settings - The flat map's shading settings (see TerrainShading.defaultSettings).
@@ -91,7 +94,7 @@ export class Scene3D {
      * @param {number} [map.pixelsPerBaseline] - The map's pixels per baseline pixel, which the
      *   broad slope's radius is scaled by, so it covers the same ground at any resolution.
      */
-    render3DMap({ elevation, width, height, seaLevel, waterMask, terrain, settings, reliefEmphasis = FILRODENSWMB.DISPLAY.THREE_D.RELIEF.EMPHASIS, pixelsPerBaseline = 1 }) {
+    render3DMap({ elevation, width, height, seaLevel, waterMask, terrain, settings, cloud = null, reliefEmphasis = FILRODENSWMB.DISPLAY.THREE_D.RELIEF.EMPHASIS, pixelsPerBaseline = 1 }) {
         this.#disposeTerrain();
         const config = FILRODENSWMB.DISPLAY.THREE_D;
 
@@ -136,7 +139,9 @@ export class Scene3D {
             const lakeSurface = waterMask?.[index] > 0 ? waterMask[index] : -Infinity;
             if (lakeSurface > elevation[index]) mask[i] = 1;
             let y = (Math.max(elevation[index], lakeSurface) - seaLevel) * config.ALTITUDE_SCALE;
-            const onTheSea = y < 0 && terrain.aux[index * 4 + 1] > 0;
+            // Under a sea of cloud nothing below sea level is seen: flat, just under the cloud
+            if (cloud && y < 0) y = config.CLOUD_DIP;
+            const onTheSea = !cloud && y < 0 && terrain.aux[index * 4 + 1] > 0;
             if (onTheSea && surfaceOn && terrain.surface[index * 4 + 3] > 0) {
                 y = config.SURFACE_LIFT;
                 mask[i] = 1;
@@ -156,8 +161,17 @@ export class Scene3D {
         this.scene.add(this.mesh);
 
         // 3. The sea's surface, in the water's tinted colour. The water's colour over the bed is
-        // already in the drape, so the surface is faint: fainter for clearer water.
-        if (settings.water) {
+        // already in the drape, so the surface is faint: fainter for clearer water. A sea of cloud
+        // is an opaque, matt plane in the cloud's colour.
+        if (cloud) {
+            const cloudGeo = new THREE.PlaneGeometry(width * 1.5, height * 1.5);
+            cloudGeo.rotateX(-Math.PI / 2);
+            const cloudMat = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(cloud[0] / 255, cloud[1] / 255, cloud[2] / 255, THREE.SRGBColorSpace), roughness: 1, metalness: 0 });
+            this.water = new THREE.Mesh(cloudGeo, cloudMat);
+            this.water.position.y = 0;
+            this.water.receiveShadow = true;
+            this.scene.add(this.water);
+        } else if (settings.water) {
             const waterGeo = new THREE.PlaneGeometry(width * 1.5, height * 1.5);
             waterGeo.rotateX(-Math.PI / 2);
             const colour = TerrainShading.waterColour(0.5, settings);

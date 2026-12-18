@@ -517,6 +517,8 @@ export const WORLD_CONFIG = {
                 maskDraw: ["AddPoint", "FinishMask", "UndoMaskPoint", "DeletePoint", "CancelMask"],
                 maskMove: ["MoveMask", "RemoveMask", "DeleteMask"],
                 maskResize: ["ResizeMask", "RemoveMask", "DeleteMask"],
+                // The Aerial map's Lift brush beside them (Layers 4c; see AerialLift)
+                maskLift: ["PaintLift"],
                 cartographySelect: ["SelectDecoration"],
                 // Rock and deposits on the Geology map, by mode (see GeologyRockTool)
                 geologySelect: ["SelectDeposit"],
@@ -1171,6 +1173,9 @@ export const WORLD_CONFIG = {
             // How far above the sea's surface a surface biome (Pack Ice and the like) is raised,
             // so the surface does not cover it.
             SURFACE_LIFT: 0.05,
+            // Under the Aerial map's sea of cloud (Layers 4c), the height everything below its sea
+            // level is flattened to, just under the cloud's plane
+            CLOUD_DIP: -0.5,
             // The light (see Scene3D). The sun comes from the flat map's bearing
             // (DISPLAY.LIGHT_DIRECTION), lower in the sky and over a weaker ambient than before, and
             // is made just strong enough that flat ground stays as bright as it was: the old ambient

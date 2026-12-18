@@ -17,8 +17,14 @@ import { Generation } from "./Generation.js";
 
 /** Per studio: the network asked for, with what it was built from. */
 const networks = new WeakMap();
-/** The network the map in view's kind registers (an Underground map's), or undefined for the Surface map's own. */
-const ownOf = (app) => app.definition?.mapKindFor?.(app.mapType)?.travel;
+/**
+ * The network the map in view's kind registers (an Underground map's), or null for the Surface
+ * map's own; a kind that registers only Travel's words (the Aerial map's) uses the Surface map's.
+ */
+const ownOf = (app) => {
+    const travel = app.definition?.mapKindFor?.(app.mapType)?.travel;
+    return typeof travel?.network === "function" ? travel : null;
+};
 /** What a network is kept by: the map document in view (Sub B2b2; plan §1.6: it reads that map's routes), the studio without one. */
 const keyOf = (app) => app.document ?? app;
 

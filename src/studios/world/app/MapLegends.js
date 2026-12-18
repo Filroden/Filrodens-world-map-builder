@@ -55,32 +55,45 @@ function later(make) {
  * Biomes rows draw them), then the shown thematic view's key and Trade's (see
  * ThematicView.legendSections), its classes listing only the cultures the area holds.
  */
-export const SURFACE_LEGEND = Object.freeze({
-    open(app) {
-        const { i18n } = platform;
-        const land = app.terrainLayerShown?.("landBiomes") ?? true;
-        const sea = app.terrainLayerShown?.("seaBiomes") ?? true;
-        const layer = ThematicView.shownLayer(app);
-        const biomes = later(() => biomeIndex(app));
-        const cultures = later(() => cultureIndex(app));
-        return {
-            describe(area) {
-                const sections = [];
-                if (land || sea) {
-                    const entries = biomes()
-                        .read(area)
-                        .filter((biome) => (biome.sea ? sea : land))
-                        .map((biome) => ({ kind: "swatch", colour: biome.colour, label: biome.name }));
-                    if (entries.length) sections.push({ title: i18n.localize("FILRODENSWMB.UI.LayerBiomes"), entries });
-                }
-                const classes = layer && ThematicSource.isClassLayer(layer.id) ? cultures().in(area) : null;
-                sections.push(...ThematicView.legendSections(app, { cultures: classes }));
-                sections.push(...linkSections(app, area));
-                return { sections };
-            },
-        };
-    },
-});
+export const SURFACE_LEGEND = terrainLegend({ sky: false });
+
+/**
+ * The Aerial map's legend (Layers 4c): the Surface map's, with no biomes of the sea (its sea is a
+ * sea of cloud, drawn over them), then **Open sky** where the area shows any, in the cloud's colour.
+ */
+export const AERIAL_LEGEND = terrainLegend({ sky: true });
+
+/** A map of terrain's legend (see SURFACE_LEGEND); `sky` for a sea of cloud. */
+function terrainLegend({ sky }) {
+    return Object.freeze({
+        open(app) {
+            const { i18n } = platform;
+            const land = app.terrainLayerShown?.("landBiomes") ?? true;
+            const sea = !sky && (app.terrainLayerShown?.("seaBiomes") ?? true);
+            const layer = ThematicView.shownLayer(app);
+            const biomes = later(() => biomeIndex(app));
+            const cultures = later(() => cultureIndex(app));
+            return {
+                describe(area) {
+                    const sections = [];
+                    if (land || sea) {
+                        const entries = biomes()
+                            .read(area)
+                            .filter((biome) => (biome.sea ? sea : land))
+                            .map((biome) => ({ kind: "swatch", colour: biome.colour, label: biome.name }));
+                        // The open sky between the islands, where the area shows any
+                        if (sky && biomes().read(area).some((biome) => biome.sea)) entries.push({ kind: "swatch", colour: hexOf(FILRODENSWMB.DISPLAY.CLOUD_SEA.COLOUR), label: i18n.localize("FILRODENSWMB.UI.AerialOpenSky") });
+                        if (entries.length) sections.push({ title: i18n.localize("FILRODENSWMB.UI.LayerBiomes"), entries });
+                    }
+                    const classes = layer && ThematicSource.isClassLayer(layer.id) ? cultures().in(area) : null;
+                    sections.push(...ThematicView.legendSections(app, { cultures: classes }));
+                    sections.push(...linkSections(app, area));
+                    return { sections };
+                },
+            };
+        },
+    });
+}
 
 /**
  * The biomes of the map, as the biome layer paints them: per pixel, the land's biome, or under

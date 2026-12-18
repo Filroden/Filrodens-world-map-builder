@@ -222,6 +222,10 @@ test("seasons: winter closes a snowbound pass and ice, slows snow and cold seas,
     near(winter.water[4], 1 / (1 - TT.COLD_SEA_SLOW * (1 - cold / TT.COLD_SEA_BAND)), "a cold sea is slower in winter");
     const snowy = travelConditions(Object.assign(climateGraph(), { temperature: Float32Array.from([0.25, 0.6, 0.6, 0.6, 0.6]) }), { season: "year" });
     near(snowy.land[0], 1 / TT.SNOW_PACE, "snowy land goes at the snow's pace");
+    // Open sky never freezes (the Aerial map's kind, Layers 4c): its land still does
+    const sky = travelConditions(Object.assign(climateGraph(), { temperature: Float32Array.from([0.25, 0.6, 0.6, 0.6, 0.1]) }), { season: "year", waterFreezes: false });
+    assert.equal(sky.water[4], 1, "the open sky at full pace however cold");
+    near(sky.land[0], 1 / TT.SNOW_PACE, "its snowy land at the snow's pace");
     const summer = travelConditions(graph, { season: "summer" });
     assert.equal(summer.land[2], 1, "summer opens the pass");
     const road = new Uint8Array(4).fill(1);

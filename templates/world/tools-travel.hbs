@@ -16,7 +16,7 @@
     {{else}}
     <p class="fwmb-hint">{{localize "FILRODENSWMB.UI.TravelStartHint"}}</p>
     {{/if}}
-    {{#if travel.noRoads}}<p class="fwmb-hint">{{localize "FILRODENSWMB.UI.TravelNoRoads"}}</p>{{/if}}
+    {{#if travel.noRoads}}<p class="fwmb-hint">{{localize travel.words.noRoads}}</p>{{/if}}
     {{#if travel.startClosed}}<p class="fwmb-hint">{{localize "FILRODENSWMB.UI.TravelStartClosed"}}</p>{{/if}}
 {{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
 
@@ -28,7 +28,7 @@
         </button>
         {{/each}}
     </div>
-    <p class="fwmb-hint">{{localize "FILRODENSWMB.UI.TravelModeHint"}}</p>
+    <p class="fwmb-hint">{{localize travel.words.modeHint}}</p>
 {{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
 
 {{#unless travel.noClimate}}
@@ -41,7 +41,7 @@
         </button>
         {{/each}}
     </div>
-    <p class="fwmb-hint">{{localize "FILRODENSWMB.UI.TravelSeasonHint"}}</p>
+    <p class="fwmb-hint">{{localize travel.words.seasonHint}}</p>
     {{else}}
     <p class="fwmb-hint">{{localize travel.older}}</p>
     {{/if}}
@@ -63,7 +63,7 @@
 {{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
 
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="travelSpeeds" title="FILRODENSWMB.UI.SectionTravelSpeeds"}}
-    <p class="fwmb-hint">{{localize "FILRODENSWMB.UI.TravelSpeedsHint"}}</p>
+    <p class="fwmb-hint">{{localize travel.words.speedsHint}}</p>
     <div class="fwmb-travel-speeds">
         {{#each travel.speeds}}
         <label class="fwmb-travel-speed">

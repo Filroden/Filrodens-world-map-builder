@@ -145,7 +145,8 @@ test("what an area holds: exactly the kinds of the pixels inside it, through its
 });
 
 test("each map type registers its report's legend", () => {
-    for (const type of ["surface", "geology", "underground"]) assert.equal(typeof WORLD_DEFINITION.legendFor(type).open, "function");
+    for (const type of ["surface", "geology", "underground", "aerial"]) assert.equal(typeof WORLD_DEFINITION.legendFor(type).open, "function");
+    assert.notEqual(WORLD_DEFINITION.legendFor("aerial"), WORLD_DEFINITION.legendFor("surface"), "the Aerial map's its own: no sea biomes, Open sky (Layers 4c)");
     const base = { id: "t", label: "T", mapTypes: ["a"], stages: [{ id: "s", label: "S" }], tools: [] };
     assert.equal(defineStudio(base).legendFor("a"), null, "a map type left out has none");
     assert.throws(() => defineStudio({ ...base, legend: { b: { open() {} } } }), /map type/);

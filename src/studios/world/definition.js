@@ -41,16 +41,17 @@ import { defineStudio } from "../../shell/StudioRegistry.js";
 import { FILRODENSWMB } from "../../config.js";
 import { MAP_RUNS } from "./app/MapRuns.js";
 import { MAP_KINDS } from "./app/MapKinds.js";
-import { GEOLOGY_LEGEND, SURFACE_LEGEND, UNDERGROUND_LEGEND } from "./app/MapLegends.js";
+import { AERIAL_LEGEND, GEOLOGY_LEGEND, SURFACE_LEGEND, UNDERGROUND_LEGEND } from "./app/MapLegends.js";
 import { GEOLOGY_INSPECT } from "./inspect/GeologyKinds.js";
 import { SURFACE_INSPECT } from "./inspect/SurfaceKinds.js";
+import { AERIAL_INSPECT } from "./inspect/AerialKinds.js";
 import { UNDERGROUND_INSPECT } from "./inspect/UndergroundKinds.js";
 
 const SURFACE = ["surface"];
 const GEOLOGY = ["geology"];
 const UNDERGROUND = ["underground"];
-/** The Surface map and every Underground map: the tools of a map with a run of its own (B3, decision 64). */
-const BELOW_TOO = ["surface", "underground"];
+/** Every map with a run of its own: History and Travel (B3, decision 64; the Aerial map's in Layers 4c). */
+const EXPLORED = ["surface", "underground", "aerial"];
 /** Every map with a run of its own: the Surface map, every Underground map and the Aerial map (Layers 4b), its Populate tools. */
 const RUN_MAPS = ["surface", "underground", "aerial"];
 // The Surface map's shaping tools offered on the Aerial map too (Layers 4): Map setup (its own
@@ -94,7 +95,7 @@ export const WORLD_DEFINITION = defineStudio({
     // word's strings). Cartography has no edit toggle (its decorations can always be moved), so its
     // word stands for the tool. Tools with none have no editing at all.
     tools: [
-        tool("scene", "shape", "grid-on", "FILRODENSWMB.UI.ToolCreateMap", { mapTypes: SKY_TOO, ledes: { aerial: "FILRODENSWMB.UI.LedeAerialSetup" }, next: next("terrain", "FILRODENSWMB.UI.NextReasonScene"), nexts: { aerial: next("terrain", "FILRODENSWMB.UI.NextReasonAerialSetup") }, stateWord: { select: "drawing", draw: "drawing", move: "drawing", resize: "drawing" } }),
+        tool("scene", "shape", "grid-on", "FILRODENSWMB.UI.ToolCreateMap", { mapTypes: SKY_TOO, ledes: { aerial: "FILRODENSWMB.UI.LedeAerialSetup" }, next: next("terrain", "FILRODENSWMB.UI.NextReasonScene"), nexts: { aerial: next("terrain", "FILRODENSWMB.UI.NextReasonAerialSetup") }, stateWord: { select: "drawing", draw: "drawing", move: "drawing", resize: "drawing", lift: "painting" } }),
         tool("terrain", "shape", "landscape", "FILRODENSWMB.UI.ToolTerrain", { mapTypes: SKY_TOO, next: next("climate", "FILRODENSWMB.UI.NextReasonTerrain"), nexts: { aerial: next("biomes", "FILRODENSWMB.UI.NextReasonAerialTerrain") }, stateWord: "terraforming" }),
         // The climate the world record keeps, shown on its Surface map (S0 step 4c-2; Ken,
         // 2026-11-20): a world has one Surface map, so it is stored with the world
@@ -129,10 +130,11 @@ export const WORLD_DEFINITION = defineStudio({
         // biomes painted over the world's rules, laid out as the Surface map's Biomes tool, its icon too
         tool("undergroundBiomes", "shape", "forest", "FILRODENSWMB.UI.ToolBiomes", { mapTypes: UNDERGROUND, sameAs: "biomes", lede: "FILRODENSWMB.UI.LedeUndergroundBiomes", next: next("influences", "FILRODENSWMB.UI.NextReasonUndergroundBiomes"), stateWord: "painting" }),
         tool("inspect", "explore", "info", "FILRODENSWMB.UI.ToolInspect", { mode: "explore", mapTypes: ALL }),
-        tool("history", "explore", "history", "FILRODENSWMB.UI.ToolHistory", { mode: "explore", mapTypes: BELOW_TOO }),
-        tool("travel", "explore", "travel-explore", "FILRODENSWMB.UI.ToolTravel", { mode: "explore", mapTypes: BELOW_TOO, ledes: { underground: "FILRODENSWMB.UI.LedeTravelUnderground" } }),
-        // The map shown in 3D, with no panel; any other tool goes back to the flat map
-        tool("threeD", "explore", "three-d", "FILRODENSWMB.UI.ThreeDView", { mode: "explore", lede: null }),
+        tool("history", "explore", "history", "FILRODENSWMB.UI.ToolHistory", { mode: "explore", mapTypes: EXPLORED }),
+        tool("travel", "explore", "travel-explore", "FILRODENSWMB.UI.ToolTravel", { mode: "explore", mapTypes: EXPLORED, ledes: { underground: "FILRODENSWMB.UI.LedeTravelUnderground", aerial: "FILRODENSWMB.UI.LedeTravelAerial" } }),
+        // The map shown in 3D, with no panel; any other tool goes back to the flat map. On the
+        // Aerial map (Layers 4c) its islands over a flat sea of cloud
+        tool("threeD", "explore", "three-d", "FILRODENSWMB.UI.ThreeDView", { mode: "explore", lede: null, mapTypes: SKY_TOO }),
         tool("reference", null, "image", "FILRODENSWMB.UI.ToolReference", { mapTypes: ALL }),
         tool("manage", null, "folder-open", "FILRODENSWMB.UI.ToolManage", { lede: null, mapTypes: ALL }),
         // The world's own (S0 step 4), on the world's rail (see WorldEditors)
@@ -164,8 +166,9 @@ export const WORLD_DEFINITION = defineStudio({
     // named natural features and regions, then the ground (see SurfaceKinds); the Geology map's
     // deposits, then its rock (see GeologyKinds); an Underground map's caverns, dark water and
     // tunnels, then its floor or rock with the rock above (Sub B2a2b2b1; see UndergroundKinds)
-    // The Aerial map (Layers 4) reads as the Surface map does, its ground two heights or open sky (GroundReading)
-    inspect: { surface: SURFACE_INSPECT, geology: GEOLOGY_INSPECT, underground: UNDERGROUND_INSPECT, aerial: SURFACE_INSPECT },
+    // The Aerial map (Layers 4) reads as the Surface map does, its ground two heights or open sky
+    // (GroundReading), and its islands too (4c; see AerialKinds)
+    inspect: { surface: SURFACE_INSPECT, geology: GEOLOGY_INSPECT, underground: UNDERGROUND_INSPECT, aerial: AERIAL_INSPECT },
     // The map controls each map type offers (see StudioRegistry's MapControlsDefinition, map.hbs)
     mapControls: {
         // Links (Sub B2b3) on the Surface map and every Underground map, which they join
@@ -188,11 +191,16 @@ export const WORLD_DEFINITION = defineStudio({
         },
         // The Aerial map (Layers 4a): its terrain and biomes as the Surface map's, its links, its
         // Cartography, the map aids and the surface beneath its sea of cloud; its run's places and
-        // air lanes, regions, labels and the detail level (4b); Thematic views in 4c
-        aerial: { menus: ["visibility", "show"], show: ["terrain", "biomes", "infrastructure", "links", "regions", "labels", "cartography", "aids", "detail", "otherMaps", "otherMapsOpacity"] },
+        // air lanes, regions, labels and the detail level (4b); Thematic views of its run, every
+        // layer, the land cleared for farming included (4c: islands farm)
+        aerial: {
+            menus: ["visibility", "show", "thematic"],
+            show: ["terrain", "biomes", "infrastructure", "links", "regions", "labels", "cartography", "aids", "detail", "otherMaps", "otherMapsOpacity"],
+            thematic: { layers: FILRODENSWMB.THEMATIC.LAYERS.map((layer) => layer.id), lines: [...FILRODENSWMB.THEMATIC.LINES] },
+        },
     },
     // What each map type's Report holds as its legend (see MapLegends)
-    legend: { surface: SURFACE_LEGEND, geology: GEOLOGY_LEGEND, underground: UNDERGROUND_LEGEND, aerial: SURFACE_LEGEND },
+    legend: { surface: SURFACE_LEGEND, geology: GEOLOGY_LEGEND, underground: UNDERGROUND_LEGEND, aerial: AERIAL_LEGEND },
     // What bringing each kind of the world's maps up to date takes (FA3; see MapRuns), in Generate all's order
     runs: MAP_RUNS,
     // What the save, the cut, the crop fingerprint, world files, backups, Undo and Redo, the

@@ -1,6 +1,7 @@
 {{!-- Map setup's bar: a guided map's land mask modes (Select, Draw, Move, Resize, as the Caverns
      tool's; see MaskTool, FA4c 3.4), then only the active mode's own fields (Draw's Land, Ocean or
-     Coast only, and the points drawn so far), with random masks and maps and the pause on
+     Coast only, and the points drawn so far), with random masks and maps (a map's own where its
+     kind makes them: the Aerial map's islands, Layers 4c) and the pause on
      regeneration. The mask chosen is named once, by the bar's state readout (FA5b). The keys for each mode are the canvas's hint. The crop of a regional
      world is Cut regional world…'s (S0 step 5). --}}
 {{#each bar.modeGroups}}{{> "modules/filrodens-world-map-builder/templates/shell/parts/bar-modes.hbs" group=this}}{{/each}}
@@ -15,14 +16,24 @@
     </label>
     {{#if maskBar.draftPoints}}<span class="fwmb-readout fwmb-cavern-draft">{{maskBar.draftLine}}</span>{{/if}}
 {{/if}}
+{{!-- The Aerial map's Lift brush (Layers 4c; see AerialLift): what it paints, beside the brush's Size --}}
+{{#if maskBar.lifting}}
+    <span class="fwmb-sep"></span>
+    <label class="fwmb-bar-field">
+        <span class="fwmb-label">{{localize "FILRODENSWMB.UI.AerialLiftBar"}}</span>
+        <select name="aerialLiftKind">
+            {{#each maskBar.liftKinds}}<option value="{{this.value}}" title="{{this.tooltip}}" {{#if this.selected}}selected{{/if}}>{{this.text}}</option>{{/each}}
+        </select>
+    </label>
+{{/if}}
 
 {{#if (eq uiState.generationEngine "guided")}}
     <span class="fwmb-sep"></span>
     {{!-- Their labels give way to their icons at the bar's last fold (FA5b, 2.3), named still --}}
-    <button type="button" class="fwmb-btn" data-action="generateRandomLandMask" aria-label="{{localize 'FILRODENSWMB.UI.RandomMask'}}" data-tooltip="{{localize 'FILRODENSWMB.UI.RandomLandMaskHint'}}">
+    <button type="button" class="fwmb-btn" data-action="generateRandomLandMask" aria-label="{{localize 'FILRODENSWMB.UI.RandomMask'}}" data-tooltip="{{localize maskBar.randomHints.one}}" {{#if maskBar.randomOff}}disabled{{/if}}>
         <i class="fwmb-icon fwmb-icon--shuffle" aria-hidden="true"></i><span class="fwmb-bar-btn-label">{{localize "FILRODENSWMB.UI.RandomMask"}}</span>
     </button>
-    <button type="button" class="fwmb-btn" data-action="generateRandomLandMap" aria-label="{{localize 'FILRODENSWMB.UI.RandomMap'}}" data-tooltip="{{localize 'FILRODENSWMB.UI.RandomLandMapHint'}}">
+    <button type="button" class="fwmb-btn" data-action="generateRandomLandMap" aria-label="{{localize 'FILRODENSWMB.UI.RandomMap'}}" data-tooltip="{{localize maskBar.randomHints.map}}" {{#if maskBar.randomOff}}disabled{{/if}}>
         <i class="fwmb-icon fwmb-icon--travel-explore" aria-hidden="true"></i><span class="fwmb-bar-btn-label">{{localize "FILRODENSWMB.UI.RandomMap"}}</span>
     </button>
     <span class="fwmb-sep"></span>

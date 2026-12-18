@@ -6,6 +6,7 @@ import { TerrainVersion } from "../tools/TerrainVersion.js";
 import { LandMaskEditor } from "./FeatureEditors.js";
 import { Inspector } from "./Inspector.js";
 import { MapStateManager } from "./MapStateManager.js";
+import { VectorHistory } from "./VectorHistory.js";
 import { CanvasReach } from "../tools/CanvasReach.js";
 import { Measure } from "../../../kernel/data/Measure.js";
 
@@ -66,10 +67,16 @@ export class MaskTool {
         return app.uiState.generationEngine === "guided";
     }
 
-    /** The bar's mode (Select unless set). */
+    /** The bar's mode (Select unless set): a mask mode, or a mode the map's kind adds (the Aerial map's Lift, Layers 4c). */
     static mode(app) {
         const mode = app.uiState.maskMode;
-        return MASK_MODES.includes(mode) ? mode : "select";
+        return MASK_MODES.includes(mode) || mode === MaskTool.#masks(app)?.lift?.MODE.value ? mode : "select";
+    }
+
+    /** Whether the map's own Lift brush is the mode chosen (the Aerial map's, Layers 4c). */
+    static lifting(app) {
+        const lift = MaskTool.#masks(app)?.lift;
+        return !!lift && app.uiState.maskMode === lift.MODE.value;
     }
 
     /**
@@ -79,7 +86,7 @@ export class MaskTool {
      */
     static setMode(app, mode) {
         MaskTool.cancel(app);
-        app.uiState.maskMode = MASK_MODES.includes(mode) ? mode : "select";
+        app.uiState.maskMode = MASK_MODES.includes(mode) || mode === MaskTool.#masks(app)?.lift?.MODE.value ? mode : "select";
         MaskTool.refresh(app);
         return app.uiState.maskMode !== "select" || !!app.uiState.isEditMode;
     }
@@ -87,7 +94,8 @@ export class MaskTool {
     /** The bar's modes, for its mode group (see MapTools). */
     static toolbarModes(app) {
         const current = this.mode(app);
-        return MODES.map((mode) => ({ ...mode, active: mode.value === current }));
+        const lift = MaskTool.#masks(app)?.lift?.MODE;
+        return [...MODES, ...(lift ? [lift] : [])].map((mode) => ({ ...mode, active: mode.value === current }));
     }
 
     /** What Draw makes (`uiState.sceneMode`), one the map offers, else Land. */
@@ -110,12 +118,37 @@ export class MaskTool {
         return KINDS.filter((kind) => !kind.coast || TerrainVersion.usesCurrentCoastline(app.uiState)).map((kind) => (sky && kind.value === "subtractMask" ? SKY_KIND : kind));
     }
 
+    /**
+     * The map's own masks registration, where its kind has one (`masks`; the Aerial map's, Layers
+     * 4c): its Random mask and Random map makers and an island's anchor following it.
+     */
+    static #masks(app) {
+        return app.definition?.mapKindFor?.(app.mapType)?.masks ?? null;
+    }
+
+    /** The Lift brush's pointer (the Aerial map's, Layers 4c), or null where the map has none. */
+    static liftTool(app) {
+        return MaskTool.lifting(app) ? MaskTool.#masks(app).lift.tool(app) : null;
+    }
+
+    /** The map's own Random mask and Random map (`random`: `can`, `one`, `map`, `hints`), or null for the Surface map's shapes. */
+    static random(app) {
+        return MaskTool.#masks(app)?.random ?? null;
+    }
+
     /** What the bar shows besides its modes (see toolbar-scene.hbs): Draw's kind and what it does, and the draft's points or the mask chosen. */
     static barContext(app) {
         const mode = this.mode(app);
         const kind = this.kind(app);
         const state = MaskTool.#state(app);
+        const random = MaskTool.random(app);
         return {
+            // Random mask and Random map: their tooltips the map's own where its kind makes its own, off where it can't now
+            randomHints: { one: random?.hints?.one ?? "FILRODENSWMB.UI.RandomLandMaskHint", map: random?.hints?.map ?? "FILRODENSWMB.UI.RandomLandMapHint" },
+            randomOff: !!random && !random.can(app),
+            // The Aerial map's Lift brush (Layers 4c): what it paints
+            lifting: MaskTool.lifting(app),
+            liftKinds: MaskTool.lifting(app) ? MaskTool.#masks(app).lift.kinds(app) : null,
             drawing: mode === "draw",
             kinds: MaskTool.#kinds(app).map((entry) => ({ value: entry.value, text: localize(entry.label), selected: entry.value === kind })),
             // What the kind chosen does, the select's tooltip (Coast only's most of all)
@@ -148,8 +181,12 @@ export class MaskTool {
     static remove(app, id) {
         const index = (app.landMasks ?? []).findIndex((mask) => mask.id === id);
         if (index < 0 || app.viewOnly) return false;
-        MapStateManager.pushVectorState(app);
-        app.landMasks.splice(index, 1);
+        const follow = MaskTool.#masks(app)?.follow;
+        if (!follow) MapStateManager.pushVectorState(app);
+        const snapshot = follow ? VectorHistory.snapshot(app) : null;
+        const [removed] = app.landMasks.splice(index, 1);
+        // An island's anchor goes with it (the Aerial map's, Layers 4c), in the same step
+        if (follow) VectorHistory.push(app, VectorHistory.composite([snapshot, follow(app, null, removed.points, "remove", id)]));
         if (app.activeLandMaskId === id) app.activeLandMaskId = null;
         if (Inspector.shows(app, LandMaskEditor.KIND.id, id)) Inspector.close(app);
         app.landMasksChanged(true);
@@ -157,12 +194,17 @@ export class MaskTool {
     }
 
     /** A mask's new points, one undo step; the land is shaped again. */
-    static #reshape(app, id, points) {
+    static #reshape(app, id, points, how = "node") {
         const mask = (app.landMasks ?? []).find((entry) => entry.id === id);
         if (!mask) return;
-        MapStateManager.pushVectorState(app);
+        const follow = MaskTool.#masks(app)?.follow;
+        if (!follow) MapStateManager.pushVectorState(app);
+        const snapshot = follow ? VectorHistory.snapshot(app) : null;
+        const from = mask.points;
         // The undo snapshot holds a copy, so the mask's own record is changed in place
         mask.points = unflat(points);
+        // An island's anchor follows it (the Aerial map's, Layers 4c), in the same step
+        if (follow) VectorHistory.push(app, VectorHistory.composite([snapshot, follow(app, mask, from, how)]));
         app.landMasksChanged(true);
         if (Inspector.shows(app, LandMaskEditor.KIND.id, id)) void LandMaskEditor.open(app, id, { created: true, keepFocus: true });
     }
@@ -199,6 +241,7 @@ export class MaskTool {
 
     /** Drops a drag or a draft under way (the tool, the mode or the map changed), keeping the chosen mask. */
     static cancel(app) {
+        MaskTool.#masks(app)?.lift?.cancel(app);
         const state = MaskTool.#state(app);
         state.draft = null;
         state.pointer = null;
@@ -213,7 +256,7 @@ export class MaskTool {
      * @returns {boolean} Whether the key was the tool's.
      */
     static handleKey(app, event) {
-        if (!MaskTool.applies(app) || !app.uiState.isEditMode || app.viewOnly) return false;
+        if (!MaskTool.applies(app) || !app.uiState.isEditMode || app.viewOnly || MaskTool.lifting(app)) return false;
         const state = MaskTool.#state(app);
         if (state.draft) {
             if (event.key === "Enter") return (MaskTool.finishDraft(app), true);
@@ -368,7 +411,7 @@ export class MaskTool {
         const drag = state.drag;
         state.drag = null;
         if (!drag || (!press?.moved && !drag.inserted)) return MaskTool.refresh(app);
-        MaskTool.#reshape(app, drag.id, drag.points);
+        MaskTool.#reshape(app, drag.id, drag.points, drag.kind);
     }
 
     static #hover(app, x, y) {
@@ -437,6 +480,10 @@ export class MaskTool {
     static refresh(app) {
         const engine = app.canvasEngine;
         if (!engine?.drawMaskEdit) return;
+        // The painted lift shown while the Aerial map's Lift brush is chosen (Layers 4c), else none
+        const lifting = app.activeTool === MaskTool.ID && MaskTool.applies(app) && MaskTool.lifting(app);
+        if (lifting) MaskTool.#masks(app).lift.overlay(app, true);
+        else engine.drawLiftPaint?.(null);
         if (app.activeTool !== MaskTool.ID || !MaskTool.applies(app)) return engine.drawMaskEdit(null);
         const state = MaskTool.#state(app);
         const editing = !!app.uiState.isEditMode;

@@ -46,6 +46,18 @@ const SPEED_LABELS = Object.freeze({
     sea: "FILRODENSWMB.UI.TravelSea",
     boat: "FILRODENSWMB.UI.TravelBoat",
 });
+/**
+ * The panel's words for the map's water and its craft: the Surface map's sea and ships, or a map's
+ * own registered by its kind (`travel.words`; the Aerial map's open sky and airships, Layers 4c).
+ */
+const SURFACE_WORDS = Object.freeze({
+    sea: "FILRODENSWMB.UI.TravelSea",
+    boat: "FILRODENSWMB.UI.TravelBoat",
+    noRoads: "FILRODENSWMB.UI.TravelNoRoads",
+    modeHint: "FILRODENSWMB.UI.TravelModeHint",
+    seasonHint: "FILRODENSWMB.UI.TravelSeasonHint",
+    speedsHint: "FILRODENSWMB.UI.TravelSpeedsHint",
+});
 const SEASON_LABELS = Object.freeze({ year: "FILRODENSWMB.UI.TravelSeasonYear", summer: "FILRODENSWMB.UI.TravelSeasonSummer", winter: "FILRODENSWMB.UI.TravelSeasonWinter" });
 /** The season within a sentence ("in winter"), for the legend and an export's name; none all year. */
 const SEASON_PHRASES = Object.freeze({ summer: "FILRODENSWMB.UI.TravelPhraseSummer", winter: "FILRODENSWMB.UI.TravelPhraseWinter" });
@@ -88,6 +100,16 @@ export class TravelView {
         const interval = T.INTERVALS.includes(saved.interval) ? saved.interval : null;
         const season = T.SEASONS.includes(saved.season) ? saved.season : T.SEASONS[0];
         return { mode, speeds, interval, start, season };
+    }
+
+    /** The map in view's kind (see MapKinds), or null. */
+    static #kind(app) {
+        return app.definition?.mapKindFor?.(app.mapType) ?? null;
+    }
+
+    /** The panel's words for the map's water and craft (SURFACE_WORDS, or the kind's). */
+    static words(app) {
+        return { ...SURFACE_WORDS, ...(this.#kind(app)?.travel?.words ?? {}) };
     }
 
     /**
@@ -296,7 +318,7 @@ export class TravelView {
         const { grid } = graph;
         const startCell = display >= 0 ? grid.of[display] : -1;
         const run = this.#runNetwork(app, graph);
-        const conditions = conditioned ? travelConditions(graph, { season, freezing: Number.isFinite(freezing) ? freezing : undefined }) : null;
+        const conditions = conditioned ? travelConditions(graph, { season, freezing: Number.isFinite(freezing) ? freezing : undefined, waterFreezes: this.#kind(app)?.travel?.waterFreezes !== false }) : null;
         const options = { speeds, mode, ...run, conditions, maxKm: T.MAX_EDGE_SPACINGS * grid.spacingPx * mesh.kmPerPx };
         const days = edgeDays(graph, options);
         const reach = travelFrom(graph, days, startCell);
@@ -511,8 +533,10 @@ export class TravelView {
         const auto = this.autoInterval(app);
         const ready = !!TravelNetwork.ready(app);
         const journey = this.journey(app);
+        const words = this.words(app);
         return {
             ready,
+            words,
             modes: T.MODES.map((id) => ({ id, label: MODE_LABELS[id], chosen: id === mode })),
             // No Season on a map with no climate (an Underground map's, B3c)
             noClimate: app.definition?.mapKindFor?.(app.mapType)?.travel?.conditions === false,
@@ -525,7 +549,7 @@ export class TravelView {
             // Typed in the world's unit a day, stepping in it (km a day kept; see RangeMeasure)
             speeds: Object.keys(T.SPEEDS).map((key) => {
                 const control = RangeMeasure.control({ min: T.SPEED_RANGE.MIN, max: T.SPEED_RANGE.MAX, step: 1, value: speeds[key], scale: 1 / unit.km });
-                return { name: `${FIELD_PREFIX}${key}`, label: SPEED_LABELS[key], value: Number(control.value.toFixed(control.places)), min: control.min, max: control.max, step: control.step, unit: platform.i18n.format("FILRODENSWMB.UI.TravelPerDay", { unit: unit.name }) };
+                return { name: `${FIELD_PREFIX}${key}`, label: words[key] ?? SPEED_LABELS[key], value: Number(control.value.toFixed(control.places)), min: control.min, max: control.max, step: control.step, unit: platform.i18n.format("FILRODENSWMB.UI.TravelPerDay", { unit: unit.name }) };
             }),
             intervals: [
                 { value: AUTO, label: platform.i18n.format("FILRODENSWMB.UI.TravelIntervalAuto", { days: this.#days(auto) }), chosen: interval === null },

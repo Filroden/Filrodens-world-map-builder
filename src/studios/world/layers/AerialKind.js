@@ -1,6 +1,8 @@
 import { MAP_TYPES, WorldRecord } from "../../../kernel/worlds/WorldRecord.js";
 import { Measure } from "../../../kernel/data/Measure.js";
 import { platform } from "../../../platform/index.js";
+import { AerialIslands } from "../app/AerialIslands.js";
+import { AerialLift } from "../app/AerialLift.js";
 import { AERIAL_ICON, AerialStudio } from "../app/AerialStudio.js";
 import { GroundReading } from "../app/GroundReading.js";
 import { MapMarks } from "../app/MapMarks.js";
@@ -35,6 +37,41 @@ export const AERIAL_KIND = Object.freeze({
 
     /** Its pins have no settlement maps (decision 78): Make settlement map is not offered on them. */
     settlementMaps: false,
+
+    /**
+     * Travel on it (Layers 4c; see TravelView): the Surface map's network on its terrain, its sea
+     * open sky crossed by airship along its air lanes and by skiff elsewhere, at the sea's speeds;
+     * its seasons as the Surface map's, but open sky never ices or slows with the cold.
+     */
+    travel: Object.freeze({
+        waterFreezes: false,
+        words: Object.freeze({
+            sea: "FILRODENSWMB.UI.TravelAirship",
+            boat: "FILRODENSWMB.UI.TravelSkiff",
+            noRoads: "FILRODENSWMB.UI.TravelNoRoadsAerial",
+            modeHint: "FILRODENSWMB.UI.TravelModeHintAerial",
+            seasonHint: "FILRODENSWMB.UI.TravelSeasonHintAerial",
+            speedsHint: "FILRODENSWMB.UI.TravelSpeedsHintAerial",
+        }),
+    }),
+
+    /**
+     * Its land masks, its islands (Layers 4c; see AerialIslands): Map setup's **Random mask** and
+     * **Random map** make islands (never the Surface map's continents), off while it is held by a
+     * regional world's cut; an island's sky anchor follows it when MaskTool moves, resizes,
+     * reshapes or removes it; and its Lift brush paints beside the masks' modes.
+     */
+    masks: Object.freeze({
+        random: Object.freeze({
+            can: (app) => AerialIslands.can(app),
+            map: (app) => AerialIslands.randomMap(app),
+            one: (app, operation) => AerialIslands.randomMask(app, operation),
+            hints: Object.freeze({ one: "FILRODENSWMB.UI.AerialRandomMaskHint", map: "FILRODENSWMB.UI.AerialRandomMapHint" }),
+        }),
+        follow: (app, mask, from, how, id) => AerialIslands.follow(app, mask, from, how, id),
+        // The Lift brush (Ken's answer 3): Map setup's Lift mode beside the masks' (see AerialLift)
+        lift: AerialLift,
+    }),
 
     /** What its page says it is (see MapPages). */
     lede: () => platform.i18n.localize("FILRODENSWMB.JOURNAL.LedeAerial"),
