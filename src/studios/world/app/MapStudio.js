@@ -1498,9 +1498,16 @@ export class MapStudio {
         this.#updateHistoryButtons();
     }
 
-    /** The settlement bar's way back: the Surface map in Routes and pins, the pin in its inspector. */
-    async leaveSettlementForPin(pinId) {
+    /**
+     * The settlement bar's way back: the map the pin is on (L-under b: an Underground or the Aerial
+     * map by its id, else the Surface map) in Routes and pins, the pin in its inspector.
+     * @param {string|null} pinId
+     * @param {{mapId?: string|null}} [options]
+     */
+    async leaveSettlementForPin(pinId, { mapId = null } = {}) {
         this.leaveSettlement({ render: false });
+        if (mapId && this.worldMap(mapId)) await this.showLayer(mapId);
+        else if (this.mapType !== MAP_TYPES.SURFACE) await this.showMap();
         await this.switchTool("infrastructure", { force: true });
         if (pinId && this.mapPins?.some((pin) => pin.id === pinId)) await PinEditor.open(this, pinId);
     }
@@ -7340,6 +7347,8 @@ export class MapStudio {
      */
     aerialChanged({ terrain = false } = {}) {
         if (!this.#isOpen) return;
+        // Its island towns' settlement maps read it again (L-under b)
+        SettlementMaps.invalidate(this);
         if (this.mapType === MAP_TYPES.AERIAL && !this.aerialShown) this.#setMapType(MAP_TYPES.SURFACE);
         else {
             this.#drawSky();
@@ -7416,6 +7425,8 @@ export class MapStudio {
      */
     undergroundChanged() {
         if (!this.#isOpen) return;
+        // Its places' settlement maps read them again (L-under b)
+        SettlementMaps.invalidate(this);
         // A world holding an Underground map holds the Tunnel styles its tunnels are drawn with (Sub B2a2b2b2)
         this.#ensureTunnelStyles();
         if (this.mapType === MAP_TYPES.UNDERGROUND && !this.undergroundShown?.exists) this.#setMapType(MAP_TYPES.SURFACE);

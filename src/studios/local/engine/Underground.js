@@ -122,6 +122,21 @@ export function levelCount(population, { mine = false, levels = null } = {}) {
 export function buildUnderground(spec) {
     // The style: carved chambers (the default), or an open cavern floor (the user's, or Automatic's)
     if (spec.style === "floor") return buildOnFloor(spec);
+    const plan = planUnderground(spec);
+    for (let k = 0; k < plan.count; k++) buildUndergroundLevel(plan, k);
+    return finishUnderground(plan);
+}
+
+/**
+ * A carved place's plan (L-under b, `l-under-plan.md` §4, 8): its levels' people, plans, frame,
+ * stairs and shafts and its mine, worked out before any level is built, so each level can be built
+ * on its own (`buildUndergroundLevel`), in any order, with the same result as building them all
+ * together: the studio builds the level it opens on first, and the rest after.
+ * @param {object} spec - `undergroundInput`'s, carved.
+ * @returns {object} The plan: its `count` of settled levels, the levels' `names` (top first, the
+ *     mine last where it has one), its `frame`, `links` and `mine`, and the levels built so far.
+ */
+export function planUnderground(spec) {
     const started = performance.now();
     const random = stageRandom(spec.seed, "underground");
     const { place } = spec;
@@ -218,19 +233,60 @@ export function buildUnderground(spec) {
     }
     // The mine first (its stopes set the miners), then every settled level round its landings
     const mine = hasMine ? buildMine(mineInput({ seed: `${spec.seed}:level:${count}`, name: `${place.name}, ${LEVELS.mine.name}`, frame, landings: shafts, seamBearing: spec.mine.seamBearing ?? null, stopes: spec.mine.stopes ?? null })) : null;
+    const names = people.map((_, k) => ({ ...levelOf(k, count, gate), role: gate && k === 0 ? "gate" : "dwellings" }));
+    if (mine) names.push({ ...LEVELS.mine, role: "mine" });
+    return { spec, count, gate, people, plans, frame, links, mine, names, levelInput, outsidePeople, levels: new Array(count).fill(null), started };
+}
+
+/**
+ * One settled level of a carved place built on its plan (see planUnderground), round its landings;
+ * the gate level with the town before its gate. Kept in the plan, so it is built once.
+ * @param {object} plan
+ * @param {number} k - The level, 0 the top.
+ * @returns {object} The level: its key, name, role, plan, town, input and town outside.
+ */
+export function buildUndergroundLevel(plan, k) {
+    if (plan.levels[k]) return plan.levels[k];
+    const { spec, count, gate, frame, links, mine, levelInput } = plan;
+    const { place } = spec;
+    const landings = links.filter((l) => l.kind !== "air" && l.joins.includes(k)).map((l) => l.p);
+    const air = gate ? (UNDERGROUND.AIR[k] ?? 0) : 0;
+    const input = levelInput(k, { frame, landings, airShafts: air, ...(mine && k === count - 1 ? { mine: mine.stats } : {}) });
+    const town = buildTown(input);
+    // Before the gate, the town outside: the surface engine's, against the gate level's mountain face
+    const outside =
+        gate && k === 0 && town.gate
+            ? buildTown(outsideInput({ spec, face: town.shore.cave.outside, gateP: town.gate.p, frame: input.frame, people: plan.outsidePeople, feeds: input.cave.outsideFed, name: `${place.name}, before the gate` }))
+            : null;
+    const level = { ...levelOf(k, count, gate), role: gate && k === 0 ? "gate" : "dwellings", plan: plan.plans[k], town, input, outside };
+    plan.levels[k] = level;
+    return level;
+}
+
+/**
+ * The air shafts a built level reaches the surface by (a place near the surface's top levels), as
+ * links: each joins its level and "surface".
+ * @param {object} level - A built level.
+ * @param {number} k
+ */
+export function airLinks(level, k) {
+    return (level?.town?.airShafts ?? []).map((p) => ({ p, kind: "air", joins: [k, "surface"] }));
+}
+
+/**
+ * A carved place once every level is built (see planUnderground): its levels, every link (the
+ * air shafts among them) and its food over the whole place.
+ * @param {object} plan
+ */
+export function finishUnderground(plan) {
+    const { spec, count, gate, frame, mine } = plan;
+    const { place } = spec;
     const levels = [];
+    const links = [...plan.links];
     for (let k = 0; k < count; k++) {
-        const landings = links.filter((l) => l.joins.includes(k)).map((l) => l.p);
-        const air = gate ? UNDERGROUND.AIR[k] ?? 0 : 0;
-        const input = levelInput(k, { frame, landings, airShafts: air, ...(mine && k === count - 1 ? { mine: mine.stats } : {}) });
-        const town = buildTown(input);
-        // Before the gate, the town outside: the surface engine's, against the gate level's mountain face
-        const outside =
-            gate && k === 0 && town.gate
-                ? buildTown(outsideInput({ spec, face: town.shore.cave.outside, gateP: town.gate.p, frame: input.frame, people: outsidePeople, feeds: input.cave.outsideFed, name: `${place.name}, before the gate` }))
-                : null;
-        levels.push({ ...levelOf(k, count, gate), role: gate && k === 0 ? "gate" : "dwellings", plan: plans[k], town, input, outside });
-        for (const p of town.airShafts) links.push({ p, kind: "air", joins: [k, "surface"] });
+        const level = buildUndergroundLevel(plan, k);
+        levels.push(level);
+        links.push(...airLinks(level, k));
     }
     if (mine) levels.push({ ...LEVELS.mine, role: "mine", mine });
     // Food over the whole place
@@ -240,6 +296,7 @@ export function buildUnderground(spec) {
     const outside = levels[0].outside ?? null;
     const throughGate = outside ? levels[0].input.cave.outsideFed : 0;
     const bought = levels.filter((l) => l.town).reduce((a, l) => a + l.town.land.fedImported, 0);
+    const share = importShare(place.population);
     return {
         kind: "underground",
         name: place.name,
@@ -261,7 +318,7 @@ export function buildUnderground(spec) {
             fromAbove: Math.round(gate ? bought * UNDERGROUND.FROM_ABOVE : 0),
             fromBelow: Math.round(gate ? bought * (1 - UNDERGROUND.FROM_ABOVE) : bought),
         },
-        ms: Math.round(performance.now() - started),
+        ms: Math.round(performance.now() - plan.started),
     };
 }
 
@@ -434,6 +491,78 @@ export function buildPlace(spec) {
     if (spec.kind === "miningTown") return buildMiningTown(spec.town, spec.mine);
     if (spec.kind === "mine") return buildOwnMine(spec);
     return buildUnderground(spec);
+}
+
+/** The spec kinds that are places with levels (a town's own input has none of these kinds). */
+export const PLACE_KINDS = Object.freeze(["underground", "miningTown", "mine"]);
+
+/** Whether an input is a place's spec (PlaceInput) rather than a town's own input (LocalInput). */
+export function isPlaceSpec(input) {
+    return PLACE_KINDS.includes(input?.kind);
+}
+
+/**
+ * The level a place opens on (l-under-plan.md §4, 2): its Entrance where it has one (where a
+ * visitor arrives), else its top level.
+ * @param {{key: string}[]} names - Its levels, top first.
+ */
+export function openingLevel(names) {
+    const entrance = names.findIndex((level) => level.key === "entrance");
+    return entrance >= 0 ? entrance : 0;
+}
+
+/**
+ * A place built level by level (L-under b, `l-under-plan.md` §4, 8): a carved place's levels each
+ * built when first asked for, on its plan (planUnderground), so the studio shows the level it
+ * opens on in the time one level takes and builds the rest after; any other place (an open floor,
+ * a surface mining town, a mine of its own) built whole at once, its levels small beside its
+ * floor or town.
+ * @param {object} spec - PlaceInput's.
+ * @returns {{kind: string, style: string, frame: object, names: {key: string, name: string, role: string}[],
+ *     opens: number, built: (k: number) => boolean, level: (k: number) => object, links: (k: number) => object[],
+ *     place: () => object}}
+ */
+export function placeBuilder(spec) {
+    const started = performance.now();
+    if (spec.kind === "underground" && spec.style !== "floor") {
+        const plan = planUnderground(spec);
+        const mineLevel = plan.mine ? { ...LEVELS.mine, role: "mine", mine: plan.mine } : null;
+        let whole = null;
+        return {
+            kind: "underground",
+            style: "carved",
+            name: spec.place.name,
+            population: spec.place.population,
+            frame: plan.frame,
+            gate: plan.gate,
+            names: plan.names.map(({ key, name, role }) => ({ key, name, role })),
+            opens: openingLevel(plan.names),
+            people: [...plan.people.map((n, k) => n + (plan.gate && k === 0 ? plan.outsidePeople : 0)), ...(plan.mine ? [0] : [])],
+            built: (k) => k >= plan.count || !!plan.levels[k],
+            level: (k) => (k < plan.count ? buildUndergroundLevel(plan, k) : mineLevel),
+            // A level's stairs and shafts, and its own air shafts once it is built
+            links: (k) => [...plan.links, ...(k < plan.count ? airLinks(plan.levels[k], k) : [])],
+            place: () => (whole ??= finishUnderground(plan)),
+            ms: () => Math.round(performance.now() - started),
+        };
+    }
+    const place = buildPlace(spec);
+    return {
+        kind: place.kind,
+        style: place.style,
+        name: place.name,
+        population: place.population,
+        frame: place.frame,
+        gate: place.gate,
+        names: place.levels.map(({ key, name, role }) => ({ key, name, role })),
+        opens: openingLevel(place.levels),
+        people: place.levels.map((level) => (level.town ? level.town.input.population : 0)),
+        built: () => true,
+        level: (k) => place.levels[k] ?? null,
+        links: () => place.links,
+        place: () => place,
+        ms: () => place.ms,
+    };
 }
 
 /** Each level's key and English name (the studio words them from the key; LEVEL_NAMES). */

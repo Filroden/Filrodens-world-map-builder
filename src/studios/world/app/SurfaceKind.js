@@ -6,6 +6,10 @@ import { GroundReading } from "./GroundReading.js";
 import { HistoryView } from "./HistoryView.js";
 import { ThematicView } from "./ThematicView.js";
 import { TravelView } from "./TravelView.js";
+import { SettlementSource } from "../settlement/SettlementSource.js";
+
+/** Reads the Surface map's state whichever map is in view (see MapStudio.onSurface). */
+const onSurface = (app, read) => (typeof app.onSurface === "function" ? app.onSurface(read) : read());
 
 /**
  * The Surface map's registration (FA4b; see MapKinds): what it shares with every map type (its
@@ -25,6 +29,16 @@ export const SURFACE_KIND = Object.freeze({
 
     /** Its tick in a culture's Lives (Layers 4b; see GeneratorSettings.livesOf). */
     lives: Object.freeze({ label: "FILRODENSWMB.UI.CultureLivesSurface", hint: "FILRODENSWMB.UI.CultureLivesSurfaceHint" }),
+
+    /**
+     * Its settlement maps (L-under b; see MapKinds and SettlementMaps): its towns, its places below
+     * (case B) and its mines, read from the Surface map's own document; a report's inset is its picture.
+     */
+    settlements: Object.freeze({
+        source: (app) => onSurface(app, () => SettlementSource.of(app)),
+        pin: (app, _entry, pinId) => onSurface(app, () => SettlementSource.pin(app, pinId)),
+        inset: true,
+    }),
 
     maps(app) {
         // Not made yet: Make the Surface map takes its card's place (the overview)

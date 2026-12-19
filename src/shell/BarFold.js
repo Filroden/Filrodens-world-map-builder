@@ -95,3 +95,30 @@ export function moveAlongModes(event) {
     modes[(index + steps[event.key] + modes.length) % modes.length]?.focus();
     return true;
 }
+
+/**
+ * A bar folded as the world bar is (WorldBarFold), by its own levels (L-under b: a settlement
+ * map's bar, its level switcher's names, then icons, then one menu button): each level laid out at
+ * its content's width (the bar's fwmb-is-measuring) and measured in turn, the first that fits the
+ * room it has chosen. The browser does not paint in between, so the measuring is never seen.
+ *
+ * @param {HTMLElement} bar
+ * @param {number} levels - How many fold levels it has, 0 to levels - 1.
+ * @param {number} room - The width it has.
+ * @returns {number} The level chosen.
+ */
+export function applyRowFold(bar, levels, room) {
+    const widths = [];
+    bar.classList.add("fwmb-is-measuring");
+    try {
+        for (let level = 0; level < levels; level++) {
+            bar.dataset.fold = String(level);
+            widths.push(bar.getBoundingClientRect().width);
+        }
+    } finally {
+        bar.classList.remove("fwmb-is-measuring");
+    }
+    const level = foldLevel(widths, room);
+    bar.dataset.fold = String(level);
+    return level;
+}

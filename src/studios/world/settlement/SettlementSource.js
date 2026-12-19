@@ -40,6 +40,10 @@ import { travelGrid } from "../travel/TravelGrid.js";
 /** Pin style tiers that are settlements a settlement map can be made of. */
 const SETTLEMENT_TIERS = new Set(["capital", "city", "largeTown", "town", "marketTown", "largeVillage", "village", "fortifiedTown", "port", "castle"]);
 
+/** Pin style tiers of places below (case B on a Surface map, a town in a cavern on an Underground map), and of a mine. */
+const UNDERGROUND_TIERS = new Set(FILRODENSWMB.GENERATOR.UNDERGROUND.TIERS);
+const MINE_TIER = "mine";
+
 /** Built-in biomes by their id, for the biome a pixel shows. */
 const BIOME_KEYS = new Map(Object.entries(FILRODENSWMB.BIOME_IDS).map(([key, value]) => [value, key]));
 
@@ -102,6 +106,32 @@ export class SettlementSource {
     }
 
     /**
+     * Whether a pin is a place a settlement map can be made of (L-under b): a settlement
+     * (isSettlement), a place below or a mine of its own, the run's or placed by hand on a style of
+     * an underground tier or the mine's.
+     * @param {object} app
+     * @param {object} pin
+     * @returns {boolean}
+     */
+    static isPlace(app, pin) {
+        if (!pin) return false;
+        if (this.isSettlement(app, pin)) return true;
+        if (pin.generated) return BELOW_KINDS.has(pin.generated.kind);
+        return !!handBelowKind(this.tierOf(app, pin));
+    }
+
+    /** A pin's tier: its style's, else the run's. */
+    static tierOf(app, pin) {
+        const styles = new Map((app.uiState?.customPinStyles ?? []).map((style) => [style.id, style]));
+        return styles.get(pin?.pinStyle)?.tier ?? pin?.generated?.tier ?? null;
+    }
+
+    /** A hand-placed pin's kind below by its tier: "underground", "mine", or null. */
+    static handKind(tier) {
+        return handBelowKind(tier);
+    }
+
+    /**
      * A settlement pin as the Local studio asks for it: its id and the built-in biome the map shows
      * at it (a painted biome, a custom rule's, or the climate's; a custom biome as the built-in one
      * it behaves like). Null for a pin that is not one of the source's settlements.
@@ -141,6 +171,12 @@ export class SettlementSource {
 /** The run's places below a Surface map (case B) and its mines of their own, read with `below`. */
 const BELOW_KINDS = new Set(["underground", "mine"]);
 
+/** A hand-placed pin's kind below by its style's tier (L-under b): a place below, a mine, or none. */
+function handBelowKind(tier) {
+    if (UNDERGROUND_TIERS.has(tier)) return "underground";
+    return tier === MINE_TIER ? "mine" : null;
+}
+
 /**
  * A pin as a settlement, or null for one that is not a settlement; with `below`, the run's places
  * below the Surface map and its mines of their own too.
@@ -149,20 +185,22 @@ function placeOf(pin, styles, session, { below = false } = {}) {
     if (!Number.isFinite(pin.x) || !Number.isFinite(pin.y)) return null;
     const generated = pin.generated ?? null;
     const tier = styles.get(pin.pinStyle)?.tier ?? generated?.tier ?? null;
-    const settlement = generated ? generated.kind === "town" || generated.kind === "castle" || (below && BELOW_KINDS.has(generated.kind)) : SETTLEMENT_TIERS.has(tier);
+    // A pin placed by hand on an underground tier's style or the mine's (L-under b), read with `below`
+    const hand = !generated && below ? handBelowKind(tier) : null;
+    const settlement = generated ? generated.kind === "town" || generated.kind === "castle" || (below && BELOW_KINDS.has(generated.kind)) : SETTLEMENT_TIERS.has(tier) || !!hand;
     if (!settlement) return null;
     const culture = generated?.culture ?? pin.culture ?? null;
     // A place's mine (a town's or a place below's), and a place below near the surface
     const extra = {};
     if (generated?.mine) extra.mine = { ...generated.mine };
-    if (generated?.kind === "underground") extra.nearSurface = generated.nearSurface !== false;
+    if (generated?.kind === "underground" || hand === "underground") extra.nearSurface = generated?.nearSurface !== false;
     return {
         id: pin.id,
         name: pin.name ?? "",
         x: pin.x,
         y: pin.y,
         cell: pin.cell ?? session.cellAt(pin.x, pin.y),
-        kind: generated?.kind ?? "hand",
+        kind: generated?.kind ?? hand ?? "hand",
         tier,
         population: UserFigures.takes(tier) ? UserFigures.shown(pin) : null,
         infill: !!generated?.infill,

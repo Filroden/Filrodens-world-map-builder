@@ -9,8 +9,8 @@ import { rgba } from "./Styles.js";
 import { placeLabels } from "./CanvasTown.js";
 
 /** A link's words: "stair up", "shaft down", "air up to the surface", in English (see the header). */
-function linkText(kind, way, words) {
-    if (words?.link) return words.link(kind, way);
+function linkText(kind, way, words, other = null) {
+    if (words?.link) return words.link(kind, way, other);
     return `${kind === "air" ? "air" : kind} ${way === "surface" ? "up to the surface" : way}`;
 }
 
@@ -78,11 +78,21 @@ function furniture(ctx, style, m, title, sub, words) {
  * own's shafts to the surface.
  * @param options {links, levelIndex, level, name}
  */
-export function drawMine(ctx, mine, view, style, { links = null, levelIndex = null, level = null, name = null, words = null } = {}) {
+export function drawMine(ctx, mine, view, style, { links = null, levelIndex = null, level = null, name = null, words = null, layers = null } = {}) {
     const m = view.mPerPx;
     const [x0, y0, x1, y1] = view.rect;
     const box = [x0 - 40, y0 - 40, x1 + 40, y1 + 40];
     const w = (metres, minPx = 0.6) => Math.max(metres, minPx * m);
+    // Its picture and its labels (the links' marks, its title and scale bar) as two layers, as a
+    // town's are, so the studio draws the picture in tiles and the labels once over them (L-under b)
+    const picture = !layers || layers.some((layer) => layer !== "labels");
+    const labels = !layers || layers.includes("labels");
+    if (picture) mineBody(ctx, mine, style, { m, x0, y0, box, w });
+    if (labels) mineLabels(ctx, mine, style, { m, x0, y0, links, levelIndex, level, name, words });
+}
+
+/** A mine's picture: the rock, its seam, the mountainside before an adit, its ways, stopes, rails and raises. */
+function mineBody(ctx, mine, style, { m, x0, y0, box, w }) {
     ctx.save();
     ctx.setTransform(1 / m, 0, 0, 1 / m, -x0 / m, -y0 / m);
     ctx.fillStyle = style.rock;
@@ -150,6 +160,10 @@ export function drawMine(ctx, mine, view, style, { links = null, levelIndex = nu
     }
     ctx.stroke();
     ctx.restore();
+}
+
+/** A mine's labels, in pixels: its links' marks and their words, its title and scale bar. */
+function mineLabels(ctx, mine, style, { m, x0, y0, links, levelIndex, level, name, words }) {
     // Links, in pixels
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -160,7 +174,7 @@ export function drawMine(ctx, mine, view, style, { links = null, levelIndex = nu
     const marks = links
         ? links.filter((l) => levelIndex == null || l.joins.includes(levelIndex)).map((l) => {
             const other = l.joins.find((j) => j !== levelIndex);
-            return { p: l.p, kind: l.kind, text: linkText(l.kind, other === "surface" ? "surface" : other < levelIndex ? "up" : "down", words) };
+            return { p: l.p, kind: l.kind, text: linkText(l.kind, other === "surface" ? "surface" : other < levelIndex ? "up" : "down", words, other) };
         })
         : (mine.landings ?? []).map((p) => ({ p, kind: "shaft", text: linkText("shaft", "surface", words) }));
     const items = marks.map((mk) => ({ x: (mk.p[0] - x0) / m, y: (mk.p[1] - y0) / m, s, text: mk.text, kind: mk.kind }));

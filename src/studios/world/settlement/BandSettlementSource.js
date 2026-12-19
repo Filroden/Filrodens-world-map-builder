@@ -54,14 +54,17 @@ export class BandSettlementSource {
         const ways = tunnelsOf(map, network, mesh, mask, frame.width);
         const places = [];
         for (const pin of map.document.mapPins ?? []) {
-            const generated = pin.generated;
-            if (!generated || !Number.isFinite(pin.x) || !Number.isFinite(pin.y)) continue;
-            const town = generated.kind === "town" && generated.cavern;
-            if (!town && generated.kind !== "mine") continue;
+            if (!Number.isFinite(pin.x) || !Number.isFinite(pin.y)) continue;
+            // A pin placed by hand (L-under b): a town in a cavern on a settlement's or an
+            // underground tier's style, or a mine on the mine's; read from the cavern it stands in
+            const generated = pin.generated ?? handOf(app, pin);
+            if (!generated) continue;
             const index = mask[Math.floor(pin.y) * frame.width + Math.floor(pin.x)];
-            const record = town ? map.cavern(generated.cavern) : (map.caverns[index] ?? null);
+            const town = generated.kind === "town" && (generated.cavern || (generated.hand && map.caverns[index]));
+            if (!town && generated.kind !== "mine") continue;
+            const record = town ? (generated.cavern ? map.cavern(generated.cavern) : map.caverns[index]) : (map.caverns[index] ?? null);
             const k = record ? map.caverns.indexOf(record) : -1;
-            const culture = generated.culture ?? null;
+            const culture = generated.culture ?? pin.culture ?? null;
             const place = {
                 id: pin.id,
                 name: pin.name ?? "",
@@ -96,6 +99,18 @@ export class BandSettlementSource {
             nameBase: app.uiState.generatorSettings?.nameBase ?? "English",
         };
     }
+}
+
+/**
+ * A pin placed by hand as a band's place, or null (L-under b): a town where its style's tier is a
+ * settlement's or an underground tier's, a mine where it is the mine's.
+ */
+function handOf(app, pin) {
+    const tier = SettlementSource.tierOf(app, pin);
+    const below = SettlementSource.handKind(tier);
+    if (below === "mine") return { kind: "mine", tier, hand: true };
+    if (below === "underground" || SettlementSource.isSettlement(app, { ...pin, generated: undefined })) return { kind: "town", tier, hand: true };
+    return null;
 }
 
 /** Reads the studio as the band (its document in place of the shown one), as BandGeneration.onBand does. */

@@ -121,6 +121,14 @@ const FAMILIES = [
     "FILRODENSWMB.UI.SettlementWalls",
     "FILRODENSWMB.UI.SettlementLook.",
     "FILRODENSWMB.UI.SettlementLook",
+    // A place's levels (L-under b): each level's name by its key (Underground's LEVEL_KEYS), the
+    // words of its stairs and shafts by their kind and way, and Map setup's Style by its value
+    "FILRODENSWMB.UI.Level.",
+    "FILRODENSWMB.UI.Level",
+    { prefix: "FILRODENSWMB.UI.LevelLink.", values: JSON.stringify(["stair", "shaft", "air"].flatMap((kind) => ["up", "down", "surface"].map((way) => `${kind}.${way}`))) },
+    "FILRODENSWMB.UI.LevelLink",
+    "FILRODENSWMB.UI.SettlementStyle.",
+    "FILRODENSWMB.UI.SettlementStyle",
     // A culture's names settings (N3: CultureEditor's NAME_FIELDS), by the conventions' own values
     // ("given-first" as GivenFirst), each with its lower-case form for Automatic's words
     ...[["PersonForm", FORMS], ["PersonOrder", ORDERS], ["PersonLineage", LINEAGES], ["PersonSpouse", WIVES], ["PersonHeads", HOUSEHOLD_HEADS]].map(([stem, values]) => {
@@ -259,13 +267,15 @@ const NAME_PLACEHOLDERS = ["name", "world", "owner", "parent", "source", "place"
  * - placeholders that are not a thing's name there: a tool's label (Go to, Not built yet), a font,
  *   a tier's number, a phrase ("A house on the market"), the template token {name} itself.
  */
-const BARE_PREFIXES = ["FILRODENSWMB.UI.NameForm", "FILRODENSWMB.UI.Generated", "FILRODENSWMB.UI.GenerateEvent", "FILRODENSWMB.UI.GenerateSeat", "FILRODENSWMB.UI.Household", "FILRODENSWMB.UI.WindowTitle", "FILRODENSWMB.UI.InspectorSubtitle"];
+const BARE_PREFIXES = ["FILRODENSWMB.UI.NameForm", "FILRODENSWMB.UI.Generated", "FILRODENSWMB.UI.GenerateEvent", "FILRODENSWMB.UI.GenerateSeat", "FILRODENSWMB.UI.Household", "FILRODENSWMB.UI.WindowTitle", "FILRODENSWMB.UI.InspectorSubtitle", "FILRODENSWMB.UI.LevelLink."];
 const BARE_KEYS = new Set([
     "UI.FontMissing", "UI.ThematicCultureValue", "UI.HistoryCapital", "UI.HistoryExportName", "UI.TravelExportName", "UI.TravelExportNameNoPlace",
     "UI.RangeBandFrom", "UI.RangeBandTo", "UI.GenerateRegionMinorityItem", "UI.StyleCopyName", "UI.SaveAsCopyName", "UI.LayerName",
     "UI.LevelTitleTemplateHint", "UI.WorldNameMenuHint", "UI.NotBuiltYet", "UI.GoTo", "UI.GoToOn", "UI.GoToPlace", "UI.UpdateAllTitle", "UI.CutAgainOldName",
     "JOURNAL.WorldHeldBy", "UI.StandaloneMapName", "UI.RegionalMapName", "UI.NumberedMapName", "UI.RestoreSummaryFailure",
-    "UI.EngineVersion", "UI.SettlementMapNamed", "UI.FromPinSettlement", "UI.HouseNamedAt", "UI.HouseAt",
+    "UI.EngineVersion", "UI.SettlementMapNamed", "UI.FromPinSettlement",
+    // A level's name (L-under b): a label, bare as the board's "Stairs up to the Upper hall"
+    "UI.ReportSubLevel", "UI.SettlementViewingLevel", "UI.LevelDrawing", "UI.HouseNamedAt", "UI.HouseAt",
     "UI.MoveAsMissing", "UI.MoveAsCurrent", "UI.LabelOwnerRegionMeta",
     // A deposit's title: its name standing as the title, its richness word after it
     "UI.GeologyDepositTitle",

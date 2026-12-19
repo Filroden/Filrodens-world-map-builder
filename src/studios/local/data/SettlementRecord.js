@@ -9,8 +9,16 @@ import { SETTLEMENT_FORMAT, SETTLEMENT_VERSION } from "./SettlementRules.js";
  * kept version's seed (the input's own), and the map's settings. The map always rebuilds exactly
  * from its record, so a parent's change reaches it only through Generate again.
  *
- *     { format, version, engineRevision, id, pinId, sourceMapId, name, seed, keptAt, input, parts,
- *       settings: { walls }, look, revision, savedAt }
+ *     { format, version, engineRevision, id, pinId, sourceType, sourceMapId, name, tier, seed,
+ *       keptAt, input, parts, settings: { walls, style, levels }, look, revision, savedAt }
+ *
+ * **A place with levels** (L-under b): its input is the spec PlaceInput gives (a town working a
+ * mine, a place below, a mine of its own: `kind` "miningTown", "underground" or "mine"); a town of
+ * one level, the Aerial map's island towns too, keeps its town's input as before. `sourceType` is
+ * the type of the map its pin is on (left out for the Surface map's, as every record before it),
+ * `tier` its pin's tier where the input has none (a place below's, a mine's). A place's parts are
+ * its town's where it has one, and its own besides (PLACE_PARTS: its ways, its gate and the land
+ * before it, its cavern, its mine); its style and settled levels are its settings, in no part.
  *
  * `parts` is the input's fingerprint by part (PARTS): what Out of date compares with the input the
  * parent would give now, naming what changed. The place's name is in no part, so renaming the pin
@@ -38,8 +46,41 @@ export const PARTS = Object.freeze({
     run: Object.freeze(["security", "neighbours"]),
 });
 
+/**
+ * A place's own parts by its spec's kind (L-under b), each its fields by path: a place below's
+ * people, style, cultures and run from its place and run, its ways (the tunnels leaving its
+ * cavern), its gate (its bearing and the land before it), its cavern and its mine; a town working
+ * a mine its town's parts and its mine; a mine of its own its mine.
+ */
+export const PLACE_PARTS = Object.freeze({
+    underground: Object.freeze({
+        people: Object.freeze(["place.population"]),
+        style: Object.freeze(["capital"]),
+        cultures: Object.freeze(["cultures"]),
+        run: Object.freeze(["security"]),
+        ways: Object.freeze(["tunnels"]),
+        gate: Object.freeze(["gateBearing", "surface"]),
+        cavern: Object.freeze(["cavern", "floorBiome", "rockM"]),
+        mine: Object.freeze(["mine"]),
+    }),
+    miningTown: Object.freeze({ mine: Object.freeze(["mine"]) }),
+    mine: Object.freeze({ mine: Object.freeze(["adit", "shafts", "seamBearing", "stopes"]) }),
+});
+
+/** The specs that are places with levels (Underground.PLACE_KINDS, read here without the engine). */
+export const SPEC_KINDS = Object.freeze(Object.keys(PLACE_PARTS));
+
+/** Whether an input is a place's spec (L-under b) rather than a town's input. */
+export const isSpec = (input) => SPEC_KINDS.includes(input?.kind);
+
+/** A spec's town's input (a town working a mine's), a town's own input, or null (a place below, a mine). */
+export const townInputOf = (input) => (!isSpec(input) ? (input ?? null) : (input.town ?? null));
+
+/** Every fingerprinted part, as Out of date compares them. */
+const ALL_PARTS = Object.freeze([...new Set([...Object.keys(PARTS), ...Object.values(PLACE_PARTS).flatMap((parts) => Object.keys(parts))])]);
+
 /** Every part Out of date can name: the fingerprinted ones, then "supply" (compared by its figures). */
-export const OUT_OF_DATE_PARTS = Object.freeze([...Object.keys(PARTS), "supply"]);
+export const OUT_OF_DATE_PARTS = Object.freeze([...ALL_PARTS, "supply"]);
 
 /** The supply's main figures, as SettlementRecord.supplyOf gives them. */
 export const SUPPLY_FIGURES = Object.freeze(["density", "country", "bought", "imports", "exports"]);
@@ -49,7 +90,7 @@ const NAME_KEYS = new Set(["name"]);
 
 /** A part's fingerprint: its fields' values with the places' names left out, hashed (8 hex). */
 function printOf(input, fields) {
-    const values = fields.map((field) => withoutNames(input?.[field] ?? null));
+    const values = fields.map((field) => withoutNames(field.split(".").reduce((value, key) => value?.[key], input) ?? null));
     return (hashString(stableJson(values)) >>> 0).toString(16).padStart(8, "0");
 }
 
@@ -67,7 +108,10 @@ export class SettlementRecord {
      * @returns {Record<string, string>}
      */
     static parts(input) {
-        return Object.fromEntries(Object.entries(PARTS).map(([part, fields]) => [part, printOf(input, fields)]));
+        const town = townInputOf(input);
+        const parts = town ? Object.fromEntries(Object.entries(PARTS).map(([part, fields]) => [part, printOf(town, fields)])) : {};
+        for (const [part, fields] of Object.entries(PLACE_PARTS[input?.kind] ?? {})) if (isSpec(input)) parts[part] = printOf(input, fields);
+        return parts;
     }
 
     /**
@@ -78,7 +122,7 @@ export class SettlementRecord {
      * @returns {string[]}
      */
     static changed(saved, now) {
-        return Object.keys(PARTS).filter((part) => saved?.[part] && now?.[part] && saved[part] !== now[part]);
+        return ALL_PARTS.filter((part) => saved?.[part] && now?.[part] && saved[part] !== now[part]);
     }
 
     /**
@@ -89,11 +133,12 @@ export class SettlementRecord {
      * @returns {{density: number, country: number, bought: number, imports: number, exports: number}|null}
      */
     static supplyOf(input) {
-        const supply = input?.supply;
+        const town = townInputOf(input);
+        const supply = town?.supply;
         if (!supply || !(supply.need > 0)) return null;
         const share = (amount) => Math.round(((Number(amount) || 0) / supply.need) * 1000) / 1000;
         const bought = (supply.fromPlaces ?? []).reduce((sum, from) => sum + (Number(from?.amount) || 0), 0);
-        return { density: Math.round((Number(input.countryDensity) || 0) * 100) / 100, country: share(supply.countryTotal), bought: share(bought), imports: share(supply.imports), exports: share(supply.exports) };
+        return { density: Math.round((Number(town.countryDensity) || 0) * 100) / 100, country: share(supply.countryTotal), bought: share(bought), imports: share(supply.imports), exports: share(supply.exports) };
     }
 
     /**
@@ -125,22 +170,27 @@ export class SettlementRecord {
      * @param {string} fields.name
      * @param {object} fields.input - The kept version's input (its seed the version's).
      * @param {string} [fields.keptAt]
+     * @param {string} [fields.sourceType] - The type of the map its pin is on (L-under b).
+     * @param {string|null} [fields.tier] - Its pin's tier, kept where its input has none.
+     * @param {object} [fields.settings] - Its style and settled levels where chosen (L-under b).
      * @returns {object}
      */
-    static create({ id, pinId, sourceMapId = null, name, input, keptAt = new Date().toISOString() }) {
+    static create({ id, pinId, sourceMapId = null, sourceType = "surface", name, input, tier = null, settings = {}, keptAt = new Date().toISOString() }) {
         return {
             format: SETTLEMENT_FORMAT,
             version: SETTLEMENT_VERSION,
             engineRevision: ENGINE_REVISION,
             id,
             pinId,
+            ...(sourceType && sourceType !== "surface" ? { sourceType } : {}),
             sourceMapId,
             name,
-            seed: input.seed,
+            ...(tier && !townInputOf(input) ? { tier } : {}),
+            seed: SettlementRecord.seedOf(input),
             keptAt,
             input: structuredClone(input),
             parts: SettlementRecord.parts(input),
-            settings: { walls: "auto" },
+            settings: { walls: "auto", ...settings },
             look: "atlas",
             revision: 1,
             savedAt: null,
@@ -154,11 +204,27 @@ export class SettlementRecord {
      * @param {string[]} [stale] - The parts Out of date at this save.
      */
     static card(record, stale = []) {
-        const card = { id: record.id, pinId: record.pinId, sourceMapId: record.sourceMapId, name: record.name, tier: record.input.tier, people: record.input.population, parts: { ...record.parts }, stale: [...stale], revision: record.revision, savedAt: record.savedAt };
+        const card = { id: record.id, pinId: record.pinId, sourceMapId: record.sourceMapId, name: record.name, tier: SettlementRecord.tierOf(record), people: SettlementRecord.peopleOf(record.input), parts: { ...record.parts }, stale: [...stale], revision: record.revision, savedAt: record.savedAt };
+        if (record.sourceType && record.sourceType !== "surface") card.sourceType = record.sourceType;
         // The engine's revision that kept it (FA2), so the world's cards can mark Older generator
         if (Number.isInteger(record.engineRevision)) card.engineRevision = record.engineRevision;
         const supply = SettlementRecord.supplyOf(record.input);
         if (supply) card.supply = supply;
         return card;
+    }
+
+    /** An input's seed: a town's, a mine's own, or a place below's (its options'). */
+    static seedOf(input) {
+        return townInputOf(input)?.seed ?? input?.seed ?? input?.options?.seed ?? "";
+    }
+
+    /** A record's tier: its town's, else its pin's as kept. */
+    static tierOf(record) {
+        return townInputOf(record.input)?.tier ?? record.tier ?? null;
+    }
+
+    /** An input's people: its town's, a place below's, or none (a mine of its own). */
+    static peopleOf(input) {
+        return townInputOf(input)?.population ?? input?.place?.population ?? 0;
     }
 }

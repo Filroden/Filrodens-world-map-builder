@@ -5,9 +5,11 @@ import { niceDistance, unitOf } from "../../../kernel/data/MapUnit.js";
 import { Measure } from "../../../kernel/data/Measure.js";
 import { COUNTRY_DENSITY_WITHOUT_RUN } from "../engine/Supply.js";
 import { LocalWorkers } from "../LocalWorkers.js";
-import { autoWalled, inputFrom } from "../engine/LocalInput.js";
-import { SettlementRecord } from "../data/SettlementRecord.js";
-import { SettlementRules } from "../data/SettlementRules.js";
+import { autoWalled } from "../engine/LocalInput.js";
+import { settlementInputFrom } from "../engine/PlaceInput.js";
+import { levelCount } from "../engine/Underground.js";
+import { SettlementRecord, isSpec, townInputOf } from "../data/SettlementRecord.js";
+import { MOST_LEVELS, SettlementRules } from "../data/SettlementRules.js";
 import { ENGINE_REVISION } from "../engine/Town.js";
 import { OutOfDate } from "./OutOfDate.js";
 import { SettlementCanvas } from "./SettlementCanvas.js";
@@ -15,6 +17,7 @@ import { HouseholdsView } from "./HouseholdsView.js";
 import { cultureRoofs, figuresOf, panelOf } from "./Households.js";
 import { PICTURE_LAYERS, VersionChoice, estimateMs } from "./VersionChoice.js";
 import { drawTown } from "../render/CanvasTown.js";
+import { drawMine } from "../render/CanvasMine.js";
 import { styleOf } from "../LocalTasks.js";
 import { ExportDialog } from "../../../kernel/export/ExportDialog.js";
 import { textMeasurer } from "../../../kernel/export/CanvasText.js";
@@ -28,6 +31,18 @@ const TEMPLATES = "modules/filrodens-world-map-builder/templates/local/";
 /** Compass points, for the bearings the panel names. */
 const POINTS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 const pointOf = (bearing) => POINTS[Math.round((((bearing % 360) + 360) % 360) / 45) % 8];
+
+/** The Surface map's type: a record naming no map is the Surface map's (made before L-under b). */
+const SURFACE = "surface";
+/** A card's or record's map type. */
+const typeOf = (card) => card?.sourceType ?? SURFACE;
+/**
+ * Each level's icon in the level switcher, by its role (Material Symbols; l-under-plan.md §8). A
+ * mine's is "hardware" (a hammer): Material Symbols has no pickaxe.
+ */
+const LEVEL_ICONS = Object.freeze({ gate: "stairs", dwellings: "stairs", floor: "landscape", town: "home", mine: "hardware" });
+/** Show the level above's strength over the level shown (l-under-plan.md §4, 5). */
+const ABOVE_ALPHA = 0.35;
 
 /**
  * The Local studio's controller (L-surface step 2a; `claude/v5-l-surface-step2-plan.md` §2): the
@@ -47,18 +62,19 @@ const pointOf = (bearing) => POINTS[Math.round((((bearing % 360) + 360) % 360) /
  * (`undo`, `redo`); **Delete settlement map…** (`deleteMap`). A held regional world's settlement
  * map is its parent world's, opened read only (`open(id, { owner })`).
  *
- * The host:
- *   source() → the Surface map's settlement source (kept while the map is unchanged), or null
- *   pin(pinId) → { id, biome } for the engine, or null; pinOf(pinId) → the pin, or null
- *   world() → the world record (its settlement cards); surfaceMapId() → the Surface map's id
- *   mapName() → the map a settlement map is made from, by name ("the Surface map")
+ * The host (each by the type of the map the pin is on, L-under b; the Surface map's by default):
+ *   source(type, pinId) → that map's settlement source (kept while it is unchanged), or null
+ *   pin(pinId, type) → { id, biome } for the engine, or null; pinOf(pinId, type) → the pin, or null
+ *   tier(pinId, type) → the pin's tier (its style's, else the run's), or null
+ *   world() → the world record (its settlement cards); surfaceMapId(type, pinId) → the map's saved id
+ *   mapName(type, pinId) → the map a settlement map is made from, by name ("Surface map")
  *   changed() → the world has unsaved changes (the settlement maps'); render(regions)
- *   goToPin(pinId) → the Surface map, the pin in its inspector; leave() → back to the Surface map
+ *   goToPin(pinId, type) → the pin's map, the pin in its inspector; leave() → back to the map
  *   openOwner(owner, id) → the world that owns a held world's settlement map, opening it there
  *   worldName() → the open world's name, for the deletion's confirmation
  *   cultureColours() → each of the world's cultures' colours, by name (the households' views)
- *   inset(box, width, height) → the Surface map's picture of a box for a report's inset:
- *     { picture, box (kept on the map), scale }, or null
+ *   inset(box, width, height, type) → the map's picture of a box for a report's inset:
+ *     { picture, box (kept on the map), scale }, or null (only the Surface map's in L-under b)
  *   beforeGenerate(name) → Generate's guard before Generate again (FA3): resolves false when the
  *     user cancelled; the map it is made from run first when it was out of date and so chosen
  *
@@ -77,6 +93,15 @@ const pointOf = (bearing) => POINTS[Math.round((((bearing % 360) + 360) % 360) /
  * Export (step 5; boards X3a, X2a, X2b): the kernel's export dialogue on the open map (`export`,
  * see LocalExport), drawn from the version shown in its worker and held there until it ends; while
  * it draws, that map's changes wait (`exportWait`), and everything else stays free.
+ *
+ * Settlement maps on every map, with levels (L-under b; `l-under-plan.md`): a pin on any map whose
+ * kind registers `settlements` (the Surface map's towns, places below and mines; an Underground
+ * map's places and mines; the Aerial map's island towns), its record naming the map's type. A
+ * place with levels is built a level at a time in its worker: the level it opens on first (its
+ * Entrance, else its top), the rest after it is kept, top first, the one asked for first. The
+ * settlement bar's level switcher (`setLevel`) shows one level at a time, each in its own look and
+ * with its own households; **Show the level above** (`toggleAbove`) draws the level above faintly
+ * over it; Map setup's **Levels** set a place below's style and settled levels, each one undo step.
  */
 export class LocalController {
     /** "choosing", "building", "open", or null. */
@@ -90,6 +115,10 @@ export class LocalController {
     #workers = null;
     /** The pin the open settlement map (or the choice) is of. */
     #pinId = null;
+    /** The type of the map that pin is on (L-under b). */
+    #pinType = SURFACE;
+    /** Show the level above (L-under b), for the session. */
+    #above = false;
     /** The open settlement map's record (kept, perhaps not yet saved). */
     #record = null;
     /** The choice, while choosing. */
@@ -142,7 +171,7 @@ export class LocalController {
     /** Versions let go while an export drew from them: released when it ends. */
     #releaseLater = new Set();
 
-    /** The engine's input from a source (LocalInput.inputFrom; a stand-in in tests). */
+    /** The engine's input from a source (PlaceInput.settlementInputFrom; a stand-in in tests). */
     #inputFrom;
 
     /**
@@ -151,7 +180,7 @@ export class LocalController {
      * @param {object} definition - The Local studio's definition.
      * @param {object} [options] - For tests: `workers` (LocalWorkers' calls) and `inputFrom`.
      */
-    constructor(shell, host, definition, { workers = null, inputFrom: input = inputFrom } = {}) {
+    constructor(shell, host, definition, { workers = null, inputFrom: input = settlementInputFrom } = {}) {
         this.#shell = shell;
         this.#host = host;
         this.#definition = definition;
@@ -174,6 +203,11 @@ export class LocalController {
         return this.#pinId;
     }
 
+    /** The type of the map that pin is on (L-under b). */
+    get pinType() {
+        return this.#pinType;
+    }
+
     // ------------------------------------------------------------------ the world's settlement maps
 
     /**
@@ -188,9 +222,9 @@ export class LocalController {
         return cards;
     }
 
-    /** A pin's settlement map card, or null. */
-    cardOfPin(pinId) {
-        return this.cards().find((card) => card.pinId === pinId) ?? null;
+    /** A pin's settlement map card, or null (on a map of the type given: L-under b). */
+    cardOfPin(pinId, type = SURFACE) {
+        return this.cards().find((card) => card.pinId === pinId && typeOf(card) === type) ?? null;
     }
 
     /**
@@ -206,9 +240,17 @@ export class LocalController {
             // No source yet (the Surface map's mesh still loading): nothing known, nothing kept
             const source = this.#host.source();
             if (!source) return null;
-            this.#states = OutOfDate.of({ source, cards: this.cards(), pinFor: (pinId) => this.#host.pin(pinId), inputFrom: this.#inputFrom });
+            this.#states = this.#statesOf(this.cards());
         }
         return this.#states;
+    }
+
+    /**
+     * Cards' Out of date states, each against the source of the map its pin is on (L-under b); a
+     * card whose map has no source now (an Underground map not run) is left out.
+     */
+    #statesOf(cards) {
+        return OutOfDate.of({ sourceOf: (card) => this.#host.source(typeOf(card), card.pinId), cards, pinFor: (pinId, card) => this.#host.pin(pinId, typeOf(card)), inputFrom: this.#inputFrom });
     }
 
     /** A settlement map's Out of date state, or null when not worked out (or `compute`, worked out now). */
@@ -293,13 +335,15 @@ export class LocalController {
      * Make settlement map: the choice of four versions for a pin (it has a population: the host
      * asks first when it has none).
      * @param {string} pinId
+     * @param {{type?: string}} [options] - The type of the map the pin is on (L-under b).
      */
-    async make(pinId) {
+    async make(pinId, { type = SURFACE } = {}) {
         this.#leaveCurrent();
-        const source = this.#host.source();
-        const pin = this.#host.pin(pinId);
+        const source = this.#host.source(type, pinId);
+        const pin = this.#host.pin(pinId, type);
         if (!source || !pin) return false;
         this.#pinId = pinId;
+        this.#pinType = type;
         this.#record = null;
         this.mode = "choosing";
         this.tool = "mapSetup";
@@ -335,6 +379,7 @@ export class LocalController {
         this.#owner = owner;
         this.#record = record;
         this.#pinId = record.pinId;
+        this.#pinType = typeOf(record);
         // A world open view only (WL) explores its settlement maps: Map setup changes them
         this.tool = this.#viewOnly() ? "households" : "mapSetup";
         return this.#showRecord(record, { render: false });
@@ -357,10 +402,11 @@ export class LocalController {
             this.#drawStage();
             await this.#showTown();
             if (render) this.#host.render(["toolbar", "context", "editToolbar", "mapbar"]);
+            this.#buildLevels(held);
             return true;
         }
         this.mode = "building";
-        this.#building = { startedAt: performance.now(), population: record.input.population };
+        this.#building = { startedAt: performance.now(), population: SettlementRecord.peopleOf(record.input) };
         this.#drawStage();
         this.#tick();
         if (render) this.#host.render(["context", "editToolbar"]);
@@ -372,18 +418,19 @@ export class LocalController {
                 this.#letGo(versionId);
                 return false;
             }
-            const kept = await this.#workersNow().keep(versionId);
+            const kept = await this.#workersNow().keep(result.levelId ?? versionId);
             if (!current()) {
                 this.#letGo(versionId);
                 return false;
             }
-            this.#remember(record.id, { versionId, key, result, kept });
+            this.#remember(record.id, { versionId, key, result, kept, ...levelsOf(result, kept) });
             this.#shown = this.#built.get(record.id);
             this.mode = "open";
             this.#building = null;
             this.#drawStage();
             await this.#showTown();
             this.#host.render(["toolbar", "context", "editToolbar", "mapbar"]);
+            this.#buildLevels(this.#shown);
             return true;
         } catch (error) {
             if (!current()) return false;
@@ -503,7 +550,7 @@ export class LocalController {
         }
         // Its state against the pin: worked out again for it alone
         this.#states?.delete(id);
-        const state = OutOfDate.of({ source: this.#host.source(), cards: [SettlementRecord.card(this.#record)], pinFor: (pinId) => this.#host.pin(pinId), inputFrom: this.#inputFrom }).get(id);
+        const state = this.#statesOf([SettlementRecord.card(this.#record)]).get(id);
         if (state) this.#states?.set(id, state);
         await this.#showRecord(this.#record);
         return true;
@@ -520,7 +567,7 @@ export class LocalController {
         const card = this.cards().find((each) => each.id === id);
         if (!card) return false;
         const record = this.#pending.get(id) ?? (await this.#load(id));
-        const pin = this.#host.pinOf(card.pinId);
+        const pin = this.#host.pinOf(card.pinId, typeOf(card));
         const name = pin?.name || card.name || i18n.localize("FILRODENSWMB.UI.UnnamedPin");
         const world = this.#host.worldName?.() || i18n.localize("FILRODENSWMB.UI.UnnamedWorld");
         const lines = [i18n.format(pin ? "FILRODENSWMB.UI.DeleteSettlementMapBody" : "FILRODENSWMB.UI.DeleteSettlementMapBodyNoPin", { name, world })];
@@ -556,13 +603,17 @@ export class LocalController {
         return this.#host.openOwner?.(this.#owner, this.#record.id);
     }
 
-    /** The input a record's pin gives now, with its kept seed and its own walls, or null when its pin has gone. */
+    /**
+     * The input a record's pin gives now, with its kept seed, its own walls and (a place below's,
+     * L-under b) its own style and settled levels, or null when its pin has gone.
+     */
     #inputNow(record) {
-        const source = this.#host.source();
-        const pin = this.#host.pin(record.pinId);
+        const type = typeOf(record);
+        const source = this.#host.source(type, record.pinId);
+        const pin = this.#host.pin(record.pinId, type);
         if (!source || !pin) return null;
         try {
-            return withWalls(this.#inputFrom(source, pin, { seed: record.seed }), record.settings?.walls);
+            return withWalls(this.#inputFrom(source, pin, { seed: record.seed, style: record.settings?.style ?? "auto", levels: record.settings?.levels ?? "auto" }), record.settings?.walls);
         } catch (error) {
             console.warn(`FWMB | Settlement map ${record.id} could not be made again from its pin:`, error);
             return null;
@@ -584,14 +635,14 @@ export class LocalController {
         if (history.undo.length > FILRODENSWMB.LIMITS.HISTORY_MAX) history.undo.shift();
         history.redo = [];
         this.#history.set(id, history);
-        const pin = this.#host.pinOf(record.pinId);
+        const pin = this.#host.pinOf(record.pinId, typeOf(record));
         this.#apply(id, { input: structuredClone(input), parts: SettlementRecord.parts(input), name: pin?.name || record.name, settings, look, keptAt }, record);
         if (fresh) this.#fresh(id);
     }
 
     #apply(id, { input, parts, name, settings = record.settings, look = record.look, keptAt = record.keptAt }, record) {
         // Kept now as this engine builds it (FA2: its stamp, which Older generator reads)
-        const next = { ...record, engineRevision: ENGINE_REVISION, input, parts, name, settings, look, keptAt, seed: input.seed ?? record.seed };
+        const next = { ...record, engineRevision: ENGINE_REVISION, input, parts, name, settings, look, keptAt, seed: SettlementRecord.seedOf(input) || record.seed };
         this.#pending.set(id, next);
         if (this.#record?.id === id && !this.#owner) this.#record = next;
         this.#host.changed();
@@ -602,6 +653,7 @@ export class LocalController {
         this.#leaveCurrent();
         this.mode = null;
         this.#pinId = null;
+        this.#pinType = SURFACE;
         this.#record = null;
         this.#owner = null;
         this.#stage?.remove();
@@ -686,15 +738,37 @@ export class LocalController {
      */
     #householdsContext() {
         const shown = this.#shown;
-        if (!shown?.kept) return { working: true };
+        // A place's levels (L-under b): the level shown's households, with the settlement's people by level
+        const levels = this.#levelsPanel(shown);
+        // A mine's level has no households (its miners live on the level above it)
+        if (shown?.kept && !shown.kept.households) return { none: platform.i18n.localize("FILRODENSWMB.UI.HouseholdsMineLevel"), levels };
+        if (!shown?.kept) return { working: true, levels };
         if (!shown.panel) {
             const { i18n } = platform;
             const t = { lang: i18n.lang, localize: (key) => i18n.localize(key), format: (key, data) => i18n.format(key, data) };
-            const input = this.#record?.input ?? this.#input();
+            const input = townInputOf(this.#record?.input ?? this.#input());
             const roofs = this.#roofsOf(shown);
-            shown.panel = panelOf(t, figuresOf(shown.kept.households, { supply: input?.supply ?? null, land: shown.kept.land }), { colours: Object.fromEntries(Object.entries(roofs).map(([name, style]) => [name, style.roof])) });
+            // The supply is the settlement's, so it is shown on its town's level only
+            const supply = !shown.result?.place || shown.result.place.levels[shown.k]?.role === "town" ? (input?.supply ?? null) : null;
+            shown.panel = panelOf(t, figuresOf(shown.kept.households, { supply, land: shown.kept.land }), { colours: Object.fromEntries(Object.entries(roofs).map(([name, style]) => [name, style.roof])) });
         }
-        return shown.panel;
+        return { ...shown.panel, levels };
+    }
+
+    /**
+     * A place's people by level (L-under b): each level's name and people, the level shown marked,
+     * and the settlement's total; null for a settlement of one level.
+     */
+    #levelsPanel(shown) {
+        const place = shown?.result?.place;
+        if (!place || place.levels.length < 2) return null;
+        const { i18n } = platform;
+        const total = place.people.reduce((sum, n) => sum + n, 0);
+        return {
+            title: i18n.format("FILRODENSWMB.UI.HouseholdsLevelShown", { level: levelName(place.levels[shown.k]) }),
+            rows: place.levels.map((level, k) => ({ label: levelName(level), value: place.people[k] > 0 ? Measure.count(place.people[k]) : i18n.localize("FILRODENSWMB.UI.HouseholdsLevelNone"), current: k === shown.k })),
+            total: Measure.counted("FILRODENSWMB.UI.HouseholdsLevelsTotal", place.levels.length, { people: Measure.count(total) }),
+        };
     }
 
     /** Each culture's roof for the Culture view (and the panel's and legend's colours): the world's colours, kept with the version. */
@@ -754,16 +828,35 @@ export class LocalController {
      */
     barContext() {
         const { i18n } = platform;
-        const pin = this.#host.pinOf(this.#pinId);
+        const pin = this.#host.pinOf(this.#pinId, this.#pinType);
         const name = this.#settlementName();
         const input = this.#input();
         return {
             back: i18n.format("FILRODENSWMB.UI.SettlementBackToPin", { name: pin?.name ?? name }),
             name,
             what: input ? this.#kindLine(input) : "",
-            from: i18n.format("FILRODENSWMB.UI.SettlementMadeFrom", { map: this.#host.mapName() }),
+            from: i18n.format("FILRODENSWMB.UI.SettlementMadeFrom", { map: this.#host.mapName(this.#pinType, this.#pinId) }),
             pinGone: !pin,
+            levels: this.#levelSwitcher(),
         };
+    }
+
+    /**
+     * The settlement bar's level switcher (L-under b; board LB1): a place's levels, top first, each
+     * by its name and icon, the one shown checked, those still being drawn marked; null for a
+     * settlement of one level. It folds as the world bar's layer switcher does (names, icons, a menu).
+     */
+    #levelSwitcher() {
+        const shown = this.mode === "open" ? this.#shown : null;
+        const place = shown?.result?.place;
+        if (!place || place.levels.length < 2) return null;
+        const { i18n } = platform;
+        const items = place.levels.map((level, k) => {
+            const name = levelName(level);
+            const ready = !!shown.levels?.get(k)?.kept;
+            return { k, name, icon: LEVEL_ICONS[level.role] ?? "stairs", current: k === shown.k, drawing: !ready, tooltip: ready ? name : i18n.format("FILRODENSWMB.UI.LevelDrawing", { level: name }) };
+        });
+        return { label: i18n.localize("FILRODENSWMB.UI.Levels"), items, current: items[shown.k]?.name ?? "" };
     }
 
     /**
@@ -788,8 +881,12 @@ export class LocalController {
         const detail = Math.max(FILRODENSWMB.LOCAL.CANVAS.FINEST_M, view.mPerPx / ratio);
         // The view shown (how to read a household is the canvas's hint: FA5b, call 23)
         const viewName = this.#view ? i18n.format("FILRODENSWMB.UI.HouseholdsViewShown", { view: i18n.localize(`FILRODENSWMB.UI.SettlementView.${this.#view}`) }) : null;
+        // The level shown (L-under b), first, on a place with levels
+        const place = this.#shown?.result?.place;
+        const level = place?.levels.length > 1 ? levelName(place.levels[this.#shown.k]) : null;
+        const framing = this.#framing === "town" ? i18n.format("FILRODENSWMB.UI.SettlementViewingTown", { size: shown }) : i18n.format("FILRODENSWMB.UI.SettlementViewing", { size: shown });
         return {
-            lead: this.#framing === "town" ? i18n.format("FILRODENSWMB.UI.SettlementViewingTown", { size: shown }) : i18n.format("FILRODENSWMB.UI.SettlementViewing", { size: shown }),
+            lead: level ? i18n.format("FILRODENSWMB.UI.SettlementViewingLevel", { level, viewing: framing }) : framing,
             hint: [viewName, i18n.format("FILRODENSWMB.UI.SettlementDetail", { distance: Measure.small(unit, detail / 1000) })].filter(Boolean).join(" · "),
             state: this.mode === "choosing" ? null : { word: i18n.localize("FILRODENSWMB.UI.StateViewing") },
             back: this.#alone ? i18n.localize("FILRODENSWMB.UI.BackToVersions") : null,
@@ -890,7 +987,7 @@ export class LocalController {
         const style = this.#styleFor(lookKey);
         const cultures = theme === "culture" ? this.#roofsOf(shown) : {};
         const town = this.#labelTown(shown);
-        const tile = (view) => this.#workersNow().tile(shown.versionId, view, { style, layers: PICTURE_LAYERS, theme, cultures });
+        const tile = (view) => this.#workersNow().tile(tileIdOf(shown), view, { style, layers: PICTURE_LAYERS, theme, cultures, ...this.#aboveOption(shown) });
         const { EXPORT } = FILRODENSWMB.LOCAL;
         const look = styleOf(style);
         // The report's block and the household view's legend, once the households are worked out
@@ -906,7 +1003,7 @@ export class LocalController {
                 tile,
                 onTile,
                 signal,
-                labels: (ctx, view) => drawTown(ctx, town, view, look, { layers: ["labels"], words: this.#mapWords(town) }),
+                labels: (ctx, view) => this.#drawLabels(ctx, town, view, look, shown),
             });
         this.#exportOpen = true;
         try {
@@ -972,19 +1069,47 @@ export class LocalController {
         }
     }
 
+    /**
+     * The line under a map's name (its title, the report's heading): "Large town of 7,987 people";
+     * on a place with levels, the level shown first ("Upper hall · Cavern town of 3,200 people"),
+     * and a mine's its kind alone.
+     */
+    #subLine(place, k, town = null) {
+        const { i18n } = platform;
+        const input = this.#record?.input ?? this.#input() ?? town?.input ?? null;
+        const people = SettlementRecord.peopleOf(input) || town?.input?.population || 0;
+        const tier = SettlementRecord.tierOf({ input, tier: this.#record?.tier ?? this.#host.tier?.(this.#pinId, this.#pinType) ?? null });
+        const kind = tierName(tier, { start: true });
+        const line = people > 0 ? i18n.format("FILRODENSWMB.UI.ReportSub", { kind, people: people.toLocaleString(i18n.lang) }) : kind;
+        if (!place || place.levels.length < 2) return line;
+        return i18n.format("FILRODENSWMB.UI.ReportSubLevel", { level: levelName(place.levels[k]), line });
+    }
+
+    /**
+     * The renderer's labels layer over a view: a town's (or a level's: its stairs and shafts
+     * marked, L-under b) title, scale bar and north arrow, or a mine level's.
+     */
+    #drawLabels(ctx, town, view, look, shown = this.#shown) {
+        const words = this.#mapWords(town, shown);
+        const options = { layers: ["labels"], words, ...(shown?.result?.place ? { links: shown.result.links ?? [], levelIndex: shown.k } : {}) };
+        if (shown?.result?.kind === "mine") return drawMine(ctx, { name: town.name, stats: shown.result.stats ?? { stopes: 0 } }, view, look, options);
+        return drawTown(ctx, town, view, look, options);
+    }
+
     /** The words' functions the Households helpers take. */
     /**
      * The words the renderer draws on the map (its title's line under the name, the scale bar's
      * length, the north arrow's letter), in the module's language: the line as the report's
      * ("Large town of 7,987 people"), by the settlement's tier.
      */
-    #mapWords(town) {
+    #mapWords(town, shown = this.#shown) {
         const { i18n } = platform;
-        const input = this.#record?.input ?? town.input;
-        const number = (value) => value.toLocaleString(i18n.lang);
         const unit = this.#unit();
+        const place = shown?.result?.place ?? null;
         return {
-            sub: i18n.format("FILRODENSWMB.UI.ReportSub", { kind: tierName(input.tier, { start: true }), people: number(input.population ?? town.input.population ?? 0) }),
+            sub: this.#subLine(place, shown?.k ?? 0, town),
+            // The stairs and shafts by the level at their other end (L-under b), in sentence case
+            link: (kind, way, other) => linkWords(kind, way, Number.isInteger(other) ? place?.levels[other] : null),
             // The scale bar: a round number of the world's smaller unit near the metres asked, and its words
             scaleBar: (metres) => {
                 const count = niceDistance(metres / 1000 / unit.small.km);
@@ -1009,13 +1134,13 @@ export class LocalController {
         const { i18n } = platform;
         const input = this.#record?.input ?? this.#input();
         const panel = this.#householdsContext();
-        if (!input || panel?.working) return null;
+        if (!input || panel?.working || panel?.none) return null;
         const kept = this.#record?.keptAt ? new Date(this.#record.keptAt).toLocaleDateString(i18n.lang, { day: "numeric", month: "short", year: "numeric" }) : null;
-        const seed = this.#record?.seed ?? input.seed ?? "";
+        const seed = this.#record?.seed ?? SettlementRecord.seedOf(input);
         return Report.blockRows(
             {
                 heading: this.#settlementName(),
-                sub: i18n.format("FILRODENSWMB.UI.ReportSub", { kind: tierName(input.tier, { start: true }), people: (input.population ?? 0).toLocaleString(i18n.lang) }),
+                sub: this.#subLine(shown.result?.place ?? null, shown.k ?? 0),
                 panel,
                 titles: { totals: i18n.localize("FILRODENSWMB.UI.SectionHouseholdsTotals"), cultures: i18n.localize("FILRODENSWMB.UI.SectionHouseholdsCultures"), trades: i18n.localize("FILRODENSWMB.UI.SectionHouseholdsTrades"), supply: i18n.localize("FILRODENSWMB.UI.SectionHouseholdsSupply") },
                 standIn: panel.supply?.standIn ? i18n.localize("FILRODENSWMB.UI.SettlementStandInTitle") : null,
@@ -1036,10 +1161,12 @@ export class LocalController {
         const { i18n } = platform;
         const layout = Report.layout({ width: map.width, height: map.height }, blockHeight, legend);
         const { REPORT } = FILRODENSWMB.LOCAL.EXPORT;
-        const pin = record ? this.#host.pinOf(record.pinId) : null;
-        const kmPerPx = this.#host.source()?.map?.kmPerPx ?? null;
+        const type = typeOf(record);
+        const pin = record ? this.#host.pinOf(record.pinId, type) : null;
+        const source = this.#host.source(type, record?.pinId ?? null);
+        const kmPerPx = source?.map?.kmPerPx ?? source?.kmPerPx ?? null;
         const held = !!this.#owner;
-        const supply = input?.supply ?? null;
+        const supply = townInputOf(input)?.supply ?? null;
         let inset = { picture: null, area: null, scale: 1 };
         if (pin && kmPerPx > 0) {
             const framePx = { width: frame.width / 1000 / kmPerPx, height: frame.height / 1000 / kmPerPx };
@@ -1050,7 +1177,7 @@ export class LocalController {
             const box = Report.insetBox({ x: pin.x, y: pin.y }, framePx, points);
             // Drawn at the column's size, so it stays sharp beside a great city's map part
             const density = layout.factor ?? 1;
-            const drawn = (await this.#host.inset?.(box, layout.inset.width, layout.inset.height)) ?? null;
+            const drawn = (await this.#host.inset?.(box, layout.inset.width, layout.inset.height, type)) ?? null;
             if (signal?.aborted) return null;
             const scale = drawn?.scale ? drawn.scale / density : Math.min(REPORT.SIDE_PX / box.width, REPORT.INSET_PX / box.height);
             inset = { picture: drawn?.picture ?? null, density, area: drawn?.box ?? box, scale, at: { x: pin.x, y: pin.y }, frame: framePx, cells, ways, out };
@@ -1141,9 +1268,21 @@ export class LocalController {
         this.#thumbnailOfShown();
     }
 
-    /** The canvas's pictures' key: the household view and the look ("theme:" with the theme's colours). */
+    /**
+     * The canvas's pictures' key: the household view, the look ("theme:" with the theme's colours)
+     * and (L-under b) whether the level above is drawn over it.
+     */
     #variant() {
-        return `${this.#view ?? ""}|${this.#lookKey()}`;
+        return `${this.#view ?? ""}|${this.#lookKey()}|${this.#aboveOption(this.#shown).above ? "above" : ""}`;
+    }
+
+    /**
+     * Show the level above's tile option (L-under b): on a level below the top, once the level above
+     * is built, while it is ticked.
+     */
+    #aboveOption(shown) {
+        const k = shown?.k ?? 0;
+        return this.#above && k > 0 && shown?.levels?.get(k - 1)?.kept ? { above: { alpha: ABOVE_ALPHA } } : {};
     }
 
     #lookKey() {
@@ -1276,7 +1415,7 @@ export class LocalController {
         const cx = (view.rect[0] + view.rect[2]) / 2;
         const cy = (view.rect[1] + view.rect[3]) / 2;
         const rect = [cx - (widthPx * mPerPx) / 2, cy - (heightPx * mPerPx) / 2, cx + (widthPx * mPerPx) / 2, cy + (heightPx * mPerPx) / 2];
-        return this.#workersNow().tile(built.versionId, { rect, mPerPx, widthPx, heightPx }, { style, layers: PICTURE_LAYERS });
+        return this.#workersNow().tile(tileIdOf(built), { rect, mPerPx, widthPx, heightPx }, { style, layers: PICTURE_LAYERS });
     }
 
     /**
@@ -1304,17 +1443,17 @@ export class LocalController {
         if (slot.seed !== record.seed) this.#step(record.id, slot.input, record, { keptAt: new Date().toISOString(), fresh: false, label: "FILRODENSWMB.UI.UndoLocalKeep" });
         const next = this.#record;
         this.mode = "building";
-        this.#building = { startedAt: performance.now(), population: next.input.population, keeping: true };
+        this.#building = { startedAt: performance.now(), population: SettlementRecord.peopleOf(next.input), keeping: true };
         this.#drawStage();
         this.#host.render(["context", "editToolbar"]);
         let kept = null;
         try {
-            kept = await this.#workersNow().keep(slot.id);
+            kept = await this.#workersNow().keep(slot.result?.levelId ?? slot.id);
         } catch (error) {
             console.error("FWMB | A settlement's households could not be worked out:", error);
         }
         if (this.#record !== next) return;
-        this.#remember(next.id, { versionId: slot.id, key: JSON.stringify(next.input), result: slot.result, kept });
+        this.#remember(next.id, { versionId: slot.id, key: JSON.stringify(next.input), result: slot.result, kept, ...levelsOf(slot.result, kept) });
         await this.#showRecord(next);
     }
 
@@ -1367,9 +1506,17 @@ export class LocalController {
             case "keep":
                 return this.#another ? this.#keepAnother() : this.#keep();
             case "cancel":
-                return this.#another ? this.#cancelAnother() : this.#host.goToPin(this.#pinId);
+                return this.#another ? this.#cancelAnother() : this.#host.goToPin(this.#pinId, this.#pinType);
             case "backToPin":
-                return this.#host.goToPin(this.#pinId);
+                return this.#host.goToPin(this.#pinId, this.#pinType);
+            case "setLevel":
+                return this.setLevel(Number(target.dataset.level));
+            case "toggleAbove":
+                // Off on a place's top level: nothing above it
+                if (target.getAttribute("aria-disabled") === "true") return;
+                return this.toggleAbove();
+            case "setStyle":
+                return this.setStyle(target.dataset.value);
             case "backToVersions":
                 return this.#backToVersions();
             case "generateAgain":
@@ -1393,10 +1540,15 @@ export class LocalController {
         }
     }
 
-    /** A field in the panel committed: the Default's seed. */
+    /** A field in the panel committed: the Default's seed; a place below's settled levels (L-under b). */
     field(event) {
         const field = event.target;
-        if (field?.name !== "settlementSeed" || event.type !== "change" || !this.#choice) return false;
+        if (event.type !== "change") return false;
+        if (field?.name === "settlementLevels") {
+            this.setLevels(field.value);
+            return true;
+        }
+        if (field?.name !== "settlementSeed" || !this.#choice) return false;
         if (this.#choice.setDefaultSeed(field.value)) this.#tick();
         return true;
     }
@@ -1496,13 +1648,17 @@ export class LocalController {
         this.#alone = null;
         this.#canvas?.destroy();
         this.#canvas = null;
-        const pin = this.#host.pinOf(this.#pinId);
-        const existing = this.cardOfPin(this.#pinId);
+        const pin = this.#host.pinOf(this.#pinId, this.#pinType);
+        const existing = this.cardOfPin(this.#pinId, this.#pinType);
         const record = SettlementRecord.create({
             id: existing?.id ?? platform.utils.randomID(),
             pinId: this.#pinId,
-            sourceMapId: this.#host.surfaceMapId(),
-            name: pin?.name || slot.input.name,
+            sourceType: this.#pinType,
+            sourceMapId: this.#host.surfaceMapId(this.#pinType, this.#pinId),
+            name: pin?.name || nameOf(slot.input),
+            tier: this.#host.tier?.(this.#pinId, this.#pinType) ?? null,
+            // A place below's style and settled levels start Automatic (L-under b)
+            settings: slot.input?.kind === "underground" ? { style: "auto", levels: "auto" } : {},
             input: slot.input,
         });
         this.#record = record;
@@ -1510,23 +1666,171 @@ export class LocalController {
         this.#history.delete(record.id);
         this.#fresh(record.id);
         this.mode = "building";
-        this.#building = { startedAt: performance.now(), population: record.input.population, keeping: true };
+        this.#building = { startedAt: performance.now(), population: SettlementRecord.peopleOf(record.input), keeping: true };
         this.#drawStage();
         this.#host.changed();
         let kept = null;
         try {
-            kept = await this.#workersNow().keep(slot.id);
+            kept = await this.#workersNow().keep(slot.result?.levelId ?? slot.id);
         } catch (error) {
             console.error("FWMB | A settlement's households could not be worked out:", error);
         }
         if (this.#record !== record) return;
-        this.#remember(record.id, { versionId: slot.id, key: JSON.stringify(record.input), result: slot.result, kept });
+        this.#remember(record.id, { versionId: slot.id, key: JSON.stringify(record.input), result: slot.result, kept, ...levelsOf(slot.result, kept) });
         this.#shown = this.#built.get(record.id);
         this.mode = "open";
         this.#building = null;
         this.#drawStage();
         await this.#showTown();
         this.#host.render(["toolbar", "context", "editToolbar", "mapbar", "worldbar"]);
+        // Its other levels, after it is kept (l-under-plan.md §4, 1)
+        this.#buildLevels(this.#shown);
+    }
+
+    // ------------------------------------------------------------------ levels (L-under b)
+
+    /**
+     * A level of the place shown, built and kept in its worker once (its figures and households),
+     * the same promise for every caller: the level switcher's and the levels built after keeping.
+     */
+    #levelOf(shown, k) {
+        const have = shown.levels?.get(k);
+        if (have?.kept) return Promise.resolve(have);
+        shown.pending ??= new Map();
+        if (!shown.pending.has(k)) {
+            const promise = (async () => {
+                const result = have?.result ?? (await this.#workersNow().level(shown.versionId, k));
+                const kept = await this.#workersNow().keep(result.levelId);
+                const entry = { result, kept };
+                shown.levels.set(k, entry);
+                return entry;
+            })();
+            shown.pending.set(k, promise);
+            promise.catch(() => shown.pending.delete(k));
+        }
+        return shown.pending.get(k);
+    }
+
+    /**
+     * A kept place's other levels built after it is kept, top first (l-under-plan.md §4, 1): the
+     * level switcher marks each until it is in; one asked for meanwhile goes first (setLevel).
+     */
+    async #buildLevels(shown) {
+        const place = shown?.result?.place;
+        if (!place || shown.building) return;
+        shown.building = true;
+        try {
+            for (let k = 0; k < place.levels.length; k++) {
+                // Let go meanwhile (another map opened and this one dropped from the workers)
+                if (this.#shown !== shown && ![...this.#built.values()].includes(shown)) return;
+                if (shown.levels.get(k)?.kept) continue;
+                await this.#levelOf(shown, k);
+                if (this.#shown === shown) {
+                    this.#host.render(["mapbar"]);
+                    // The level above now drawn: Show the level above can draw it
+                    if (k === shown.k - 1 && this.#above) await this.#canvas?.setVariant(this.#variant());
+                }
+            }
+        } catch (error) {
+            console.warn("FWMB | A settlement's level could not be built:", error);
+        } finally {
+            shown.building = false;
+        }
+    }
+
+    /**
+     * The level switcher (L-under b): one level of the place shown, its own look, households and
+     * labels; built first if it is not yet (the switcher marks it as being drawn meanwhile).
+     * @param {number} k - The level, 0 the top.
+     */
+    async setLevel(k) {
+        const shown = this.#shown;
+        const place = shown?.result?.place;
+        if (this.mode !== "open" || !place || !Number.isInteger(k) || k < 0 || k >= place.levels.length || k === shown.k) return false;
+        let entry;
+        // Not built yet: the drawing line runs along the canvas's top until it is in
+        const ready = !!shown.levels.get(k)?.kept;
+        if (!ready) this.#canvas?.waiting(true);
+        try {
+            entry = await this.#levelOf(shown, k);
+        } catch (error) {
+            console.error("FWMB | A settlement's level could not be built:", error);
+            platform.notify.error(platform.i18n.localize("FILRODENSWMB.UI.SettlementMapFailed"));
+            return false;
+        } finally {
+            if (!ready) this.#canvas?.waiting(false);
+        }
+        if (this.#shown !== shown) return false;
+        shown.k = k;
+        shown.result = entry.result;
+        shown.kept = entry.kept;
+        shown.panel = null;
+        shown.roofs = null;
+        this.#labels = null;
+        await this.#showTown();
+        this.#host.render(["mapbar", "context", "editToolbar"]);
+        return true;
+    }
+
+    /** Show the level above (L-under b): the level above drawn faintly over the level shown, for the session. */
+    get above() {
+        return this.#above;
+    }
+
+    async toggleAbove(on = !this.#above) {
+        this.#above = !!on;
+        this.#syncAbove();
+        await this.#canvas?.setVariant(this.#variant());
+        return true;
+    }
+
+    /**
+     * Map setup's Style (L-under b; l-under-plan.md §4, 3): Automatic, Carved or Open floor, a place
+     * below's built again from its own input (its parent's changes still come only through Generate
+     * again), one undo step. Open floor only where it has a cavern (a place under the Surface map is
+     * carved).
+     */
+    async setStyle(value) {
+        const record = this.#record;
+        if (!this.canChange || this.exportWait() || record?.input?.kind !== "underground" || !["auto", "carved", "floor"].includes(value) || value === (record.settings?.style ?? "auto")) return false;
+        if (value === "floor" && !record.input.cavern) return false;
+        const style = value === "auto" ? (record.input.autoStyle ?? record.input.style) : value;
+        this.#step(record.id, { ...record.input, style }, record, { settings: { ...record.settings, style: value }, fresh: false, label: "FILRODENSWMB.UI.UndoLocalStyle" });
+        await this.#showRecord(this.#record);
+        return true;
+    }
+
+    /**
+     * Map setup's Hall levels (L-under b; l-under-plan.md §4, 2): Automatic, or a number of settled
+     * levels, a carved place's built again from its own input, one undo step.
+     */
+    async setLevels(value) {
+        const record = this.#record;
+        const levels = value === "auto" ? "auto" : Number(value);
+        if (!this.canChange || this.exportWait() || record?.input?.kind !== "underground" || record.input.style !== "carved") return false;
+        if (levels !== "auto" && !(Number.isInteger(levels) && levels >= 1 && levels <= MOST_LEVELS)) return false;
+        if (levels === (record.settings?.levels ?? "auto")) return false;
+        this.#step(record.id, { ...record.input, levels: levels === "auto" ? null : levels }, record, { settings: { ...record.settings, levels }, fresh: false, label: "FILRODENSWMB.UI.UndoLocalLevels" });
+        await this.#showRecord(this.#record);
+        return true;
+    }
+
+    /**
+     * The map controls' Show the level above (map.hbs, its settlementShow group): shown on a place
+     * with levels, ticked while on, off on its top level.
+     */
+    #syncAbove() {
+        const group = this.#container?.querySelector('[data-layer-group="settlementShow"]');
+        if (!group) return;
+        const shown = this.#shown;
+        const levels = shown?.result?.place?.levels.length ?? 1;
+        group.classList.toggle("fwmb-hidden", levels < 2 || this.mode !== "open");
+        const row = group.querySelector('[data-local="toggleAbove"]');
+        if (!row) return;
+        row.setAttribute("aria-checked", String(this.#above));
+        const top = !(shown?.k > 0);
+        row.setAttribute("aria-disabled", String(top));
+        row.dataset.tooltip = platform.i18n.localize(top ? "FILRODENSWMB.UI.ShowLevelAboveTop" : "FILRODENSWMB.UI.ShowLevelAboveHint");
     }
 
     /** A version opened alone from the choice (double-click), panned and zoomed on the canvas. */
@@ -1535,7 +1839,7 @@ export class LocalController {
         if (slot?.state !== "ready") return;
         this.#choice.pick(index);
         this.#alone = slot;
-        this.#shown = { versionId: slot.id, result: slot.result };
+        this.#shown = { versionId: slot.id, result: slot.result, ...levelsOf(slot.result, null) };
         this.#drawStage();
         this.#showTown();
         this.#host.render(["editToolbar", "mapbar", "context"]);
@@ -1560,17 +1864,19 @@ export class LocalController {
         this.#canvas?.destroy();
         this.#people?.destroy();
         this.#people = null;
-        const { result, versionId } = shown;
-        // A household view needs the version's households: none on a version opened alone from the choice
-        if (!shown.kept) this.#view = null;
+        const { result } = shown;
+        const tileId = tileIdOf(shown);
+        // A household view needs the version's households: none on a version opened alone from the
+        // choice, or on a mine's level
+        if (!shown.kept?.households) this.#view = null;
         this.#canvas = new SettlementCanvas(surface, {
             frame: result.frame,
             label: platform.i18n.format("FILRODENSWMB.UI.SettlementCanvasLabel", { name: this.#settlementName() }),
             variant: this.#variant(),
             // A picture's key holds its household view and its look (see #variant)
             draw: (view, variant) => {
-                const [household, lookKey] = String(variant ?? "|atlas").split("|");
-                return this.#workersNow().tile(versionId, view, { style: this.#styleFor(lookKey), layers: PICTURE_LAYERS, theme: household || null, cultures: household === "culture" ? this.#roofsOf(shown) : {} });
+                const [household, lookKey, above] = String(variant ?? "|atlas|").split("|");
+                return this.#workersNow().tile(tileId, view, { style: this.#styleFor(lookKey), layers: PICTURE_LAYERS, theme: household || null, cultures: household === "culture" ? this.#roofsOf(shown) : {}, ...(above ? { above: { alpha: ABOVE_ALPHA } } : {}) });
             },
             // The map's own title, scale bar and north arrow, once over the tiles: the renderer's
             // labels layer, from what the build said of the settlement (the pin's name as it is now)
@@ -1585,17 +1891,19 @@ export class LocalController {
                 this.#lineLater();
             },
         });
-        if (shown.kept) {
+        if (shown.kept?.households) {
+            const role = result.place?.levels[shown.k]?.role;
             this.#people = new HouseholdsView(surface, {
                 canvas: () => this.#canvas,
                 kept: shown.kept,
-                place: { name: this.#settlementName(), kind: result.kind, walled: !!result.label?.wall, cave: false },
+                place: { name: this.#settlementName(), kind: result.kind, walled: !!result.label?.wall, cave: role === "gate" || role === "dwellings" },
                 colours: Object.fromEntries(Object.entries(this.#roofsOf(shown)).map(([name, style]) => [name, style.roof])),
             });
             this.#people.enabled = this.tool === "households";
             this.#people.showLegend(this.#view);
         }
         this.#syncViews();
+        this.#syncAbove();
         this.#watchTheme(this.look === "theme" && !this.#alone && this.mode === "open");
         this.#canvas.show(result.townView.rect, { home: true });
         this.#framing = "town";
@@ -1637,14 +1945,14 @@ export class LocalController {
         const rect = [view.rect[0] + left * m, view.rect[1] + top * m, view.rect[0] + right * m, view.rect[1] + bottom * m];
         const town = this.#labelTown(shown);
         const lookKey = this.#alone ? "atlas" : this.#lookKey();
-        const key = [shown.versionId, town.name, lookKey, widthPx, heightPx, m, ...rect].join("|");
+        const key = [tileIdOf(shown), town.name, lookKey, widthPx, heightPx, m, ...rect].join("|");
         if (this.#labels?.key !== key) {
             const same = this.#labels?.canvas.width === widthPx && this.#labels.canvas.height === heightPx;
             const layer = same ? this.#labels.canvas : typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(widthPx, heightPx) : Object.assign(globalThis.document.createElement("canvas"), { width: widthPx, height: heightPx });
             const layerCtx = layer.getContext("2d");
             layerCtx.setTransform(1, 0, 0, 1, 0, 0);
             layerCtx.clearRect(0, 0, widthPx, heightPx);
-            drawTown(layerCtx, town, { rect, mPerPx: m, widthPx, heightPx }, styleOf(this.#styleFor(lookKey)), { layers: ["labels"], words: this.#mapWords(town) });
+            this.#drawLabels(layerCtx, town, { rect, mPerPx: m, widthPx, heightPx }, styleOf(this.#styleFor(lookKey)), shown);
             this.#labels = { key, canvas: layer, left, top };
         }
         ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1654,14 +1962,17 @@ export class LocalController {
     /** What the renderer's labels layer reads of a settlement: its name, kind, input, wall and shore. */
     #labelTown(shown) {
         const label = shown.result.label ?? {};
-        const input = this.#record?.input ?? this.#alone?.input ?? shown.input ?? this.#input();
+        const whole = this.#record?.input ?? this.#alone?.input ?? shown.input ?? this.#input();
+        // A place's town (L-under b), else what the renderer's title reads of a place below or a mine
+        const input = townInputOf(whole) ?? { name: nameOf(whole), population: SettlementRecord.peopleOf(whole), capital: !!whole?.capital, tier: this.#record?.tier ?? null };
         return { name: this.#settlementName() || label.name || "", kind: label.kind ?? shown.result.kind, input, wall: label.wall ? {} : null, shore: label.shore ? {} : null };
     }
 
     /** Map setup's picture of the open version: its town view, small. */
     async #thumbnailOfShown() {
         if (this.mode !== "open" || !this.#shown) return;
-        const { result, versionId } = this.#shown;
+        const { result } = this.#shown;
+        const versionId = tileIdOf(this.#shown);
         const widthPx = 192;
         const heightPx = 144;
         const view = result.townView;
@@ -1837,13 +2148,16 @@ export class LocalController {
     }
 
     #settlementName() {
-        return this.#host.pinOf(this.#pinId)?.name || this.#record?.name || this.#input()?.name || "";
+        return this.#host.pinOf(this.#pinId, this.#pinType)?.name || this.#record?.name || nameOf(this.#input());
     }
 
     /** "town of 2,900" */
     #kindLine(input) {
         const { i18n } = platform;
-        return i18n.format("FILRODENSWMB.UI.SettlementKindLine", { kind: tierName(input.tier), people: (input.population ?? 0).toLocaleString(i18n.lang) });
+        const tier = SettlementRecord.tierOf({ input, tier: this.#record?.tier ?? this.#host.tier?.(this.#pinId, this.#pinType) ?? null });
+        const people = SettlementRecord.peopleOf(input);
+        // A mine of its own has no people of its own (its miners live in the places round it)
+        return people > 0 ? i18n.format("FILRODENSWMB.UI.SettlementKindLine", { kind: tierName(tier), people: people.toLocaleString(i18n.lang) }) : tierName(tier);
     }
 
     #mapSetupContext() {
@@ -1858,7 +2172,7 @@ export class LocalController {
             open: this.mode === "open",
             building: this.mode === "building",
             from: input ? this.#fromThePin(input) : null,
-            standIn: !!input?.supply?.withoutRun,
+            standIn: !!townInputOf(input)?.supply?.withoutRun,
             seed: choice?.slots[0]?.seed ?? this.#record?.seed ?? "",
             readyLine: choice ? i18n.format("FILRODENSWMB.UI.VersionsReady", { ready, count: choice.slots.length }) : "",
             keep: { label: keepName, off: !choice?.chosen ? i18n.localize("FILRODENSWMB.UI.KeepWhenReady") : null },
@@ -1872,7 +2186,7 @@ export class LocalController {
                       unsaved: this.#pending.has(this.#record.id),
                   }
                 : null,
-            mapName: this.#host.mapName(),
+            mapName: this.#host.mapName(this.#pinType, this.#pinId),
             // The stand-in country's density, per the world's unit squared
             standInDensity: Measure.density(this.#unit(), COUNTRY_DENSITY_WITHOUT_RUN),
             settings: this.#settingsContext(),
@@ -1899,12 +2213,52 @@ export class LocalController {
             wallsHint: i18n.format("FILRODENSWMB.UI.SettlementWallsHint", { people: PALISADE_BELOW.toLocaleString(i18n.lang) }),
             looks: ["atlas", "theme"].map((id) => ({ id, on: id === look, label: i18n.localize(`FILRODENSWMB.UI.SettlementLook.${id}`) })),
             pinPath: `${i18n.localize("FILRODENSWMB.UI.ToolInfrastructure")} › ${this.#settlementName()}`,
+            // A town's walls (a place below's town before its gate is walled as the engine sets it)
+            hasWalls: !!townInputOf(this.#record.input),
+            levels: this.#levelsSettings(),
         };
     }
 
-    /** From the pin (board L2): the settlement, its cultures, water, roads, land and frame. */
-    #fromThePin(input) {
+    /**
+     * Map setup's Levels (L-under b; board LB2): a place below's Style (Automatic, Carved, Open
+     * floor; Open floor off where it has no cavern) and its Hall levels (Automatic, or 1 to
+     * MOST_LEVELS, from least to most; off on an open floor). Null for any other place.
+     */
+    #levelsSettings() {
+        const record = this.#record;
+        if (record?.input?.kind !== "underground") return null;
         const { i18n } = platform;
+        const style = record.settings?.style ?? "auto";
+        const levels = record.settings?.levels ?? "auto";
+        const noCavern = !record.input.cavern;
+        const floor = record.input.style === "floor";
+        return {
+            styles: ["auto", "carved", "floor"].map((id) => ({ id, on: id === style, label: i18n.localize(`FILRODENSWMB.UI.SettlementStyle.${id}`), off: id === "floor" && noCavern ? i18n.localize("FILRODENSWMB.UI.SettlementStyleNoCavern") : null })),
+            styleHint: i18n.localize(noCavern ? "FILRODENSWMB.UI.SettlementStyleHintCarved" : "FILRODENSWMB.UI.SettlementStyleHint"),
+            // From the least its people allow (one level per 12,000) to the most (six, less a mine)
+            ...this.#hallChoices(record, levels),
+            hallsOff: floor ? i18n.localize("FILRODENSWMB.UI.SettlementHallsFloor") : null,
+        };
+    }
+
+    /** Hall levels' choices and hint (`l-under-plan.md` §4, 8): the range a place's people allow. */
+    #hallChoices(record, levels) {
+        const { i18n } = platform;
+        const { auto, least, most } = levelCount(record.input.place?.population, { mine: !!record.input.mine });
+        const halls = [{ value: "auto", label: i18n.format("FILRODENSWMB.UI.SettlementHallsAuto", { count: Measure.count(auto) }), selected: levels === "auto" }];
+        for (let n = least; n <= most; n++) halls.push({ value: String(n), label: Measure.count(n), selected: levels === n });
+        // A number set before the range moved (the place's people changed) stays chosen
+        if (Number.isInteger(levels) && (levels < least || levels > most)) halls.push({ value: String(levels), label: Measure.count(levels), selected: true });
+        const hallsHint = least === most ? i18n.format("FILRODENSWMB.UI.SettlementHallsHintOne", { count: Measure.count(least) }) : i18n.format("FILRODENSWMB.UI.SettlementHallsHint", { least: Measure.count(least), most: Measure.count(most) });
+        return { halls, hallsHint };
+    }
+
+    /** From the pin (board L2): the settlement, its cultures, water, roads, land and frame. */
+    #fromThePin(whole) {
+        const { i18n } = platform;
+        // A place's town (L-under b); a place below or a mine has its own lines
+        const input = townInputOf(whole);
+        if (!input) return this.#fromThePlace(whole);
         const percent = (share) => `${Math.round(share * 100)}%`;
         const water = [];
         if (input.river) water.push(i18n.format("FILRODENSWMB.UI.FromPinRiver", { from: pointOf(input.river.from), to: pointOf(input.river.to) }));
@@ -1923,6 +2277,75 @@ export class LocalController {
             frame: i18n.format("FILRODENSWMB.UI.FromPinFrame", { width: small(input.frame.width), height: small(input.frame.height), unit: unit.small.name }),
         };
     }
+
+    /**
+     * From the pin for a place below or a mine of its own (L-under b): the place, its cultures, its
+     * ways (tunnels, its gate), its cavern or the rock, and its mine.
+     */
+    #fromThePlace(spec) {
+        const { i18n } = platform;
+        const percent = (share) => `${Math.round(share * 100)}%`;
+        const settlement = i18n.format("FILRODENSWMB.UI.FromPinSettlement", { name: this.#settlementName(), what: this.#kindLine(spec) });
+        if (spec?.kind === "mine") {
+            return {
+                settlement,
+                cultures: null,
+                water: null,
+                roads: i18n.localize(spec.adit != null ? "FILRODENSWMB.UI.FromPinMineAdit" : "FILRODENSWMB.UI.FromPinMineShafts"),
+                land: null,
+                frame: null,
+            };
+        }
+        const ways = (spec?.tunnels ?? []).map((tunnel) => pointOf(tunnel.bearing));
+        const gate = Number.isFinite(spec?.gateBearing) ? i18n.format("FILRODENSWMB.UI.FromPinGate", { side: pointOf(spec.gateBearing) }) : null;
+        return {
+            settlement,
+            cultures: (spec?.cultures ?? []).map((culture) => `${culture.name} ${percent(culture.share)}`).join(", "),
+            water: spec?.cavern?.water ? i18n.localize("FILRODENSWMB.UI.FromPinDarkWater") : i18n.localize("FILRODENSWMB.UI.FromPinNoWater"),
+            roads: [ways.length ? i18n.format("FILRODENSWMB.UI.FromPinTunnels", { count: ways.length, ways: [...new Set(ways)].join(", ") }) : null, gate].filter(Boolean).join("; ") || i18n.localize("FILRODENSWMB.UI.FromPinNoTunnels"),
+            land: i18n.localize(spec?.cavern ? "FILRODENSWMB.UI.FromPinCavern" : "FILRODENSWMB.UI.FromPinRock"),
+            frame: null,
+        };
+    }
+}
+
+/** A version's or level's id in its worker for its tiles and households (a place's level's, L-under b). */
+const tileIdOf = (shown) => shown?.result?.levelId ?? shown?.versionId;
+
+/**
+ * A place's levels as the controller keeps them (L-under b): the level it opens on built and kept,
+ * the rest to come; nothing for a town of one level.
+ */
+function levelsOf(result, kept) {
+    const place = result?.place;
+    if (!place) return {};
+    return { k: place.opens, opens: place.opens, levels: new Map([[place.opens, { result, kept: kept ?? null }]]) };
+}
+
+/** A place's name from its input: its town's, a place below's or a mine's. */
+function nameOf(input) {
+    return townInputOf(input)?.name ?? input?.place?.name ?? input?.name ?? "";
+}
+
+/** A level's name in the module's language, from its key (Underground.LEVEL_KEYS). */
+function levelName(level) {
+    const key = `FILRODENSWMB.UI.Level.${level?.key}`;
+    const name = platform.i18n.localize(key);
+    return name !== key ? name : (level?.name ?? "");
+}
+
+/**
+ * A stair's or shaft's words on the map (L-under b; board feedback): "Stairs up to the Upper hall",
+ * "Shaft down to the Mine", "Air shaft up to the surface", in sentence case.
+ * @param {"stair"|"shaft"|"air"} kind
+ * @param {"up"|"down"|"surface"|""} way
+ * @param {{key: string, name: string}|null} level - The level at its other end.
+ */
+export function linkWords(kind, way, level) {
+    const { i18n } = platform;
+    const what = ["stair", "shaft", "air"].includes(kind) ? kind : "shaft";
+    if (way === "surface" || !level) return i18n.localize(`FILRODENSWMB.UI.LevelLink.${what}.surface`);
+    return i18n.format(`FILRODENSWMB.UI.LevelLink.${what}.${way === "down" ? "down" : "up"}`, { level: levelName(level) });
 }
 
 /** The theme's colours the theme style reads (Styles.js themeStyle). */
@@ -1941,6 +2364,8 @@ function luminance(hex) {
  * @param {"auto"|"on"|"off"} [walls]
  */
 export function withWalls(input, walls = "auto") {
+    // A place's town (a town working a mine's; L-under b); a place below or a mine has no walls to set
+    if (isSpec(input)) return input.town ? { ...input, town: withWalls(input.town, walls) } : input;
     const walled = walls === "on" ? true : walls === "off" ? false : autoWalled(input);
     return input.walled === walled ? input : { ...input, walled };
 }

@@ -18,7 +18,7 @@
  */
 import { FILRODENSWMB } from "../../config.js";
 import { JobWorker } from "../../kernel/workers/JobWorker.js";
-import { TASKS, checkView, drawView } from "./LocalTasks.js";
+import { TASKS, checkView, drawEntry, drawView, levelId, levelOfId } from "./LocalTasks.js";
 
 /** The worker's module. */
 const WORKER_URL = new URL("./LocalWorker.js", import.meta.url);
@@ -100,16 +100,42 @@ export class LocalWorkers {
             error.name = "AbortError";
             throw error;
         }
-        // A worker with no OffscreenCanvas sends the plain town: its thumbnail is drawn here
-        if (thumbnail && !result.thumbnail && result.town) {
-            const view = result.townView;
-            const mPerPx = Math.max(view.width / thumbnail.widthPx, view.height / thumbnail.heightPx);
-            const cx = (view.rect[0] + view.rect[2]) / 2;
-            const cy = (view.rect[1] + view.rect[3]) / 2;
-            const rect = [cx - (thumbnail.widthPx * mPerPx) / 2, cy - (thumbnail.heightPx * mPerPx) / 2, cx + (thumbnail.widthPx * mPerPx) / 2, cy + (thumbnail.heightPx * mPerPx) / 2];
-            result.thumbnail = pictureOf(drawView(result.town, { rect, mPerPx, widthPx: thumbnail.widthPx, heightPx: thumbnail.heightPx }, { style: thumbnail.style, layers: thumbnail.layers, makeCanvas: mainCanvas }));
-            delete result.town;
+        return this.#thumbnailHere(result, thumbnail);
+    }
+
+    /**
+     * One more level of a place built (L-under b): LocalTasks.level's figures, in the worker that
+     * holds the place.
+     * @param {string} id - The place's version id.
+     * @param {number} k - The level, 0 the top.
+     * @param {object} [options] - thumbnail, as build's.
+     */
+    async level(id, k, { thumbnail = null } = {}) {
+        const slot = this.#slotOf(id);
+        slot.busy++;
+        let result;
+        try {
+            result = await this.#run(slot, "level", { id, k, thumbnail });
+        } finally {
+            slot.busy--;
         }
+        return this.#thumbnailHere(result, thumbnail);
+    }
+
+    /** A worker with no OffscreenCanvas sends the plain town or level: its thumbnail is drawn here. */
+    #thumbnailHere(result, thumbnail) {
+        const subject = result.town ?? result.entry;
+        if (!thumbnail || result.thumbnail || !subject) return result;
+        const view = result.townView;
+        const mPerPx = Math.max(view.width / thumbnail.widthPx, view.height / thumbnail.heightPx);
+        const cx = (view.rect[0] + view.rect[2]) / 2;
+        const cy = (view.rect[1] + view.rect[3]) / 2;
+        const rect = [cx - (thumbnail.widthPx * mPerPx) / 2, cy - (thumbnail.heightPx * mPerPx) / 2, cx + (thumbnail.widthPx * mPerPx) / 2, cy + (thumbnail.heightPx * mPerPx) / 2];
+        const options = { style: thumbnail.style, layers: thumbnail.layers, makeCanvas: mainCanvas };
+        const drawn = result.town ? drawView(result.town, { rect, mPerPx, widthPx: thumbnail.widthPx, heightPx: thumbnail.heightPx }, options) : drawEntry(result.entry, { rect, mPerPx, widthPx: thumbnail.widthPx, heightPx: thumbnail.heightPx }, options);
+        result.thumbnail = pictureOf(drawn);
+        delete result.town;
+        delete result.entry;
         return result;
     }
 
@@ -140,6 +166,8 @@ export class LocalWorkers {
         const slot = this.#slotOf(id);
         const result = await this.#run(slot, "keep", { id, town: slot.canDraw !== true });
         if (result.town) this.#kept.set(id, result.town);
+        // A level (L-under b) is kept here whole, with its place's other levels for Show the level above
+        if (result.entry) this.#kept.set(id, { entry: result.entry });
         return result;
     }
 
@@ -154,6 +182,12 @@ export class LocalWorkers {
         if (slot.canDraw === false) {
             const town = this.#kept.get(id);
             if (!town) throw new Error(`version ${id} can only be drawn here once it is kept`);
+            if (town.entry) {
+                checkView(town.entry, view);
+                const level = levelOfId(id);
+                const over = options.above && level ? this.#kept.get(levelId(level.id, level.k - 1))?.entry : null;
+                return pictureOf(drawEntry(town.entry, view, { ...options, above: over ? { entry: over, alpha: options.above.alpha } : null, makeCanvas: mainCanvas }));
+            }
             checkView(town, view);
             return pictureOf(drawView(town, view, { ...options, makeCanvas: mainCanvas }));
         }
@@ -186,6 +220,7 @@ export class LocalWorkers {
             const slot = this.#where.get(id);
             this.#where.delete(id);
             this.#kept.delete(id);
+            for (const key of [...this.#kept.keys()]) if (levelOfId(key)?.id === id) this.#kept.delete(key);
             if (!slot) continue;
             slot.ids.delete(id);
             if (!bySlot.has(slot)) bySlot.set(slot, []);
@@ -208,7 +243,8 @@ export class LocalWorkers {
     }
 
     #slotOf(id) {
-        const slot = this.#where.get(id);
+        // A level (L-under b) is held where its place is
+        const slot = this.#where.get(id) ?? this.#where.get(levelOfId(id)?.id);
         if (!slot) throw new Error(`no version ${id} is held`);
         return slot;
     }

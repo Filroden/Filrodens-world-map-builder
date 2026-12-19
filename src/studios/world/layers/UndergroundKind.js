@@ -22,6 +22,7 @@ import { BandExplore } from "../app/BandExplore.js";
 import { HistoryView } from "../app/HistoryView.js";
 import { ThematicView } from "../app/ThematicView.js";
 import { TravelView } from "../app/TravelView.js";
+import { BandSettlementSource } from "../settlement/BandSettlementSource.js";
 
 /**
  * The Underground maps' registration (FA4b; see MapKinds): several per world, each a document of
@@ -41,6 +42,16 @@ export const UNDERGROUND_KIND = Object.freeze({
 
     /** Its tick in a culture's Lives (Layers 4b): living below, on every Underground map and the Surface map's rock country. */
     lives: Object.freeze({ label: "FILRODENSWMB.UI.CultureLivesBelow", hint: "FILRODENSWMB.UI.CultureLivesBelowHint" }),
+
+    /**
+     * Its settlement maps (L-under b; see MapKinds and SettlementMaps): the places in its caverns
+     * and its mines, read from its band (BandSettlementSource), the Surface map's source for the
+     * land before each gate.
+     */
+    settlements: Object.freeze({
+        source: (app, entry, { surface = null } = {}) => BandSettlementSource.of(app, entry.map, { surface }),
+        pin: (_app, _entry, pinId) => ({ id: pinId, biome: null }),
+    }),
 
     /** What its page says it is (see MapPages). */
     lede: () => platform.i18n.localize("FILRODENSWMB.JOURNAL.LedeUnderground"),

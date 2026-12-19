@@ -13,6 +13,7 @@ import { AerialFile } from "./AerialFile.js";
 import { AERIAL_VIEW } from "./AerialMap.js";
 import { AerialTransfer } from "./AerialTransfer.js";
 import { LayerFile } from "./LayerFile.js";
+import { SettlementSource } from "../settlement/SettlementSource.js";
 
 /**
  * The Aerial map's registration (Layers 4; see MapKinds): one per world, a map of the Surface map's
@@ -34,8 +35,14 @@ export const AERIAL_KIND = Object.freeze({
     /** Its tick in a culture's Lives (Layers 4b): living in the sky, on its islands. */
     lives: Object.freeze({ label: "FILRODENSWMB.UI.CultureLivesSky", hint: "FILRODENSWMB.UI.CultureLivesSkyHint" }),
 
-    /** Its pins have no settlement maps (decision 78): Make settlement map is not offered on them. */
-    settlementMaps: false,
+    /**
+     * Its settlement maps (L-under b; see MapKinds and SettlementMaps): its island towns, read from
+     * its own document, its sea open sky (an edge falling into cloud, a port's sky dock).
+     */
+    settlements: Object.freeze({
+        source: (app, entry) => app.onMap(entry.document, () => SettlementSource.of(app, { sky: true })),
+        pin: (app, entry, pinId) => app.onMap(entry.document, () => SettlementSource.pin(app, pinId)),
+    }),
 
     /**
      * Travel on it (Layers 4c; see TravelView): the Surface map's network on its terrain, its sea

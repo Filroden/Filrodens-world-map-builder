@@ -99,11 +99,12 @@ test("Results below ground (board M4): places by tier, people and gates clear; m
     assert.equal(GeneratePanel.results({ ...app, modelRun: { ...app.modelRun, underground: { ...app.modelRun.underground, mines: false } } }).below.mines, null);
 });
 
-test("an underground pin's Settlement map card: Make settlement map offered off, its line saying why (board M5)", () => {
+test("an underground pin's Settlement map card offers Make settlement map (L-under b; board M5's line gone)", () => {
     const app = { uiState: { customPinStyles: [{ id: "s", tier: "undergroundTown" }] }, mapPins: [], meshSession: { mesh: {} }, world: { id: "w" }, shell: { registry: { get: () => ({ create() {} }) } } };
     const card = SettlementMaps.pinCard(app, { id: "p", x: 1, y: 1, pinStyle: "s" });
-    assert.equal(card.off, "FILRODENSWMB.UI.SettlementCardUnderground");
-    assert.equal(card.hint, card.off);
+    assert.equal(card.none, true);
+    assert.equal(card.off, null);
+    assert.equal(card.hint, 'FILRODENSWMB.UI.SettlementCardNoPopulation {"name":"FILRODENSWMB.UI.UnnamedPin"}', "its population asked for first, as a town's");
 });
 
 test("Show › Mines marks a settlement working a mine only where its deposit is drawn; a mine of its own has no mark", () => {

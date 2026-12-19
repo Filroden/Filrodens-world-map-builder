@@ -157,6 +157,11 @@ const TEST_KIND = Object.freeze({
     }),
     // Its export (FA4d): the setting remembering its What, and its Report's hint
     export: Object.freeze({ what: "exportWhatTest", sheetHint: "FILRODENSWMB.UI.ExportSheetHintMap" }),
+    // Its pins' settlement maps (L-under b): its own source and a pin's place for the engine
+    settlements: Object.freeze({
+        source: (_app, entry) => ({ mapSeed: "TEST", madeFrom: entry.id, places: (entry.document.mapPins ?? []).map((pin) => ({ id: pin.id, kind: "town", name: pin.name, population: 900 })) }),
+        pin: (_app, _entry, pinId) => ({ id: pinId, biome: null }),
+    }),
 });
 
 const KINDS = { ...MAP_KINDS, test: TEST_KIND };
@@ -379,9 +384,17 @@ const SCANNED = [
     // FA4d: each map's Cartography and its export's What, read through each kind's cartography and export
     { file: "src/studios/world/app/MapCartography.js" },
     { file: "src/studios/world/app/MapStudio.js", methods: ["markDirty", "cartographySettings", "mapDecorations", "#decorationHolder", "decorationStep", "#drawCartography", "#updateCartography", "#syncScaleBarFields", "_onExportPng"] },
+    // L-under b: settlement maps on every map, read through each kind's settlements
+    { file: "src/studios/world/app/SettlementMaps.js" },
+    { file: "src/studios/local/app/LocalController.js" },
     { file: "src/studios/world/app/MapStudio.js", methods: ["#saveWorld", "#cutWorld", "#mapCard", "#layerInView", "#layerStepNext", "#stepName", "#historyMapName", "#layerStepName", "#updateLayerHistoryButtons", "#stepLayerHistory", "#stepHistoryAction", "#processHistoryStep", "#drawMissingThumbnail", "#drawLayerThumbnails", "#writeThumbnails", "#writeThumbnailsNow"] },
 ];
 const REASONS = [
+    // A place's kind (a place below, PlaceInput's), not a map type: its style and hall levels
+    'slot.input?.kind === "underground"',
+    'record?.input?.kind !== "underground"',
+    // The engine's module for places below (L-under a), not a map type: its level count
+    'from "../engine/Underground.js"',
     // The map inspector's acts, each named by its action (the cards' `go` and `remove` name them too)
     "showGeology: (app) => app.showGeology()",
     "remakeGeology: (app) => app.remakeGeology()",
@@ -458,4 +471,27 @@ test("given a run, as the Underground map's is (B3b), the pretend kind's run is 
     assert.deepEqual(registered.maps({ test: testMap(TestFile.create()) }).map((map) => map.state), ["noRun"], "no run yet: could be done");
     assert.equal(registered.revision.current(), 1);
     assert.equal(studio.runFor("surface"), null, "the pretend studio registered no other run");
+});
+
+test("its pins' settlement maps through its kind's settlements alone (L-under b): the card offers one, made from its own source; a kind without has none", async () => {
+    const { SettlementMaps } = await import("../../src/studios/world/app/SettlementMaps.js");
+    const pin = { id: "tp1", name: "Testholm", x: 1, y: 1, generated: { kind: "town", tier: "town" } };
+    const document = { mapPins: [pin] };
+    const app = {
+        definition: { mapKindFor: (type) => KINDS[type] ?? null },
+        mapType: "test",
+        mapPins: [pin],
+        worldMaps: () => [{ id: "t1", type: "test", map: null, document }],
+        uiState: { customPinStyles: [] },
+        meshSession: { mesh: {} },
+        world: { id: "w", settlements: [] },
+        shell: { registry: { get: () => ({ create() {} }) } },
+    };
+    const card = SettlementMaps.pinCard(app, pin);
+    assert.equal(card.none, true, "Make settlement map offered");
+    const source = SettlementMaps.source(app, "test", "tp1");
+    assert.deepEqual([source.mapSeed, source.madeFrom, source.places.map((place) => place.id)], ["TEST", "t1", ["tp1"]]);
+    assert.equal(SettlementMaps.source(app, "test", "tp1"), source, "kept while its map is unchanged");
+    const without = { ...app, definition: { mapKindFor: (type) => (type === "test" ? { ...TEST_KIND, settlements: undefined } : KINDS[type]) } };
+    assert.equal(SettlementMaps.pinCard(without, pin), null, "a kind without settlements has none");
 });

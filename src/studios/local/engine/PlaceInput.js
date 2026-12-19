@@ -79,6 +79,20 @@ export function placeInputFrom(source, pin, options = {}) {
     return { kind: "town", town };
 }
 
+/**
+ * A settlement map's input (L-under b): a town of one level as its town's input (as every
+ * settlement map before, its record unchanged), an island town's with its sea open sky, and a
+ * place with levels as its spec (a town working a mine, a place below, a mine of its own).
+ * @param {object} source
+ * @param {{id: string, biome?: string}} pin
+ * @param {object} [options] - As placeInputFrom's.
+ * @returns {object}
+ */
+export function settlementInputFrom(source, pin, options = {}) {
+    const spec = placeInputFrom(source, pin, options);
+    return spec.kind === "town" ? spec.town : spec;
+}
+
 /** A town's input with its sea read as open sky (the Aerial map's). */
 function skyInput(input) {
     if (!input.shore) return input;
@@ -114,6 +128,8 @@ function caseBSpec(source, place, pin, seed, options) {
         mine: mineOf(place),
         levels: levelsOf(options),
         style: "carved",
+        // What Automatic chooses (Map setup's Style goes back to it): under the Surface map, carved
+        autoStyle: "carved",
         security: reading?.security ?? 0.5,
         cultures: culturesOf(source, place, null),
         surface: reading,
@@ -138,6 +154,8 @@ function bandSpec(source, place, seed, options) {
         mine: mineOf(place),
         levels: levelsOf(options),
         style,
+        // What Automatic chooses, kept for Map setup's Style going back to it
+        autoStyle: autoStyle(cavern),
         floorBiome: cavern?.floorBiome ?? null,
         cavern: cavern ? { outline: cavern.outline, water: cavern.water ?? null } : null,
         capital: !!place.capital,

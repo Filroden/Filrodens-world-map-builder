@@ -39,11 +39,14 @@ export function drawTown(ctx, town, view, style, { cultures = {}, theme = null, 
         ctx.rect(x0, y0, x1 - x0, y1 - y0);
         ctx.clip();
     };
-    for (const name of LAYERS) {
-        if (!layers.includes(name)) continue;
+    // The town before a hold's gate comes after the last of the picture's layers asked for: before
+    // the labels, or at the end of a picture drawn without them (the studio's tiles, L-under b)
+    const lastPicture = LAYERS.filter((name) => name !== "labels" && layers.includes(name)).at(-1) ?? null;
+    for (const name of [...LAYERS, "end"]) {
+        if (name !== "end" && !layers.includes(name)) continue;
         // The town before a hold's gate (V5b), drawn as any surface town is, on the land open to the
         // sky before the mountain, over the level beneath; then the mountain's face over it
-        if (name === "labels" && outside && D.cave?.outside) {
+        if ((name === "labels" || (name === "end" && !layers.includes("labels"))) && lastPicture && outside && D.cave?.outside) {
             const t0 = now();
             ctx.save();
             inMetres();
@@ -58,6 +61,7 @@ export function drawTown(ctx, town, view, style, { cultures = {}, theme = null, 
             ctx.restore();
             times.outside = Math.round(now() - t0);
         }
+        if (name === "end") break;
         const t0 = now();
         ctx.save();
         if (name !== "labels") inMetres();
@@ -1317,8 +1321,9 @@ function linkMarks(D) {
     const items = mine.map((l) => {
         const other = l.joins.find((j) => j !== k);
         const way = other === "surface" ? "surface" : k == null ? "" : other < k ? "up" : "down";
-        // The caller's words where it gives them (L-under), else English
-        const text = D.words?.link ? D.words.link(l.kind, way) : `${l.kind === "air" ? "air" : l.kind} ${way === "surface" ? "up to the surface" : way}`.trim();
+        // The caller's words where it gives them (L-under; the level at the other end, so it can
+        // name it: "Stairs up to the Upper hall"), else English
+        const text = D.words?.link ? D.words.link(l.kind, way, other) : `${l.kind === "air" ? "air" : l.kind} ${way === "surface" ? "up to the surface" : way}`.trim();
         return { x: (l.p[0] - x0) / m, y: (l.p[1] - y0) / m, s, text, l };
     });
     void town;

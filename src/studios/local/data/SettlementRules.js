@@ -27,6 +27,9 @@ export const SETTLEMENT_VERSION = 1;
 /** The settings a settlement map keeps (step 4 adds their controls), and their defaults. */
 export const WALLS = Object.freeze(["auto", "on", "off"]);
 export const LOOKS = Object.freeze(["atlas", "theme"]);
+/** A place below's style (L-under b; PlaceInput.PLACE.STYLES) and its settled levels at most. */
+export const STYLES = Object.freeze(["auto", "carved", "floor"]);
+export const MOST_LEVELS = 6;
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 /** A word the engine reads as a kind or class ("minor", "riverMouth", "GRASSLAND"). */
@@ -174,7 +177,8 @@ function input(value) {
         shore: nullable(value.shore, (shore) => {
             object(shore, "the shore");
             return {
-                body: oneOf(shore.body, ["sea", "lake"], "the shore's water"),
+                // An island town's edge on the Aerial map falls into open sky (L-under b)
+                body: oneOf(shore.body, ["sea", "lake", "sky"], "the shore's water"),
                 side: bearing(shore.side, "the shore's side"),
                 stretches: nullable(shore.stretches, (stretches) => list(stretches, MAX.stretches, (each) => (object(each, "a stretch"), { from: bearing(each.from, "a stretch"), to: bearing(each.to, "a stretch"), share: share(each.share, "a stretch") }), "the shore's stretches")),
                 island: bool(shore.island, "an island"),
@@ -210,6 +214,94 @@ function input(value) {
     };
 }
 
+/** The most a reading carries (a place below's land before its gate): its depth, a list's length, a string's. */
+const READING = Object.freeze({ DEPTH: 6, LIST: 4096, TEXT: 200, KEYS: 64 });
+
+/**
+ * A reading as plain data (a place below's land before its gate, its river; L-under b): objects,
+ * lists, finite numbers, booleans, null and short strings only, bounded in depth and size. Its
+ * fields are the engine's own reading of the Surface map (LocalInput.readingAt), passed whole to
+ * the town before the gate, whose own build bounds what it reads; nothing in it sizes a raster.
+ */
+function reading(value, depth = 0) {
+    if (depth > READING.DEPTH) refuse("a reading");
+    if (value === null || typeof value === "boolean") return value;
+    if (typeof value === "number") return Number.isFinite(value) ? value : refuse("a reading's figure");
+    if (typeof value === "string") return value.length <= READING.TEXT ? value : refuse("a reading's words");
+    if (Array.isArray(value)) return value.length <= READING.LIST ? value.map((each) => reading(each, depth + 1)) : refuse("a reading's list");
+    if (isObject(value)) {
+        const keys = Object.keys(value);
+        if (keys.length > READING.KEYS || keys.some((key) => !WORD.test(key))) refuse("a reading's fields");
+        return Object.fromEntries(keys.map((key) => [key, reading(value[key], depth + 1)]));
+    }
+    return refuse("a reading");
+}
+
+/** A mine as a place's spec gives it: the seam's bearing (or seeded) and its stopes (or the run's). */
+const mineOf = (value) => (object(value, "the mine"), { seamBearing: nullable(value.seamBearing, (b) => bearing(b, "the seam")), stopes: nullable(value.stopes, (n) => int(n, 0, 64, "the stopes")) });
+
+/** Distances by bearing round a place (a cavern's walls, its dark water). */
+const byBearing = (value, what) => {
+    object(value, what);
+    const bearings = int(value.bearings, 8, 360, what);
+    const out = { reachKm: num(value.reachKm ?? value.capKm, 0, FAR_KM, what), bearings, distancesKm: list(value.distancesKm, 360, (d) => num(d, 0, FAR_KM, what), what) };
+    if (out.distancesKm.length !== bearings) refuse(what);
+    if ("capKm" in value) {
+        out.capKm = out.reachKm;
+        delete out.reachKm;
+    }
+    if ("kind" in value) out.kind = word(value.kind, what);
+    return out;
+};
+
+/**
+ * A place's spec (L-under b; PlaceInput), checked: a town working a mine (its town's input and its
+ * mine), a mine of its own, or a place below (its place, tunnels, gate and the land before it,
+ * mine, settled levels, style, cavern and run).
+ */
+function spec(value) {
+    object(value, "the place");
+    const kind = oneOf(value.kind, ["miningTown", "underground", "mine"], "the kind of place");
+    if (kind === "miningTown") return { kind, town: input(value.town), mine: mineOf(value.mine) };
+    if (kind === "mine") {
+        return {
+            kind,
+            seed: text(value.seed, MAX_SEED, "the seed"),
+            name: text(value.name, MAX_NAME, "the mine's name"),
+            adit: nullable(value.adit, (b) => bearing(b, "the adit")),
+            shafts: int(value.shafts, 0, 8, "the shafts"),
+            seamBearing: nullable(value.seamBearing, (b) => bearing(b, "the seam")),
+            stopes: nullable(value.stopes, (n) => int(n, 0, 64, "the stopes")),
+        };
+    }
+    const place = object(value.place, "the place");
+    const seed = text(value.seed, MAX_SEED, "the seed");
+    return {
+        mapSeed: text(value.mapSeed, MAX_SEED, "the map's seed"),
+        place: { id: typeof place.id === "string" && ID.test(place.id) ? place.id : refuse("the place's id"), name: text(place.name, MAX_NAME, "the place's name"), population: int(place.population, 0, KERNEL_PARTS.USER_FIGURES.MAX_POPULATION, "the population") },
+        tunnels: list(value.tunnels ?? [], MAX.roads, (tunnel) => (object(tunnel, "a tunnel"), { bearing: bearing(tunnel.bearing, "a tunnel's bearing"), class: word(tunnel.class, "a tunnel's class") }), "the tunnels"),
+        gateBearing: nullable(value.gateBearing, (b) => bearing(b, "the gate")),
+        mine: nullable(value.mine, mineOf),
+        levels: nullable(value.levels, (n) => int(n, 1, MOST_LEVELS, "the levels")),
+        style: oneOf(value.style, ["carved", "floor"], "the style"),
+        ...(value.autoStyle == null ? {} : { autoStyle: oneOf(value.autoStyle, ["carved", "floor"], "the automatic style") }),
+        floorBiome: nullable(value.floorBiome, (b) => word(b, "the floor")),
+        cavern: nullable(value.cavern, (cavern) => (object(cavern, "the cavern"), { outline: byBearing(cavern.outline, "the cavern's walls"), water: nullable(cavern.water, (water) => byBearing(water, "the cavern's water")) })),
+        capital: !!value.capital,
+        rockM: nullable(value.rockM, (m) => num(m, 0, 1e5, "the rock overhead")),
+        security: num(value.security, 0, 1, "the security"),
+        cultures: (() => {
+            const cultures = list(value.cultures, MAX.cultures, culture, "the cultures");
+            return cultures.length ? cultures : refuse("the cultures");
+        })(),
+        surface: nullable(value.surface, (surface) => reading(surface)),
+        ...(value.river ? { river: reading(value.river) } : {}),
+        options: { seed },
+        kind,
+        seed,
+    };
+}
+
 /** The input's fingerprint by part (see the Local studio's OutOfDate): 8 hex each, or left out. */
 const PRINT = /^[0-9a-f]{8}$/;
 
@@ -240,7 +332,8 @@ export class SettlementRules {
      */
     static input(value) {
         try {
-            return input(value);
+            // A place with levels' spec (L-under b), else a town's input
+            return ["miningTown", "underground", "mine"].includes(value?.kind) ? spec(value) : input(value);
         } catch (error) {
             if (error instanceof Refused) return null;
             throw error;
@@ -268,6 +361,9 @@ export class SettlementRules {
         if (!checked) return null;
         const parts = {};
         if (isObject(tree.parts)) for (const [key, print] of Object.entries(tree.parts)) if (WORD.test(key) && PRINT.test(print ?? "")) parts[key] = print;
+        // A place below's or a mine's (L-under b): its pin's tier and the map it is on
+        const placeTier = typeof tree.tier === "string" && WORD.test(tree.tier) ? tree.tier : null;
+        const sourceType = typeof tree.sourceType === "string" && /^[a-z][A-Za-z]{0,39}$/.test(tree.sourceType) && tree.sourceType !== "surface" ? tree.sourceType : null;
         const date = (value) => (typeof value === "string" && value.length <= 40 && Number.isFinite(Date.parse(value)) ? value : null);
         return {
             format: SETTLEMENT_FORMAT,
@@ -276,14 +372,20 @@ export class SettlementRules {
             engineRevision: tree.engineRevision ?? 1,
             id: tree.id,
             pinId: tree.pinId,
+            ...(sourceType ? { sourceType } : {}),
             sourceMapId: ID.test(tree.sourceMapId ?? "") ? tree.sourceMapId : null,
-            name: typeof tree.name === "string" && tree.name.trim() ? tree.name.trim().slice(0, MAX_NAME) : checked.name,
+            name: typeof tree.name === "string" && tree.name.trim() ? tree.name.trim().slice(0, MAX_NAME) : (checked.name ?? checked.town?.name ?? checked.place?.name ?? ""),
+            ...(placeTier && !checked.tier && !checked.town ? { tier: placeTier } : {}),
             // The kept version's seed is the input's own
-            seed: checked.seed,
+            seed: checked.town?.seed ?? checked.seed,
             keptAt: date(tree.keptAt),
             input: checked,
             parts,
-            settings: { walls: WALLS.includes(tree.settings?.walls) ? tree.settings.walls : "auto" },
+            settings: {
+                walls: WALLS.includes(tree.settings?.walls) ? tree.settings.walls : "auto",
+                // A place below's style and settled levels (L-under b), Automatic where not one
+                ...(checked.kind === "underground" ? { style: STYLES.includes(tree.settings?.style) ? tree.settings.style : "auto", levels: Number.isInteger(tree.settings?.levels) && tree.settings.levels >= 1 && tree.settings.levels <= MOST_LEVELS ? tree.settings.levels : "auto" } : {}),
+            },
             look: LOOKS.includes(tree.look) ? tree.look : "atlas",
             revision: Number.isInteger(tree.revision) && tree.revision >= 1 ? tree.revision : 1,
             savedAt: date(tree.savedAt),

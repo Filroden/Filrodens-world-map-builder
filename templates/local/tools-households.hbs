@@ -5,9 +5,24 @@
     household view shown). Pointing at a house on the canvas opens its household's card
     (HouseholdsView). Context: local.households (LocalController's, from Households.js panelOf),
     or {working} while the households are still being worked out.
+
+    A place with levels (L-under b; board LB3): the level shown's households, headed by its name,
+    with the settlement's people by level first (local.households.levels); a mine's level has no
+    households ({none}: its miners live on the level above it). The supply is on its town's level.
 --}}
+{{#if local.households.levels}}
+{{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="householdsLevels" title="FILRODENSWMB.UI.SectionHouseholdsLevels"}}
+    <dl class="fwmb-generate-results fwmb-household-rows fwmb-household-levels">
+        {{#each local.households.levels.rows}}<dt{{#if this.current}} class="fwmb-is-current"{{/if}}>{{this.label}}</dt><dd{{#if this.current}} class="fwmb-is-current"{{/if}}>{{this.value}}</dd>{{/each}}
+    </dl>
+    <p class="fwmb-hint">{{local.households.levels.total}}</p>
+    <p class="fwmb-hint"><b>{{local.households.levels.title}}</b></p>
+{{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}
+{{/if}}
 {{#if local.households.working}}
 <p class="fwmb-hint">{{localize "FILRODENSWMB.UI.HouseholdsWorking"}}</p>
+{{else if local.households.none}}
+<p class="fwmb-hint">{{local.households.none}}</p>
 {{else}}
 {{#> "modules/filrodens-world-map-builder/templates/shell/parts/section.hbs" id="householdsTotals" title="FILRODENSWMB.UI.SectionHouseholdsTotals"}}
     <div class="fwmb-household-totals">

@@ -204,6 +204,16 @@
 .fwmb-icon--location-city {
     --fwmb-mask: url("../assets/icons/location_city.svg");
 }
+/* A settlement's levels (L-under b): stairs for an entrance or hall, home for a town, hardware for a mine */
+.fwmb-icon--stairs {
+    --fwmb-mask: url("../assets/icons/stairs.svg");
+}
+.fwmb-icon--home {
+    --fwmb-mask: url("../assets/icons/home.svg");
+}
+.fwmb-icon--hardware {
+    --fwmb-mask: url("../assets/icons/hardware.svg");
+}
 .fwmb-icon--folder-open {
     --fwmb-mask: url("../assets/icons/folder_open.svg");
 }
@@ -5477,14 +5487,84 @@ button.fwmb-format {
 .fwmb-settlement-back .fwmb-icon {
     color: var(--fwmb-accent-main);
 }
+/* The level switcher (L-under b; board LB1): the world bar's switcher's segments, folding as it
+   does (StudioLayout, BarFold.applyRowFold): 0 names, 1 icons, 2 one menu naming the level shown */
+.fwmb-settlement-bar .fwmb-levels {
+    height: 2rem;
+    margin-inline-start: auto;
+}
+.fwmb-settlement-bar .fwmb-level {
+    padding: 0 0.5rem;
+    font-size: 0.75rem;
+}
+.fwmb-settlement-bar.fwmb-has-levels .fwmb-settlement-what {
+    flex: 0 1 auto;
+}
+/* Households' levels (L-under b): the level shown in the primary text */
+.fwmb-household-levels .fwmb-is-current {
+    color: var(--fwmb-text-primary);
+    font-weight: 700;
+}
+/* A level still being drawn: a quiet dot, its tooltip saying so */
+.fwmb-level-drawing {
+    width: 0.375rem;
+    height: 0.375rem;
+    border-radius: 50%;
+    background: var(--fwmb-text-secondary);
+    opacity: 0.6;
+    flex: none;
+}
+.fwmb-level--drawing:not([aria-checked="true"]) {
+    color: var(--fwmb-text-secondary);
+}
+.fwmb-settlement-bar .fwmb-levels-menu {
+    display: none;
+    margin-inline-start: auto;
+}
+.fwmb-settlement-bar .fwmb-levels-menu > .fwmb-barbtn {
+    width: auto;
+    gap: 0.375rem;
+    padding: 0 0.625rem;
+    border: 1px solid var(--fwmb-border-strong);
+    border-radius: 6px;
+    background: var(--fwmb-bg-raised);
+    color: var(--fwmb-text-primary);
+}
+.fwmb-settlement-bar .fwmb-levels-menu .fwmb-dropdown-menu {
+    inset-inline: auto 0;
+}
+.fwmb-settlement-bar .fwmb-levels-menu .fwmb-dropdown-menu button {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+.fwmb-settlement-bar[data-fold="1"] .fwmb-level-name {
+    display: none;
+}
+.fwmb-settlement-bar[data-fold="2"] .fwmb-levels {
+    display: none;
+}
+.fwmb-settlement-bar[data-fold="2"] .fwmb-levels-menu {
+    display: block;
+}
+/* Measuring each fold: laid out at its natural width, the settlement's line given the room it
+   keeps before the switcher folds (past that it ellipsises) */
+.fwmb-settlement-bar.fwmb-is-measuring {
+    width: max-content;
+}
+.fwmb-settlement-bar.fwmb-is-measuring .fwmb-settlement-what {
+    flex: none;
+    width: 16rem;
+}
 .fwmb-studio.fwmb-is-settlement .fwmb-map-preview > canvas,
 .fwmb-studio.fwmb-is-settlement .fwmb-map-preview > .fwmb-unmade,
 .fwmb-studio.fwmb-is-settlement .fwmb-canvas-readout,
-.fwmb-studio.fwmb-is-settlement .fwmb-map-controls .fwmb-layer-group:not([data-layer-group="settlementViews"]) {
+.fwmb-studio.fwmb-is-settlement .fwmb-map-controls .fwmb-layer-group:not([data-layer-group="settlementViews"], [data-layer-group="settlementShow"]) {
     display: none;
 }
-/* A settlement map's own Thematic views (step 3): in the map controls only while one is open */
-.fwmb-studio:not(.fwmb-is-settlement) .fwmb-map-controls .fwmb-layer-group[data-layer-group="settlementViews"] {
+/* A settlement map's own Thematic views (step 3) and Show (L-under b): in the map controls only
+   while one is open */
+.fwmb-studio:not(.fwmb-is-settlement) .fwmb-map-controls .fwmb-layer-group:is([data-layer-group="settlementViews"], [data-layer-group="settlementShow"]) {
     display: none;
 }
 .fwmb-settlement-stage {

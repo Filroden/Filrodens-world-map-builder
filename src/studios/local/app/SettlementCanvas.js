@@ -39,6 +39,8 @@ export class SettlementCanvas {
     #ctx;
     /** The drawing line's element. */
     #line;
+    /** The drawing line held on by `waiting`. */
+    #waiting = false;
     /** Draws a tile: (view) => Promise<ImageBitmap|HTMLCanvasElement>. */
     #draw;
     /** Draws over the tiles in canvas pixels (the map's title, scale bar and north arrow), or null. */
@@ -454,8 +456,19 @@ export class SettlementCanvas {
         }
     }
 
+    /**
+     * The drawing line held on while something the canvas will show is still being made (L-under
+     * b: a level chosen before it is built), whatever its tiles are doing.
+     * @param {boolean} on
+     */
+    waiting(on) {
+        this.#waiting = !!on;
+        this.#line.classList.toggle("fwmb-hidden", !on);
+    }
+
     /** The drawing line, shown once tiles have been missing past its delay. */
     #showLine(missing) {
+        if (this.#waiting) return;
         if (!missing) {
             this.#missingSince = null;
             this.#line.classList.add("fwmb-hidden");

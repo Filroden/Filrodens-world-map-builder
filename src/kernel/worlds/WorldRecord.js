@@ -97,7 +97,9 @@ export const MAX_MAP_NAME = 60;
 export const SINGLE_TYPES = Object.freeze(new Set([MAP_TYPES.SURFACE, MAP_TYPES.GEOLOGY, MAP_TYPES.AERIAL]));
 
 /** The parts of a settlement map's input its card keeps a fingerprint of (see the Local studio's OutOfDate). */
-export const SETTLEMENT_PARTS = Object.freeze(["people", "style", "routes", "rivers", "ground", "cultures", "run", "supply"]);
+export const SETTLEMENT_PARTS = Object.freeze(["people", "style", "routes", "rivers", "ground", "cultures", "run", "ways", "gate", "cavern", "mine", "supply"]);
+/** The map types a settlement map may be made from (L-under b): a word, as a map type is. */
+const SOURCE_TYPE = /^[a-z][A-Za-z]{0,39}$/;
 /** A settlement map's supply figures on its card (SettlementRecord.supplyOf), each with its bound. */
 const SETTLEMENT_SUPPLY = Object.freeze({ density: 1e6, country: 100, bought: 100, imports: 100, exports: 100 });
 
@@ -377,6 +379,8 @@ export class WorldRecord {
         const out = { id: card.id };
         if (ID.test(card.pinId ?? "")) out.pinId = card.pinId;
         if (ID.test(card.sourceMapId ?? "")) out.sourceMapId = card.sourceMapId;
+        // The type of map its pin is on (L-under b), absent for the Surface map's
+        if (SOURCE_TYPE.test(card.sourceType ?? "") && card.sourceType !== "surface") out.sourceType = card.sourceType;
         if (typeof card.name === "string") out.name = card.name.trim().slice(0, MAX_NAME);
         if (typeof card.tier === "string" && /^[A-Za-z]{1,40}$/.test(card.tier)) out.tier = card.tier;
         if (Number.isFinite(card.people) && card.people >= 0) out.people = Math.min(MAX_PEOPLE, Math.round(card.people));

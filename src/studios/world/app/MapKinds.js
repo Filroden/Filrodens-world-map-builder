@@ -28,7 +28,11 @@ import { AERIAL_KIND } from "../layers/AerialKind.js";
  * A kind may have:
  * - `lives`: `{label, hint}`, its tick in a culture's Lives (Layers 4b, Ken's §10 answer 5): a
  *   culture lives on the maps whose ticks it has (GeneratorSettings.livesOf);
- * - `settlementMaps: false`: its pins have no settlement maps (decision 78; SettlementMaps.pinCard).
+ * - `settlements`: its pins' settlement maps (L-under b; SettlementMaps): `source(app, entry,
+ *   {surface})`, the settlement source of one of its maps (`entry` as the studio's worldMaps gives
+ *   it; `surface` the Surface map's source, for the land before a gate), `pin(app, entry, pinId)`,
+ *   a pin as the Local studio reads it, and `inset` where a report's inset is its picture. A kind
+ *   without it has no settlement maps.
  *
  * A layer map (`layer: true`) has besides:
  * - `file`: its file's reader and writer (`check`, `read`, `write`; its header on LayerFile);

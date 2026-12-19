@@ -1,4 +1,4 @@
-import { applyBarFold } from "./BarFold.js";
+import { applyBarFold, applyRowFold } from "./BarFold.js";
 import { applyWorldBarFold } from "./WorldBarFold.js";
 import { mustFoldMapControls } from "./MapControls.js";
 
@@ -167,6 +167,9 @@ export class StudioLayout {
 
         const bar = this.#bar;
         if (bar && bar.offsetParent !== null) applyBarFold(bar);
+        // A settlement map's bar with its level switcher (L-under b): names, icons, then one menu
+        const levels = root.querySelector(".fwmb-settlement-bar[data-fold-levels]");
+        if (levels && levels.offsetParent !== null) applyRowFold(levels, Number(levels.dataset.foldLevels) || 1, levels.parentElement?.clientWidth || width);
 
         const preview = this.#preview;
         if (!preview) return;

@@ -1,4 +1,5 @@
 import { FILRODENSWMB } from "../../../config.js";
+import { SettlementRecord } from "../data/SettlementRecord.js";
 import { LAYERS } from "../render/CanvasTown.js";
 
 /**
@@ -103,7 +104,7 @@ export class VersionChoice {
     progress(slot, now = performance.now()) {
         if (slot.state === "ready") return 1;
         if (slot.state !== "drawing" || !slot.startedAt) return 0;
-        return Math.min(FILRODENSWMB.LOCAL.BUILD_ESTIMATE.MOST, (now - slot.startedAt) / estimateMs(slot.input?.population));
+        return Math.min(FILRODENSWMB.LOCAL.BUILD_ESTIMATE.MOST, (now - slot.startedAt) / estimateMs(SettlementRecord.peopleOf(slot.input)));
     }
 
     /** Chooses a card (its radio). */

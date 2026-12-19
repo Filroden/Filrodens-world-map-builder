@@ -3,8 +3,38 @@
     map, and the settlement, what it is and the map it is made from. Its view is the canvas's own
     controls' (zoom, and the town view); the framings come back in Export (Ken, 2026-11-24). Context:
     mapBar (LocalController.barContext). Its button is the Local studio's (data-action="local").
+
+    A place with levels (L-under b; board LB1) has the level switcher after the settlement: its
+    levels, top first, as segments that fold as the world bar's layer switcher does (StudioLayout,
+    BarFold.applyRowFold): 0 names, 1 icons, 2 one menu button naming the level shown. A level still
+    being drawn is marked and its tooltip says so; choosing it shows it once it is in.
 --}}
-<div class="fwmb-settlement-bar" role="toolbar" aria-label="{{mapBar.name}}">
+<div class="fwmb-settlement-bar{{#if mapBar.levels}} fwmb-has-levels{{/if}}" role="toolbar" aria-label="{{mapBar.name}}"{{#if mapBar.levels}} data-fold-levels="3"{{/if}}>
     <button type="button" class="fwmb-btn fwmb-settlement-back" data-action="local" data-local="backToPin"{{#if mapBar.pinGone}} disabled{{/if}}><span class="fwmb-icon fwmb-icon--location-city" aria-hidden="true"></span>{{mapBar.back}}</button>
     <span class="fwmb-settlement-what"><b>{{mapBar.name}}</b>{{#if mapBar.what}} · {{mapBar.what}}{{/if}} · {{mapBar.from}}</span>
+    {{#if mapBar.levels}}
+    <div class="fwmb-layers fwmb-levels" role="radiogroup" aria-label="{{mapBar.levels.label}}">
+        {{#each mapBar.levels.items}}
+        <button type="button" class="fwmb-layer fwmb-level{{#if this.drawing}} fwmb-level--drawing{{/if}}" role="radio" aria-checked="{{#if this.current}}true{{else}}false{{/if}}" data-action="local" data-local="setLevel" data-level="{{this.k}}" aria-label="{{this.tooltip}}" data-tooltip="{{this.tooltip}}">
+            <span class="fwmb-icon fwmb-icon--{{this.icon}}" aria-hidden="true"></span>
+            <span class="fwmb-level-name">{{this.name}}</span>
+            {{#if this.drawing}}<span class="fwmb-level-drawing" aria-hidden="true"></span>{{/if}}
+        </button>
+        {{/each}}
+    </div>
+    <div class="fwmb-dropdown fwmb-levels-menu" tabindex="-1">
+        <button type="button" class="fwmb-barbtn" aria-haspopup="menu" aria-label="{{mapBar.levels.label}}: {{mapBar.levels.current}}" data-tooltip="{{mapBar.levels.label}}">
+            {{#each mapBar.levels.items}}{{#if this.current}}<span class="fwmb-icon fwmb-icon--{{this.icon}}" aria-hidden="true"></span>{{/if}}{{/each}}
+            {{mapBar.levels.current}}
+            <span class="fwmb-caret" aria-hidden="true"></span>
+        </button>
+        <div class="fwmb-dropdown-menu" role="menu" aria-label="{{mapBar.levels.label}}">
+            {{#each mapBar.levels.items}}
+            <button type="button" role="menuitemradio" aria-checked="{{#if this.current}}true{{else}}false{{/if}}" data-action="local" data-local="setLevel" data-level="{{this.k}}" data-tooltip="{{this.tooltip}}">
+                <span class="fwmb-icon fwmb-icon--{{this.icon}}" aria-hidden="true"></span>{{this.name}}{{#if this.drawing}}<span class="fwmb-level-drawing" aria-hidden="true"></span>{{/if}}
+            </button>
+            {{/each}}
+        </div>
+    </div>
+    {{/if}}
 </div>

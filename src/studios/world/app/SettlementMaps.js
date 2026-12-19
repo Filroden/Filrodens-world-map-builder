@@ -1,4 +1,3 @@
-import { FILRODENSWMB } from "../../../config.js";
 import { WORLD_PARTS } from "../config.js";
 import { platform } from "../../../platform/index.js";
 import { mapUnitOf } from "../data/MapScale.js";
@@ -38,6 +37,12 @@ import { Measure } from "../../../kernel/data/Measure.js";
  */
 const onSurface = (app, read) => (typeof app.onSurface === "function" ? app.onSurface(read) : read());
 
+/** The Surface map's type: a settlement map whose record names no map is the Surface map's (made before L-under b). */
+const SURFACE = "surface";
+
+/** A card's or record's map type. */
+const typeOf = (card) => card?.sourceType ?? SURFACE;
+
 export class SettlementMaps {
     /** Each studio's Local controller and source, by the studio. */
     static #state = new WeakMap();
@@ -45,7 +50,7 @@ export class SettlementMaps {
     static #of(app) {
         let state = this.#state.get(app);
         if (!state) {
-            state = { controller: null, source: undefined, timer: null, chain: null };
+            state = { controller: null, source: undefined, sources: new Map(), timer: null, chain: null };
             this.#state.set(app, state);
         }
         return state;
@@ -82,11 +87,15 @@ export class SettlementMaps {
         this.#state.delete(app);
     }
 
-    /** The Surface map changed: the source is read again when next asked for, and Out of date worked out again once it is left alone. */
+    /**
+     * One of the world's maps changed (the Surface map, an Underground or the Aerial map): the
+     * sources are read again when next asked for, and Out of date worked out again once it is left alone.
+     */
     static invalidate(app) {
         const state = this.#state.get(app);
         if (!state) return;
         state.source = undefined;
+        state.sources.clear();
         state.controller?.sourceChanged();
         this.#schedule(app);
     }
@@ -269,7 +278,20 @@ export class SettlementMaps {
     static pinsWithoutMap(app) {
         if (!this.available(app)) return 0;
         const linked = this.linkedPinIds(app);
-        return onSurface(app, () => (app.mapPins ?? []).filter((pin) => !linked.has(pin.id) && this.#ownPin(app, pin) && SettlementSource.isSettlement(app, pin)).length);
+        // On every map with settlement maps (L-under b): its places below and mines too
+        let count = 0;
+        for (const { type, pins } of this.#pinsByMap(app)) count += pins.filter((pin) => !linked.has(pin.id) && (type !== SURFACE || this.#ownPin(app, pin)) && SettlementSource.isPlace(app, pin)).length;
+        return count;
+    }
+
+    /** Each map with settlement maps' pins, by its type: the Surface map's, then the others'. */
+    static #pinsByMap(app) {
+        const lists = [{ type: SURFACE, pins: onSurface(app, () => app.mapPins ?? []) }];
+        for (const entry of app.worldMaps?.() ?? []) {
+            if (entry.type === SURFACE || !entry.document || !this.#kind(app, entry.type)?.settlements) continue;
+            lists.push({ type: entry.type, pins: entry.document.mapPins ?? [] });
+        }
+        return lists;
     }
 
     /** How many of these pins have a settlement map (a pin's deletion says so). */
@@ -345,8 +367,53 @@ export class SettlementMaps {
     }
 
     static #nameOf(app, card) {
-        const pin = onSurface(app, () => app.mapPins)?.find((each) => each.id === card.pinId);
+        const pin = this.#pinObject(app, card.pinId, typeOf(card));
         return pin?.name || card.name || "";
+    }
+
+    // ------------------------------------------------------------------ the maps they are made from (L-under b)
+
+    /** A map type's kind (MapKinds), as the studio's registration gives it. */
+    static #kind(app, type) {
+        return app.definition?.mapKindFor?.(type) ?? null;
+    }
+
+    /**
+     * The map of a type a pin is on (as the studio's worldMaps gives it: `{id, type, map, document}`),
+     * or the first of that type with no pin named; null where there is none. The Surface map's is
+     * `{id: null, type}` (read through onSurface). Pins are found by their id among the maps of their
+     * type, since an Underground map's id changes at its first save.
+     */
+    static #entry(app, type = SURFACE, pinId = null) {
+        if (type === SURFACE) return { id: null, type: SURFACE, document: null };
+        return (app.worldMaps?.() ?? []).find((entry) => entry.type === type && entry.document && (!pinId || (entry.document.mapPins ?? []).some((pin) => pin.id === pinId))) ?? null;
+    }
+
+    /** A pin on a map of a type, or null. */
+    static #pinObject(app, pinId, type = SURFACE) {
+        if (type === SURFACE) return onSurface(app, () => app.mapPins?.find((pin) => pin.id === pinId) ?? null);
+        return this.#entry(app, type, pinId)?.document?.mapPins?.find((pin) => pin.id === pinId) ?? null;
+    }
+
+    /** A pin as the Local studio reads it ({id, biome}), from its map's kind, or null. */
+    static #pinFor(app, pinId, type = SURFACE) {
+        if (type === SURFACE) return onSurface(app, () => SettlementSource.pin(app, pinId));
+        const entry = this.#entry(app, type, pinId);
+        return entry ? (this.#kind(app, type)?.settlements?.pin(app, entry, pinId) ?? null) : null;
+    }
+
+    /** The full name of the map a pin is on ("Surface map", an Underground map's name), for "Made from". */
+    static #mapName(app, type = SURFACE, pinId = null) {
+        const surface = platform.i18n.localize("FILRODENSWMB.UI.LayerSurfaceFull");
+        if (type === SURFACE) return surface;
+        const entry = this.#entry(app, type, pinId);
+        const kind = this.#kind(app, type);
+        return (entry && kind?.title?.(app, entry.map)) || surface;
+    }
+
+    /** The map type in view, whose pins Make settlement map reads. */
+    static #here(app) {
+        return app.mapType ?? SURFACE;
     }
 
     /**
@@ -368,28 +435,60 @@ export class SettlementMaps {
         return !app.world?.held || pin?.generated?.infill === true;
     }
 
-    /** The Surface map's settlement source, kept while the map is unchanged (see invalidate). */
-    static source(app) {
+    /**
+     * A map's settlement source, kept while the map is unchanged (see invalidate): the Surface
+     * map's, or (L-under b) the source of the map of a type a pin is on, from its kind.
+     * @param {object} app
+     * @param {string} [type] - The map's type; the Surface map's by default.
+     * @param {string|null} [pinId] - The pin it is read for, finding which of the type's maps.
+     */
+    static source(app, type = SURFACE, pinId = null) {
         const state = this.#of(app);
         // Read from the Surface map even while another map is in view: kept, it would otherwise
         // hold that map's (no pins) until the Surface map next changed (Ken, 2026-12-05)
-        if (state.source === undefined) state.source = onSurface(app, () => SettlementSource.of(app));
-        return state.source;
+        if (type === SURFACE) {
+            if (state.source === undefined) state.source = onSurface(app, () => SettlementSource.of(app));
+            return state.source;
+        }
+        const entry = this.#entry(app, type, pinId);
+        const kind = this.#kind(app, type);
+        if (!entry || !kind?.settlements) return null;
+        const key = `${type}:${entry.id}`;
+        // The Surface map's source read only by a kind that asks for it (an Underground map's gates)
+        const surface = () => this.source(app);
+        if (!state.sources.has(key)) {
+            state.sources.set(
+                key,
+                kind.settlements.source(app, entry, {
+                    get surface() {
+                        return surface();
+                    },
+                }) ?? null,
+            );
+        }
+        return state.sources.get(key);
     }
 
     /** What the Local controller asks of the world (see LocalController's class comment). */
     static #host(app) {
         const { i18n } = platform;
         return {
-            source: () => this.source(app),
-            pin: (pinId) => onSurface(app, () => SettlementSource.pin(app, pinId)),
-            pinOf: (pinId) => onSurface(app, () => app.mapPins?.find((pin) => pin.id === pinId) ?? null),
+            // Each by the type of the map its pin is on (L-under b), the Surface map's by default
+            source: (type = SURFACE, pinId = null) => this.source(app, type, pinId),
+            pin: (pinId, type = SURFACE) => this.#pinFor(app, pinId, type),
+            pinOf: (pinId, type = SURFACE) => this.#pinObject(app, pinId, type),
+            // A pin's tier (its style's, else the run's), kept in its record
+            tier: (pinId, type = SURFACE) => {
+                const pin = this.#pinObject(app, pinId, type);
+                return pin ? SettlementSource.tierOf(app, pin) : null;
+            },
             world: () => app.world,
-            surfaceMapId: () => app.currentSaveId ?? null,
-            mapName: () => i18n.localize("FILRODENSWMB.UI.LayerSurfaceFull"),
+            // The saved id of the map a pin is on, for the record (the Surface map's file, or its own)
+            surfaceMapId: (type = SURFACE, pinId = null) => (type === SURFACE ? (app.currentSaveId ?? null) : (this.#entry(app, type, pinId)?.map?.mapId ?? null)),
+            mapName: (type = SURFACE, pinId = null) => this.#mapName(app, type, pinId),
             changed: () => app.settlementsChanged(),
             render: (regions) => app.view?.render(regions),
-            goToPin: (pinId) => this.goToPin(app, pinId),
+            goToPin: (pinId, type = SURFACE) => this.goToPin(app, pinId, type),
             leave: () => this.leave(app),
             openOwner: (owner, id) => app.openWorldAt(owner.worldId, { settlementId: id }),
             worldName: () => app.world?.name || i18n.localize("FILRODENSWMB.UI.UnnamedWorld"),
@@ -408,7 +507,8 @@ export class SettlementMaps {
             cultureColours: () => Object.fromEntries((app.uiState?.cultures ?? []).filter((c) => c?.name && c.color).map((c) => [c.name, c.color])),
             // The report's parent map inset (step 5b): the Surface map's picture of a box (kept on
             // the map), drawn as an export of it is, at the scale that fits it in width × height
-            inset: (box, width, height) => this.#inset(app, box, width, height),
+            // On the Surface map's settlement maps only until its kinds' insets come (L-under c)
+            inset: (box, width, height, type = SURFACE) => (this.#kind(app, type)?.settlements?.inset || type === SURFACE ? this.#inset(app, box, width, height) : null),
         };
     }
 
@@ -446,7 +546,9 @@ export class SettlementMaps {
         const pin = app.mapPins?.find((each) => each.id === pinId);
         const controller = this.controller(app);
         if (!pin || !controller || !app.meshSession?.mesh) return false;
-        if (UserFigures.shown(pin) === null) {
+        // On the map in view, whichever it is (L-under b); a mine has no people of its own to ask for
+        const type = this.#here(app);
+        if (UserFigures.takes(SettlementSource.tierOf(app, pin)) && UserFigures.shown(pin) === null) {
             const population = await this.#askPopulation(pin);
             if (population === null) return false;
             MapStateManager.pushVectorState(app);
@@ -455,7 +557,7 @@ export class SettlementMaps {
             app._repaintVectors?.();
             app.markDirty();
         }
-        await app.enterSettlement(() => controller.make(pinId));
+        await app.enterSettlement(() => controller.make(pinId, { type }));
         return true;
     }
 
@@ -482,9 +584,9 @@ export class SettlementMaps {
         return true;
     }
 
-    /** The settlement bar's way back: the Surface map, the pin in its inspector. */
-    static async goToPin(app, pinId) {
-        await app.leaveSettlementForPin(pinId);
+    /** The settlement bar's way back: the map the pin is on (L-under b), the pin in its inspector. */
+    static async goToPin(app, pinId, type = SURFACE) {
+        await app.leaveSettlementForPin(pinId, { mapId: type === SURFACE ? null : (this.#entry(app, type, pinId)?.id ?? null) });
     }
 
     /** The population question (board L1b): a whole number of people, or null for Cancel. */
@@ -545,7 +647,7 @@ export class SettlementMaps {
         const rows = cards
             .map((card) => {
                 const name = this.#nameOf(app, card);
-                const meta = i18n.format("FILRODENSWMB.UI.SettlementMenuMeta", { kind: this.tierLabel(card.tier), people: (card.people ?? 0).toLocaleString(lang) });
+                const meta = card.people > 0 ? i18n.format("FILRODENSWMB.UI.SettlementMenuMeta", { kind: this.tierLabel(card.tier), people: card.people.toLocaleString(lang) }) : this.tierLabel(card.tier);
                 return {
                     id: card.id,
                     name,
@@ -558,7 +660,7 @@ export class SettlementMaps {
             .sort((a, b) => a.name.localeCompare(b.name, lang, { numeric: true, sensitivity: "base" }));
         const openRow = rows.find((row) => row.current);
         const choosing = controller?.isOpen && controller.mode === "choosing";
-        const label = openRow?.name ?? (choosing ? (onSurface(app, () => app.mapPins)?.find((pin) => pin.id === controller.pinId)?.name ?? "") : null);
+        const label = openRow?.name ?? (choosing ? (this.#pinObject(app, controller.pinId, controller.pinType ?? SURFACE)?.name ?? "") : null);
         return {
             enabled: this.available(app) && rows.length > 0,
             open: !!controller?.isOpen,
@@ -587,25 +689,14 @@ export class SettlementMaps {
      */
     static pinCard(app, pin) {
         if (!this.available(app)) return null;
-        // An underground place's settlement map comes with the Local studio's underground places
-        // (L-under): until then the button is shown, off, with the line saying so (board M5)
-        if (this.#underground(app, pin)) {
-            const line = platform.i18n.localize("FILRODENSWMB.UI.SettlementCardUnderground");
-            return { none: true, hint: line, off: line };
-        }
-        // A map whose kind has no settlement maps yet (the Aerial map's, decision 78, until L-under
-        // registers a settlement's inset and report rows): the button shown, off, with its line
-        const kind = app.definition?.mapKindFor?.(app.mapType) ?? null;
-        if (kind?.settlementMaps === false) {
-            if (!SettlementSource.isSettlement(app, pin)) return null;
-            const line = platform.i18n.localize("FILRODENSWMB.UI.SettlementCardOtherMap");
-            return { none: true, hint: line, off: line };
-        }
-        if (!SettlementSource.isSettlement(app, pin)) return null;
+        // On every map whose kind has settlement maps (L-under b): its towns, places below and mines
+        const type = this.#here(app);
+        if (type !== SURFACE && app.definition?.mapKindFor && !this.#kind(app, type)?.settlements) return null;
+        if (!SettlementSource.isPlace(app, pin)) return null;
         const { i18n } = platform;
         const controller = this.existing(app);
         this.#ensureStates(app);
-        const card = this.#allCards(app).find((each) => each.pinId === pin.id) ?? null;
+        const card = this.#allCards(app).find((each) => each.pinId === pin.id && typeOf(each) === type) ?? null;
         const name = pin.name || i18n.localize("FILRODENSWMB.UI.UnnamedPin");
         if (card?.owner) {
             // A held world's parent's settlement map: read only here, or opened in its world
@@ -618,14 +709,14 @@ export class SettlementMaps {
                 card: true,
                 id: card.id,
                 name,
-                line: i18n.format("FILRODENSWMB.UI.SettlementCardLine", { kind: this.tierLabel(card.tier), people: Measure.count(card.people ?? 0) }),
+                line: card.people > 0 ? i18n.format("FILRODENSWMB.UI.SettlementCardLine", { kind: this.tierLabel(card.tier), people: Measure.count(card.people) }) : this.tierLabel(card.tier),
                 marks,
                 // Its reason, as the notice block words it (decision 69)
                 staleLine: state?.changed.length ? i18n.format("FILRODENSWMB.UI.NoticeSettlementStale", { changes: this.describe(state.changed, state.people ?? null) }) : null,
                 unsaved: !!controller && !app.world?.settlements?.some?.((saved) => saved.id === card.id) ? this.unsavedMark : null,
             };
         }
-        if (!this.#ownPin(app, pin)) {
+        if (type === SURFACE && !this.#ownPin(app, pin)) {
             // Until the parent's name arrives with its settlement maps (see #chainCards)
             const parent = this.#state.get(app)?.chain?.parentName ?? "";
             return { heldNone: true, owner: parent };
@@ -634,16 +725,9 @@ export class SettlementMaps {
         const noMesh = !app.meshSession?.mesh;
         return {
             none: true,
-            hint: UserFigures.shown(pin) === null ? i18n.format("FILRODENSWMB.UI.SettlementCardNoPopulation", { name }) : i18n.format("FILRODENSWMB.UI.SettlementCardNone", { name }),
+            hint: UserFigures.takes(SettlementSource.tierOf(app, pin)) && UserFigures.shown(pin) === null ? i18n.format("FILRODENSWMB.UI.SettlementCardNoPopulation", { name }) : i18n.format("FILRODENSWMB.UI.SettlementCardNone", { name }),
             off: noMesh ? i18n.localize("FILRODENSWMB.UI.SettlementCardNoMesh") : null,
         };
-    }
-
-    /** Whether a pin is an underground place's (its style's tier, else its generated tier, an underground tier). */
-    static #underground(app, pin) {
-        const styles = new Map((app.uiState?.customPinStyles ?? []).map((style) => [style.id, style]));
-        const tier = styles.get(pin?.pinStyle)?.tier ?? pin?.generated?.tier ?? null;
-        return !!pin && FILRODENSWMB.GENERATOR.UNDERGROUND.TIERS.includes(tier);
     }
 
     /**
@@ -655,7 +739,6 @@ export class SettlementMaps {
         this.#ensureStates(app);
         const cards = this.#allCards(app);
         const lang = i18n.lang;
-        const surface = i18n.localize("FILRODENSWMB.UI.LayerSurfaceFull");
         // A world open view only (WL): its settlement maps opened, never made again or deleted
         const viewOnly = app.viewOnly === true;
         return cards
@@ -665,8 +748,9 @@ export class SettlementMaps {
                     id: card.id,
                     name,
                     kind: this.tierLabel(card.tier),
-                    people: Measure.count(card.people ?? 0),
-                    from: card.owner ? i18n.format("FILRODENSWMB.UI.SettlementMadeFromOwner", { owner: card.owner.name, map: surface }) : surface,
+                    people: card.people > 0 ? Measure.count(card.people) : "",
+                    // The map it is made from by its kind's title (L-under b)
+                    from: card.owner ? i18n.format("FILRODENSWMB.UI.SettlementMadeFromOwner", { owner: card.owner.name, map: this.#mapName(app, typeOf(card), card.pinId) }) : this.#mapName(app, typeOf(card), card.pinId),
                     marks: this.#named(this.#marksOf(app, card)).map((mark) => ({ ...mark, tooltip: this.#markTip(app, card, mark) })),
                     // A held world's parent's map is deleted in its own world (Ken, 2026-11-24: Delete here too)
                     deletable: !card.owner && !viewOnly,

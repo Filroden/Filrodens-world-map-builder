@@ -17,9 +17,10 @@ import { hinterlandView, townView } from "./engine/Framing.js";
 import { householdsOf } from "./engine/Households.js";
 import { plain } from "./engine/Plain.js";
 import { buildTown } from "./engine/Town.js";
-import { buildPlace } from "./engine/Underground.js";
+import { buildPlace, isPlaceSpec, placeBuilder } from "./engine/Underground.js";
+import { drawMine } from "./render/CanvasMine.js";
 import { drawTown } from "./render/CanvasTown.js";
-import { ATLAS, themeStyle } from "./render/Styles.js";
+import { ATLAS, CAVE, floorStyle, themeStyle } from "./render/Styles.js";
 
 /** Whether this thread can draw off screen. */
 export const canDraw = () => typeof OffscreenCanvas !== "undefined";
@@ -27,8 +28,26 @@ export const canDraw = () => typeof OffscreenCanvas !== "undefined";
 /** The versions built here, by id: { input, town, households, view }. */
 const versions = new Map();
 
-/** The places with levels built here, by id (L-under): what Underground.buildPlace gave. */
+/** The places with levels built here, by id (L-under): what Underground.buildPlace gave, or a
+ * version's builder (Underground.placeBuilder), its levels each held in `versions` as `<id>#<k>`. */
 const places = new Map();
+
+/**
+ * A level's id among the versions held (L-under b): its place's version id and its index. A
+ * version of a place with levels holds each level it has built as a version of its own, so a
+ * level is drawn, kept and pointed at as a town is.
+ * @param {string} id - The place's version id.
+ * @param {number} k - The level, 0 the top.
+ */
+export const levelId = (id, k) => `${id}#${k}`;
+
+/** A level's id taken apart: its place's version id and its index, or null for a version's own id. */
+export function levelOfId(id) {
+    const at = String(id).lastIndexOf("#");
+    if (at < 0) return null;
+    const k = Number(String(id).slice(at + 1));
+    return Number.isInteger(k) && k >= 0 ? { id: String(id).slice(0, at), k } : null;
+}
 
 const now = () => (globalThis.performance ? globalThis.performance.now() : Date.now());
 
@@ -120,7 +139,7 @@ export function viewFits(town, view) {
 
 /** Throws where a view does not fit (see viewFits). */
 export function checkView(town, view) {
-    if (!viewFits(town, view)) throw new RangeError(`a view of ${Math.round(view.rect[2] - view.rect[0])} m at ${view.mPerPx} m a pixel is outside the settlement's frame`);
+    if (!viewFits(town.frame ? town : (town.town ?? town.mine ?? town), view)) throw new RangeError(`a view of ${Math.round(view.rect[2] - view.rect[0])} m at ${view.mPerPx} m a pixel is outside the settlement's frame`);
 }
 
 /**
@@ -153,6 +172,54 @@ export function drawView(town, view, { style = null, cultures = {}, theme = null
     return canvas;
 }
 
+/**
+ * The look a level is drawn in (L-under b): its own where it is below (a carved level and a mine
+ * the cave's, an open floor its floor's biome's), else the look chosen (a town, an island town, an
+ * open floor's Entrance and the town before a gate, which are on the surface).
+ * @param {{role?: string, town?: object}} entry
+ * @param {object} look - The look chosen (styleOf's).
+ */
+export function levelStyle(entry, look) {
+    if (entry.role === "gate" || entry.role === "dwellings" || entry.role === "mine") return CAVE;
+    if (entry.role === "floor") return floorStyle(entry.town?.input?.floor?.biome);
+    return look;
+}
+
+/**
+ * Draws a rectangle of a version or a level onto a new canvas: a town (drawView), or a place's
+ * level (L-under b) in its own look, with the town before its gate, the marks of the stairs and
+ * shafts it shares (its labels' layer) and, with `above`, the level above it drawn over it, faint
+ * (Show the level above, l-under-plan.md §4, 5: one level, never every level stacked).
+ * @param {object} entry - A version held (see `versions`), or a level's.
+ * @param {{rect: number[], mPerPx: number, widthPx: number, heightPx: number}} view
+ * @param {object} [options] - As drawView's, and `above` ({entry, alpha}) and `words`.
+ */
+export function drawEntry(entry, view, { style = null, cultures = {}, theme = null, layers, above = null, words = null, makeCanvas = (w, h) => new OffscreenCanvas(w, h) } = {}) {
+    if (!entry.role) return drawView(entry.town, view, { style, cultures, theme, layers, makeCanvas });
+    const canvas = makeCanvas(view.widthPx, view.heightPx);
+    const ctx = canvas.getContext("2d");
+    drawLevel(ctx, entry, view, { style, cultures, theme, layers, words });
+    if (above?.entry && (!layers || layers.some((layer) => layer !== "labels"))) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0.05, Math.min(1, above.alpha ?? 0.4));
+        // The level above's picture only (its labels are its own), over this one
+        const layer = makeCanvas(view.widthPx, view.heightPx);
+        drawLevel(layer.getContext("2d"), above.entry, view, { style, cultures, theme, layers: (layers ?? []).filter((name) => name !== "labels") });
+        ctx.drawImage(layer, 0, 0);
+        ctx.restore();
+    }
+    return canvas;
+}
+
+function drawLevel(ctx, entry, view, { style, cultures, theme, layers, words }) {
+    const look = styleOf(style);
+    const own = levelStyle(entry, look);
+    if (entry.mine) return drawMine(ctx, entry.mine, view, own, { links: entry.links, levelIndex: entry.k, words, layers: layers ?? null });
+    const options = { cultures, theme, now, wallMaterial: wallMaterialOf(entry.town.input), outside: entry.outside ?? null, outsideStyle: look, links: entry.links, levelIndex: entry.k, words };
+    if (layers) options.layers = layers;
+    drawTown(ctx, entry.town, view, own, options);
+}
+
 /** A canvas as something to send: an ImageBitmap off screen, the canvas itself on the main thread. */
 function picture(canvas) {
     return typeof canvas.transferToImageBitmap === "function" ? canvas.transferToImageBitmap() : canvas;
@@ -180,6 +247,12 @@ export const TASKS = {
      * @param {{id: string, input: object, thumbnail?: {widthPx: number, heightPx: number, style?: object, layers?: string[]}}} payload
      */
     build({ id, input, thumbnail = null }) {
+        // A place with levels (L-under b): the level it opens on built, and the rest when asked for
+        if (isPlaceSpec(input)) {
+            const builder = placeBuilder(input);
+            places.set(id, builder);
+            return levelValue(id, builder, builder.opens, { thumbnail });
+        }
         const started = now();
         const town = buildTown(input);
         const builtMs = now() - started;
@@ -213,14 +286,26 @@ export const TASKS = {
     keep({ id, town = true }) {
         const version = versionOf(id);
         const started = now();
+        // A mine's level has no households: its miners live on the level above it
+        if (!version.town) return { value: { id, households: null, homes: null, land: null, ms: 0, ...(town ? { entry: plainEntry(version) } : {}) }, transfer: [] };
+        if (version.outside && !version.households) {
+            // An Entrance's households are its hold's and the town's before its gate, as one level's
+            const namer = namerFor(version.input);
+            const inside = householdsOf(version.town, { cultures: householdCultures(version.input, namer), namer });
+            const outside = householdsOf(version.outside, { cultures: householdCultures(version.outside.input, namer), namer });
+            markBuildings(version.town, inside);
+            markBuildings(version.outside, outside);
+            version.households = joinHouseholds(inside, outside);
+            version.parts = { inside, outside };
+        }
         if (!version.households) {
             const namer = namerFor(version.input);
             version.households = householdsOf(version.town, { cultures: householdCultures(version.input, namer), namer });
             markBuildings(version.town, version.households);
         }
-        const homes = footprintsOf(version.town, version.households);
+        const homes = version.parts ? joinFootprints(footprintsOf(version.town, version.parts.inside), footprintsOf(version.outside, version.parts.outside)) : footprintsOf(version.town, version.households);
         const value = { id, households: plain(version.households), homes, land: plain(version.town.land ?? null), ms: now() - started };
-        if (town) value.town = plain(version.town);
+        if (town) value[version.role ? "entry" : "town"] = version.role ? plainEntry(version) : plain(version.town);
         return { value, transfer: [homes.points.buffer, homes.offsets.buffer] };
     },
 
@@ -228,19 +313,33 @@ export const TASKS = {
      * A rectangle of a version drawn at a resolution.
      * @param {{id: string, view: {rect: number[], mPerPx: number, widthPx: number, heightPx: number}, style?: object, cultures?: object, theme?: string|null, layers?: string[]}} payload
      */
-    tile({ id, view, style = null, cultures = {}, theme = null, layers }) {
+    tile({ id, view, style = null, cultures = {}, theme = null, layers, above = null }) {
         const version = versionOf(id);
-        checkView(version.town, view);
+        checkView(version, view);
         const started = now();
-        const bitmap = picture(drawView(version.town, view, { style, cultures, theme, layers }));
-        return { value: { id, bitmap, ms: now() - started }, transfer: [bitmap] };
+        // Show the level above (L-under b): the level above this one, where it is built here
+        const over = above && version.place ? versions.get(levelId(version.place, version.k - 1)) : null;
+        const bitmap = picture(drawEntry(version, view, { style, cultures, theme, layers, above: over ? { entry: over, alpha: above.alpha } : null }));
+        return { value: { id, bitmap, ms: now() - started, above: !!over }, transfer: [bitmap] };
     },
 
-    /** Versions dropped. */
+    /**
+     * One more level of a place built (L-under b; see build): its framings, figures and timings
+     * back as a version's are, with a thumbnail where asked for.
+     * @param {{id: string, k: number, thumbnail?: object}} payload - The place's version id and the level.
+     */
+    level({ id, k, thumbnail = null }) {
+        const builder = places.get(id);
+        if (!builder?.names) throw new Error(`no place ${id} is held here`);
+        return levelValue(id, builder, k, { thumbnail });
+    },
+
+    /** Versions dropped (a place's with every level it built). */
     release({ ids }) {
         for (const id of ids) {
             versions.delete(id);
             places.delete(id);
+            for (const [other, version] of versions) if (version.place === id) versions.delete(other);
         }
         return { value: { held: versions.size + places.size } };
     },
@@ -288,4 +387,113 @@ export function placeSummary(place) {
         food: place.food ? structuredClone(place.food) : null,
         ms: place.ms,
     };
+}
+
+/**
+ * A level of a place built and held (L-under b): its figures back as a version's are (its frame
+ * the place's, its town view its own, an Entrance's taking in the town before its gate), with the
+ * place's levels, people, style and the level it opens on, and its thumbnail where asked for.
+ */
+function levelValue(id, builder, k, { thumbnail = null } = {}) {
+    const started = now();
+    const level = builder.level(k);
+    if (!level) throw new Error(`${builder.name} has no level ${k}`);
+    const builtMs = now() - started;
+    const key = levelId(id, k);
+    const entry = versions.get(key) ?? { place: id, k, key: level.key, role: level.role, input: level.town?.input ?? null, town: level.town ?? null, mine: level.mine ?? null, outside: level.outside ?? null, links: builder.links(k), households: null, frame: builder.frame };
+    const view = entry.view ?? levelView(entry, builder.frame);
+    entry.view = view;
+    versions.set(key, entry);
+    const town = entry.town;
+    const label = town ? { name: builder.name, kind: town.kind, wall: !!town.wall, shore: !!town.shore } : { name: builder.name, kind: "mine", wall: false, shore: false };
+    const frame = { ...builder.frame };
+    const value = {
+        id,
+        levelId: key,
+        level: k,
+        frame,
+        kind: town?.kind ?? "mine",
+        label,
+        townView: view,
+        hinterlandView: { rect: [-frame.width / 2, -frame.height / 2, frame.width / 2, frame.height / 2], width: frame.width, height: frame.height },
+        stats: town ? town.stats : level.mine.stats,
+        place: { kind: builder.kind, style: builder.style, levels: builder.names, people: builder.people, opens: builder.opens, gate: builder.gate, built: builder.names.map((_, j) => builder.built(j)) },
+        timings: { buildMs: builtMs },
+    };
+    const transfer = [];
+    if (thumbnail && canDraw()) {
+        const mPerPx = Math.max(view.width / thumbnail.widthPx, view.height / thumbnail.heightPx);
+        const cx = (view.rect[0] + view.rect[2]) / 2;
+        const cy = (view.rect[1] + view.rect[3]) / 2;
+        const rect = [cx - (thumbnail.widthPx * mPerPx) / 2, cy - (thumbnail.heightPx * mPerPx) / 2, cx + (thumbnail.widthPx * mPerPx) / 2, cy + (thumbnail.heightPx * mPerPx) / 2];
+        const bitmap = picture(drawEntry(entry, { rect, mPerPx, widthPx: thumbnail.widthPx, heightPx: thumbnail.heightPx }, { style: thumbnail.style, layers: thumbnail.layers }));
+        value.thumbnail = bitmap;
+        transfer.push(bitmap);
+    } else if (thumbnail) {
+        value.entry = plainEntry(entry);
+    }
+    return { value, transfer };
+}
+
+/**
+ * A level's town view (L-under b): a town's own, an Entrance's taking in the town before its gate
+ * (the gate and the town a visitor arrives at), a mine's its ways and 150 m round them.
+ */
+export function levelView(entry, frame) {
+    if (entry.town) {
+        const own = townView(entry.town);
+        if (!entry.outside) return own;
+        const other = townView(entry.outside);
+        const rect = [Math.min(own.rect[0], other.rect[0]), Math.min(own.rect[1], other.rect[1]), Math.max(own.rect[2], other.rect[2]), Math.max(own.rect[3], other.rect[3])];
+        return viewOf(rect, frame);
+    }
+    const points = (entry.mine?.ways ?? []).flatMap((way) => way.poly ?? way.points ?? []);
+    if (!points.length) return viewOf([-frame.width / 2, -frame.height / 2, frame.width / 2, frame.height / 2], frame);
+    const MARGIN = 150;
+    const xs = points.map((p) => p[0]);
+    const ys = points.map((p) => p[1]);
+    return viewOf([Math.min(...xs) - MARGIN, Math.min(...ys) - MARGIN, Math.max(...xs) + MARGIN, Math.max(...ys) + MARGIN], frame);
+}
+
+/** A view of a box, kept within the frame, its width and height in metres. */
+function viewOf(rect, frame) {
+    const [x0, y0, x1, y1] = [Math.max(rect[0], -frame.width / 2), Math.max(rect[1], -frame.height / 2), Math.min(rect[2], frame.width / 2), Math.min(rect[3], frame.height / 2)];
+    return { rect: [x0, y0, x1, y1], width: x1 - x0, height: y1 - y0 };
+}
+
+/** A level as plain data, for a thread that cannot draw it (its town, mine and the town before its gate). */
+function plainEntry(entry) {
+    return { place: entry.place, k: entry.k, key: entry.key, role: entry.role, frame: entry.frame, links: entry.links, town: entry.town ? plain(entry.town) : null, mine: entry.mine ? plain(entry.mine) : null, outside: entry.outside ? plain(entry.outside) : null };
+}
+
+/** Two towns' households as one level's: the hold's first, then the town's before its gate. */
+function joinHouseholds(a, b) {
+    const totals = { people: (a.totals?.people ?? 0) + (b.totals?.people ?? 0), houses: (a.totals?.houses ?? 0) + (b.totals?.houses ?? 0) };
+    for (const key of Object.keys({ ...a.totals, ...b.totals })) {
+        if (key in totals) continue;
+        const x = a.totals?.[key];
+        const y = b.totals?.[key];
+        if (Number.isFinite(x) || Number.isFinite(y)) totals[key] = (x ?? 0) + (y ?? 0);
+        else if (isCounts(x) && isCounts(y)) {
+            const sum = {};
+            for (const [name, n] of [...Object.entries(x ?? {}), ...Object.entries(y ?? {})]) sum[name] = (sum[name] ?? 0) + n;
+            totals[key] = sum;
+        } else totals[key] = x ?? y;
+    }
+    return { ...a, houses: [...a.houses, ...b.houses], farms: [...a.farms, ...b.farms], totals };
+}
+
+/** Counts by name (a culture's houses and the like): a plain object of numbers, or nothing. */
+const isCounts = (x) => x == null || (typeof x === "object" && !Array.isArray(x) && Object.values(x).every(Number.isFinite));
+
+/** Two sets of footprints as one, in that order (see footprintsOf). */
+function joinFootprints(a, b) {
+    const points = new Float32Array(a.points.length + b.points.length);
+    points.set(a.points, 0);
+    points.set(b.points, a.points.length);
+    const offsets = new Uint32Array(a.offsets.length + b.offsets.length - 1);
+    offsets.set(a.offsets.subarray(0, a.offsets.length - 1), 0);
+    const shift = a.points.length / 2;
+    for (let k = 0; k < b.offsets.length; k++) offsets[a.offsets.length - 1 + k] = b.offsets[k] + shift;
+    return { points, offsets };
 }
