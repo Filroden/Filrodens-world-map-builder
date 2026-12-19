@@ -21,7 +21,7 @@ import { PLACE, autoStyle, placeInputFrom, placeKindOf } from "../../src/studios
 import { placeSummary } from "../../src/studios/local/LocalTasks.js";
 import { LocalWorkers } from "../../src/studios/local/LocalWorkers.js";
 import { drawTown } from "../../src/studios/local/render/CanvasTown.js";
-import { drawMine, drawStack } from "../../src/studios/local/render/CanvasMine.js";
+import { drawMine } from "../../src/studios/local/render/CanvasMine.js";
 import { ATLAS, CAVE, floorStyle } from "../../src/studios/local/render/Styles.js";
 import { FIXTURES, inputOf } from "./helpers.mjs";
 
@@ -213,7 +213,7 @@ class RecordingCanvas {
     }
 }
 
-test("every level draws: carved with its links and the town before its gate, an open floor in its biome's look, a mine, an island's edge, and the levels stacked", () => {
+test("every level draws: carved with its links and the town before its gate, an open floor in its biome's look, a mine, and an island's edge", () => {
     const viewOf = (frame) => ({ rect: [-frame.width / 2, -frame.height / 2, frame.width / 2, frame.height / 2], mPerPx: frame.width / 300, widthPx: 300, heightPx: Math.round((300 * frame.height) / frame.width) });
     const drawn = (draw) => {
         const canvas = new RecordingCanvas();
@@ -228,7 +228,6 @@ test("every level draws: carved with its links and the town before its gate, an 
                 : drawn((ctx) => drawTown(ctx, level.town, view, level.role === "floor" ? floorStyle(level.town.input.floor?.biome) : level.role === "entrance" && place.style === "floor" ? ATLAS : CAVE, { outside: level.outside, links: place.links, levelIndex: k, level }));
             assert.ok(calls > 100, `${name}: ${level.name} drew ${calls} calls`);
         });
-        if (place.levels.length > 1) assert.ok(drawn((ctx) => drawStack(ctx, place, view, CAVE)) > 50, `${name}: the levels stacked`);
     }
     assert.ok(drawn((ctx) => drawMine(ctx, ownMine.levels[0].mine, viewOf(ownMine.frame), CAVE)) > 100, "a mine of its own");
     const island = buildPlace({ kind: "town", town: { ...inputOf("Ambergarde"), shore: { ...inputOf("Ambergarde").shore, body: "sky" } } });

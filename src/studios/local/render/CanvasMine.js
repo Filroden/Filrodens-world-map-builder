@@ -1,6 +1,6 @@
 /**
- * A mine drawn on a 2D canvas, as a level of a settlement or a map of its own; and a settlement's
- * levels laid over each other (P-towns' V5b `canvas-mine.mjs`, L-under a). Plain JavaScript over a
+ * A mine drawn on a 2D canvas, as a level of a settlement or a map of its own (P-towns' V5b
+ * `canvas-mine.mjs`, L-under a; its stacked view left out, Ken's board). Plain JavaScript over a
  * CanvasRenderingContext2D, as CanvasTown.js: no DOM, no Node, so it runs in the worker. Views and
  * styles as there. The words are the caller's where it gives them (`words.link(kind, way)`,
  * `words.sub`, `words.level(level)`), else English, for tests and the board.
@@ -203,70 +203,4 @@ function offset(points, d) {
         const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
         return [p[0] - ((b[1] - a[1]) / L) * d, p[1] + ((b[0] - a[0]) / L) * d];
     });
-}
-
-/** The levels' colours in the overlay (the mine's always the last). */
-const STACK = ["#e8c35a", "#5fb3b3", "#a98ad6", "#7fbf6a", "#e08fb0", "#9fb3d9", "#d0674f"];
-
-/**
- * A settlement's levels laid over each other, each its own colour, with the stairs and shafts:
- * where they line up through the rock. A key names each level.
- */
-export function drawStack(ctx, place, view, style, { words = null } = {}) {
-    const m = view.mPerPx;
-    const [x0, y0, x1, y1] = view.rect;
-    ctx.save();
-    ctx.setTransform(1 / m, 0, 0, 1 / m, -x0 / m, -y0 / m);
-    ctx.fillStyle = style.rock;
-    ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
-    place.levels.forEach((level, i) => {
-        // A carved level's cave, an open floor's town, a mine's ways (an Entrance's town before the gate shows as its built ground)
-        const cv = level.town?.shore?.cave;
-        const shapes = cv
-            ? [...cv.chambers.map((c) => c.outline), ...cv.galleries.map((g) => g.poly), ...cv.sides.map((q) => q.outline), ...cv.tunnels.map((t) => t.poly), ...cv.sides.map((q) => q.branchPoly)]
-            : level.mine
-                ? [...level.mine.ways.map((x) => x.poly), ...level.mine.stopes.map((x) => x.poly), ...level.mine.pits.map((x) => x.outline)]
-                : (level.town?.buildings ?? []).map((b) => b.poly);
-        const colour = STACK[level.mine ? STACK.length - 1 : i % (STACK.length - 1)];
-        ctx.fillStyle = rgba(colour, 0.28);
-        ctx.strokeStyle = colour;
-        ctx.lineWidth = 1.2 * m;
-        for (const sh of shapes.filter((x) => x?.length > 2)) {
-            ctx.beginPath();
-            poly(ctx, sh);
-            ctx.fill();
-            ctx.stroke();
-        }
-    });
-    ctx.restore();
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    const marks = place.links.filter((l) => l.kind !== "air");
-    const fs = 14;
-    ctx.font = `${fs}px ${style.font}`;
-    const items = marks.map((l) => ({ x: (l.p[0] - x0) / m, y: (l.p[1] - y0) / m, s: 7, text: `${l.kind} ${l.joins.map((j) => (j === "surface" ? "surface" : (words?.level?.(place.levels[j]) ?? place.levels[j].name).toLowerCase())).join(" to ")}` }));
-    const spots = placeLabels(ctx, items, fs);
-    for (const [i, it] of items.entries()) {
-        ctx.fillStyle = "#ffffff";
-        ctx.strokeStyle = "#000000";
-        ctx.lineWidth = 1.5;
-        ctx.fillRect(it.x - 7, it.y - 7, 14, 14);
-        ctx.strokeRect(it.x - 7, it.y - 7, 14, 14);
-        const at = spots[i];
-        ctx.textAlign = at.anchor;
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = style.rock;
-        ctx.strokeText(it.text, at.tx, at.ty);
-        ctx.fillStyle = "#ffffff";
-        ctx.fillText(it.text, at.tx, at.ty);
-    }
-    ctx.textAlign = "start";
-    place.levels.forEach((l, i) => {
-        ctx.fillStyle = STACK[l.mine ? STACK.length - 1 : i % (STACK.length - 1)];
-        ctx.fillRect(20, 20 + i * 24, 16, 16);
-        ctx.fillStyle = "#eeeeee";
-        ctx.font = `15px ${style.font}`;
-        ctx.fillText(words?.level?.(l) ?? l.name, 44, 33 + i * 24);
-    });
-    ctx.restore();
 }
