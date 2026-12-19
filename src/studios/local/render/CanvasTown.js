@@ -534,6 +534,10 @@ const DRAW = {
             ctx.stroke();
             return;
         }
+        if (sh.body === "sky") {
+            skyEdge(D, rule, sh.island ? [{ points: shoreLines[0], out: (p) => unit(p) }] : sh.lines.flatMap((ln) => ln.coast.map((points) => ({ points, out: () => ln.u }))));
+            return;
+        }
         ctx.fillStyle = style.sea;
         ctx.fill(rule);
         ctx.save();
@@ -1312,7 +1316,9 @@ function linkMarks(D) {
     const fs = s * 1.5;
     const items = mine.map((l) => {
         const other = l.joins.find((j) => j !== k);
-        const text = `${l.kind === "air" ? "air" : l.kind} ${other === "surface" ? "up to the surface" : k == null ? "" : other < k ? "up" : "down"}`.trim();
+        const way = other === "surface" ? "surface" : k == null ? "" : other < k ? "up" : "down";
+        // The caller's words where it gives them (L-under), else English
+        const text = D.words?.link ? D.words.link(l.kind, way) : `${l.kind === "air" ? "air" : l.kind} ${way === "surface" ? "up to the surface" : way}`.trim();
         return { x: (l.p[0] - x0) / m, y: (l.p[1] - y0) / m, s, text, l };
     });
     void town;
@@ -1860,6 +1866,59 @@ function gatehouse(D, g, depth, timber = false) {
 function niceBar(m) {
     const power = 10 ** Math.floor(Math.log10(Math.max(m, 1)));
     return [1, 2, 5, 10].map((step) => step * power).reduce((a, b) => (Math.abs(b - m) < Math.abs(a - m) ? b : a));
+}
+
+/** A unit vector along `p` from the frame's middle. */
+function unit(p) {
+    const r = Math.hypot(p[0], p[1]) || 1;
+    return [p[0] / r, p[1] / r];
+}
+
+/**
+ * An island's edge in the sky (L-under, the Aerial map's places): beyond it open sky, the cloud
+ * drifting below with its wisps thickest against the rock; the edge a cliff, its rock face falling
+ * away outward, hatched, its brink a firm line. The path to fill (the sky) is the current one.
+ * @param {object} D - The drawing.
+ * @param {string} rule - The fill rule of the sky's path.
+ * @param {{points: number[][], out: (p: number[]) => number[]}[]} edges - Each run of the edge, and outward at a point.
+ */
+function skyEdge(D, rule, edges) {
+    const { ctx, style, w } = D;
+    ctx.fillStyle = style.sky;
+    ctx.fill(rule);
+    ctx.save();
+    ctx.clip(rule);
+    ctx.lineJoin = "round";
+    // The cloud's wisps against the rock, then the cliff's face, a band of rock below the brink
+    ctx.beginPath();
+    for (const edge of edges) line(ctx, edge.points);
+    ctx.strokeStyle = rgba(style.cloud, 0.8);
+    ctx.lineWidth = 150;
+    ctx.stroke();
+    ctx.strokeStyle = style.cliff;
+    ctx.lineWidth = 40;
+    ctx.stroke();
+    // Hatching down the face, outward from the brink
+    ctx.strokeStyle = style.cliffEdge;
+    ctx.lineWidth = w(1.2);
+    ctx.beginPath();
+    for (const edge of edges) {
+        for (let k = 0; k < edge.points.length; k += 2) {
+            const p = edge.points[k];
+            const u = edge.out(p);
+            const len = 9 + 11 * hash(p[0], p[1]);
+            ctx.moveTo(p[0], p[1]);
+            ctx.lineTo(p[0] + u[0] * len, p[1] + u[1] * len);
+        }
+    }
+    ctx.stroke();
+    ctx.restore();
+    // The brink
+    ctx.strokeStyle = style.cliffEdge;
+    ctx.lineWidth = w(2.2);
+    ctx.beginPath();
+    for (const edge of edges) line(ctx, edge.points);
+    ctx.stroke();
 }
 
 export { mix };

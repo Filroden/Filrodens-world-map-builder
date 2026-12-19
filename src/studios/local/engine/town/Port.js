@@ -42,11 +42,15 @@ export function buildPort(T) {
     const population = input.population;
     const lengthOf = ([base, per, most], extra = 0) => Math.min(most, base + population * per + extra);
 
-    if (shore?.main) {
+    // An island in the sky (L-under, Aerial map): its edge a cliff into cloud, no harbour, no
+    // ships, no landing stage; a port on an air lane has a sky dock, its quay and jetties out over
+    // the edge
+    const sky = shore?.body === "sky";
+    if (shore?.main && (input.port || !sky)) {
         const line = shore.main;
         const isPort = input.port;
         let tc = alongShore(line, C);
-        const harbourWidth = isPort && (shore.body === "sea" || kind === "city") && population >= HARBOUR_PEOPLE ? Math.max(HARBOUR_M[2], Math.min(HARBOUR_M[3], HARBOUR_M[0] + population * HARBOUR_M[1])) : 0;
+        const harbourWidth = !sky && isPort && (shore.body === "sea" || kind === "city") && population >= HARBOUR_PEOPLE ? Math.max(HARBOUR_M[2], Math.min(HARBOUR_M[3], HARBOUR_M[0] + population * HARBOUR_M[1])) : 0;
         // Keep the basin clear of the river's mouth: it lies on the far side of the centre from it
         if (harbourWidth && river.mouth && !river.brook) {
             const mouthAt = alongShore(line, river.mouth);
@@ -117,7 +121,7 @@ export function buildPort(T) {
             placed++;
         }
         // Ships in the basin and at anchor off the waterfront
-        if (isPort) {
+        if (isPort && !sky) {
             const wanted = Math.max(SHIPS[0], Math.min(SHIPS[1], Math.round(population / SHIP_PEOPLE)));
             const inBasin = basin ? Math.ceil(wanted * 0.6) : 0;
             const clear = (p, length) =>

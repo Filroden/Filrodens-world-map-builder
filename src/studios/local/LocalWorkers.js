@@ -114,6 +114,24 @@ export class LocalWorkers {
     }
 
     /**
+     * Builds a place with its levels (L-under; PlaceInput's spec) in a worker and keeps it there:
+     * its levels' figures and timings back (LocalTasks.placeSummary).
+     * @param {string} id - Unique among those held.
+     * @param {object} spec - Underground.buildPlace's.
+     */
+    async place(id, spec) {
+        const slot = this.#slots.reduce((best, s) => (s.busy < best.busy ? s : best));
+        this.#where.set(id, slot);
+        slot.ids.add(id);
+        slot.busy++;
+        try {
+            return await this.#run(slot, "place", { id, spec });
+        } finally {
+            slot.busy--;
+        }
+    }
+
+    /**
      * The version kept: its households worked out, and its households, plain; its town too where
      * its worker cannot draw it (its tiles are then drawn here). A worker that can draw keeps the
      * town to itself: it is tens of MB, and copying it pauses the window.

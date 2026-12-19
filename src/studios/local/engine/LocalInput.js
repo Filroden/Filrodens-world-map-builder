@@ -180,7 +180,10 @@ export function planOf(tier, population) {
  *   ([{id, transport, class, cells}], cells as display cells);
  * - `levels`: the model and in-fill cells ({of, sites, neighbourStart, neighbourList} each);
  * - `places`: every settlement ({id, name, x, y, cell, kind ("town", "castle" or "hand"), tier,
- *   population, infill, mix: [{culture, share}]});
+ *   population, infill, mix: [{culture, share}]}, a working mine's `mine`), and (L-under) the run's
+ *   places below the map (`kind` "underground", `nearSurface`) and mines of their own (`kind`
+ *   "mine"), which are no town's neighbours;
+ * - `sky`: true on an Aerial map's source, whose sea is open sky (PlaceInput);
  * - `run`: the run's cells ({sites, people, capacity, landKm2, water, security, culture (culture ids),
  *   trade: {from, to, kind}, kmPerPx}), or null for a map with no run;
  * - `cultures`: the world's ({id, name, colour, openness, nameBase}), and `nameBase`, the world's
@@ -247,12 +250,7 @@ export function inputFrom(source, pin, options = {}) {
     const { map } = source;
     const pixel = Math.floor(place.y) * map.width + Math.floor(place.x);
     const climate = { temperature: map.temperature[pixel], moisture: map.moisture[pixel] };
-    const neighbours = source.places
-        .filter((other) => other.id !== place.id && (other.kind !== "hand" || SETTLEMENT_TIERS.has(other.tier)))
-        .map((other) => ({ name: other.name, tier: other.tier, km: Math.hypot(other.x - place.x, other.y - place.y) * map.kmPerPx, bearing: bearingOfVector([other.x - place.x, other.y - place.y]) }))
-        .filter((other) => other.km < NEIGHBOUR_KM)
-        .sort((a, b) => a.km - b.km)
-        .slice(0, NEIGHBOURS);
+    const neighbours = neighboursOf(source, place);
     // Its supply plan, and the country people per km² round it (its run cell's people less the
     // share in towns, over the cell's land); a map with no run has neither
     let supply;
@@ -284,13 +282,77 @@ export function inputFrom(source, pin, options = {}) {
     return localInput({ mapSeed: source.mapSeed, place, context, climate, neighbours, supply, countryDensity, security, cultures: culturesOf(source, place, runCulture), biome, options });
 }
 
+/** The places that are not below the map nor mines (L-under): a town's neighbours are towns. */
+const NOT_NEIGHBOURS = new Set(["underground", "mine"]);
+
+/** The settlements near a point, nearest first, as directions for lanes. */
+function neighboursOf(source, place) {
+    const { map } = source;
+    return source.places
+        .filter((other) => other.id !== place.id && !NOT_NEIGHBOURS.has(other.kind) && (other.kind !== "hand" || SETTLEMENT_TIERS.has(other.tier)))
+        .map((other) => ({ name: other.name, tier: other.tier, km: Math.hypot(other.x - place.x, other.y - place.y) * map.kmPerPx, bearing: bearingOfVector([other.x - place.x, other.y - place.y]) }))
+        .filter((other) => other.km < NEIGHBOUR_KM)
+        .sort((a, b) => a.km - b.km)
+        .slice(0, NEIGHBOURS);
+}
+
+/**
+ * The full reading of a map's cell at a point that is not a settlement's own (L-under, the
+ * plan's §4, 9): the land before a gate, read as a town's cell is (CellContext), at the in-fill
+ * cell holding it, with its climate, the places near it and the cultures of its run cell. What the
+ * town before the gate (Outside.js) reads as `surface`; a case B place reads its own pin's.
+ * @param {object} source - A settlement source.
+ * @param {{x: number, y: number}} point - In the source map's pixels.
+ * @param {{biome?: string|null, id?: string|null}} [options] - The built-in biome the map shows
+ *     there; the id of a place read at its own point (left out of its neighbours).
+ * @returns {object|null} Null off the map.
+ */
+export function readingAt(source, point, { biome = null, id = null } = {}) {
+    if (!(Number.isFinite(point?.x) && Number.isFinite(point?.y))) return null;
+    const { map } = source;
+    const x = Math.min(map.width - 1, Math.max(0, Math.floor(point.x)));
+    const y = Math.min(map.height - 1, Math.max(0, Math.floor(point.y)));
+    const prepared = levelOf(source, "infill");
+    const pixel = y * map.width + x;
+    const cell = prepared.cellRaster[pixel];
+    if (!(cell >= 0)) return null;
+    const at = { id, x: point.x, y: point.y };
+    const context = readContext(prepared, at, cell);
+    let runCulture = null;
+    let security = null;
+    const { run } = source;
+    if (run) {
+        let nearest = 0;
+        let best = Infinity;
+        for (let k = 0; k < run.people.length; k++) {
+            const d = (run.sites[2 * k] - at.x) ** 2 + (run.sites[2 * k + 1] - at.y) ** 2;
+            if (d < best) {
+                best = d;
+                nearest = k;
+            }
+        }
+        security = run.security ? run.security[nearest] : null;
+        runCulture = run.culture ? (run.culture[nearest] ?? null) : null;
+    }
+    return {
+        ...context,
+        heightM: context.relief.heightM,
+        relief: { ...context.relief, lie: context.lie },
+        climate: { temperature: map.temperature[pixel], moisture: map.moisture[pixel] },
+        biome: biome ?? "GRASSLAND",
+        neighbours: neighboursOf(source, at),
+        security,
+        cultures: runCulture ? culturesOf(source, { mix: [] }, runCulture) : null,
+    };
+}
+
 /**
  * The place's mix of cultures (its own, or its cell's main culture in the run), named and with
  * each culture's openness and name base from the world, and its names settings where they are not
  * Automatic (N3: `names` with only the settings chosen, and `heads`), so a culture left on
  * Automatic gives the input it always gave; a single local culture where it has none.
  */
-function culturesOf(source, place, runCulture) {
+export function culturesOf(source, place, runCulture) {
     const known = new Map((source.cultures ?? []).map((c) => [c.id, c]));
     const mix = place.mix?.length ? place.mix : runCulture ? [{ culture: runCulture, share: 1 }] : [];
     // The world's name style where a culture names none (and English where the world has none)

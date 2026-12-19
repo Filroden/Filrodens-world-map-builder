@@ -1,0 +1,142 @@
+[
+ {
+  "mapSeed": "P0JBVA-U1",
+  "place": {
+   "id": "map-p0jbva-upper/c23_22/7526",
+   "name": "Nunararba",
+   "population": 19138,
+   "capital": false
+  },
+  "suggestedStyle": "floor",
+  "tunnels": [
+   79,
+   316,
+   347
+  ],
+  "tunnelClasses": [
+   "main",
+   "floor",
+   "main"
+  ],
+  "gateBearing": null,
+  "surface": null,
+  "mine": {
+   "deposit": "d58_55",
+   "kind": "ore",
+   "richness": 0.414,
+   "stopes": 12,
+   "households": 144,
+   "km": 14.9,
+   "seamBearing": null
+  },
+  "river": null,
+  "security": 0.999,
+  "cultures": [
+   {
+    "name": "Stonefolk",
+    "colour": "#b0794b",
+    "openness": 0.5,
+    "nameBase": "Dwarven",
+    "share": 1
+   }
+  ],
+  "food": {
+   "need": 19138,
+   "grown": 19138,
+   "bought": 0
+  },
+  "cavern": {
+   "id": "c23_22",
+   "kind": "cavern",
+   "waterTable": false,
+   "floor": "fungusForest",
+   "radiusKm": 45,
+   "reachKm": 0.81,
+   "widened": null,
+   "outline": {
+    "reachKm": 8,
+    "bearings": 72,
+    "distancesKm": [
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     7.2,
+     6.9,
+     6.15,
+     5.9,
+     6.15,
+     6.2,
+     5.75,
+     6.5,
+     6.6,
+     6.3,
+     6.75,
+     7.45,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8
+    ],
+    "nearestWall": {
+     "km": 5.75,
+     "bearing": 225
+    },
+    "anchorMovedKm": 0
+   },
+   "water": null
+  }
+ }
+]

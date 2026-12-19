@@ -10,7 +10,8 @@
 // keeps the band's pins, roads, regions and run, and refuses what does not fit; the fingerprint
 // moves with what the band reads only; and a band run again gives the same places. B3c: the
 // influences painted on a band reach its run, its fingerprint and its file; its travel network;
-// Undo and Redo of its run; and its cavern mask kept as runs for Undo.
+// Undo and Redo of its run; and its cavern mask kept as runs for Undo. L-under a: the band's
+// settlement source (BandSettlementSource) and a place's spec and levels made from it.
 import "../mesh/foundry-stubs.mjs";
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
@@ -352,4 +353,36 @@ test("a cavern mask kept as runs for Undo (FA1's 14.5): the same values, a fract
     assert.deepEqual(rebuilt, mask, "made again from its runs");
     assert.equal(MaskRuns.pack(null), null);
     assert.equal(MaskRuns.unpack(null), null);
+});
+
+test("the band's settlement source (L-under a): each place's cavern, tunnels, gate and run cell, and a place built from it with its levels", { skip: SURFACE_SKIP }, async () => {
+    const { app, top } = world;
+    const { BandSettlementSource } = await import("../../src/studios/world/settlement/BandSettlementSource.js");
+    const { placeInputFrom } = await import("../../src/studios/local/engine/PlaceInput.js");
+    const { buildPlace } = await import("../../src/studios/local/engine/Underground.js");
+    const source = BandSettlementSource.of(app, top);
+    assert.ok(source, "made");
+    const towns = made(top, "town").filter((pin) => pin.generated.cavern);
+    const mines = made(top, "mine");
+    assert.equal(source.places.filter((place) => place.kind === "underground").length, towns.length, "every settlement of the run, castles left out");
+    assert.equal(source.places.filter((place) => place.kind === "mine").length, mines.length, "and its mines of their own");
+    for (const place of source.places.filter((each) => each.kind === "underground")) {
+        const walls = place.cavern.outline.distancesKm;
+        assert.equal(walls.length, 72, `${place.name}: its walls on 72 bearings`);
+        assert.ok(walls.every((d) => d > 0 && d <= 8), `${place.name}: its walls within reach`);
+        assert.ok(place.cavern.radiusKm > 0 && place.cavern.floorBiome, `${place.name}: its cavern's size and floor`);
+        assert.ok(place.tunnels.every((tunnel) => Number.isInteger(tunnel.bearing) && tunnel.bearing >= 0 && tunnel.bearing < 360 && ["main", "side"].includes(tunnel.class)), `${place.name}: its tunnels`);
+        assert.ok(place.security === null || (place.security >= 0 && place.security <= 1), `${place.name}: its security`);
+    }
+    const gated = source.places.filter((place) => place.nearSurface);
+    assert.equal(gated.length, towns.filter((pin) => pin.generated.nearSurface).length);
+    for (const place of gated) assert.ok(Number.isInteger(place.gateBearing) && Number.isFinite(place.gate.x), `${place.name}: its gate's bearing and point`);
+    // The smallest place near the surface, built: its Entrance on its gate's bearing
+    const small = [...gated].sort((a, b) => a.population - b.population)[0];
+    const spec = placeInputFrom(source, { id: small.id }, { style: "carved" });
+    assert.ok(spec.tunnels.length || spec.gateBearing !== null, "a way in");
+    const place = buildPlace(spec);
+    assert.equal(place.levels[0].key, "entrance");
+    assert.ok(place.levels[0].town.gate && place.outside, "its great gate and the town before it");
+    assert.equal(place.population, small.population);
 });

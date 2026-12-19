@@ -17,6 +17,7 @@ import { hinterlandView, townView } from "./engine/Framing.js";
 import { householdsOf } from "./engine/Households.js";
 import { plain } from "./engine/Plain.js";
 import { buildTown } from "./engine/Town.js";
+import { buildPlace } from "./engine/Underground.js";
 import { drawTown } from "./render/CanvasTown.js";
 import { ATLAS, themeStyle } from "./render/Styles.js";
 
@@ -25,6 +26,9 @@ export const canDraw = () => typeof OffscreenCanvas !== "undefined";
 
 /** The versions built here, by id: { input, town, households, view }. */
 const versions = new Map();
+
+/** The places with levels built here, by id (L-under): what Underground.buildPlace gave. */
+const places = new Map();
 
 const now = () => (globalThis.performance ? globalThis.performance.now() : Date.now());
 
@@ -234,7 +238,54 @@ export const TASKS = {
 
     /** Versions dropped. */
     release({ ids }) {
-        for (const id of ids) versions.delete(id);
-        return { value: { held: versions.size } };
+        for (const id of ids) {
+            versions.delete(id);
+            places.delete(id);
+        }
+        return { value: { held: versions.size + places.size } };
+    },
+
+    /**
+     * Builds a place with its levels (L-under: a place below, a surface mining town, a mine of its
+     * own, a town of one level; PlaceInput's spec) and keeps it: its levels' figures and timings
+     * back as plain data.
+     * @param {{id: string, spec: object}} payload
+     */
+    place({ id, spec }) {
+        const started = now();
+        const place = buildPlace(spec);
+        places.set(id, place);
+        return { value: { id, ...placeSummary(place), workerMs: Math.round(now() - started) } };
     },
 };
+
+/**
+ * A place's levels as plain figures (L-under): each level's key, name, role and plan, its people,
+ * its town's stats and timings or its mine's; its links between levels; its food over the levels;
+ * the time it took.
+ * @param {object} place - Underground.buildPlace's.
+ */
+export function placeSummary(place) {
+    const levels = place.levels.map((level) => ({
+        key: level.key,
+        name: level.name,
+        role: level.role,
+        plan: level.plan ?? null,
+        people: level.town ? level.town.input.population : 0,
+        stats: level.town ? level.town.stats : level.mine.stats,
+        timings: level.town ? { ...level.town.timings } : { mine: level.mine.ms },
+        outside: level.outside ? { people: level.outside.input.population, stats: level.outside.stats } : null,
+    }));
+    return {
+        kind: place.kind,
+        name: place.name,
+        population: place.population,
+        style: place.style,
+        frame: { ...place.frame },
+        gate: place.gate,
+        levels,
+        links: place.links.map((link) => ({ p: [link.p[0], link.p[1]], kind: link.kind, joins: [...link.joins] })),
+        food: place.food ? structuredClone(place.food) : null,
+        ms: place.ms,
+    };
+}

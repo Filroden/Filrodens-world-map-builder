@@ -45,6 +45,11 @@ export const ATLAS = Object.freeze({
     shallows: "#b9d6e0",
     mountain: "#bdb5a6",
     mountainEdge: "#6f675b",
+    // Open sky round an island (the Aerial map's sea of cloud, DISPLAY.CLOUD_SEA), its wisps, and the cliff falling into it
+    sky: "#eaeef3",
+    cloud: "#fbfcfd",
+    cliff: "#a39a8a",
+    cliffEdge: "#5b5247",
     // Ways: a road's casing, a road (earth, outside), a street (inside), a lane, a track
     casing: "#8b7b5e",
     // Ways by class: an approach road (earth, a strong casing), a lesser road; main streets paved,
@@ -222,6 +227,7 @@ export function themeStyle(tokens, mode = "light") {
         wood: mix(base, green, 0.95), contour: border, contourAlpha: 0.35,
         tree: mix(green, dark ? "#000000" : "#2e3a1e", 0.25), treeLit: green, treeEdge: mix(green, "#000000", 0.45),
         water: blue, waterEdge: mix(blue, text, 0.3), sea: blue, shallows: mix(blue, base, 0.35),
+        sky: mix(base, blue, 0.18), cloud: mix(base, "#ffffff", dark ? 0.12 : 0.6), cliff: mix(base, strong, 0.6), cliffEdge: mix(strong, "#000000", 0.4),
         casing: strong, road: raised, street: panel, lane: mix(panel, raised, 0.5), track: hover, market: high, paving: mix(high, border, 0.4),
         park: mix(base, green, 0.85), cemetery: mix(base, border, 0.5), grave: strong, estate: mix(base, green, 0.8), parterre: mix(base, green, 0.4),
         plot: mix(base, high, 0.5), plotEdge: border, quay: hover,

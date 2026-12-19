@@ -12,7 +12,15 @@
  *
  * - **Settlements:** every pin a run made a town or castle of, and every hand-placed pin on a
  *   settlement style; a pin's tier and roles come from its style (a generated pin's tier where its
- *   style has none), its population from its entered figure before the run's (UserFigures).
+ *   style has none), its population from its entered figure before the run's (UserFigures). A
+ *   town working a mine has its mine (L-under, decision 78: a surface mining town's mine level).
+ * - **Places below and mines** (L-under): the run's own underground places (case B, `kind`
+ *   "underground", near the surface, with their mine) and its mines of their own (`kind` "mine",
+ *   with the mine's record). They are not neighbours of the towns nor in their supply plan, so a
+ *   town's input is as it was (LocalInput); `isSettlement` leaves them out until L-under b turns
+ *   their settlement maps on.
+ * - **The sky** (L-under): an Aerial map's source is the same, read from its own document, marked
+ *   `sky`, so its sea is open sky (LocalInput).
  * - **The run:** the map's own run on its model cells, or a regional world's copy of its parent's
  *   (RunCells), each cell's people, capacity, land, water, security, main culture (as the world
  *   culture's id) and the trade among them, as every run since v4.0.0 keeps them. A map with no
@@ -40,9 +48,10 @@ export class SettlementSource {
      * The map's settlement source, worked out now. The caller keeps it while the map is unchanged
      * (the Local studio keeps what its settlements share with it).
      * @param {object} app - The World studio's controller (MapStudio) or a stand-in with its fields.
+     * @param {{sky?: boolean}} [options] - sky: the Aerial map's, its sea open sky.
      * @returns {object|null} null while the map has no mesh.
      */
-    static of(app) {
+    static of(app, { sky = false } = {}) {
         const mesh = app.meshSession?.mesh;
         if (!mesh) return null;
         const map = {
@@ -63,10 +72,11 @@ export class SettlementSource {
         const styles = new Map((app.uiState.customPinStyles ?? []).map((style) => [style.id, style]));
         const places = [];
         for (const pin of app.mapPins ?? []) {
-            const place = placeOf(pin, styles, app.meshSession);
+            const place = placeOf(pin, styles, app.meshSession, { below: true });
             if (place) places.push(place);
         }
         return {
+            ...(sky ? { sky: true } : {}),
             mapSeed: app.uiState.mapSeed,
             map,
             levels: { model: modelLevel(mesh), infill: infillLevel(mesh) },
@@ -103,16 +113,49 @@ export class SettlementSource {
         if (!pin) return null;
         return { id: pin.id, biome: biomeAt(app, pin.x, pin.y) };
     }
+
+    /**
+     * The built-in biome a map point shows (as `pin` gives a pin's), or null where the terrain is not
+     * loaded: for the land before a gate (L-under).
+     * @param {object} app
+     * @param {number} x
+     * @param {number} y
+     * @returns {string|null}
+     */
+    static biomeAt(app, x, y) {
+        return biomeAt(app, x, y);
+    }
+
+    /**
+     * The map's run cells as a source holds them (see LocalInput), or null with no run: an
+     * Underground map's read on its own document (BandSettlementSource).
+     * @param {object} app
+     * @returns {object|null}
+     */
+    static runCells(app) {
+        const mesh = app.meshSession?.mesh;
+        return mesh ? runOf(app, mesh) : null;
+    }
 }
 
-/** A pin as a settlement, or null for one that is not a settlement. */
-function placeOf(pin, styles, session) {
+/** The run's places below a Surface map (case B) and its mines of their own, read with `below`. */
+const BELOW_KINDS = new Set(["underground", "mine"]);
+
+/**
+ * A pin as a settlement, or null for one that is not a settlement; with `below`, the run's places
+ * below the Surface map and its mines of their own too.
+ */
+function placeOf(pin, styles, session, { below = false } = {}) {
     if (!Number.isFinite(pin.x) || !Number.isFinite(pin.y)) return null;
     const generated = pin.generated ?? null;
     const tier = styles.get(pin.pinStyle)?.tier ?? generated?.tier ?? null;
-    const settlement = generated ? generated.kind === "town" || generated.kind === "castle" : SETTLEMENT_TIERS.has(tier);
+    const settlement = generated ? generated.kind === "town" || generated.kind === "castle" || (below && BELOW_KINDS.has(generated.kind)) : SETTLEMENT_TIERS.has(tier);
     if (!settlement) return null;
     const culture = generated?.culture ?? pin.culture ?? null;
+    // A place's mine (a town's or a place below's), and a place below near the surface
+    const extra = {};
+    if (generated?.mine) extra.mine = { ...generated.mine };
+    if (generated?.kind === "underground") extra.nearSurface = generated.nearSurface !== false;
     return {
         id: pin.id,
         name: pin.name ?? "",
@@ -124,6 +167,7 @@ function placeOf(pin, styles, session) {
         population: UserFigures.takes(tier) ? UserFigures.shown(pin) : null,
         infill: !!generated?.infill,
         mix: generated?.mix ?? (culture ? [{ culture, share: 1 }] : []),
+        ...extra,
     };
 }
 
