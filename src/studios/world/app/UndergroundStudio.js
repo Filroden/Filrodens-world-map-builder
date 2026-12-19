@@ -74,7 +74,7 @@ export const UndergroundStudio = Object.freeze({
     },
 
     /**
-     * Add a map… (board Sb1): the kinds (the Underground map; the Aerial map off, coming later), a
+     * Add a map… (board Sb1): the kinds (the Underground map, and the Aerial map's part from AerialStudio), a
      * name and the band, drawn against the world's other bands and refused where it overlaps. Once
      * added, the map is made and shown, and the world is unsaved.
      */

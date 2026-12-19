@@ -71,9 +71,10 @@ const FULL_ROUGHNESS = FILRODENSWMB.GENERATION.SURFACE_TEXTURE.FULL_ROUGHNESS;
  * The Surface map's brush: its terrain strokes and its biome paint, in one history.
  *
  * **Why the other maps paint with PaintStrokes, not with this** (Sub B2b4, Ken, 2026-12-07): the
- * Geology map's rock, an Underground map's biomes and, later, the Aerial map's ground are painted
- * as strokes of their own (tools/PaintStrokes.js), over a generated layer with no terrain strokes
- * beneath. The Surface map's biome strokes stay here because they are ordered with its terrain
+ * Geology map's rock and an Underground map's biomes are painted as strokes of their own
+ * (tools/PaintStrokes.js), over a generated layer with no terrain strokes beneath; the Aerial map,
+ * a terrain map of the Surface map's kind, paints with this brush as the Surface map does. The
+ * Surface map's biome strokes stay here because they are ordered with its terrain
  * strokes: a biome stamp writes only where the ground is the right kind (land or sea) at that point
  * in the history (see #stampBiome), so where it lands depends on the terrain strokes before it, and
  * the history is woven into the brushed layer's cache, Undo, a regional map's inherited strokes and
