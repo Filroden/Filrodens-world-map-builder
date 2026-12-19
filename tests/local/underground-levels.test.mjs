@@ -71,6 +71,12 @@ test("the worker holds a place's levels, keeps them and releases them with it", 
     assert.ok(built.townView.width > 0 && built.townView.width <= built.frame.width);
     const others = built.place.levels.map((_, k) => k).filter((k) => k !== built.place.opens);
     for (const k of others) assert.equal(TASKS.level({ id: "t1", k }).value.level, k);
+    // Each level comes back with its stairs and shafts, which the canvas's labels mark (Ken's tests)
+    assert.ok(built.place.levels.length > 1);
+    for (const k of built.place.levels.keys()) {
+        const { links } = k === built.place.opens ? built : TASKS.level({ id: "t1", k }).value;
+        assert.ok(links.length > 0 && links.every((link) => link.joins.includes(k) && Number.isFinite(link.p[0])), `level ${k}'s links`);
+    }
     // The Entrance's households take in the town before its gate
     const kept = TASKS.keep({ id: built.levelId, town: false }).value;
     assert.ok(kept.households.houses.length > 0);
@@ -86,6 +92,7 @@ test("a mining town's mine is a level with no households", () => {
     assert.ok(mineK > 0);
     const mine = TASKS.level({ id: "t2", k: mineK }).value;
     assert.equal(mine.kind, "mine");
+    assert.ok(mine.links.some((link) => link.kind === "shaft" && link.joins.includes(mineK)), "its shafts up to the town");
     assert.ok(mine.townView.width > 0);
     assert.equal(TASKS.keep({ id: mine.levelId, town: false }).value.households, null);
     TASKS.release({ ids: ["t2"] });

@@ -5,11 +5,11 @@
     mapBar (LocalController.barContext). Its button is the Local studio's (data-action="local").
 
     A place with levels (L-under b; board LB1) has the level switcher after the settlement: its
-    levels, top first, as segments that fold as the world bar's layer switcher does (StudioLayout,
-    BarFold.applyRowFold): 0 names, 1 icons, 2 one menu button naming the level shown. A level still
+    levels, top first, as segments that fold (StudioLayout, BarFold.applyRowFold): 0 icons and
+    names, 1 one menu button naming the level shown (Ken's tests: no icons-only step). A level still
     being drawn is marked and its tooltip says so; choosing it shows it once it is in.
 --}}
-<div class="fwmb-settlement-bar{{#if mapBar.levels}} fwmb-has-levels{{/if}}" role="toolbar" aria-label="{{mapBar.name}}"{{#if mapBar.levels}} data-fold-levels="3"{{/if}}>
+<div class="fwmb-settlement-bar{{#if mapBar.levels}} fwmb-has-levels{{/if}}" role="toolbar" aria-label="{{mapBar.name}}"{{#if mapBar.levels}} data-fold-levels="2"{{/if}}>
     <button type="button" class="fwmb-btn fwmb-settlement-back" data-action="local" data-local="backToPin"{{#if mapBar.pinGone}} disabled{{/if}}><span class="fwmb-icon fwmb-icon--location-city" aria-hidden="true"></span>{{mapBar.back}}</button>
     <span class="fwmb-settlement-what"><b>{{mapBar.name}}</b>{{#if mapBar.what}} · {{mapBar.what}}{{/if}} · {{mapBar.from}}</span>
     {{#if mapBar.levels}}

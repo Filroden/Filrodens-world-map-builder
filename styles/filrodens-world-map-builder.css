@@ -5487,13 +5487,24 @@ button.fwmb-format {
 .fwmb-settlement-back .fwmb-icon {
     color: var(--fwmb-accent-main);
 }
-/* The level switcher (L-under b; board LB1): the world bar's switcher's segments, folding as it
-   does (StudioLayout, BarFold.applyRowFold): 0 names, 1 icons, 2 one menu naming the level shown */
+/* The level switcher (L-under b; board LB1): the world bar's switcher's segments, folding
+   (StudioLayout, BarFold.applyRowFold): 0 icons and names, 1 one menu naming the level shown (Ken's
+   tests: no icons-only step) */
 .fwmb-settlement-bar .fwmb-levels {
     height: 2rem;
     margin-inline-start: auto;
+    box-sizing: border-box;
 }
+/* Each segment fills the control's height, as the world bar's do (the host gives buttons a height
+   and a margin of their own) */
 .fwmb-settlement-bar .fwmb-level {
+    height: auto;
+    min-height: 0;
+    align-self: stretch;
+    margin: 0;
+    box-sizing: border-box;
+    line-height: 1;
+    border-radius: 0;
     padding: 0 0.5rem;
     font-size: 0.75rem;
 }
@@ -5538,13 +5549,10 @@ button.fwmb-format {
     align-items: center;
     gap: 0.5rem;
 }
-.fwmb-settlement-bar[data-fold="1"] .fwmb-level-name {
+.fwmb-settlement-bar[data-fold="1"] .fwmb-levels {
     display: none;
 }
-.fwmb-settlement-bar[data-fold="2"] .fwmb-levels {
-    display: none;
-}
-.fwmb-settlement-bar[data-fold="2"] .fwmb-levels-menu {
+.fwmb-settlement-bar[data-fold="1"] .fwmb-levels-menu {
     display: block;
 }
 /* Measuring each fold: laid out at its natural width, the settlement's line given the room it
@@ -6023,6 +6031,24 @@ button.fwmb-format {
 .fwmb-settlement-menu .fwmb-hint {
     padding: 0.25rem 0.5rem;
     margin: 0;
+}
+/* Settlement maps grouped by the map each is made from (L-under b, Ken's tests): the map's own name
+   as written (a user's name keeps its case, so not the menu head's capitals), a rule between maps */
+.fwmb-settlement-group {
+    display: flex;
+    flex-direction: column;
+}
+.fwmb-settlement-group + .fwmb-settlement-group,
+.fwmb-stack-settlements .fwmb-menu-heading--map {
+    border-top: 1px solid var(--fwmb-border-main);
+    margin-top: 0.25rem;
+    padding-top: 0.25rem;
+}
+.fwmb .fwmb-menu-heading.fwmb-menu-heading--map {
+    display: block;
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 0.75rem;
 }
 
 /* The overview's settlement maps (board L4): a table the page scrolls, never a box inside it (call 10) */

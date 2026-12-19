@@ -659,6 +659,22 @@ export class SettlementMaps {
             })
             .sort((a, b) => a.name.localeCompare(b.name, lang, { numeric: true, sensitivity: "base" }));
         const openRow = rows.find((row) => row.current);
+        // Grouped under the map each is made from (Ken's tests, L-under b), the maps in the layer
+        // switcher's order (worldMaps: the Surface map, the Underground maps by depth, the Aerial map)
+        const maps = app.worldMaps?.() ?? [];
+        const groups = new Map();
+        for (const [i, card] of cards.entries()) {
+            const type = typeOf(card);
+            const entry = this.#entry(app, type, card.pinId);
+            const key = `${type}:${entry?.id ?? ""}`;
+            if (!groups.has(key)) {
+                const at = maps.findIndex((map) => map.type === type && (type === SURFACE || map.id === entry?.id));
+                const rank = at < 0 ? maps.length : at;
+                groups.set(key, { heading: this.#mapName(app, type, card.pinId), rank, ids: new Set() });
+            }
+            groups.get(key).ids.add(cards[i].id);
+        }
+        const byMap = [...groups.values()].sort((a, b) => a.rank - b.rank).map((group) => ({ heading: group.heading, rows: rows.filter((row) => group.ids.has(row.id)) }));
         const choosing = controller?.isOpen && controller.mode === "choosing";
         const label = openRow?.name ?? (choosing ? (this.#pinObject(app, controller.pinId, controller.pinType ?? SURFACE)?.name ?? "") : null);
         return {
@@ -667,6 +683,8 @@ export class SettlementMaps {
             label: label || i18n.localize("FILRODENSWMB.UI.SettlementMaps"),
             count: rows.length,
             rows,
+            // Headings only where the world's settlement maps come from more than one map
+            groups: byMap.length > 1 ? byMap : [{ heading: null, rows }],
             tooltip: !this.available(app) ? null : rows.length ? i18n.localize("FILRODENSWMB.UI.SettlementMapsHint") : i18n.localize("FILRODENSWMB.UI.SettlementMapsNone"),
         };
     }
@@ -782,6 +800,8 @@ export class SettlementMaps {
         const list = field.closest("[data-settlement-list]");
         const query = field.value.trim().toLocaleLowerCase();
         for (const row of list?.querySelectorAll("[data-settlement-row]") ?? []) row.hidden = !!query && !row.dataset.search.includes(query);
+        // A map's heading goes with its last row shown (the world bar's menu, L-under b)
+        for (const group of list?.querySelectorAll("[data-settlement-group]") ?? []) group.hidden = ![...group.querySelectorAll("[data-settlement-row]")].some((row) => !row.hidden);
         return true;
     }
 }

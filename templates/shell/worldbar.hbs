@@ -36,8 +36,11 @@
     {{#if worldBar.settlements.enabled}}
     <div class="fwmb-stack-settlements" role="group" aria-label="{{localize 'FILRODENSWMB.UI.SettlementMaps'}}">
         <span class="fwmb-menu-heading">{{localize "FILRODENSWMB.UI.SettlementMaps"}}</span>
-        {{#each worldBar.settlements.rows}}
+        {{#each worldBar.settlements.groups}}
+        {{#if this.heading}}<span class="fwmb-menu-heading fwmb-menu-heading--map">{{this.heading}}</span>{{/if}}
+        {{#each this.rows}}
         <button type="button" role="menuitemradio" aria-checked="{{#if this.current}}true{{else}}false{{/if}}" data-action="openSettlementMap" data-settlement-id="{{this.id}}"><span class="fwmb-icon fwmb-icon--location-city" aria-hidden="true"></span> {{this.name}}<span class="fwmb-menu-note"> · {{this.meta}}</span>{{#each this.marks}} <span class="fwmb-state-mark fwmb-state-mark--{{this.kind}}"><span class="fwmb-icon fwmb-icon--{{this.icon}}" aria-hidden="true"></span>{{this.label}}</span>{{/each}}</button>
+        {{/each}}
         {{/each}}
     </div>
     {{else}}
@@ -184,8 +187,14 @@
         </button>
         <div class="fwmb-dropdown-menu fwmb-settlement-menu" role="menu" aria-label="{{localize 'FILRODENSWMB.UI.SettlementMaps'}}" data-settlement-list>
             <input type="search" class="fwmb-settlement-search" data-settlement-search data-panel-ui placeholder="{{localize 'FILRODENSWMB.UI.SearchSettlementMaps'}}" aria-label="{{localize 'FILRODENSWMB.UI.SearchSettlementMaps'}}" />
-            {{#each worldBar.settlements.rows}}
-            <button type="button" role="menuitemradio" aria-checked="{{#if this.current}}true{{else}}false{{/if}}" data-action="openSettlementMap" data-settlement-id="{{this.id}}" data-settlement-row data-search="{{this.search}}"><span class="fwmb-icon fwmb-icon--location-city" aria-hidden="true"></span> {{this.name}}<span class="fwmb-menu-note"> · {{this.meta}}</span>{{#each this.marks}} <span class="fwmb-state-mark fwmb-state-mark--{{this.kind}}"><span class="fwmb-icon fwmb-icon--{{this.icon}}" aria-hidden="true"></span>{{this.label}}</span>{{/each}}</button>
+            {{!-- Grouped under the map each is made from, where there is more than one (L-under b) --}}
+            {{#each worldBar.settlements.groups}}
+            <div class="fwmb-settlement-group" role="group"{{#if this.heading}} aria-label="{{this.heading}}"{{/if}} data-settlement-group>
+                {{#if this.heading}}<span class="fwmb-menu-heading fwmb-menu-heading--map">{{this.heading}}</span>{{/if}}
+                {{#each this.rows}}
+                <button type="button" role="menuitemradio" aria-checked="{{#if this.current}}true{{else}}false{{/if}}" data-action="openSettlementMap" data-settlement-id="{{this.id}}" data-settlement-row data-search="{{this.search}}"><span class="fwmb-icon fwmb-icon--location-city" aria-hidden="true"></span> {{this.name}}<span class="fwmb-menu-note"> · {{this.meta}}</span>{{#each this.marks}} <span class="fwmb-state-mark fwmb-state-mark--{{this.kind}}"><span class="fwmb-icon fwmb-icon--{{this.icon}}" aria-hidden="true"></span>{{this.label}}</span>{{/each}}</button>
+                {{/each}}
+            </div>
             {{/each}}
             <p class="fwmb-hint">{{localize "FILRODENSWMB.UI.SettlementMapsMenuHint"}}</p>
         </div>

@@ -417,6 +417,8 @@ function levelValue(id, builder, k, { thumbnail = null } = {}) {
         townView: view,
         hinterlandView: { rect: [-frame.width / 2, -frame.height / 2, frame.width / 2, frame.height / 2], width: frame.width, height: frame.height },
         stats: town ? town.stats : level.mine.stats,
+        // Its stairs and shafts, which the canvas's labels mark and name (plain, to cross threads)
+        links: (entry.links ?? []).map((link) => ({ p: [link.p[0], link.p[1]], kind: link.kind, joins: [...link.joins] })),
         place: { kind: builder.kind, style: builder.style, levels: builder.names, people: builder.people, opens: builder.opens, gate: builder.gate, built: builder.names.map((_, j) => builder.built(j)) },
         timings: { buildMs: builtMs },
     };
