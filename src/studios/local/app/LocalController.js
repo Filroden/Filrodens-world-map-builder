@@ -41,8 +41,6 @@ const typeOf = (card) => card?.sourceType ?? SURFACE;
  * mine's is "hardware" (a hammer): Material Symbols has no pickaxe.
  */
 const LEVEL_ICONS = Object.freeze({ gate: "stairs", dwellings: "stairs", floor: "landscape", town: "home", mine: "hardware" });
-/** Show the level above's strength over the level shown (l-under-plan.md §4, 5). */
-const ABOVE_ALPHA = 0.35;
 
 /**
  * The Local studio's controller (L-surface step 2a; `claude/v5-l-surface-step2-plan.md` §2): the
@@ -100,8 +98,8 @@ const ABOVE_ALPHA = 0.35;
  * place with levels is built a level at a time in its worker: the level it opens on first (its
  * Entrance, else its top), the rest after it is kept, top first, the one asked for first. The
  * settlement bar's level switcher (`setLevel`) shows one level at a time, each in its own look and
- * with its own households; **Show the level above** (`toggleAbove`) draws the level above faintly
- * over it; Map setup's **Levels** set a place below's style and settled levels, each one undo step.
+ * with its own households (Show the level above was taken out after Ken's tests, 2026-12-19: a
+ * picture-in-picture view of the other levels is to be designed); Map setup's **Levels** set a place below's style and settled levels, each one undo step.
  */
 export class LocalController {
     /** "choosing", "building", "open", or null. */
@@ -117,8 +115,6 @@ export class LocalController {
     #pinId = null;
     /** The type of the map that pin is on (L-under b). */
     #pinType = SURFACE;
-    /** Show the level above (L-under b), for the session. */
-    #above = false;
     /** The open settlement map's record (kept, perhaps not yet saved). */
     #record = null;
     /** The choice, while choosing. */
@@ -987,7 +983,7 @@ export class LocalController {
         const style = this.#styleFor(lookKey);
         const cultures = theme === "culture" ? this.#roofsOf(shown) : {};
         const town = this.#labelTown(shown);
-        const tile = (view) => this.#workersNow().tile(tileIdOf(shown), view, { style, layers: PICTURE_LAYERS, theme, cultures, ...this.#aboveOption(shown) });
+        const tile = (view) => this.#workersNow().tile(tileIdOf(shown), view, { style, layers: PICTURE_LAYERS, theme, cultures });
         const { EXPORT } = FILRODENSWMB.LOCAL;
         const look = styleOf(style);
         // The report's block and the household view's legend, once the households are worked out
@@ -1268,21 +1264,9 @@ export class LocalController {
         this.#thumbnailOfShown();
     }
 
-    /**
-     * The canvas's pictures' key: the household view, the look ("theme:" with the theme's colours)
-     * and (L-under b) whether the level above is drawn over it.
-     */
+    /** The canvas's pictures' key: the household view and the look ("theme:" with the theme's colours). */
     #variant() {
-        return `${this.#view ?? ""}|${this.#lookKey()}|${this.#aboveOption(this.#shown).above ? "above" : ""}`;
-    }
-
-    /**
-     * Show the level above's tile option (L-under b): on a level below the top, once the level above
-     * is built, while it is ticked.
-     */
-    #aboveOption(shown) {
-        const k = shown?.k ?? 0;
-        return this.#above && k > 0 && shown?.levels?.get(k - 1)?.kept ? { above: { alpha: ABOVE_ALPHA } } : {};
+        return `${this.#view ?? ""}|${this.#lookKey()}`;
     }
 
     #lookKey() {
@@ -1511,10 +1495,6 @@ export class LocalController {
                 return this.#host.goToPin(this.#pinId, this.#pinType);
             case "setLevel":
                 return this.setLevel(Number(target.dataset.level));
-            case "toggleAbove":
-                // Off on a place's top level: nothing above it
-                if (target.getAttribute("aria-disabled") === "true") return;
-                return this.toggleAbove();
             case "setStyle":
                 return this.setStyle(target.dataset.value);
             case "backToVersions":
@@ -1725,11 +1705,7 @@ export class LocalController {
                 if (this.#shown !== shown && ![...this.#built.values()].includes(shown)) return;
                 if (shown.levels.get(k)?.kept) continue;
                 await this.#levelOf(shown, k);
-                if (this.#shown === shown) {
-                    this.#host.render(["mapbar"]);
-                    // The level above now drawn: Show the level above can draw it
-                    if (k === shown.k - 1 && this.#above) await this.#canvas?.setVariant(this.#variant());
-                }
+                if (this.#shown === shown) this.#host.render(["mapbar"]);
             }
         } catch (error) {
             console.warn("FWMB | A settlement's level could not be built:", error);
@@ -1772,18 +1748,6 @@ export class LocalController {
         return true;
     }
 
-    /** Show the level above (L-under b): the level above drawn faintly over the level shown, for the session. */
-    get above() {
-        return this.#above;
-    }
-
-    async toggleAbove(on = !this.#above) {
-        this.#above = !!on;
-        this.#syncAbove();
-        await this.#canvas?.setVariant(this.#variant());
-        return true;
-    }
-
     /**
      * Map setup's Style (L-under b; l-under-plan.md §4, 3): Automatic, Carved or Open floor, a place
      * below's built again from its own input (its parent's changes still come only through Generate
@@ -1813,24 +1777,6 @@ export class LocalController {
         this.#step(record.id, { ...record.input, levels: levels === "auto" ? null : levels }, record, { settings: { ...record.settings, levels }, fresh: false, label: "FILRODENSWMB.UI.UndoLocalLevels" });
         await this.#showRecord(this.#record);
         return true;
-    }
-
-    /**
-     * The map controls' Show the level above (map.hbs, its settlementShow group): shown on a place
-     * with levels, ticked while on, off on its top level.
-     */
-    #syncAbove() {
-        const group = this.#container?.querySelector('[data-layer-group="settlementShow"]');
-        if (!group) return;
-        const shown = this.#shown;
-        const levels = shown?.result?.place?.levels.length ?? 1;
-        group.classList.toggle("fwmb-hidden", levels < 2 || this.mode !== "open");
-        const row = group.querySelector('[data-local="toggleAbove"]');
-        if (!row) return;
-        row.setAttribute("aria-checked", String(this.#above));
-        const top = !(shown?.k > 0);
-        row.setAttribute("aria-disabled", String(top));
-        row.dataset.tooltip = platform.i18n.localize(top ? "FILRODENSWMB.UI.ShowLevelAboveTop" : "FILRODENSWMB.UI.ShowLevelAboveHint");
     }
 
     /** A version opened alone from the choice (double-click), panned and zoomed on the canvas. */
@@ -1875,8 +1821,8 @@ export class LocalController {
             variant: this.#variant(),
             // A picture's key holds its household view and its look (see #variant)
             draw: (view, variant) => {
-                const [household, lookKey, above] = String(variant ?? "|atlas|").split("|");
-                return this.#workersNow().tile(tileId, view, { style: this.#styleFor(lookKey), layers: PICTURE_LAYERS, theme: household || null, cultures: household === "culture" ? this.#roofsOf(shown) : {}, ...(above ? { above: { alpha: ABOVE_ALPHA } } : {}) });
+                const [household, lookKey] = String(variant ?? "|atlas").split("|");
+                return this.#workersNow().tile(tileId, view, { style: this.#styleFor(lookKey), layers: PICTURE_LAYERS, theme: household || null, cultures: household === "culture" ? this.#roofsOf(shown) : {} });
             },
             // The map's own title, scale bar and north arrow, once over the tiles: the renderer's
             // labels layer, from what the build said of the settlement (the pin's name as it is now)
@@ -1903,7 +1849,6 @@ export class LocalController {
             this.#people.showLegend(this.#view);
         }
         this.#syncViews();
-        this.#syncAbove();
         this.#watchTheme(this.look === "theme" && !this.#alone && this.mode === "open");
         this.#canvas.show(result.townView.rect, { home: true });
         this.#framing = "town";

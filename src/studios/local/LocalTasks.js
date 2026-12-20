@@ -187,27 +187,16 @@ export function levelStyle(entry, look) {
 
 /**
  * Draws a rectangle of a version or a level onto a new canvas: a town (drawView), or a place's
- * level (L-under b) in its own look, with the town before its gate, the marks of the stairs and
- * shafts it shares (its labels' layer) and, with `above`, the level above it drawn over it, faint
- * (Show the level above, l-under-plan.md §4, 5: one level, never every level stacked).
+ * level (L-under b) in its own look, with the town before its gate and the marks of the stairs
+ * and shafts it shares (its labels' layer).
  * @param {object} entry - A version held (see `versions`), or a level's.
  * @param {{rect: number[], mPerPx: number, widthPx: number, heightPx: number}} view
- * @param {object} [options] - As drawView's, and `above` ({entry, alpha}) and `words`.
+ * @param {object} [options] - As drawView's, and `words`.
  */
-export function drawEntry(entry, view, { style = null, cultures = {}, theme = null, layers, above = null, words = null, makeCanvas = (w, h) => new OffscreenCanvas(w, h) } = {}) {
+export function drawEntry(entry, view, { style = null, cultures = {}, theme = null, layers, words = null, makeCanvas = (w, h) => new OffscreenCanvas(w, h) } = {}) {
     if (!entry.role) return drawView(entry.town, view, { style, cultures, theme, layers, makeCanvas });
     const canvas = makeCanvas(view.widthPx, view.heightPx);
-    const ctx = canvas.getContext("2d");
-    drawLevel(ctx, entry, view, { style, cultures, theme, layers, words });
-    if (above?.entry && (!layers || layers.some((layer) => layer !== "labels"))) {
-        ctx.save();
-        ctx.globalAlpha = Math.max(0.05, Math.min(1, above.alpha ?? 0.4));
-        // The level above's picture only (its labels are its own), over this one
-        const layer = makeCanvas(view.widthPx, view.heightPx);
-        drawLevel(layer.getContext("2d"), above.entry, view, { style, cultures, theme, layers: (layers ?? []).filter((name) => name !== "labels") });
-        ctx.drawImage(layer, 0, 0);
-        ctx.restore();
-    }
+    drawLevel(canvas.getContext("2d"), entry, view, { style, cultures, theme, layers, words });
     return canvas;
 }
 
@@ -313,14 +302,12 @@ export const TASKS = {
      * A rectangle of a version drawn at a resolution.
      * @param {{id: string, view: {rect: number[], mPerPx: number, widthPx: number, heightPx: number}, style?: object, cultures?: object, theme?: string|null, layers?: string[]}} payload
      */
-    tile({ id, view, style = null, cultures = {}, theme = null, layers, above = null }) {
+    tile({ id, view, style = null, cultures = {}, theme = null, layers }) {
         const version = versionOf(id);
         checkView(version, view);
         const started = now();
-        // Show the level above (L-under b): the level above this one, where it is built here
-        const over = above && version.place ? versions.get(levelId(version.place, version.k - 1)) : null;
-        const bitmap = picture(drawEntry(version, view, { style, cultures, theme, layers, above: over ? { entry: over, alpha: above.alpha } : null }));
-        return { value: { id, bitmap, ms: now() - started, above: !!over }, transfer: [bitmap] };
+        const bitmap = picture(drawEntry(version, view, { style, cultures, theme, layers }));
+        return { value: { id, bitmap, ms: now() - started }, transfer: [bitmap] };
     },
 
     /**

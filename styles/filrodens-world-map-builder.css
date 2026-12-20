@@ -5567,12 +5567,11 @@ button.fwmb-format {
 .fwmb-studio.fwmb-is-settlement .fwmb-map-preview > canvas,
 .fwmb-studio.fwmb-is-settlement .fwmb-map-preview > .fwmb-unmade,
 .fwmb-studio.fwmb-is-settlement .fwmb-canvas-readout,
-.fwmb-studio.fwmb-is-settlement .fwmb-map-controls .fwmb-layer-group:not([data-layer-group="settlementViews"], [data-layer-group="settlementShow"]) {
+.fwmb-studio.fwmb-is-settlement .fwmb-map-controls .fwmb-layer-group:not([data-layer-group="settlementViews"]) {
     display: none;
 }
-/* A settlement map's own Thematic views (step 3) and Show (L-under b): in the map controls only
-   while one is open */
-.fwmb-studio:not(.fwmb-is-settlement) .fwmb-map-controls .fwmb-layer-group:is([data-layer-group="settlementViews"], [data-layer-group="settlementShow"]) {
+/* A settlement map's own Thematic views (step 3): in the map controls only while one is open */
+.fwmb-studio:not(.fwmb-is-settlement) .fwmb-map-controls .fwmb-layer-group[data-layer-group="settlementViews"] {
     display: none;
 }
 .fwmb-settlement-stage {

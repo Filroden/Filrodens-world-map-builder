@@ -1,9 +1,9 @@
 // Settlement maps with levels (L-under b): the Local studio's controller with its workers stood in
 // for. A pin on another map makes its settlement map from that map's source, its record naming the
 // map's type; a place with levels opens on its level, the rest built after it is kept, top first;
-// the level switcher shows one level at a time with its own households (a mine's has none); Show
-// the level above asks its tiles for the level above; Map setup's Style and Hall levels draw it
-// again from its own input, each one undo step; the words of its stairs and shafts.
+// the level switcher shows one level at a time with its own households (a mine's has none); Map
+// setup's Style and Levels lived on draw it again from its own input, each one undo step;
+// the words of its stairs and shafts.
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { Window } from "happy-dom";
@@ -73,8 +73,8 @@ function fakeWorkers() {
             builds.find((b) => b.id === id)?.reject(Object.assign(new Error("cancelled"), { name: "AbortError" }));
         },
         async release() {},
-        async tile(id, _view, options) {
-            log.push(["tile", id, options.above ? "above" : ""]);
+        async tile(id) {
+            log.push(["tile", id]);
             return null;
         },
         close() {},
@@ -220,20 +220,6 @@ test("Map setup's Style and Hall levels draw a place below again from its own in
     assert.equal(await done, true);
     assert.equal(await controller.setLevels("3"), false, "an open floor town has no hall levels");
     assert.equal(await controller.setStyle("floor"), false, "the style it has");
-    controller.close();
-});
-
-test("Show the level above: for the session, its row off on the top level (the canvas's tiles are the browser checks')", async () => {
-    const { controller } = await kept();
-    const row = document.createElement("button");
-    row.setAttribute("aria-disabled", "true");
-    await controller.act("toggleAbove", row);
-    assert.equal(controller.above, false, "nothing above the top level");
-    row.setAttribute("aria-disabled", "false");
-    await controller.act("toggleAbove", row);
-    assert.equal(controller.above, true);
-    await controller.setLevel(1);
-    assert.equal(controller.above, true, "kept from level to level");
     controller.close();
 });
 

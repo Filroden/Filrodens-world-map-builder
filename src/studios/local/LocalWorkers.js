@@ -18,7 +18,7 @@
  */
 import { FILRODENSWMB } from "../../config.js";
 import { JobWorker } from "../../kernel/workers/JobWorker.js";
-import { TASKS, checkView, drawEntry, drawView, levelId, levelOfId } from "./LocalTasks.js";
+import { TASKS, checkView, drawEntry, drawView, levelOfId } from "./LocalTasks.js";
 
 /** The worker's module. */
 const WORKER_URL = new URL("./LocalWorker.js", import.meta.url);
@@ -166,7 +166,7 @@ export class LocalWorkers {
         const slot = this.#slotOf(id);
         const result = await this.#run(slot, "keep", { id, town: slot.canDraw !== true });
         if (result.town) this.#kept.set(id, result.town);
-        // A level (L-under b) is kept here whole, with its place's other levels for Show the level above
+        // A level (L-under b) is kept here whole
         if (result.entry) this.#kept.set(id, { entry: result.entry });
         return result;
     }
@@ -184,9 +184,7 @@ export class LocalWorkers {
             if (!town) throw new Error(`version ${id} can only be drawn here once it is kept`);
             if (town.entry) {
                 checkView(town.entry, view);
-                const level = levelOfId(id);
-                const over = options.above && level ? this.#kept.get(levelId(level.id, level.k - 1))?.entry : null;
-                return pictureOf(drawEntry(town.entry, view, { ...options, above: over ? { entry: over, alpha: options.above.alpha } : null, makeCanvas: mainCanvas }));
+                return pictureOf(drawEntry(town.entry, view, { ...options, makeCanvas: mainCanvas }));
             }
             checkView(town, view);
             return pictureOf(drawView(town, view, { ...options, makeCanvas: mainCanvas }));

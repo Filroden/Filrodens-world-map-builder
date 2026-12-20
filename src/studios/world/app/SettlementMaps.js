@@ -457,14 +457,15 @@ export class SettlementMaps {
         // The Surface map's source read only by a kind that asks for it (an Underground map's gates)
         const surface = () => this.source(app);
         if (!state.sources.has(key)) {
-            state.sources.set(
-                key,
-                kind.settlements.source(app, entry, {
-                    get surface() {
-                        return surface();
-                    },
-                }) ?? null,
-            );
+            const source = kind.settlements.source(app, entry, {
+                get surface() {
+                    return surface();
+                },
+            });
+            // Not kept while the map can't be read yet (an Aerial map's terrain is made only once it
+            // is shown): kept as none, its island towns could never be made after (L-under b)
+            if (!source) return null;
+            state.sources.set(key, source);
         }
         return state.sources.get(key);
     }

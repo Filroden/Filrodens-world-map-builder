@@ -7292,6 +7292,9 @@ export class MapStudio {
         aerial.terrainMade = true;
         aerial.making = this.#aerialTerrain(aerial).finally(() => {
             aerial.making = null;
+            // Its island towns' settlement maps can be read now (L-under b): until it was made their
+            // source was none, so their Out of date is worked out again
+            SettlementMaps.invalidate(this);
         });
         return aerial.making;
     }

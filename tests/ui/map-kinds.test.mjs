@@ -494,4 +494,10 @@ test("its pins' settlement maps through its kind's settlements alone (L-under b)
     assert.equal(SettlementMaps.source(app, "test", "tp1"), source, "kept while its map is unchanged");
     const without = { ...app, definition: { mapKindFor: (type) => (type === "test" ? { ...TEST_KIND, settlements: undefined } : KINDS[type]) } };
     assert.equal(SettlementMaps.pinCard(without, pin), null, "a kind without settlements has none");
+    // A map that can't be read yet (an Aerial map's terrain, made once shown) is read again when asked
+    let ready = false;
+    const later = { ...app, definition: { mapKindFor: (type) => (type === "test" ? { ...TEST_KIND, settlements: { ...TEST_KIND.settlements, source: (a, entry) => (ready ? TEST_KIND.settlements.source(a, entry) : null) } } : KINDS[type]) } };
+    assert.equal(SettlementMaps.source(later, "test", "tp1"), null);
+    ready = true;
+    assert.equal(SettlementMaps.source(later, "test", "tp1")?.madeFrom, "t1", "none is never kept");
 });
