@@ -10,9 +10,12 @@
  *   are laid out and drawn at the least size and scaled with the column.
  * - **The information block:** its rows worked out first (`blockRows`, wrapped to the block's
  *   width), so the sheet's size is known before anything is drawn; then drawn (`drawBlock`).
- * - **The inset:** the box of the Surface map it shows (`insetBox`), and over the World studio's
- *   picture of it the frame, the country cells and the ways food comes in and goes out
- *   (`drawInset`); the places are named by the map's own labels.
+ * - **The inset:** the box of the owning map it shows (`insetBox`; the map the pin is on, its
+ *   kind's picture, L-under c), and over the World studio's picture of it the frame, the country
+ *   cells and the ways food comes in and goes out (`drawInset`); the places are named by the map's
+ *   own labels.
+ * - **A place with levels** (L-under c) has a sheet per level, each the same size: the same
+ *   heading and levels' section on each, then that level's households, ways and figures.
  */
 import { FILRODENSWMB } from "../../../config.js";
 import { textMeasurer, withAlpha, wrapText } from "../../../kernel/export/CanvasText.js";
@@ -58,19 +61,24 @@ export const Report = Object.freeze({
     // ------------------------------------------------------------------ the information block
 
     /**
-     * The information block's rows, wrapped to its width: the heading, the totals, the cultures,
-     * the trade groups, the supply in a normal year and the foot.
+     * The information block's rows, wrapped to its width: the heading, the sections before the
+     * households (a place's levels, the settlement's totals over them, the same on every level's
+     * sheet; L-under c), the totals, the cultures, the trade groups, the supply in a normal year,
+     * the sections after (the level's ways up and down, a mine's figures, the Setting) and the foot.
      * @param {object} words
      * @param {string} words.heading - "Castford".
      * @param {string} words.sub - "market town of 2,900 people".
-     * @param {object} words.panel - Households.js panelOf.
+     * @param {object|null} words.panel - Households.js panelOf, or null where no one lives (a mine's level).
      * @param {{totals: string, cultures: string, trades: string, supply: string}} words.titles
      * @param {string|null} [words.standIn] - The supply's stand-in line, if it is one.
+     * @param {string|null} [words.none] - The line in place of the households where no one lives.
+     * @param {Array<{title: string, rows?: Array<{label: string, value: string, current?: boolean}>, lines?: string[]}>} [words.before]
+     * @param {Array<{title: string, rows?: Array<{label: string, value: string, current?: boolean}>, lines?: string[]}>} [words.after]
      * @param {string} words.foot - "Seed … · kept …".
      * @param {string} face - The look's face.
      * @param {(font: string) => (text: string) => number} measure
      */
-    blockRows({ heading, sub, panel, titles, standIn = null, foot }, face, measure) {
+    blockRows({ heading, sub, panel, titles, standIn = null, none = null, before = [], after = [], foot }, face, measure) {
         const { SIDE_PX, PAD_PX, TYPE } = REPORT();
         const width = SIDE_PX - 2 * PAD_PX;
         const body = `${TYPE.body}px ${face}`;
@@ -82,6 +90,24 @@ export const Report = Object.freeze({
         const head = [{ kind: "heading", text: heading }, { kind: "sub", text: sub }];
         rows.push(...ReportSheet.headingRows(head, { heading: face, text: face }, measure, { headingWeight: 400 }).rows);
         const title = (value) => rows.push({ kind: "title", text: value, font: `bold ${TYPE.title}px ${face}`, height: TYPE.line + 10 });
+        // A section of its own: its title, its label and value pairs (the one in view in bold), its lines
+        const section = ({ title: name, rows: pairs = [], lines = [] }) => {
+            if (!pairs.length && !lines.length) return;
+            title(name);
+            for (const pair of pairs) rows.push({ kind: "pair", cells: [[pair.label, pair.value]], font: pair.current ? `bold ${TYPE.body}px ${face}` : body, height: TYPE.line });
+            for (const line of lines) text(line);
+        };
+        before.forEach(section);
+        if (!panel) {
+            if (none) {
+                title(titles.totals);
+                text(none, `italic ${TYPE.body}px ${face}`);
+            }
+            after.forEach(section);
+            rows.push({ kind: "rule", height: 18 });
+            for (const line of wrapText(foot, width, measure(`italic ${TYPE.foot}px ${face}`))) rows.push({ kind: "text", text: line, font: `italic ${TYPE.foot}px ${face}`, height: TYPE.foot * 1.6 });
+            return rows;
+        }
         title(titles.totals);
         text(panel.totals.map((total) => `${total.value} ${total.label}`).join(" · "));
         if (panel.country) text(panel.country);
@@ -102,6 +128,7 @@ export const Report = Object.freeze({
             if (standIn) text(standIn, `italic ${TYPE.body}px ${face}`);
             for (const row of panel.supply.rows) rows.push({ kind: "pair", cells: [[row.label, row.value]], font: body, height: TYPE.line });
         }
+        after.forEach(section);
         rows.push({ kind: "rule", height: 18 });
         for (const line of wrapText(foot, width, measure(`italic ${TYPE.foot}px ${face}`))) rows.push({ kind: "text", text: line, font: `italic ${TYPE.foot}px ${face}`, height: TYPE.foot * 1.6 });
         return rows;

@@ -25,6 +25,7 @@ import { MapLegend } from "../../../kernel/export/MapLegend.js";
 import { REPORT_STYLE } from "../../../kernel/export/ReportSheet.js";
 import { LocalExport } from "./LocalExport.js";
 import { Report } from "./Report.js";
+import { SettingRows } from "./SettingRows.js";
 
 const TEMPLATES = "modules/filrodens-world-map-builder/templates/local/";
 
@@ -140,6 +141,8 @@ export class LocalController {
     #ticking = null;
     /** The map's own title, scale bar and north arrow as last drawn, kept while the view stays: { key, canvas }. */
     #labels = null;
+    /** Show's labels of stairs and shafts (L-under c): on, until turned off, for the session. */
+    #linkLabels = true;
     /** The line over the canvas, redrawn at most once a frame while the view moves. */
     #lineFrame = null;
     /** The building card's progress (a kept map built to show). */
@@ -732,8 +735,7 @@ export class LocalController {
      * Households and supply's panel (board L6): the figures of the version shown, worked out once;
      * while its households are still being worked out, a line saying so.
      */
-    #householdsContext() {
-        const shown = this.#shown;
+    #householdsContext(shown = this.#shown) {
         // A place's levels (L-under b): the level shown's households, with the settlement's people by level
         const levels = this.#levelsPanel(shown);
         // A mine's level has no households (its miners live on the level above it)
@@ -961,6 +963,9 @@ export class LocalController {
         const { i18n } = platform;
         if (this.#export) return i18n.format("FILRODENSWMB.UI.ExportWaiting", { name: this.#export.name });
         if (this.mode !== "open" || !this.#shown?.result || !this.#canvas) return i18n.localize("FILRODENSWMB.UI.SettlementExportWhenDrawn");
+        // A place's levels are exported together (L-under c): once every one is drawn
+        const place = this.#shown.result.place;
+        if (place && place.levels.some((_, k) => !this.#shown.levels?.get(k)?.kept)) return i18n.localize("FILRODENSWMB.UI.SettlementExportWhenLevels");
         return null;
     }
 
@@ -973,6 +978,22 @@ export class LocalController {
      */
     async export() {
         if (this.exportOff || this.#exportOpen) return false;
+        this.#exportOpen = true;
+        try {
+            return await ExportDialog.open(this.exportSource());
+        } finally {
+            this.#exportOpen = false;
+        }
+    }
+
+    /**
+     * What the export dialogue is given of the open settlement map (see ExportDialog's source). A
+     * place with levels (L-under c; decision 78) gives its levels as the dialogue's parts, top
+     * first, every one ticked: each is drawn on one frame (the Town view the union of the levels'
+     * own, so every level's core fits), at one scale, with its own labels and look, and its report
+     * a sheet per level, each the same size (the block as tall as the tallest level's).
+     */
+    exportSource() {
         const { i18n } = platform;
         const shown = this.#shown;
         const id = this.#record?.id ?? null;
@@ -981,88 +1002,95 @@ export class LocalController {
         const theme = this.#view;
         const lookKey = this.#lookKey();
         const style = this.#styleFor(lookKey);
-        const cultures = theme === "culture" ? this.#roofsOf(shown) : {};
-        const town = this.#labelTown(shown);
-        const tile = (view) => this.#workersNow().tile(tileIdOf(shown), view, { style, layers: PICTURE_LAYERS, theme, cultures });
         const { EXPORT } = FILRODENSWMB.LOCAL;
         const look = styleOf(style);
-        // The report's block and the household view's legend, once the households are worked out
-        const rows = shown.kept ? this.#reportRows(shown, look) : null;
-        const blockHeight = rows ? Report.blockHeight(rows) : 0;
-        const legend = this.#reportLegend(shown, theme, look);
         const record = this.#record;
-        const drawMap = (area, scale, { onTile, signal }) =>
-            LocalExport.draw({
-                area,
-                scale,
-                frame,
-                tile,
-                onTile,
-                signal,
-                labels: (ctx, view) => this.#drawLabels(ctx, town, view, look, shown),
-            });
-        this.#exportOpen = true;
-        try {
-            return await ExportDialog.open({
-                kind: "png",
-                title: i18n.format("FILRODENSWMB.UI.ExportNamed", { name }),
-                name,
-                map: LocalExport.mapOf(frame),
-                view: null,
-                smallestLabelPx: null,
-                kmPerPx: EXPORT.M_PER_PX / 1000,
-                unit: this.#unit(),
-                rasterPx: null,
-                ceiling: LocalExport.ceiling(),
-                tileLimit: EXPORT.TILE_PX,
-                presets: LocalExport.presets(frame, { town: shown.result.townView.rect, screen: this.#canvas?.view.rect ?? null }),
-                stops: LocalExport.stops(),
-                scaleName: (scale) => LocalExport.scaleName(scale),
-                measure: LocalExport.measure(this.#unit()),
-                recommended: { scale: EXPORT.RECOMMENDED, reason: i18n.localize("FILRODENSWMB.UI.SettlementExportReason") },
-                scaleNote: i18n.format("FILRODENSWMB.UI.SettlementExportNote", { distance: Measure.small(this.#unit(), FILRODENSWMB.LOCAL.CANVAS.FINEST_M / 1000) }),
-                kinds: [
-                    { id: "map", label: i18n.localize("FILRODENSWMB.UI.ExportMapOnly"), action: i18n.localize("FILRODENSWMB.UI.ExportPNG"), settings: { preset: EXPORT.SETTINGS.PRESET, aspect: EXPORT.SETTINGS.ASPECT } },
-                    {
-                        id: "report",
-                        label: i18n.localize("FILRODENSWMB.UI.ExportReport"),
-                        action: i18n.localize("FILRODENSWMB.UI.ExportReportAction"),
-                        settings: { preset: EXPORT.SETTINGS.PRESET_REPORT, aspect: EXPORT.SETTINGS.ASPECT_REPORT },
-                        off: rows ? null : i18n.localize("FILRODENSWMB.UI.ExportReportWaiting"),
-                        sheet: (part) => Report.layout(part, blockHeight, legend),
-                        sheetHint: i18n.localize("FILRODENSWMB.UI.ExportSheetHint"),
-                    },
-                ],
-                kindSetting: EXPORT.SETTINGS.WHAT,
-                fileName: ({ preset, scale, kind }) => LocalExport.fileName({ name, preset, scale, kind }),
-                // The whole frame, at the preview's size, as the version cards are drawn
-                drawPreview: async (side) => {
-                    const mPerPx = Math.max(frame.width, frame.height) / side;
-                    const widthPx = Math.max(1, Math.round(frame.width / mPerPx));
-                    const heightPx = Math.max(1, Math.round(frame.height / mPerPx));
-                    const rect = [-frame.width / 2, -frame.height / 2, frame.width / 2, frame.height / 2];
-                    return LocalExport.canvasOf(await tile({ rect, mPerPx, widthPx, heightPx }));
+        const input = shown.input ?? this.#record?.input ?? this.#input();
+        // Each level as shown would show it (its result, households and labels); a town's one
+        const place = shown.result.place ?? null;
+        const ks = place && place.levels.length > 1 ? place.levels.map((_, k) => k) : [shown.k ?? null];
+        const levelOf = (k) => (k === null || k === shown.k ? shown : { versionId: shown.versionId, k, result: shown.levels.get(k).result, kept: shown.levels.get(k).kept, input: shown.input, levels: shown.levels });
+        const byK = new Map(ks.map((k) => [k, levelOf(k)]));
+        // A part's level (the dialogue's part is the level's index), or the level shown
+        const keyOf = (part) => (ks[0] === null ? null : part === null || part === undefined ? shown.k : Number(part));
+        const partOf = (part) => byK.get(keyOf(part)) ?? shown;
+        const tile = (each, view) => {
+            // A level where no one lives (a mine's) has no household view
+            const household = each.kept?.households ? theme : null;
+            return this.#workersNow().tile(tileIdOf(each), view, { style, layers: PICTURE_LAYERS, theme: household, cultures: household === "culture" ? this.#roofsOf(each) : {} });
+        };
+        // The report's block for each level, once the households are worked out, each as tall as the tallest
+        const rows = new Map(ks.map((k) => [k, this.#reportRows(byK.get(k), look)]));
+        const ready = [...rows.values()].every(Boolean);
+        const blockHeight = ready ? Math.max(...[...rows.values()].map((each) => Report.blockHeight(each))) : 0;
+        const legend = this.#reportLegend([...byK.values()], theme, look);
+        const drawMap = (each, area, scale, { onTile, signal }) =>
+            LocalExport.draw({ area, scale, frame, tile: (view) => tile(each, view), onTile, signal, labels: (ctx, view) => this.#drawLabels(ctx, this.#labelTown(each), view, look, each) });
+        // The Town view: the union of the levels' own (every level shares the frame)
+        const town = LocalExport.union([...byK.values()].map((each) => each.result.townView.rect));
+        return {
+            kind: "png",
+            title: i18n.format("FILRODENSWMB.UI.ExportNamed", { name }),
+            name,
+            map: LocalExport.mapOf(frame),
+            view: null,
+            smallestLabelPx: null,
+            kmPerPx: EXPORT.M_PER_PX / 1000,
+            unit: this.#unit(),
+            rasterPx: null,
+            ceiling: LocalExport.ceiling(),
+            tileLimit: EXPORT.TILE_PX,
+            presets: LocalExport.presets(frame, { town, screen: this.#canvas?.view.rect ?? null }),
+            stops: LocalExport.stops(),
+            scaleName: (scale) => LocalExport.scaleName(scale),
+            measure: LocalExport.measure(this.#unit()),
+            recommended: { scale: EXPORT.RECOMMENDED, reason: i18n.localize("FILRODENSWMB.UI.SettlementExportReason") },
+            scaleNote: i18n.format("FILRODENSWMB.UI.SettlementExportNote", { distance: Measure.small(this.#unit(), FILRODENSWMB.LOCAL.CANVAS.FINEST_M / 1000) }),
+            // The levels (L-under c): listed when there are two or more, top first, all ticked
+            parts: place && ks.length > 1 ? ks.map((k) => ({ id: String(k), name: levelName(place.levels[k]), on: true })) : null,
+            partsLabel: i18n.localize("FILRODENSWMB.UI.ExportLevels"),
+            kinds: [
+                { id: "map", label: i18n.localize("FILRODENSWMB.UI.ExportMapOnly"), action: i18n.localize("FILRODENSWMB.UI.ExportPNG"), settings: { preset: EXPORT.SETTINGS.PRESET, aspect: EXPORT.SETTINGS.ASPECT } },
+                {
+                    id: "report",
+                    label: i18n.localize("FILRODENSWMB.UI.ExportReport"),
+                    action: i18n.localize("FILRODENSWMB.UI.ExportReportAction"),
+                    settings: { preset: EXPORT.SETTINGS.PRESET_REPORT, aspect: EXPORT.SETTINGS.ASPECT_REPORT },
+                    off: ready ? null : i18n.localize("FILRODENSWMB.UI.ExportReportWaiting"),
+                    sheet: (part) => Report.layout(part, blockHeight, legend),
+                    sheetHint: i18n.localize("FILRODENSWMB.UI.ExportSheetHint"),
                 },
-                samples: async (area, scale, choice) => {
-                    const { views, pixels } = LocalExport.samples(area, scale, frame);
-                    const tiles = [];
-                    for (const view of views) tiles.push(LocalExport.canvasOf(await tile(view)));
-                    // A report's pixels are its whole sheet's
-                    if (choice?.kind !== "report") return { tiles, pixels };
-                    const part = LocalExport.views(area, scale, frame);
-                    const layout = Report.layout({ width: part.width, height: part.height }, blockHeight, legend);
-                    return { tiles, pixels: layout.width * layout.height };
-                },
-                draw: async (area, scale, choice) => {
-                    const map = await drawMap(area, scale, choice);
-                    if (!map || choice.kind !== "report" || !rows) return map;
-                    return this.#drawReport({ map, rows, blockHeight, legend, look, record, input: shown.input ?? this.#record?.input ?? this.#input(), frame, signal: choice.signal });
-                },
-                hold: (on) => this.#holdForExport(on ? { id, name, versionId: shown.versionId } : null),
-            });
-        } finally {
-            this.#exportOpen = false;
-        }
+            ],
+            kindSetting: EXPORT.SETTINGS.WHAT,
+            fileName: ({ preset, scale, kind }) => LocalExport.fileName({ name, preset, scale, kind }),
+            // The level shown's whole frame, at the preview's size, as the version cards are drawn
+            drawPreview: async (side) => {
+                const mPerPx = Math.max(frame.width, frame.height) / side;
+                const widthPx = Math.max(1, Math.round(frame.width / mPerPx));
+                const heightPx = Math.max(1, Math.round(frame.height / mPerPx));
+                const rect = [-frame.width / 2, -frame.height / 2, frame.width / 2, frame.height / 2];
+                return LocalExport.canvasOf(await tile(shown, { rect, mPerPx, widthPx, heightPx }));
+            },
+            samples: async (area, scale, choice) => {
+                const each = partOf(choice?.part);
+                const { views, pixels } = LocalExport.samples(area, scale, frame);
+                const tiles = [];
+                for (const view of views) tiles.push(LocalExport.canvasOf(await tile(each, view)));
+                // A report's pixels are its whole sheet's
+                if (choice?.kind !== "report") return { tiles, pixels };
+                const part = LocalExport.views(area, scale, frame);
+                const layout = Report.layout({ width: part.width, height: part.height }, blockHeight, legend);
+                return { tiles, pixels: layout.width * layout.height };
+            },
+            draw: async (area, scale, choice) => {
+                const each = partOf(choice.part);
+                const map = await drawMap(each, area, scale, choice);
+                const block = rows.get(keyOf(choice.part));
+                if (!map || choice.kind !== "report" || !block) return map;
+                return this.#drawReport({ map, rows: block, blockHeight, legend, look, record, input, frame, signal: choice.signal });
+            },
+            hold: (on) => this.#holdForExport(on ? { id, name, versionId: shown.versionId } : null),
+        };
     }
 
     /**
@@ -1104,8 +1132,9 @@ export class LocalController {
         const place = shown?.result?.place ?? null;
         return {
             sub: this.#subLine(place, shown?.k ?? 0, town),
-            // The stairs and shafts by the level at their other end (L-under b), in sentence case
-            link: (kind, way, other) => linkWords(kind, way, Number.isInteger(other) ? place?.levels[other] : null),
+            // The stairs and shafts by the level at their other end (L-under b), in sentence case;
+            // none while Show's labels of stairs and shafts are off (L-under c), the marks kept
+            link: (kind, way, other) => (this.#linkLabels ? linkWords(kind, way, Number.isInteger(other) ? place?.levels[other] : null) : ""),
             // The scale bar: a round number of the world's smaller unit near the metres asked, and its words
             scaleBar: (metres) => {
                 const count = niceDistance(metres / 1000 / unit.small.km);
@@ -1125,21 +1154,41 @@ export class LocalController {
         return { lang: i18n.lang, localize: (key) => i18n.localize(key), format: (key, data) => i18n.format(key, data) };
     }
 
-    /** The report's information block (board X3b): its rows, wrapped in the look's face. */
+    /**
+     * The report's information block (board X3b): its rows, wrapped in the look's face. On a place
+     * with levels (L-under c), a level's: the same heading and **Levels** section on every level's
+     * sheet (each level's people, the one shown in bold, the settlement's total), then the level's
+     * households (or that no one lives there), its ways up and down, a mine's figures; on every
+     * settlement its **Setting** (SettingRows), then the foot.
+     * @param {object} shown - The version or level shown (as #shown holds it).
+     */
     #reportRows(shown, look) {
         const { i18n } = platform;
         const input = this.#record?.input ?? this.#input();
-        const panel = this.#householdsContext();
-        if (!input || panel?.working || panel?.none) return null;
+        const panel = this.#householdsContext(shown);
+        if (!input || panel?.working) return null;
         const kept = this.#record?.keptAt ? new Date(this.#record.keptAt).toLocaleDateString(i18n.lang, { day: "numeric", month: "short", year: "numeric" }) : null;
         const seed = this.#record?.seed ?? SettlementRecord.seedOf(input);
+        const place = shown.result?.place ?? null;
+        const before = [];
+        if (panel?.levels) before.push({ title: i18n.localize("FILRODENSWMB.UI.ReportLevels"), rows: panel.levels.rows, lines: [panel.levels.total] });
+        const after = [];
+        const ways = this.#waysRows(shown);
+        if (ways.length) after.push({ title: i18n.localize("FILRODENSWMB.UI.ReportWays"), rows: ways });
+        const mine = this.#mineRows(shown);
+        if (mine.length) after.push({ title: i18n.localize("FILRODENSWMB.UI.ReportMine"), rows: mine });
+        const setting = this.#settingRows(input);
+        if (setting.length) after.push({ title: i18n.localize("FILRODENSWMB.UI.ReportSetting"), rows: setting });
         return Report.blockRows(
             {
                 heading: this.#settlementName(),
-                sub: this.#subLine(shown.result?.place ?? null, shown.k ?? 0),
-                panel,
+                sub: this.#subLine(place, shown.k ?? 0),
+                panel: panel?.none ? null : panel,
+                none: panel?.none ?? null,
+                before,
+                after,
                 titles: { totals: i18n.localize("FILRODENSWMB.UI.SectionHouseholdsTotals"), cultures: i18n.localize("FILRODENSWMB.UI.SectionHouseholdsCultures"), trades: i18n.localize("FILRODENSWMB.UI.SectionHouseholdsTrades"), supply: i18n.localize("FILRODENSWMB.UI.SectionHouseholdsSupply") },
-                standIn: panel.supply?.standIn ? i18n.localize("FILRODENSWMB.UI.SettlementStandInTitle") : null,
+                standIn: panel?.supply?.standIn ? i18n.localize("FILRODENSWMB.UI.SettlementStandInTitle") : null,
                 foot: kept ? i18n.format("FILRODENSWMB.UI.ReportFoot", { seed, date: kept }) : i18n.format("FILRODENSWMB.UI.ReportFootSeed", { seed }),
             },
             look.font,
@@ -1148,8 +1197,50 @@ export class LocalController {
     }
 
     /**
+     * A level's ways up and down (L-under c): its stairs, shafts and air shafts by where each
+     * leads, with how many ("Stairs down to the Lower hall: 3"), and its gate on the level that has it.
+     */
+    #waysRows(shown) {
+        const { i18n } = platform;
+        const place = shown.result?.place;
+        const k = shown.k;
+        const links = (shown.result?.links ?? []).filter((link) => k == null || link.joins.includes(k));
+        const counts = new Map();
+        for (const link of links) {
+            const other = link.joins.find((j) => j !== k);
+            const way = other === "surface" ? "surface" : k == null ? "" : other < k ? "up" : "down";
+            const words = linkWords(link.kind, way, Number.isInteger(other) ? place?.levels[other] : null);
+            counts.set(words, (counts.get(words) ?? 0) + 1);
+        }
+        const rows = [...counts].map(([label, count]) => ({ label, value: Measure.count(count) }));
+        const input = this.#record?.input ?? this.#input();
+        if (place?.levels[k]?.role === "gate" && Number.isFinite(input?.gateBearing)) rows.unshift({ label: i18n.localize("FILRODENSWMB.UI.ReportGate"), value: i18n.format("FILRODENSWMB.UI.ReportGateSide", { side: pointOf(input.gateBearing) }) });
+        return rows;
+    }
+
+    /** A mine's figures on its level or its own map (L-under c): stopes worked, ore, the workings' length. */
+    #mineRows(shown) {
+        if (shown.result?.kind !== "mine") return [];
+        const { i18n } = platform;
+        const stats = shown.result.stats ?? {};
+        const rows = [];
+        if (Number.isFinite(stats.stopes)) rows.push({ label: i18n.localize("FILRODENSWMB.UI.ReportStopes"), value: Measure.count(stats.stopes) });
+        if (Number.isFinite(stats.oreTonnes)) rows.push({ label: i18n.localize("FILRODENSWMB.UI.ReportOre"), value: i18n.format("FILRODENSWMB.UI.ReportTonnes", { tonnes: Measure.count(stats.oreTonnes) }) });
+        if (Number.isFinite(stats.waysKm)) rows.push({ label: i18n.localize("FILRODENSWMB.UI.ReportWorkings"), value: Measure.small(this.#unit(), stats.waysKm) });
+        return rows;
+    }
+
+    /** The settlement's Setting (L-under c; SettingRows): where it stands, from its input. */
+    #settingRows(input) {
+        const { i18n } = platform;
+        const unit = this.#unit();
+        return SettingRows.of(input, { localize: (key) => i18n.localize(key), format: (key, data) => i18n.format(key, data), height: (metres) => Measure.small(unit, metres / 1000) });
+    }
+
+    /**
      * The report's sheet: the map part, the parent map inset (the World studio's picture of the
-     * Surface map round the settlement, with its supply drawn over it) and the information block.
+     * map the pin is on round the settlement, its kind's, with its supply drawn over it; L-under c)
+     * and the information block.
      * On a held world's parent's map the supply's ways are in the parent's pixels, so the inset
      * shows the frame's place without them, saying where they are.
      */
@@ -1173,12 +1264,12 @@ export class LocalController {
             const box = Report.insetBox({ x: pin.x, y: pin.y }, framePx, points);
             // Drawn at the column's size, so it stays sharp beside a great city's map part
             const density = layout.factor ?? 1;
-            const drawn = (await this.#host.inset?.(box, layout.inset.width, layout.inset.height, type)) ?? null;
+            const drawn = (await this.#host.inset?.(box, layout.inset.width, layout.inset.height, type, record?.pinId ?? null)) ?? null;
             if (signal?.aborted) return null;
             const scale = drawn?.scale ? drawn.scale / density : Math.min(REPORT.SIDE_PX / box.width, REPORT.INSET_PX / box.height);
             inset = { picture: drawn?.picture ?? null, density, area: drawn?.box ?? box, scale, at: { x: pin.x, y: pin.y }, frame: framePx, cells, ways, out };
         }
-        const words = { foodIn: i18n.localize("FILRODENSWMB.UI.ReportFoodIn"), soldOn: i18n.localize("FILRODENSWMB.UI.ReportSoldOn"), note: held && this.#owner ? i18n.format("FILRODENSWMB.UI.ReportSupplyElsewhere", { world: this.#owner.name }) : null };
+        const words = { foodIn: i18n.localize("FILRODENSWMB.UI.ReportFoodIn"), soldOn: i18n.localize("FILRODENSWMB.UI.ReportSoldOn"), note: held && this.#owner ? i18n.format("FILRODENSWMB.UI.ReportSupplyElsewhere", { world: this.#owner.name }) : inset.area && !inset.picture ? i18n.format("FILRODENSWMB.UI.ReportInsetFrom", { map: this.#host.mapName?.(type, record?.pinId ?? null) ?? "" }) : null };
         const sheet = Object.assign(globalThis.document.createElement("canvas"), { width: layout.width, height: layout.height });
         if (layout.legend) await MapLegend.fontsReady([layout.legend.fonts.heading, layout.legend.fonts.text]);
         // The sheet, its column and its legend always light (FA2, 11.8; Ken, 2026-12-09), in the
@@ -1195,11 +1286,15 @@ export class LocalController {
      * MapLegend.layout); null with no view on, or before the households are worked out.
      * @returns {((room: number) => object)|null}
      */
-    #reportLegend(shown, theme, look) {
-        if (!theme || !shown.kept) return null;
+    #reportLegend(levels, theme, look) {
+        const lived = levels.filter((each) => each.kept?.households);
+        if (!theme || !lived.length) return null;
         const { i18n } = platform;
+        // A place's levels share one key, of every level's households, so every sheet is the same size (L-under c)
+        const households = lived.length === 1 ? lived[0].kept.households : mergeHouseholds(lived.map((each) => each.kept.households));
+        const colours = Object.assign({}, ...lived.map((each) => Object.fromEntries(Object.entries(this.#roofsOf(each)).map(([culture, roof]) => [culture, roof.roof]))));
         // The legend the studio registers for its map type (FA4d, 11.12), as the World studio's map types do
-        const legend = this.#definition.legendFor("settlement")?.open({ view: theme, households: shown.kept.households, colours: Object.fromEntries(Object.entries(this.#roofsOf(shown)).map(([culture, roof]) => [culture, roof.roof])), words: this.#words() });
+        const legend = this.#definition.legendFor("settlement")?.open({ view: theme, households, colours, words: this.#words() });
         const description = legend?.describe() ?? null;
         if (!description?.sections.length) return null;
         const options = { heading: i18n.localize("FILRODENSWMB.UI.ReportLegend"), fonts: { heading: look.font, text: look.font }, measure: textMeasurer() };
@@ -1453,6 +1548,25 @@ export class LocalController {
         await this.#showRecord(record);
     }
 
+    /** Whether the stairs' and shafts' labels are shown (Show's, L-under c; for the session, as the view is). */
+    get linkLabels() {
+        return this.#linkLabels;
+    }
+
+    /**
+     * Show's **Labels of stairs and shafts** (L-under c; Ken, L-under b's tests): their words on
+     * the map, on or off, the marks kept; an export follows it, so they are in the picture or not.
+     */
+    setLinkLabels(on) {
+        const value = !!on;
+        if (value === this.#linkLabels) return false;
+        this.#linkLabels = value;
+        this.#labels = null;
+        this.#syncViews();
+        this.#canvas?.redraw();
+        return true;
+    }
+
     /**
      * The map controls' Thematic views (map.hbs, its settlementViews group): the view shown
      * checked and named on the button; the views off, with their note, until the households of
@@ -1471,6 +1585,18 @@ export class LocalController {
         group.querySelector("[data-settlement-views-note]")?.classList.toggle("fwmb-hidden", ready);
         const name = group.querySelector("[data-settlement-view-name]");
         if (name) name.textContent = i18n.localize(this.#view ? `FILRODENSWMB.UI.SettlementView.${this.#view}` : "FILRODENSWMB.UI.SettlementViews");
+        // Show (L-under c): on a settlement map with stairs or shafts, their labels on or off
+        const show = this.#container?.querySelector('[data-layer-group="settlementShow"]');
+        if (show) {
+            show.hidden = !this.#hasLinks();
+            show.querySelector('[data-local="toggleLinkLabels"]')?.setAttribute("aria-checked", String(this.#linkLabels));
+        }
+    }
+
+    /** Whether the map shown has stairs or shafts to label: a place of several levels, or a mine. */
+    #hasLinks() {
+        const result = this.#shown?.result;
+        return !!result && ((result.place?.levels?.length ?? 0) > 1 || result.kind === "mine");
     }
 
     /**
@@ -1507,6 +1633,8 @@ export class LocalController {
                 return this.openInOwner();
             case "setView":
                 return this.setView(target.dataset.view);
+            case "toggleLinkLabels":
+                return this.setLinkLabels(!this.#linkLabels);
             case "setWalls":
                 return this.setWalls(target.dataset.value);
             case "setLook":
@@ -1711,6 +1839,8 @@ export class LocalController {
             console.warn("FWMB | A settlement's level could not be built:", error);
         } finally {
             shown.building = false;
+            // Export waits for every level (L-under c): its button and line follow
+            if (this.#shown === shown) this.#host.render(["context"]);
         }
     }
 
@@ -1890,7 +2020,7 @@ export class LocalController {
         const rect = [view.rect[0] + left * m, view.rect[1] + top * m, view.rect[0] + right * m, view.rect[1] + bottom * m];
         const town = this.#labelTown(shown);
         const lookKey = this.#alone ? "atlas" : this.#lookKey();
-        const key = [tileIdOf(shown), town.name, lookKey, widthPx, heightPx, m, ...rect].join("|");
+        const key = [tileIdOf(shown), town.name, lookKey, this.#linkLabels, widthPx, heightPx, m, ...rect].join("|");
         if (this.#labels?.key !== key) {
             const same = this.#labels?.canvas.width === widthPx && this.#labels.canvas.height === heightPx;
             const layer = same ? this.#labels.canvas : typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(widthPx, heightPx) : Object.assign(globalThis.document.createElement("canvas"), { width: widthPx, height: heightPx });
@@ -2198,60 +2328,36 @@ export class LocalController {
         return { halls, hallsHint };
     }
 
-    /** From the pin (board L2): the settlement, its cultures, water, roads, land and frame. */
+    /**
+     * From the pin (board L2): the settlement and its cultures, then its Setting (SettingRows, the
+     * report's rows; L-under c), and a town's frame.
+     */
     #fromThePin(whole) {
         const { i18n } = platform;
-        // A place's town (L-under b); a place below or a mine has its own lines
-        const input = townInputOf(whole);
-        if (!input) return this.#fromThePlace(whole);
         const percent = (share) => `${Math.round(share * 100)}%`;
-        const water = [];
-        if (input.river) water.push(i18n.format("FILRODENSWMB.UI.FromPinRiver", { from: pointOf(input.river.from), to: pointOf(input.river.to) }));
-        if (input.shore) water.push(i18n.format(input.shore.body === "sea" ? "FILRODENSWMB.UI.FromPinSea" : "FILRODENSWMB.UI.FromPinLake", { side: pointOf(input.shore.side) }));
-        const roads = input.roads.map((road) => pointOf(road.bearing));
-        const biome = i18n.localize(`FILRODENSWMB.BIOMES.${input.biome}`);
-        const lie = i18n.localize(`FILRODENSWMB.UI.FromPinLie.${input.relief.lie}`);
+        const input = townInputOf(whole);
+        const cultures = (input ?? whole)?.cultures ?? [];
         const unit = this.#unit();
         const small = (m) => Measure.smallValue(unit, m / 1000);
         return {
-            settlement: i18n.format("FILRODENSWMB.UI.FromPinSettlement", { name: this.#settlementName(), what: this.#kindLine(input) }),
-            cultures: input.cultures.map((culture) => `${culture.name} ${percent(culture.share)}`).join(", "),
-            water: water.length ? water.join("; ") : i18n.localize("FILRODENSWMB.UI.FromPinNoWater"),
-            roads: roads.length ? i18n.format("FILRODENSWMB.UI.FromPinRoads", { count: roads.length, ways: [...new Set(roads)].join(", ") }) : i18n.localize("FILRODENSWMB.UI.FromPinNoRoads"),
-            land: `${biome}, ${lie}`,
-            frame: i18n.format("FILRODENSWMB.UI.FromPinFrame", { width: small(input.frame.width), height: small(input.frame.height), unit: unit.small.name }),
+            settlement: i18n.format("FILRODENSWMB.UI.FromPinSettlement", { name: this.#settlementName(), what: this.#kindLine(input ?? whole) }),
+            cultures: cultures.map((culture) => `${culture.name} ${percent(culture.share)}`).join(", ") || null,
+            rows: this.#settingRows(whole),
+            frame: input?.frame ? i18n.format("FILRODENSWMB.UI.FromPinFrame", { width: small(input.frame.width), height: small(input.frame.height), unit: unit.small.name }) : null,
         };
     }
+}
 
-    /**
-     * From the pin for a place below or a mine of its own (L-under b): the place, its cultures, its
-     * ways (tunnels, its gate), its cavern or the rock, and its mine.
-     */
-    #fromThePlace(spec) {
-        const { i18n } = platform;
-        const percent = (share) => `${Math.round(share * 100)}%`;
-        const settlement = i18n.format("FILRODENSWMB.UI.FromPinSettlement", { name: this.#settlementName(), what: this.#kindLine(spec) });
-        if (spec?.kind === "mine") {
-            return {
-                settlement,
-                cultures: null,
-                water: null,
-                roads: i18n.localize(spec.adit != null ? "FILRODENSWMB.UI.FromPinMineAdit" : "FILRODENSWMB.UI.FromPinMineShafts"),
-                land: null,
-                frame: null,
-            };
-        }
-        const ways = (spec?.tunnels ?? []).map((tunnel) => pointOf(tunnel.bearing));
-        const gate = Number.isFinite(spec?.gateBearing) ? i18n.format("FILRODENSWMB.UI.FromPinGate", { side: pointOf(spec.gateBearing) }) : null;
-        return {
-            settlement,
-            cultures: (spec?.cultures ?? []).map((culture) => `${culture.name} ${percent(culture.share)}`).join(", "),
-            water: spec?.cavern?.water ? i18n.localize("FILRODENSWMB.UI.FromPinDarkWater") : i18n.localize("FILRODENSWMB.UI.FromPinNoWater"),
-            roads: [ways.length ? i18n.format("FILRODENSWMB.UI.FromPinTunnels", { count: ways.length, ways: [...new Set(ways)].join(", ") }) : null, gate].filter(Boolean).join("; ") || i18n.localize("FILRODENSWMB.UI.FromPinNoTunnels"),
-            land: i18n.localize(spec?.cavern ? "FILRODENSWMB.UI.FromPinCavern" : "FILRODENSWMB.UI.FromPinRock"),
-            frame: null,
-        };
-    }
+/**
+ * Several levels' households as one, for a report's shared key (L-under c): their totals by
+ * trade group and culture, which the legend reads (Households.legendOf).
+ */
+function mergeHouseholds(all) {
+    const add = (into, from) => {
+        for (const [key, n] of Object.entries(from ?? {})) into[key] = (into[key] ?? 0) + n;
+        return into;
+    };
+    return { totals: { groups: all.reduce((sum, each) => add(sum, each?.totals?.groups), {}), cultures: all.reduce((sum, each) => add(sum, each?.totals?.cultures), {}) } };
 }
 
 /** A version's or level's id in its worker for its tiles and households (a place's level's, L-under b). */

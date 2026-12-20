@@ -31,8 +31,9 @@ import { AERIAL_KIND } from "../layers/AerialKind.js";
  * - `settlements`: its pins' settlement maps (L-under b; SettlementMaps): `source(app, entry,
  *   {surface})`, the settlement source of one of its maps (`entry` as the studio's worldMaps gives
  *   it; `surface` the Surface map's source, for the land before a gate), `pin(app, entry, pinId)`,
- *   a pin as the Local studio reads it, and `inset` where a report's inset is its picture. A kind
- *   without it has no settlement maps.
+ *   a pin as the Local studio reads it, and `inset(app, entry)`, how a report's inset draws its
+ *   picture (StudioCanvas.drawExport's options; L-under c), or null where it can't now (a layer
+ *   map not on the canvas). A kind without it has no settlement maps.
  *
  * A layer map (`layer: true`) has besides:
  * - `file`: its file's reader and writer (`check`, `read`, `write`; its header on LayerFile);

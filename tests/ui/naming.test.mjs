@@ -116,10 +116,11 @@ test("the bar's brush size slider runs over PAINT_BRUSH's sizes", async () => {
 });
 
 // A count of things never 1 where it is shown, or one with its own key for 1 under another name
-// (TravelDay, SetLevelMeta, WorldMapsOne, ExportScenePage; Many for more than one culture)
+// (TravelDay, SetLevelMeta, WorldMapsOne, ExportScenePage; Many for more than one culture; ExportPartsOne, for one level of several)
 const COUNT_NEVER_ONE = new Set([
     "UI.TravelDays", "UI.TravelHours", "UI.CultureHomelandsFull", "UI.SetLevelsMeta", "UI.UndergroundSettlementsOnMany", "UI.UndergroundSettlementsOffMany",
     "UI.WorldMapsCount", "UI.CompassPointsValue", "UI.InfillAgainMessage", "UI.ExportTiles", "UI.ExportDrawingTiles", "UI.ExportScenePages",
+    "UI.ExportPartsZip", "UI.ExportPartsEach",
 ]);
 
 test("a count of things has its one form (FA5c: “1 tunnel”, never “1 tunnels” or “tunnel(s)”)", () => {

@@ -13,6 +13,8 @@
  *   once over the whole image at its size, as the canvas draws them over its view.
  * - **The report** (5b) lays the map part out on a sheet with the inset and the information block
  *   (Report.js).
+ * - **A place's levels** (L-under c) are the dialogue's parts: each drawn on the same frame (the
+ *   Town view the union of the levels' own) at the same scale, one file each, several in one zip.
  *
  * Pure but for the drawing, which is handed its worker's and the labels' calls.
  */
@@ -49,6 +51,18 @@ export const LocalExport = Object.freeze({
         const y1 = Math.min(rect[3], frame.height / 2);
         if (!(x1 > x0 && y1 > y0)) return { x: 0, y: 0, ...this.mapOf(frame) };
         return { x: (x0 + frame.width / 2) / m, y: (y0 + frame.height / 2) / m, width: (x1 - x0) / m, height: (y1 - y0) / m };
+    },
+
+    /**
+     * Rectangles in metres ([x0, y0, x1, y1]) as the one holding them all: a place's Town view,
+     * the union of its levels' own (L-under c), so every level's core fits the one frame.
+     * @param {number[][]} rects
+     * @returns {number[]|null}
+     */
+    union(rects) {
+        const held = (rects ?? []).filter((rect) => Array.isArray(rect) && rect.length === 4 && rect.every(Number.isFinite));
+        if (!held.length) return null;
+        return [Math.min(...held.map((r) => r[0])), Math.min(...held.map((r) => r[1])), Math.max(...held.map((r) => r[2])), Math.max(...held.map((r) => r[3]))];
     },
 
     /**

@@ -1361,7 +1361,8 @@ function linkMarks(D) {
             ctx.fill();
         }
         const at = spots[i];
-        linkWords(ctx, style, it.text, at, halo);
+        // No words where the caller turns them off (Show's labels of stairs and shafts, L-under c)
+        if (it.text) linkWords(ctx, style, it.text, at, halo);
     }
     ctx.textAlign = "start";
 }

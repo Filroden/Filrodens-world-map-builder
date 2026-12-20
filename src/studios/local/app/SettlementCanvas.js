@@ -191,6 +191,11 @@ export class SettlementCanvas {
         return [rect[0] + px * mPerPx, rect[1] + py * mPerPx];
     }
 
+    /** Paints the view again, its decorations drawn afresh (their words changed: Show's labels, L-under c). */
+    redraw() {
+        this.#schedule();
+    }
+
     /** Draws the overlay again (its owner's picture changed). */
     redrawOverlay() {
         if (this.#destroyed || !this.#sized()) return;

@@ -1657,11 +1657,13 @@ export class StudioCanvas {
      * drawn as a settlement report's inset shows it, whose pin is on the Surface map: even while
      * the Geology map is shown (shown again once it is drawn), and without the thematic view, the
      * trade lines or Travel's day bands, which the report's legend doesn't key; Show and
-     * Visibility are as the map controls set them.
-     * @param {{onTile?: (done: number) => void, signal?: AbortSignal, pass?: "player"|"gm"|null, surface?: boolean}} [options]
+     * Visibility are as the map controls set them. With `inset` (L-under c), the map in view (an
+     * Underground or the Aerial map, for a report's inset of a settlement on it) is drawn the same
+     * way, without the thematic view, the trade lines or Travel's day bands.
+     * @param {{onTile?: (done: number) => void, signal?: AbortSignal, pass?: "player"|"gm"|null, surface?: boolean, inset?: boolean}} [options]
      * @returns {Promise<HTMLCanvasElement|null>}
      */
-    async drawExport(area, scale, { onTile = null, signal = null, pass = null, surface = false } = {}) {
+    async drawExport(area, scale, { onTile = null, signal = null, pass = null, surface = false, inset = false } = {}) {
         const factor = Number(scale) > 0 ? scale : 1;
         const left = Math.round(area.x * factor);
         const top = Math.round(area.y * factor);
@@ -1682,7 +1684,8 @@ export class StudioCanvas {
         if (surface && shownUnderground) this.showUnderground(null);
         // The routes at their full strength, which the trade lines fade while they show (see TradeFlowLayer)
         const routeAlpha = this.routeGraphics?.alpha ?? 1;
-        if (surface && this.routeGraphics) this.routeGraphics.alpha = 1;
+        const keyless = surface || inset;
+        if (keyless && this.routeGraphics) this.routeGraphics.alpha = 1;
         // The Geology map is drawn with its sea, the surface beneath as Show has it, its deposits at
         // their size and thinning at 1× (scaled with the export, as the names are)
         const geology = this.#geology;
@@ -1697,7 +1700,7 @@ export class StudioCanvas {
                 await new Promise((resolve) => requestAnimationFrame(() => resolve()));
                 if (signal?.aborted || this.app?.renderer == null) return null;
                 // The cartography layer holds a layer map's own while one is in view (FA4d), not the Surface map's
-                const hidden = [...this.#exportHidden(pass, surface), ...(surface && (shownGeology || shownUnderground) ? [this.layers.cartography] : [])];
+                const hidden = [...this.#exportHidden(pass, keyless), ...(surface && (shownGeology || shownUnderground) ? [this.layers.cartography] : [])];
                 const visibility = hidden.map((layer) => layer.visible);
                 const camera = { x: this.stage.position.x, y: this.stage.position.y, scaleX: this.stage.scale.x, scaleY: this.stage.scale.y };
                 const renderTexture = PIXI.RenderTexture.create({ width: tile.width, height: tile.height, resolution: 1 });
@@ -1726,7 +1729,7 @@ export class StudioCanvas {
             }
             if (surface && shownGeology) this.showGeology(shownGeology);
             if (surface && shownUnderground) this.showUnderground(shownUnderground);
-            if (surface && this.routeGraphics) this.routeGraphics.alpha = routeAlpha;
+            if (keyless && this.routeGraphics) this.routeGraphics.alpha = routeAlpha;
         }
     }
 

@@ -8,7 +8,8 @@
     nearest fits, Image format and quality with each format's estimated size, and File name. The
     controller fills in every value; the template holds the parts. A map type may give its own
     presets, stops and line under the slider (a settlement map's: Town view, Hinterland view,
-    Finest), a What row heading the start column (Map only, Report), the sheet a report is laid
+    Finest), a What row heading the start column (Map only, Report), the parts exported together
+    under it (a settlement map's Levels, L-under c), the sheet a report is laid
     out on (heading the end column, board X3b) and checkboxes under the file name (Legend).
 
     Export to scene (board X4) adds its own: the area snapped to the grid (the drawn outline dashed
@@ -25,6 +26,19 @@
             <button type="button" role="radio" aria-checked="false" data-export-kind="{{this.id}}"{{#if this.off}} aria-disabled="true" data-tooltip="{{this.off}}"{{/if}}>{{this.label}}</button>
             {{/each}}
         </div>
+    </section>
+    {{/if}}
+    {{#if parts}}
+    {{!-- The parts exported together (L-under c; a settlement map's levels): a box each, all
+         ticked at first, at least one staying ticked; each drawn on the same area and scale --}}
+    <section class="fwmb-group" data-export-part="parts">
+        <div class="fwmb-section-title" id="fwmb-export-parts">{{partsLabel}}</div>
+        <div class="fwmb-export-parts" role="group" aria-labelledby="fwmb-export-parts">
+            {{#each parts}}
+            <label class="fwmb-setting-row"><input type="checkbox" class="fwmb-checkbox" data-export-item="{{this.id}}"{{#if this.on}} checked{{/if}}><span>{{this.name}}</span></label>
+            {{/each}}
+        </div>
+        <p class="fwmb-hint fwmb-export-line" data-export-parts-hint></p>
     </section>
     {{/if}}
     <section class="fwmb-group" data-export-part="area">

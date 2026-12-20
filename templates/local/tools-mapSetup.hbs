@@ -81,9 +81,8 @@
     <dl class="fwmb-generate-results fwmb-settlement-from">
         <dt>{{localize "FILRODENSWMB.UI.FromPinSettlementLabel"}}</dt><dd>{{local.from.settlement}}</dd>
         {{#if local.from.cultures}}<dt>{{localize "FILRODENSWMB.UI.FromPinCulturesLabel"}}</dt><dd>{{local.from.cultures}}</dd>{{/if}}
-        {{#if local.from.water}}<dt>{{localize "FILRODENSWMB.UI.FromPinWaterLabel"}}</dt><dd>{{local.from.water}}</dd>{{/if}}
-        <dt>{{localize "FILRODENSWMB.UI.FromPinRoadsLabel"}}</dt><dd>{{local.from.roads}}</dd>
-        {{#if local.from.land}}<dt>{{localize "FILRODENSWMB.UI.FromPinLandLabel"}}</dt><dd>{{local.from.land}}</dd>{{/if}}
+        {{!-- The Setting's rows, as the report's (SettingRows, L-under c) --}}
+        {{#each local.from.rows}}<dt>{{this.label}}</dt><dd>{{this.value}}</dd>{{/each}}
     </dl>
     <p class="fwmb-hint">{{#if local.from.frame}}{{localize "FILRODENSWMB.UI.FromPinHint" map=local.mapName frame=local.from.frame}}{{else}}{{localize "FILRODENSWMB.UI.FromPinPlaceHint" map=local.mapName}}{{/if}}</p>
 {{/"modules/filrodens-world-map-builder/templates/shell/parts/section.hbs"}}

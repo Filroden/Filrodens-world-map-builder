@@ -195,7 +195,7 @@ function mineLabels(ctx, mine, style, { m, x0, y0, links, levelIndex, level, nam
             ctx.lineTo(x + s, y - s + (j * 2 * s) / 4);
         }
         ctx.stroke();
-        linkWords(ctx, style, it.text, spots[i], halo);
+        if (it.text) linkWords(ctx, style, it.text, spots[i], halo);
     }
     ctx.textAlign = "start";
     furniture(ctx, style, m, name ?? mine.name, words?.sub ?? `${level && level !== "Mine" ? `${level} · ` : ""}Mine · ${mine.stats.stopes} stopes`, words);

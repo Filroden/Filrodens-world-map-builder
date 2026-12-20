@@ -32,12 +32,13 @@ export const SURFACE_KIND = Object.freeze({
 
     /**
      * Its settlement maps (L-under b; see MapKinds and SettlementMaps): its towns, its places below
-     * (case B) and its mines, read from the Surface map's own document; a report's inset is its picture.
+     * (case B) and its mines, read from the Surface map's own document; a report's inset is its
+     * picture, drawn whichever map is in view (the Geology or an Underground map put away for it).
      */
     settlements: Object.freeze({
         source: (app) => onSurface(app, () => SettlementSource.of(app)),
         pin: (app, _entry, pinId) => onSurface(app, () => SettlementSource.pin(app, pinId)),
-        inset: true,
+        inset: (app) => (app.aerialShown ? null : { surface: true }),
     }),
 
     maps(app) {

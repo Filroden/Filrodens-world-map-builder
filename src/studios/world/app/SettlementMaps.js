@@ -506,26 +506,29 @@ export class SettlementMaps {
             viewOnlyNotice: () => app.viewOnlyNotice?.() ?? null,
             // Each culture's colour, by name, for the households' Culture view (step 3)
             cultureColours: () => Object.fromEntries((app.uiState?.cultures ?? []).filter((c) => c?.name && c.color).map((c) => [c.name, c.color])),
-            // The report's parent map inset (step 5b): the Surface map's picture of a box (kept on
-            // the map), drawn as an export of it is, at the scale that fits it in width × height
-            // On the Surface map's settlement maps only until its kinds' insets come (L-under c)
-            inset: (box, width, height, type = SURFACE) => (this.#kind(app, type)?.settlements?.inset || type === SURFACE ? this.#inset(app, box, width, height) : null),
+            // The report's parent map inset (step 5b): the picture of a box of the map the pin is on
+            // (kept on the map), drawn as an export of it is, at the scale that fits it in width ×
+            // height, as its kind says (L-under c); null where it can't be drawn now
+            inset: (box, width, height, type = SURFACE, pinId = null) => {
+                const options = this.#kind(app, type)?.settlements?.inset?.(app, type === SURFACE ? null : this.#entry(app, type, pinId)) ?? null;
+                return options ? this.#inset(app, box, width, height, options) : null;
+            },
         };
     }
 
     /**
-     * The Surface map's picture of a box for a report's inset: { picture, box, scale }, or null.
-     * A settlement map's pin is on the Surface map, so the inset draws the Surface map even when
-     * the Geology map was the one in view before the settlement map was opened, as its map
+     * A map's picture of a box for a report's inset: { picture, box, scale }, or null. The Surface
+     * map's is drawn even when the Geology map was the one in view before the settlement map was
+     * opened (`surface`); a layer map's while it is the one on the canvas (`inset`); each as its map
      * controls show it but without a thematic view, trade lines or day bands (see drawExport).
      */
-    static async #inset(app, box, width, height) {
+    static async #inset(app, box, width, height, options = { surface: true }) {
         const engine = app.canvasEngine;
         if (!engine?.drawExport || !(engine.mapWidth > 0)) return null;
         const area = ExportArea.clip(box, { width: engine.mapWidth, height: engine.mapHeight });
         const scale = Math.min(width / area.width, height / area.height);
         try {
-            const picture = await engine.drawExport(area, scale, { surface: true });
+            const picture = await engine.drawExport(area, scale, options);
             return picture ? { picture, box: area, scale } : null;
         } catch (error) {
             console.warn("FWMB | The report's inset could not be drawn:", error);
@@ -573,8 +576,26 @@ export class SettlementMaps {
         // A held world's parent's settlement map opens read only (its owner named)
         const card = this.#allCards(app).find((each) => each.id === id);
         const owner = card?.owner ? { ...card.owner, stale: card.stale ?? [] } : null;
+        // Opened while a map is in view (L-under c): the map its pin is on shown first, so its
+        // report's inset can draw it, and its way back is where it began
+        if (card && !owner) await this.#showOwnMap(app, card);
         await app.enterSettlement(() => controller.open(id, { owner }));
         return true;
+    }
+
+    /** The map a settlement map's pin is on, shown when another map is in view (not from the world's own pages). */
+    static async #showOwnMap(app, card) {
+        if (app.inWorld || app.activeTool === "manage") return;
+        const type = card.sourceType ?? SURFACE;
+        const here = this.#here(app);
+        if (type === SURFACE) {
+            if (here !== SURFACE) await app.showMap();
+            return;
+        }
+        // Shown already where its kind can draw its inset now (see MapKinds' settlements)
+        const entry = this.#entry(app, type, card.pinId);
+        const shown = type === here && !!this.#kind(app, type)?.settlements?.inset?.(app, entry);
+        if (entry?.id && !shown) await app.showLayer(entry.id);
     }
 
     /** Back to the Surface map: the settlement map (or the choice) closed. */

@@ -3,6 +3,7 @@ import { platform } from "../../platform/index.js";
 import { Measure } from "../data/Measure.js";
 import { AreaControl } from "./AreaControl.js";
 import { ExportArea, ExportScale, SceneArea } from "./ExportScale.js";
+import { ExportParts } from "./ExportParts.js";
 import { ImageFormat } from "./ImageFormat.js";
 
 const TEMPLATE = "modules/filrodens-world-map-builder/templates/shell/dialogs/export.hbs";
@@ -77,6 +78,13 @@ const SHORT_BELOW = 760;
  *   line under the sheet's small drawing, and whether that drawing shows an inset (a settlement
  *   map's parent map; a World studio map's column has none); shown when there are two or more.
  * @property {string} [kindSetting] - The setting the What chosen is remembered in.
+ * @property {Array<{id: string, name: string, on?: boolean}>} [parts] - The parts of the map that
+ *   may be exported together (a settlement map's levels, L-under c; a world's maps in Layers 2;
+ *   see ExportParts): listed under the What with a box each, all ticked, when there are two or
+ *   more, at least one staying ticked. Each part ticked is drawn on the same area at the same
+ *   scale (`draw`'s and `samples`' choice names it, `part`), its own image named after it; two or
+ *   more are saved as one zip.
+ * @property {string} [partsLabel] - The parts' heading ("Levels").
  * @property {((area: object) => void)} [cut] - Opens Cut regional world… on the area.
  * @property {((on: boolean) => void)} [hold] - Holds the studio while the export draws, and frees it.
  * @property {{type: string, size: number}} [grid] - A scene's: the map's grid type and size.
@@ -126,10 +134,26 @@ export class ExportDialog {
     #toast = null;
     #resize = null;
     #kindId = null;
+    #partsOn = new Set();
 
     constructor(source) {
         this.#source = source;
         this.#scene = source.kind === "scene";
+        this.#partsOn = new Set((this.#listedParts ?? []).filter((part) => part.on !== false).map((part) => part.id));
+        if (!this.#partsOn.size && this.#listedParts?.length) this.#partsOn.add(this.#listedParts[0].id);
+    }
+
+    /** The parts listed (two or more; see the source's `parts`), or null. */
+    get #listedParts() {
+        const parts = this.#source.parts;
+        return !this.#scene && parts?.length > 1 ? parts : null;
+    }
+
+    /** The parts to draw, in order: those ticked, or the one part (null: the map as it is). */
+    #partsChosen() {
+        const listed = this.#listedParts;
+        if (listed) return listed.filter((part) => this.#partsOn.has(part.id));
+        return this.#source.parts?.length === 1 ? [this.#source.parts[0]] : [null];
     }
 
     /** The What chosen (a map type's own kinds), or null. */
@@ -175,6 +199,8 @@ export class ExportDialog {
             presets: this.#presetIds().map((id) => ({ id, label: this.#presetLabel(id) })),
             kinds: source.kinds?.length > 1 ? source.kinds.map(({ id, label, off = null }) => ({ id, label, off })) : null,
             kindCount: source.kinds?.length ?? 0,
+            parts: this.#listedParts?.map(({ id, name }) => ({ id, name, on: this.#partsOn.has(id) })) ?? null,
+            partsLabel: source.partsLabel ?? "",
             sheets: !!source.kinds?.some((kind) => kind.sheet),
             aspects: ASPECTS.map(({ id }) => ({ id, label: i18n.localize(ASPECT_LABELS[id]) })),
             ratio: source.map.width / source.map.height,
@@ -232,9 +258,16 @@ export class ExportDialog {
     }
 
 
-    /** The choice drawn: the What. */
+    /** The choice drawn: the What, and the part (the first ticked, for the estimates). */
     #choice() {
-        return { kind: this.#kindId };
+        return { kind: this.#kindId, part: this.#partsChosen()[0]?.id ?? null };
+    }
+
+    /** A part's box ticked or not (never the last one ticked left unticked). */
+    #choosePart(id, checked) {
+        if (this.#drawing) return;
+        this.#partsOn = ExportParts.toggle(this.#partsOn, id, checked);
+        this.#update({ estimate: true });
     }
 
     /** The What row: another kind, the dialogue changed in place (its action, the sheet, the size). */
@@ -334,6 +367,8 @@ export class ExportDialog {
             warnText: find("[data-export-warn-text]"),
             useMade: find("[data-export-use-made]"),
             kinds: [...element.querySelectorAll("[data-export-kind]")],
+            partItems: [...element.querySelectorAll("[data-export-item]")],
+            partsHint: find("[data-export-parts-hint]"),
             sheet: find("[data-export-sheet]"),
             sheetBox: find("[data-export-sheet-box]"),
             sheetMap: find("[data-export-sheet-map]"),
@@ -398,6 +433,7 @@ export class ExportDialog {
         parts.useMade?.addEventListener("click", () => this.#useMade());
         for (const button of parts.kinds) button.addEventListener("click", () => this.#chooseKind(button.dataset.exportKind));
         parts.kinds[0]?.parentElement.addEventListener("keydown", this.#onKindKey);
+        for (const box of parts.partItems) box.addEventListener("change", () => this.#choosePart(box.dataset.exportItem, box.checked));
 
         // Two columns while the studio has room, one below that; the preview shorter on a short studio
         const host = element.parentElement;
@@ -685,6 +721,21 @@ export class ExportDialog {
         }
         this.#showSheet(plan);
 
+        // The parts ticked: the last one can't be unticked
+        const count = this.#partsChosen().length;
+        for (const box of parts.partItems) {
+            const on = this.#partsOn.has(box.dataset.exportItem);
+            box.checked = on;
+            const last = on && count === 1;
+            box.disabled = last || !!this.#drawing;
+            const row = box.closest("label");
+            if (row) {
+                if (last) row.dataset.tooltip = i18n.localize("FILRODENSWMB.UI.ExportPartsLast");
+                else delete row.dataset.tooltip;
+            }
+        }
+        if (parts.partsHint) parts.partsHint.textContent = i18n.format(count > 1 ? "FILRODENSWMB.UI.ExportPartsZip" : "FILRODENSWMB.UI.ExportPartsOne", { count });
+
         // The Area
         for (const button of parts.presets) button.setAttribute("aria-pressed", String(button.dataset.exportPreset === this.#preset));
         parts.drawn.hidden = this.#preset !== "drawn";
@@ -733,7 +784,9 @@ export class ExportDialog {
             parts.size.textContent = sizeText;
             const what = this.#whatText(scaleText, cell);
             // A sheet's line names its map part too: "map part 3,440 × 2,580, of the town view at 2×"
-            parts.what.textContent = this.#kind?.sheet ? i18n.format("FILRODENSWMB.UI.ExportSheetPart", { size: i18n.format("FILRODENSWMB.UI.ExportPixels", { width: number(plan.part.width), height: number(plan.part.height) }), what }) : what;
+            const line = this.#kind?.sheet ? i18n.format("FILRODENSWMB.UI.ExportSheetPart", { size: i18n.format("FILRODENSWMB.UI.ExportPixels", { width: number(plan.part.width), height: number(plan.part.height) }), what }) : what;
+            // Several parts: as many images of that size
+            parts.what.textContent = count > 1 ? i18n.format("FILRODENSWMB.UI.ExportPartsEach", { line, count }) : line;
         } else {
             this.#tooLarge(plan, scaleText, sizeText);
         }
@@ -747,14 +800,18 @@ export class ExportDialog {
             row.setAttribute("aria-disabled", String(!plan.fits));
             const size = row.querySelector(".fwmb-format-size");
             if (!plan.fits) size.textContent = i18n.localize("FILRODENSWMB.UI.ExportTooLargeShort");
-            else if (sizes) size.textContent = i18n.format("FILRODENSWMB.UI.ExportAbout", { size: ImageFormat.sizeText(sizes[row.dataset.exportFormat] ?? 0) });
+            // Several parts: each about the size of the one sampled
+            else if (sizes) size.textContent = i18n.format("FILRODENSWMB.UI.ExportAbout", { size: ImageFormat.sizeText((sizes[row.dataset.exportFormat] ?? 0) * count) });
             else size.textContent = i18n.localize("FILRODENSWMB.UI.ExportEstimating");
         }
 
         // File name (an image's), and the warning (a scene's)
         if (parts.fileName) {
             if (this.#typedName === null) parts.fileName.value = this.#fileName();
-            parts.ext.textContent = `.${ImageFormat.byId(this.#format).extension}`;
+            // Several parts as one zip; one part of several named after it ("… - Upper hall.png")
+            const extension = ImageFormat.byId(this.#format).extension;
+            const one = this.#listedParts && count === 1 ? this.#partsChosen()[0] : null;
+            parts.ext.textContent = count > 1 ? ".zip" : one ? ` - ${one.name}.${extension}` : `.${extension}`;
         }
         if (parts.warn) {
             const differs = !!this.#previous && !SceneArea.same(this.#previous, { ...this.#area, scale });
@@ -764,7 +821,7 @@ export class ExportDialog {
 
         // The footer: how many tiles, and Export only while the choice fits
         if (!this.#drawing) {
-            const tiles = ExportScale.tiles(plan.part.width, plan.part.height, source.tileLimit).length;
+            const tiles = ExportScale.tiles(plan.part.width, plan.part.height, source.tileLimit).length * count;
             this.#overlay?.setFooterStart(plan.fits && tiles > 1 ? i18n.format("FILRODENSWMB.UI.ExportTiles", { count: tiles }) : "");
             const exportButton = this.#overlay?.button("export");
             if (exportButton) exportButton.disabled = !plan.fits;
@@ -883,7 +940,7 @@ export class ExportDialog {
 
     #estimateKey() {
         const { x, y, width, height } = this.#area;
-        return `${x},${y},${width},${height}@${this.#scale}:${this.#kindId ?? ""}`;
+        return `${x},${y},${width},${height}@${this.#scale}:${this.#kindId ?? ""}:${this.#choice().part ?? ""}`;
     }
 
     #scheduleEstimate() {
@@ -926,23 +983,31 @@ export class ExportDialog {
         const fileName = this.#scene ? null : (this.#typedName ?? this.#fileName()).replace(/[\\/:*?"<>|]+/g, "_");
         const tiles = ExportScale.tiles(plan.part.width, plan.part.height, source.tileLimit);
         const drawn = this.#choice();
+        // The parts ticked, each drawn in turn (one pass of the tiles each), or the map alone
+        const chosen = this.#scene ? [null] : this.#partsChosen();
+        const several = chosen.length > 1;
         const formatLabel = this.#formats.find((each) => each.id === format)?.label ?? format;
         const choice = this.#scene ? this.#sceneChoice(area, scale, format) : null;
         const drawing = new AbortController();
         this.#drawing = drawing;
         clearTimeout(this.#estimateTimer);
         const marks = this.#showTiles(area, tiles);
-        this.#setDrawing(true, tiles.length * (choice?.gmOverlay ? 2 : 1));
+        this.#setDrawing(true, tiles.length * (choice?.gmOverlay ? 2 : 1) * chosen.length);
         parts.then.textContent = i18n.format(tiles.length > 1 ? "FILRODENSWMB.UI.ExportThenJoined" : "FILRODENSWMB.UI.ExportThenSaved", { format: formatLabel });
         const stage = (text) => {
             parts.tile.textContent = text;
             this.#toastLine(text);
         };
-        // Tile n of m (a scene drawn twice, the player image then the GM overlay, counts both)
+        // Tile n of m (a scene drawn twice, the player image then the GM overlay, counts both); with
+        // several parts, the part named first ("Drawing “Lower hall”, 3 of 5"), the bar across them all
+        let partAt = 0;
         const progress = (done, total = tiles.length) => {
             const shown = Math.min(done + 1, total);
-            stage(i18n.format("FILRODENSWMB.UI.ExportTileOf", { number: shown, count: total }));
-            parts.bar.style.setProperty("--p", `${(done / total) * 100}%`);
+            const tile = i18n.format("FILRODENSWMB.UI.ExportTileOf", { number: shown, count: total });
+            const part = chosen[partAt];
+            const named = part && this.#listedParts ? i18n.format("FILRODENSWMB.UI.ExportPartOf", { part: part.name, number: partAt + 1, count: chosen.length }) : null;
+            stage(named ? (total > 1 ? `${named} · ${tile}` : named) : tile);
+            parts.bar.style.setProperty("--p", `${((partAt + Math.min(done, total) / total) / chosen.length) * 100}%`);
             // The tiles of the pass being drawn: those before the one now are done
             const at = done % tiles.length;
             marks.forEach((mark, index) => {
@@ -957,14 +1022,28 @@ export class ExportDialog {
             if (this.#scene) {
                 saved = await source.exportScene(choice, { signal: drawing.signal, onTile: progress, onStage: (key) => stage(i18n.localize(key)) });
             } else {
-                const canvas = await source.draw(area, scale, { signal: drawing.signal, onTile: progress, ...drawn });
-                if (canvas && !drawing.signal.aborted) {
+                // Each part drawn and encoded in turn (its canvas let go before the next is drawn)
+                const files = [];
+                for (const [index, part] of chosen.entries()) {
+                    partAt = index;
+                    progress(0);
+                    const canvas = await source.draw(area, scale, { signal: drawing.signal, onTile: progress, ...drawn, part: part?.id ?? null });
+                    if (!canvas || drawing.signal.aborted) break;
                     stage(i18n.format("FILRODENSWMB.UI.ExportSaving", { format: formatLabel }));
-                    parts.bar.style.setProperty("--p", "100%");
                     const { blob, format: written } = await ImageFormat.encode(canvas, format);
+                    const name = part && source.parts?.length > 1 ? ExportParts.fileName(fileName, part.name, written.extension) : `${fileName}.${written.extension}`;
+                    files.push({ name, blob });
+                }
+                if (!drawing.signal.aborted && files.length === chosen.length) {
+                    parts.bar.style.setProperty("--p", "100%");
+                    let saving = files[0];
+                    if (several) {
+                        const bytes = await Promise.all(files.map(async (file) => ({ name: file.name, bytes: new Uint8Array(await file.blob.arrayBuffer()) })));
+                        saving = { name: `${fileName}.zip`, blob: new Blob([ExportParts.zip(bytes)], { type: "application/zip" }) };
+                    }
                     if (!drawing.signal.aborted) {
-                        ImageFormat.download(blob, `${fileName}.${written.extension}`);
-                        platform.notify.info(i18n.format("FILRODENSWMB.UI.ExportSaved", { name: `${fileName}.${written.extension}` }));
+                        ImageFormat.download(saving.blob, saving.name);
+                        platform.notify.info(i18n.format("FILRODENSWMB.UI.ExportSaved", { name: saving.name }));
                         saved = true;
                     }
                 }

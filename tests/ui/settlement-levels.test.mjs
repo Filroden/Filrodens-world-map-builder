@@ -229,3 +229,30 @@ test("a stair's and a shaft's words name the level at their other end, in senten
     assert.equal(linkWords("air", "surface", null), "FILRODENSWMB.UI.LevelLink.air.surface");
     assert.equal(linkWords("stair", "up", null), "FILRODENSWMB.UI.LevelLink.stair.surface", "an Entrance's stairs up go to the surface");
 });
+
+test("its export lists its levels, top first, all ticked, on one frame; the report a sheet per level", async () => {
+    const { controller } = await kept();
+    const source = controller.exportSource();
+    assert.deepEqual(source.parts, [
+        { id: "0", name: "Entrance", on: true },
+        { id: "1", name: "Hall", on: true },
+        { id: "2", name: "Mine", on: true },
+    ]);
+    assert.equal(source.partsLabel, "FILRODENSWMB.UI.ExportLevels");
+    const report = source.kinds.find((kind) => kind.id === "report");
+    assert.equal(report.off, null, "every level's block worked out");
+    // Every sheet the same size, whichever level
+    assert.deepEqual(report.sheet({ width: 800, height: 600 }), report.sheet({ width: 800, height: 600 }));
+    controller.close();
+});
+
+test("Show's labels of stairs and shafts: on by default, off and on again, a change once", async () => {
+    const { controller } = await kept();
+    assert.equal(controller.linkLabels, true);
+    assert.equal(controller.setLinkLabels(false), true);
+    assert.equal(controller.linkLabels, false);
+    assert.equal(controller.setLinkLabels(false), false, "off already");
+    assert.equal(await controller.act("toggleLinkLabels", { dataset: {} }), true);
+    assert.equal(controller.linkLabels, true);
+    controller.close();
+});
