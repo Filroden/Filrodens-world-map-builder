@@ -6,7 +6,7 @@
  * `words.sub`, `words.level(level)`), else English, for tests and the board.
  */
 import { rgba } from "./Styles.js";
-import { placeLabels } from "./CanvasTown.js";
+import { linkSizes, linkWords, placeLabels } from "./CanvasTown.js";
 
 /** A link's words: "stair up", "shaft down", "air up to the surface", in English (see the header). */
 function linkText(kind, way, words, other = null) {
@@ -167,9 +167,7 @@ function mineLabels(ctx, mine, style, { m, x0, y0, links, levelIndex, level, nam
     // Links, in pixels
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    const hPx = ctx.canvas ? ctx.canvas.height : 1000;
-    const s = Math.max(7, hPx / 260);
-    const fs = s * 1.5;
+    const { s, fs, halo } = linkSizes(ctx);
     ctx.font = `${fs}px ${style.font}`;
     const marks = links
         ? links.filter((l) => levelIndex == null || l.joins.includes(levelIndex)).map((l) => {
@@ -197,13 +195,7 @@ function mineLabels(ctx, mine, style, { m, x0, y0, links, levelIndex, level, nam
             ctx.lineTo(x + s, y - s + (j * 2 * s) / 4);
         }
         ctx.stroke();
-        const at = spots[i];
-        ctx.textAlign = at.anchor;
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = style.rock;
-        ctx.strokeText(it.text, at.tx, at.ty);
-        ctx.fillStyle = style.link;
-        ctx.fillText(it.text, at.tx, at.ty);
+        linkWords(ctx, style, it.text, spots[i], halo);
     }
     ctx.textAlign = "start";
     furniture(ctx, style, m, name ?? mine.name, words?.sub ?? `${level && level !== "Mine" ? `${level} · ` : ""}Mine · ${mine.stats.stopes} stopes`, words);

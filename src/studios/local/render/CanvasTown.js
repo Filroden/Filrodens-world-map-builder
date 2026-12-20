@@ -1314,10 +1314,7 @@ function linkMarks(D) {
     const k = D.levelIndex;
     const mine = D.links.filter((l) => k == null || l.joins.includes(k));
     if (!mine.length) return;
-    const hPx = ctx.canvas ? ctx.canvas.height : 1000;
-    // (sized to the picture, as the title is)
-    const s = Math.max(7, hPx / 260);
-    const fs = s * 1.5;
+    const { s, fs, halo } = linkSizes(ctx);
     const items = mine.map((l) => {
         const other = l.joins.find((j) => j !== k);
         const way = other === "surface" ? "surface" : k == null ? "" : other < k ? "up" : "down";
@@ -1364,14 +1361,33 @@ function linkMarks(D) {
             ctx.fill();
         }
         const at = spots[i];
-        ctx.textAlign = at.anchor;
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = style.rock;
-        ctx.strokeText(it.text, at.tx, at.ty);
-        ctx.fillStyle = style.link;
-        ctx.fillText(it.text, at.tx, at.ty);
+        linkWords(ctx, style, it.text, at, halo);
     }
     ctx.textAlign = "start";
+}
+
+/**
+ * The sizes of a level's stairs and shafts, in the picture's pixels, sized to it as the title is:
+ * the mark's half width, the words (as the title's line under it, to read as easily; Ken's tests
+ * of L-under b found them too small at any zoom) and the dark halo that keeps them clear of what
+ * they cross.
+ */
+export function linkSizes(ctx) {
+    const hPx = ctx.canvas ? ctx.canvas.height : 1000;
+    const fs = Math.max(12, hPx / 64);
+    return { s: Math.max(7, hPx / 200), fs, halo: Math.max(2.5, fs * 0.22) };
+}
+
+/** A stair's or shaft's words, at the spot placeLabels chose, gold on a dark halo. */
+export function linkWords(ctx, style, text, at, halo) {
+    ctx.textAlign = at.anchor;
+    ctx.lineJoin = "round";
+    ctx.lineWidth = halo;
+    // The marks' dark edge, in both looks: the Atlas's pale rock left gold words on beige
+    ctx.strokeStyle = style.linkEdge;
+    ctx.strokeText(text, at.tx, at.ty);
+    ctx.fillStyle = style.link;
+    ctx.fillText(text, at.tx, at.ty);
 }
 
 /** Places labels beside their marks: right, left, above or below, whichever overlaps no other

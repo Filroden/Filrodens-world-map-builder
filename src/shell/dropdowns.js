@@ -127,8 +127,11 @@ function closeAllMenus(root) {
  * Opens and closes the option menus in `root`:
  * - focus moving into a dropdown opens its menu, and focus leaving the dropdown closes it;
  * - choosing an entry closes the menu (the entry's action still runs);
- * - Escape closes it, and scrolling anything closes every open menu, since a popover stays where
- *   it was placed while its button moves away with the list.
+ * - Escape closes it, and scrolling anything else closes every open menu, since a popover stays
+ *   where it was placed while its button moves away with the list; a menu's own scroll (a long
+ *   one, as the Settlement maps menu) leaves it open (Ken's tests of L-under b);
+ * - clicking a dropdown's button opens its menu where it is closed while focus stayed inside
+ *   (after a scroll or Escape), as focus moving in no longer would.
  *
  * @param {HTMLElement} root
  * @returns {() => void} Removes the listeners.
@@ -140,6 +143,12 @@ export function bindDropdownMenus(root) {
         if (dropdown && !dropdown.contains(event.relatedTarget)) closeMenu(dropdown.querySelector(":scope > .fwmb-dropdown-menu"));
     };
     const onClick = (event) => {
+        const button = event.target.closest?.(".fwmb-dropdown > button");
+        if (button) {
+            const menu = button.parentElement.querySelector(":scope > .fwmb-dropdown-menu");
+            if (menu && supportsPopover(menu) && !isOpen(menu)) openMenu(button);
+            return;
+        }
         // A dropdown's own menu (the Appearance menu, a menu of its own, stays open as it is used)
         const entry = event.target.closest?.(".fwmb-dropdown > .fwmb-dropdown-menu button");
         if (!entry) return;
@@ -154,7 +163,10 @@ export function bindDropdownMenus(root) {
         dropdown.blur();
         event.target.blur?.();
     };
-    const onScroll = () => closeAllMenus(root);
+    const onScroll = (event) => {
+        if (event.target?.closest?.(".fwmb-dropdown-menu")) return;
+        closeAllMenus(root);
+    };
 
     root.addEventListener("focusin", onFocusIn);
     root.addEventListener("focusout", onFocusOut);

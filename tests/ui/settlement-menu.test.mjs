@@ -47,6 +47,9 @@ test("the menu groups its settlement maps under each map's name, as written, whe
     assert.equal(groups[1].getAttribute("aria-label"), "the Deeps", "each group named for screen readers");
     // The map's name keeps its case: not the menu head's capitals
     assert.match(stylesheet(STUDIO_SHEET), /\.fwmb-menu-heading\.fwmb-menu-heading--map \{[^}]*text-transform: none;/);
+    // It scrolls within its frame: a rule that outranks the open popover's overflow: visible
+    // (.fwmb-dropdown-menu[popover]), which let a long list run past its background (Ken's tests)
+    assert.match(stylesheet(STUDIO_SHEET), /\.fwmb-worldbar \.fwmb-dropdown-menu\.fwmb-settlement-menu \{[^}]*overflow-y: auto;/);
 
     // A search hides a map's heading once none of its rows is shown
     const search = menu.querySelector("[data-settlement-search]");

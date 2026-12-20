@@ -142,7 +142,7 @@
             <span class="fwmb-icon fwmb-icon--list-arrow" aria-hidden="true"></span>
             <span class="fwmb-caret" aria-hidden="true"></span>
         </button>
-        <div class="fwmb-dropdown-menu fwmb-stack-menu" role="menu" aria-label="{{worldBar.stackTitle}}">
+        <div class="fwmb-dropdown-menu fwmb-stack-menu" role="menu" tabindex="-1" aria-label="{{worldBar.stackTitle}}">
             <span class="fwmb-menu-heading">{{worldBar.stackTitle}}</span>
             {{> "modules/filrodens-world-map-builder/templates/world/parts/map-stack.hbs" stack=worldBar.stack}}
             <p class="fwmb-hint fwmb-stack-hint">{{localize "FILRODENSWMB.UI.StackSwitchHint"}}</p>
@@ -164,7 +164,7 @@
                 {{#each worldBar.folded.map.marks}}<span class="fwmb-layer-mark fwmb-state-mark--{{this.kind}}" aria-hidden="true"><span class="fwmb-icon fwmb-icon--{{this.icon}}"></span></span>{{/each}}
                 <span class="fwmb-caret" aria-hidden="true"></span>
             </button>
-            <div class="fwmb-dropdown-menu fwmb-stack-menu" role="menu" aria-label="{{localize 'FILRODENSWMB.UI.LayerSwitcher'}}">
+            <div class="fwmb-dropdown-menu fwmb-stack-menu" role="menu" tabindex="-1" aria-label="{{localize 'FILRODENSWMB.UI.LayerSwitcher'}}">
                 {{> "modules/filrodens-world-map-builder/templates/world/parts/map-stack.hbs" stack=worldBar.stack}}
                 {{> stackSettlements}}
             </div>
@@ -185,7 +185,8 @@
             {{#unless worldBar.settlements.open}}<span class="fwmb-badge fwmb-badge--count">{{worldBar.settlements.count}}</span>{{/unless}}
             <span class="fwmb-caret" aria-hidden="true"></span>
         </button>
-        <div class="fwmb-dropdown-menu fwmb-settlement-menu" role="menu" aria-label="{{localize 'FILRODENSWMB.UI.SettlementMaps'}}" data-settlement-list>
+        {{!-- Focusable (not in the tab order), so dragging its scrollbar or clicking a heading keeps focus, and the menu, open --}}
+        <div class="fwmb-dropdown-menu fwmb-settlement-menu" role="menu" tabindex="-1" aria-label="{{localize 'FILRODENSWMB.UI.SettlementMaps'}}" data-settlement-list>
             <input type="search" class="fwmb-settlement-search" data-settlement-search data-panel-ui placeholder="{{localize 'FILRODENSWMB.UI.SearchSettlementMaps'}}" aria-label="{{localize 'FILRODENSWMB.UI.SearchSettlementMaps'}}" />
             {{!-- Grouped under the map each is made from, where there is more than one (L-under b) --}}
             {{#each worldBar.settlements.groups}}

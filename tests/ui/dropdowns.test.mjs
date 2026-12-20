@@ -70,3 +70,27 @@ test("a popover menu near the foot of the studio opens above its button, and sta
     positionPopoverMenu(dropdown, menu);
     assert.equal(menu.style.left, "0px", "kept inside the studio's left edge");
 });
+
+test("a menu's own scroll leaves it open, any other closes it; its button opens it again where focus stayed inside (Ken's tests of L-under b)", async () => {
+    const { bindDropdownMenus } = await import("../../src/shell/dropdowns.js");
+    document.body.innerHTML = '<div class="fwmb-studio"><div class="list"></div><div class="fwmb-dropdown" tabindex="-1"><button>Maps</button><div class="fwmb-dropdown-menu" tabindex="-1"><button>One</button></div></div></div>';
+    const root = document.querySelector(".fwmb-studio");
+    const menu = root.querySelector(".fwmb-dropdown-menu");
+    // Popovers stood in for: open is a flag the calls set
+    let open = false;
+    menu.showPopover = () => (open = true);
+    menu.hidePopover = () => (open = false);
+    menu.matches = (selector) => (selector === ":popover-open" ? open : Element.prototype.matches.call(menu, selector));
+    const Element = window.Element;
+    const unbind = bindDropdownMenus(root);
+    const button = root.querySelector(".fwmb-dropdown > button");
+    button.dispatchEvent(new window.FocusEvent("focusin", { bubbles: true }));
+    assert.equal(open, true, "opened by focus");
+    menu.dispatchEvent(new window.Event("scroll"));
+    assert.equal(open, true, "its own scroll leaves it open");
+    root.querySelector(".list").dispatchEvent(new window.Event("scroll"));
+    assert.equal(open, false, "another list's scroll closes it");
+    button.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+    assert.equal(open, true, "its button opens it again");
+    unbind();
+});
