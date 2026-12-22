@@ -16,6 +16,16 @@ function journalHtml(description) {
 }
 
 /** A scene image's file extension from its blob's type (see ImageFormat): webp or png. */
+/**
+ * An uploaded image's path with this export's mark on it (`?v=…`): the file keeps its name, so
+ * exporting again overwrites it, but the browser and Foundry's texture cache hold the old picture
+ * under the old path, so a scene exported again would show it (Ken, Layers 25a's tests). Foundry's
+ * image paths may carry a query (its file extension check allows one; see isOverlayTile).
+ */
+function marked(path, mark) {
+    return `${path}?v=${mark}`;
+}
+
 const extensionOf = (blob) => (blob?.type === "image/webp" ? "webp" : "png");
 
 /**
@@ -78,15 +88,16 @@ export class SceneExporter {
 
         // Each image is named and typed as what it is: PNG or WebP (see ImageFormat)
         const stem = name.replace(/[^a-z0-9]/gi, "_").toLowerCase();
+        const mark = Date.now().toString(36);
         const playerFilename = `${stem}_player.${extensionOf(playerBlob)}`;
         await FilePickerV2.upload("data", targetPath, new File([playerBlob], playerFilename, { type: playerBlob.type }));
-        const playerImgPath = `${targetPath}/${playerFilename}`;
+        const playerImgPath = marked(`${targetPath}/${playerFilename}`, mark);
 
         let gmImgPath = null;
         if (gmBlob) {
             const gmFilename = `${stem}_gm.${extensionOf(gmBlob)}`;
             await FilePickerV2.upload("data", targetPath, new File([gmBlob], gmFilename, { type: gmBlob.type }));
-            gmImgPath = `${targetPath}/${gmFilename}`;
+            gmImgPath = marked(`${targetPath}/${gmFilename}`, mark);
         }
 
         if (generateJournals && config.pages) stage("FILRODENSWMB.UI.ExportStepJournals");
@@ -123,10 +134,11 @@ export class SceneExporter {
         const FilePickerV2 = foundry.applications.apps.FilePicker.implementation;
         const parent = journal ?? (await this.#createJournals(sceneName, { pins: [], regions: [], routes: [] }, false));
         const stem = sceneName.replace(/[^a-z0-9]/gi, "_").toLowerCase();
+        const mark = Date.now().toString(36);
         for (const { key, name, blob } of imagePages) {
             const filename = `${stem}_${key}.${extensionOf(blob)}`;
             await FilePickerV2.upload("data", targetPath, new File([blob], filename, { type: blob.type }));
-            const src = `${targetPath}/${filename}`;
+            const src = marked(`${targetPath}/${filename}`, mark);
             const data = { name, type: "image", src, flags: { [FILRODENSWMB.ID]: { imagePage: key } } };
             const kept = parent.pages.find((page) => page.getFlag?.(FILRODENSWMB.ID, "imagePage") === key);
             try {
