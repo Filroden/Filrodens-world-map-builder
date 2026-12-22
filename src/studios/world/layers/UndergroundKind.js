@@ -204,7 +204,8 @@ export const UNDERGROUND_KIND = Object.freeze({
      * Its image export (FA4d, 11.7 and 11.9): the client setting that remembers the What chosen on
      * it (Map only or Report; the key as it has always been), and the Report's hint.
      */
-    export: Object.freeze({ what: "exportWhatUnderground", sheetHint: "FILRODENSWMB.UI.ExportSheetHintMap" }),
+    // A scene of its own (Layers 25a), with no grid cell data: a band has no terrain to read it from (Ken, 2026-12-21)
+    export: Object.freeze({ what: "exportWhatUnderground", sheetHint: "FILRODENSWMB.UI.ExportSheetHintMap", scene: Object.freeze({ gridData: null }) }),
 
     /**
      * Its card's own lines (FA4c, 9.3; the rest is every card's, see WorldOverview.card): its band

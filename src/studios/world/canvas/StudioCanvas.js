@@ -2452,6 +2452,16 @@ export class StudioCanvas {
     /** Where the names go (see LabelLayout); kept between draws, so each starts from the last. */
     #labelLayout = new LabelLayout();
 
+    /** Where the names were last placed, each pass's (see LabelLayout.kept): an export drawing other maps puts it back. */
+    labelPlacements() {
+        return this.#labelLayout.kept();
+    }
+
+    /** Puts back what labelPlacements gave, so the next drawing of the names places them as they were. */
+    restoreLabelPlacements(kept) {
+        this.#labelLayout.restore(kept);
+    }
+
     /** Whether names avoid each other (the Detail menu's Avoid overlaps). */
     #avoidLabelOverlaps = true;
 

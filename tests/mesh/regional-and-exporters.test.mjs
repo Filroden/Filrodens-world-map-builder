@@ -185,3 +185,34 @@ test("a route the crop splits keeps its id on its first stretch and <id>-<n> on 
     assert.deepEqual(ids, ["road1", "road1-2"]);
     assert.deepEqual(cut(), ids, "two cuts of the same crop give the same ids");
 });
+
+test("grid data, schema 2 (Layers 25a): the header names the map; an Aerial map's sea is open sky with no biome, its islands as the Surface map's", { skip: P0_SKIP }, async () => {
+    const { GridDataExporter } = await import("../../src/studios/world/app/GridDataExporter.js");
+    const { FILRODENSWMB } = await import("../../src/config.js");
+    const { app } = await exporterApp();
+    const area = { x: 0, y: 0, width: app.mapWidth, height: app.mapHeight };
+    const surface = GridDataExporter.build(app, { area, map: { type: "surface", name: "Surface map" } });
+    assert.equal(surface.schemaVersion, 2);
+    assert.equal(FILRODENSWMB.GRID_DATA.SCHEMA_VERSION, 2);
+    assert.deepEqual(surface.map, { type: "surface", name: "Surface map" });
+    assert.equal(GridDataExporter.build(app, { area }).map, undefined, "no map named, no header field");
+    assert.ok(!Object.values(surface.cells).some((cell) => cell.terrainBand === "openSky"), "a Surface map has no open sky");
+
+    const sky = GridDataExporter.build(app, { area, map: { type: "aerial", name: "Aerial map" }, sky: true });
+    assert.deepEqual(sky.map, { type: "aerial", name: "Aerial map" });
+    let open = 0;
+    let land = 0;
+    for (const [offset, cell] of Object.entries(sky.cells)) {
+        const below = surface.cells[offset];
+        if (below.terrainBand === "deepOcean" || below.terrainBand === "shallowOcean") {
+            open++;
+            assert.equal(cell.terrainBand, "openSky", offset);
+            assert.deepEqual(cell.biome, { id: null, name: "", code: null }, "no biome over open sky");
+            assert.deepEqual({ ...cell, terrainBand: below.terrainBand, biome: below.biome }, below, "the rest of the cell as read");
+        } else {
+            land++;
+            assert.deepEqual(cell, below, "an island's cell as the Surface map's");
+        }
+    }
+    assert.ok(open > 0 && land > 0, "both kinds of cell in the area");
+});

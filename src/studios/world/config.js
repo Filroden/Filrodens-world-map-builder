@@ -1375,7 +1375,9 @@ export const WORLD_CONFIG = {
         // Bump only for a breaking change to the flag's shape (a field removed, renamed, or
         // reinterpreted). Adding a new optional field to a cell does not require a bump - existing
         // consumers reading older fields are unaffected.
-        SCHEMA_VERSION: 1,
+        // 2 (Layers 25a): the header's `map`, and an Aerial map's `openSky` terrain band; a Surface
+        // map's cells are as version 1's.
+        SCHEMA_VERSION: 2,
         // Land terrain bands are each defined by a lower threshold only, open-ended at the top, and
         // read against the map's effective sea level (MapStateManager.getDerivedMapParameters's
         // `params.seaLevel`, not the raw uiState.seaLevel slider - Advanced-mode maps pin their

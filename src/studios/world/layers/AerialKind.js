@@ -202,7 +202,8 @@ export const AERIAL_KIND = Object.freeze({
         },
     }),
 
-    export: Object.freeze({ what: "exportWhatAerial", sheetHint: "FILRODENSWMB.UI.ExportSheetHintMap" }),
+    // A scene of its own (Layers 25a), its grid cell data read from its terrain with its sea as open sky
+    export: Object.freeze({ what: "exportWhatAerial", sheetHint: "FILRODENSWMB.UI.ExportSheetHintMap", scene: Object.freeze({ gridData: "sky" }) }),
 
     /** Its card's own lines: its band, when it was made from the surface, its marks; left out, why. */
     card(app, entry) {

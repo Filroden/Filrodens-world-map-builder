@@ -123,6 +123,20 @@ export class LabelLayout {
     /** The last result of each render pass. */
     #results = new Map();
 
+    /**
+     * The last result of each pass, to be put back (Layers 25a): an export that draws other maps
+     * leaves the map in view's names placed as they were, since each layout starts from the last.
+     * @returns {Map<string, object>}
+     */
+    kept() {
+        return new Map(this.#results);
+    }
+
+    /** Puts back what `kept` gave. */
+    restore(kept) {
+        if (kept) this.#results = new Map(kept);
+    }
+
     /** Each region candidate list's spill costs, by box size. */
     #spills = new WeakMap();
 

@@ -265,6 +265,10 @@ test("Export is on every map type, the Underground map's kind remembered apart f
     assert.deepEqual(what, { surface: "exportWhatSurface", geology: "exportWhatGeology", underground: "exportWhatUnderground" });
     assert.equal(FILRODENSWMB.EXPORT_PNG.WHAT_SETTINGS, undefined, "the kernel names none");
     assert.equal(WORLD_DEFINITION.legendFor("underground").open, UNDERGROUND_LEGEND.open, "its Report's legend registered");
+    // Each kind's scene (Layers 25a): the maps with terrain carry grid data (the Aerial map's with its
+    // open sky), a band's scene none, and the Geology map's picture is a page, not a scene
+    const scenes = Object.fromEntries(["surface", "geology", "underground", "aerial"].map((type) => [type, WORLD_DEFINITION.mapKindFor(type).export.scene]));
+    assert.deepEqual(scenes, { surface: { gridData: "terrain" }, geology: { page: true }, underground: { gridData: null }, aerial: { gridData: "sky" } });
 });
 
 test("the map an export draws: the Underground map in view by its full name, the Geology map, else the Surface map", () => {
@@ -274,6 +278,9 @@ test("the map an export draws: the Underground map in view by its full name, the
     assert.deepEqual(MapReport.exportedMap({ mapType: "geology", undergroundShown: null, geology: { exists: true, view: { surface: false } } }), { type: "geology", name: "FILRODENSWMB.UI.LayerGeologyFull", surfaceBeneath: false });
     assert.deepEqual(MapReport.exportedMap({ mapType: "surface", undergroundShown: null, geology: { exists: true } }), { type: "surface", name: "FILRODENSWMB.UI.LayerSurfaceFull", surfaceBeneath: false });
     assert.equal(MapReport.exportedMap({ mapType: "underground", undergroundShown: { exists: false }, geology: null }).type, "surface", "an Underground map not made yet: the Surface map");
+    // The Aerial map in view (Layers 25a), by its own name, the surface's picture beneath it with Show the surface
+    const sky = { names: { full: "Aerial map", short: "Aerial map" }, view: { surface: true } };
+    assert.deepEqual(MapReport.exportedMap({ mapType: "aerial", undergroundShown: null, aerialShown: sky, geology: { exists: true } }), { type: "aerial", name: "Aerial map", surfaceBeneath: true });
 });
 
 test("the Underground map's Report: its heading names the world and the map, its legend the floor and dark water the area shows", () => {

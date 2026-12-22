@@ -108,7 +108,8 @@ export const SURFACE_KIND = Object.freeze({
      * Its image export (FA4d, 11.7 and 11.9): the client setting that remembers the What chosen on
      * it (Map only or Report; the key as it has always been), and the Report's hint.
      */
-    export: Object.freeze({ what: "exportWhatSurface", sheetHint: "FILRODENSWMB.UI.ExportSheetHintMap" }),
+    // Its scene carries the grid cell data read from its terrain (Layers 25a)
+    export: Object.freeze({ what: "exportWhatSurface", sheetHint: "FILRODENSWMB.UI.ExportSheetHintMap", scene: Object.freeze({ gridData: "terrain" }) }),
 
     /**
      * Its page (see SurfacePage), from its data with its world's settings merged in, and its links.

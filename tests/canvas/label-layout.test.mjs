@@ -217,3 +217,18 @@ test("a custom river's name follows its course, turned to the stretch it sits on
     const moved = { ...item, labelData: { x: 50, y: 60 } };
     assert.deepEqual(new LabelLayout().layout([moved], { pins: [], pinWidth, pass: "normal" }).position(moved), { x: 50, y: 60 });
 });
+
+test("names placed again after another map's are where they were once its placements are put back (Layers 25a)", () => {
+    // A crowd of names, so where each lands depends on where the layout starts from
+    const here = Array.from({ length: 30 }, (_, k) => pinItem(`h${k}`, 100 + (k % 6) * 30, 100 + Math.floor(k / 6) * 14, k % 3 ? "town" : "city"));
+    const there = Array.from({ length: 30 }, (_, k) => pinItem(`t${k}`, 105 + (k % 6) * 29, 103 + Math.floor(k / 6) * 15, "town"));
+    const options = (items) => ({ pins: items.map((item) => item.pin), pinWidth, pass: "normal" });
+    const layout = new LabelLayout();
+    const first = layout.layout(here, options(here));
+    const before = here.map((item) => first.position(item));
+    const kept = layout.kept();
+    layout.layout(there, options(there));
+    layout.restore(kept);
+    const again = layout.layout(here, options(here));
+    assert.deepEqual(here.map((item) => again.position(item)), before, "the same places as before");
+});

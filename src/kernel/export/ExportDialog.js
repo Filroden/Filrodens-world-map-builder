@@ -79,12 +79,17 @@ const SHORT_BELOW = 760;
  *   map's parent map; a World studio map's column has none); shown when there are two or more.
  * @property {string} [kindSetting] - The setting the What chosen is remembered in.
  * @property {Array<{id: string, name: string, on?: boolean}>} [parts] - The parts of the map that
- *   may be exported together (a settlement map's levels, L-under c; a world's maps in Layers 2;
- *   see ExportParts): listed under the What with a box each, all ticked, when there are two or
- *   more, at least one staying ticked. Each part ticked is drawn on the same area at the same
- *   scale (`draw`'s and `samples`' choice names it, `part`), its own image named after it; two or
- *   more are saved as one zip.
+ *   may be exported together (a settlement map's levels, L-under c; a world's maps, Layers 25a;
+ *   see ExportParts): listed under the What with a box each, those `on` ticked (all, unless said),
+ *   when there are two or more, at least one staying ticked. Each part ticked is drawn on the same
+ *   area at the same scale (`draw`'s and `samples`' choice names it, `part`), its own image named
+ *   after it; two or more are saved as one zip. On Export to scene, `exportScene`'s choice names
+ *   the parts ticked (`parts`), and `previous` and `pageCount` are asked for them.
  * @property {string} [partsLabel] - The parts' heading ("Levels").
+ * @property {boolean} [partOwnName] - A part ticked alone is named by `fileName` (asked with the
+ *   part, `part`), not as `<file name> - <part>` (a world's maps: one map is named as its own export).
+ * @property {(count: number) => string} [partsHint] - The line under the parts, in place of the
+ *   kernel's (the scenes a world's maps make).
  * @property {((area: object) => void)} [cut] - Opens Cut regional world… on the area.
  * @property {((on: boolean) => void)} [hold] - Holds the studio while the export draws, and frees it.
  * @property {{type: string, size: number}} [grid] - A scene's: the map's grid type and size.
@@ -92,9 +97,10 @@ const SHORT_BELOW = 760;
  * @property {number} [maxSide] - A scene's: the graphics card's largest texture.
  * @property {string} [sceneName] - A scene's: the name it is first offered.
  * @property {string} [folder] - A scene's: the folder it is first offered.
- * @property {(area: object) => number} [pageCount] - A scene's: the journal pages the area gives.
- * @property {(name: string) => Promise<object|null>} [previous] - A scene's: the area and scale the scene of that name was made with.
- * @property {(choice: object, progress: {onTile: Function, onStage: Function, signal: AbortSignal}) => Promise<boolean>} [exportScene] - Makes the scene.
+ * @property {(area: object, parts?: string[]) => number} [pageCount] - A scene's: the journal pages the area gives (on the parts ticked).
+ * @property {(name: string, parts?: string[]) => Promise<object|object[]|null>} [previous] - A scene's: the area and scale the scene of
+ *   that name was made with; for parts, a list of those of each part's scene (each naming it, `scene`), the first differing warned of.
+ * @property {(choice: object, progress: {onTile: Function, onStage: Function, onPart: (id: string) => void, signal: AbortSignal}) => Promise<boolean>} [exportScene] - Makes the scene (a scene a part ticked).
  */
 export class ExportDialog {
     /**
@@ -146,7 +152,14 @@ export class ExportDialog {
     /** The parts listed (two or more; see the source's `parts`), or null. */
     get #listedParts() {
         const parts = this.#source.parts;
-        return !this.#scene && parts?.length > 1 ? parts : null;
+        return parts?.length > 1 ? parts : null;
+    }
+
+    /** The ids of the parts ticked, in order (the scene export's and its lookups'). */
+    #partIds() {
+        return this.#partsChosen()
+            .filter(Boolean)
+            .map((part) => part.id);
     }
 
     /** The parts to draw, in order: those ticked, or the one part (null: the map as it is). */
@@ -268,6 +281,8 @@ export class ExportDialog {
         if (this.#drawing) return;
         this.#partsOn = ExportParts.toggle(this.#partsOn, id, checked);
         this.#update({ estimate: true });
+        // Another set of scenes: the one made before with another area or scale looked for again
+        if (this.#scene) this.#lookForScene();
     }
 
     /** The What row: another kind, the dialogue changed in place (its action, the sheet, the size). */
@@ -550,13 +565,14 @@ export class ExportDialog {
     /** Looks for a scene of the name given, made by an earlier export (see the warning). */
     async #lookForScene() {
         const name = this.#sceneNameChosen();
+        const ids = this.#partIds();
         let previous = null;
         try {
-            previous = (await this.#source.previous?.(name)) ?? null;
+            previous = (await this.#source.previous?.(name, this.#partIds())) ?? null;
         } catch (error) {
             console.warn("FWMB | The scene's earlier export could not be read:", error);
         }
-        if (name !== this.#sceneNameChosen()) return;
+        if (name !== this.#sceneNameChosen() || ids.join("\n") !== this.#partIds().join("\n")) return;
         this.#previous = previous;
         this.#update();
     }
@@ -565,9 +581,18 @@ export class ExportDialog {
         return this.#parts.sceneName?.value.trim() || this.#source.sceneName || "";
     }
 
+    /**
+     * What the warning is about: the scene made with another area or scale than the choice, or
+     * (a world's maps, `previous` giving one for each scene ticked) the first of them that is.
+     */
+    #madeOther() {
+        const chosen = { ...this.#area, scale: this.#scale };
+        return [this.#previous].flat().find((made) => !!made && !SceneArea.same(made, chosen)) ?? null;
+    }
+
     /** The warning's Use the scene's area and scale. */
     #useMade() {
-        const made = this.#previous;
+        const made = this.#madeOther();
         if (!made || this.#drawing) return;
         this.#preset = "drawn";
         this.#setArea(made);
@@ -734,7 +759,7 @@ export class ExportDialog {
                 else delete row.dataset.tooltip;
             }
         }
-        if (parts.partsHint) parts.partsHint.textContent = i18n.format(count > 1 ? "FILRODENSWMB.UI.ExportPartsZip" : "FILRODENSWMB.UI.ExportPartsOne", { count });
+        if (parts.partsHint) parts.partsHint.textContent = source.partsHint ? source.partsHint(count) : i18n.format(count > 1 ? "FILRODENSWMB.UI.ExportPartsZip" : "FILRODENSWMB.UI.ExportPartsOne", { count });
 
         // The Area
         for (const button of parts.presets) button.setAttribute("aria-pressed", String(button.dataset.exportPreset === this.#preset));
@@ -810,11 +835,11 @@ export class ExportDialog {
             if (this.#typedName === null) parts.fileName.value = this.#fileName();
             // Several parts as one zip; one part of several named after it ("… - Upper hall.png")
             const extension = ImageFormat.byId(this.#format).extension;
-            const one = this.#listedParts && count === 1 ? this.#partsChosen()[0] : null;
+            const one = this.#listedParts && count === 1 && !source.partOwnName ? this.#partsChosen()[0] : null;
             parts.ext.textContent = count > 1 ? ".zip" : one ? ` - ${one.name}.${extension}` : `.${extension}`;
         }
         if (parts.warn) {
-            const differs = !!this.#previous && !SceneArea.same(this.#previous, { ...this.#area, scale });
+            const differs = !!this.#madeOther();
             parts.warn.hidden = !differs;
             if (differs) parts.warnText.innerHTML = this.#warnText();
         }
@@ -916,15 +941,16 @@ export class ExportDialog {
     /** Generate journals, with how many pages the area gives. */
     #pagesText() {
         const { i18n } = platform;
-        const count = this.#source.pageCount?.(this.#area);
+        const count = this.#source.pageCount?.(this.#area, this.#partIds());
         return Number.isFinite(count) ? i18n.format(count === 1 ? "FILRODENSWMB.UI.ExportScenePage" : "FILRODENSWMB.UI.ExportScenePages", { count }) : i18n.localize("FILRODENSWMB.UI.GenerateJournals");
     }
 
     /** The warning's text: what the scene was made with (escaped), and what a different choice leaves. */
     #warnText() {
         const { i18n, utils } = platform;
-        const made = this.#previous;
-        const name = `<b>${utils.escapeHtml(this.#sceneNameChosen())}</b>`;
+        const made = this.#madeOther();
+        // The scene named, or (a world's maps) the first of the scenes ticked made with another area or scale
+        const name = `<b>${utils.escapeHtml(made.scene ?? this.#sceneNameChosen())}</b>`;
         const whole = SceneArea.same({ ...made, scale: 1 }, { ...SceneArea.snap({ x: 0, y: 0, ...this.#source.map }, this.#source.grid ?? {}, this.#source.map).area, scale: 1 });
         const scale = this.#scaleText(Number(made.scale));
         const first = whole ? i18n.format("FILRODENSWMB.UI.ExportSceneWarnWhole", { name, scale }) : i18n.format("FILRODENSWMB.UI.ExportSceneWarnArea", { name, scale, width: Math.round(made.width).toLocaleString(), height: Math.round(made.height).toLocaleString() });
@@ -932,7 +958,10 @@ export class ExportDialog {
     }
 
     #fileName() {
-        if (this.#source.fileName) return this.#source.fileName({ preset: this.#preset, scale: this.#scale, kind: this.#kindId });
+        // A part ticked alone, named as its own export where the source says so (a world's maps)
+        const chosen = this.#partsChosen();
+        const part = this.#source.partOwnName && chosen.length === 1 ? (chosen[0]?.id ?? null) : null;
+        if (this.#source.fileName) return this.#source.fileName({ preset: this.#preset, scale: this.#scale, kind: this.#kindId, part });
         return ExportArea.fileName({ name: this.#source.name, preset: this.#preset, scale: this.#scale });
     }
 
@@ -983,8 +1012,8 @@ export class ExportDialog {
         const fileName = this.#scene ? null : (this.#typedName ?? this.#fileName()).replace(/[\\/:*?"<>|]+/g, "_");
         const tiles = ExportScale.tiles(plan.part.width, plan.part.height, source.tileLimit);
         const drawn = this.#choice();
-        // The parts ticked, each drawn in turn (one pass of the tiles each), or the map alone
-        const chosen = this.#scene ? [null] : this.#partsChosen();
+        // The parts ticked, each drawn in turn (one pass of the tiles each, a scene's per scene), or the map alone
+        const chosen = this.#partsChosen();
         const several = chosen.length > 1;
         const formatLabel = this.#formats.find((each) => each.id === format)?.label ?? format;
         const choice = this.#scene ? this.#sceneChoice(area, scale, format) : null;
@@ -1020,7 +1049,11 @@ export class ExportDialog {
         let saved = false;
         try {
             if (this.#scene) {
-                saved = await source.exportScene(choice, { signal: drawing.signal, onTile: progress, onStage: (key) => stage(i18n.localize(key)) });
+                // Each part's scene in turn (a world's maps), the progress naming it as the images' does
+                const onPart = (id) => {
+                    partAt = Math.max(0, chosen.findIndex((part) => part?.id === id));
+                };
+                saved = await source.exportScene({ ...choice, parts: this.#partIds() }, { signal: drawing.signal, onTile: progress, onStage: (key) => stage(i18n.localize(key)), onPart });
             } else {
                 // Each part drawn and encoded in turn (its canvas let go before the next is drawn)
                 const files = [];
@@ -1031,7 +1064,9 @@ export class ExportDialog {
                     if (!canvas || drawing.signal.aborted) break;
                     stage(i18n.format("FILRODENSWMB.UI.ExportSaving", { format: formatLabel }));
                     const { blob, format: written } = await ImageFormat.encode(canvas, format);
-                    const name = part && source.parts?.length > 1 ? ExportParts.fileName(fileName, part.name, written.extension) : `${fileName}.${written.extension}`;
+                    // Named after its part among several (a part alone too, unless the source names it itself)
+                    const suffixed = !!part && source.parts?.length > 1 && (several || !source.partOwnName);
+                    const name = suffixed ? ExportParts.fileName(fileName, part.name, written.extension) : `${fileName}.${written.extension}`;
                     files.push({ name, blob });
                 }
                 if (!drawing.signal.aborted && files.length === chosen.length) {
@@ -1054,7 +1089,12 @@ export class ExportDialog {
         } finally {
             this.#drawing = null;
             marks[0]?.parentElement?.remove();
-            source.hold?.(false);
+            // The studio as it was before it is freed (a world's maps: the map in view drawn again)
+            try {
+                await source.hold?.(false);
+            } catch (error) {
+                console.error("FWMB | The studio could not be shown as it was after the export:", error);
+            }
             this.#toast?.remove();
             this.#toast = null;
         }

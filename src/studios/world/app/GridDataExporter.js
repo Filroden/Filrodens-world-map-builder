@@ -38,10 +38,14 @@ export class GridDataExporter {
      *     it are built, in the map's own pixels.
      * @param {{i: number, j: number}} [options.offset] - Subtracted from every cell's offsets (and
      *     the bounds), so the cell at the area's corner is the scene's first (see SceneArea.offset).
+     * @param {{type: string, name: string}|null} [options.map] - The map the scene is of (Layers
+     *     25a; schema 2), named in the header so a reader can tell a Surface scene from an Aerial one.
+     * @param {boolean} [options.sky] - The Aerial map's (Layers 25a): where its sea would be is open
+     *     sky, a cell over it reading `terrainBand: "openSky"` with no biome.
      * @returns {object|null} The full `gridData` payload, or `null` for a gridless map - there is
      * no cell geometry to aggregate into, so the feature does not run.
      */
-    static build(app, { regions = null, area = null, offset = { i: 0, j: 0 } } = {}) {
+    static build(app, { regions = null, area = null, offset = { i: 0, j: 0 }, map = null, sky = false } = {}) {
         if (app.uiState.gridType === GridDataExporter.#GRIDLESS_TYPE) return null;
 
         const grid = GridDataExporter.#buildGrid(app.uiState);
@@ -77,7 +81,8 @@ export class GridDataExporter {
             for (let j = j0; j < j1; j++) {
                 const polygon = grid.getVertices({ i, j });
                 const cellBounds = GridAggregator.getPolygonPixelBounds(polygon);
-                cells[`${i - offset.i},${j - offset.j}`] = GridDataExporter.#buildCell(app, params, polygon, cellBounds, biomeIdToKey, visibleRegions, visiblePins, visibleRoutes, namedRivers);
+                const cell = GridDataExporter.#buildCell(app, params, polygon, cellBounds, biomeIdToKey, visibleRegions, visiblePins, visibleRoutes, namedRivers);
+                cells[`${i - offset.i},${j - offset.j}`] = sky ? GridDataExporter.#overSky(cell) : cell;
             }
         }
 
@@ -85,11 +90,26 @@ export class GridDataExporter {
         return {
             schemaVersion: FILRODENSWMB.GRID_DATA.SCHEMA_VERSION,
             generatedAt: new Date().toISOString(),
+            // Which map the scene is of (schema 2): its type ("surface", "aerial") and its name
+            ...(map ? { map: { type: map.type, name: map.name } } : {}),
             grid: { type: gridType.value, typeName: gridType.name, size: MapStateManager.gridSizeOf(app.uiState.gridSize) },
             bounds: { iMin: i0 - offset.i, iMax: i1 - 1 - offset.i, jMin: j0 - offset.j, jMax: j1 - 1 - offset.j },
             cells,
         };
     }
+
+    /**
+     * An Aerial map's cell (Layers 25a): one whose most pixels are where the sea would be is over
+     * open sky, so it reads `terrainBand: "openSky"` and no biome; an island's cell is read as the
+     * Surface map's are.
+     */
+    static #overSky(cell) {
+        if (cell.terrainBand !== "deepOcean" && cell.terrainBand !== "shallowOcean") return cell;
+        return { ...cell, terrainBand: GridDataExporter.OPEN_SKY, biome: { id: null, name: "", code: null } };
+    }
+
+    /** The terrain band of an Aerial map's cell over open sky (schema 2). */
+    static OPEN_SKY = "openSky";
 
     /**
      * Constructs a standalone Grid instance from the map's own grid settings, independent of any

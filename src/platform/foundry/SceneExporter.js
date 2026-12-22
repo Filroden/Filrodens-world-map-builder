@@ -37,7 +37,14 @@ const extensionOf = (blob) => (blob?.type === "image/webp" ? "webp" : "png");
  *     pages, each `{item, text}`; an item takes the id of the page made for it.
  * @property {{x: number, y: number, width: number, height: number, scale: number}} made - The
  *     area and scale the scene was made with, kept on it so exporting again can say when they differ.
- * @property {() => Promise<unknown>} save - Saves the map once its items have their page ids.
+ * @property {(() => Promise<unknown>)|null} save - Saves the map once its items have their page
+ *     ids (none for all but the last of several scenes, the world saved once after them).
+ * @property {Array<{key: string, name: string, blob: Blob}>} [imagePages] - Pictures put in the
+ *     scene's journal as image pages (Layers 25a: the Geology map's in the Surface map's scene's),
+ *     each found again by its key on the next export and its picture replaced.
+ * @property {boolean} [view] - Whether the scene is shown once made (default true; of several,
+ *     only the map in view's).
+ * @property {boolean} [notify] - Whether its toast is shown (default true; several scenes have one).
  * @property {(key: string) => void} [onStage] - Told each stage as it starts, by its string's key
  *     (the export dialogue's progress shows it).
  */
@@ -83,13 +90,53 @@ export class SceneExporter {
         }
 
         if (generateJournals && config.pages) stage("FILRODENSWMB.UI.ExportStepJournals");
-        const journalObj = generateJournals && config.pages ? await this.#createJournals(name, config.pages, overwriteJournals) : null;
+        let journalObj = generateJournals && config.pages ? await this.#createJournals(name, config.pages, overwriteJournals) : null;
+        // Its pictures (the Geology map's), in its journal whether or not it has pages of its own
+        if (config.imagePages?.length) journalObj = await this.#addImagePages(name, targetPath, config.imagePages, journalObj);
         stage("FILRODENSWMB.UI.ExportStepScene");
         await this.#createScene(config, playerImgPath, gmImgPath, journalObj);
 
         // The scene's name is the GM's own text: it goes in as a format value, which Foundry's
         // notifications escape
-        ui.notifications.info("FILRODENSWMB.UI.ExportSceneDone", { format: { name } });
+        if (config.notify !== false) ui.notifications.info("FILRODENSWMB.UI.ExportSceneDone", { format: { name } });
+    }
+
+    /**
+     * Puts pictures in the journal named as a scene, with no scene made (Layers 25a: the Geology
+     * map's picture exported without the Surface map's scene): uploaded to the folder, each an
+     * image page found again by its key.
+     * @param {{name: string, folder: string, imagePages: Array<{key: string, name: string, blob: Blob}>}} config
+     */
+    static async pages(config) {
+        const targetPath = await this.#ensureDirectoryExists(config.folder);
+        await this.#addImagePages(config.name, targetPath, config.imagePages, null);
+    }
+
+    /**
+     * Each picture uploaded beside the scene's images (`<scene>_<key>.png`) and shown on an image
+     * page of the scene's journal (made if there is none), the page an earlier export made for the
+     * same key given the new picture, so exporting again never adds a second. A GM shows it to the
+     * players with Foundry's Show players.
+     * @returns {Promise<JournalEntry>} The journal.
+     */
+    static async #addImagePages(sceneName, targetPath, imagePages, journal) {
+        const FilePickerV2 = foundry.applications.apps.FilePicker.implementation;
+        const parent = journal ?? (await this.#createJournals(sceneName, { pins: [], regions: [], routes: [] }, false));
+        const stem = sceneName.replace(/[^a-z0-9]/gi, "_").toLowerCase();
+        for (const { key, name, blob } of imagePages) {
+            const filename = `${stem}_${key}.${extensionOf(blob)}`;
+            await FilePickerV2.upload("data", targetPath, new File([blob], filename, { type: blob.type }));
+            const src = `${targetPath}/${filename}`;
+            const data = { name, type: "image", src, flags: { [FILRODENSWMB.ID]: { imagePage: key } } };
+            const kept = parent.pages.find((page) => page.getFlag?.(FILRODENSWMB.ID, "imagePage") === key);
+            try {
+                if (kept) await kept.update(data);
+                else await JournalEntryPage.create(data, { parent });
+            } catch (err) {
+                console.error(`FWMB | DATABASE ERROR: Failed to make the image page ${name}`, err);
+            }
+        }
+        return parent;
     }
 
     /**
@@ -230,7 +277,7 @@ export class SceneExporter {
 
         // Save the map payload so the new journalPageId links persist
         await config.save?.();
-        scene.view();
+        if (config.view !== false) scene.view();
     }
 
     /**

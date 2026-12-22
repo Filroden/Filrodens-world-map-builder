@@ -73,6 +73,9 @@ export function createWebPlatform({ strings, lang, handlebars, fetchTemplate, re
             async previous() {
                 return null;
             },
+            async pages() {
+                throw new Error("The web version cannot export to a scene");
+            },
         },
         frame: {
             idLength: TITLE_ID_LENGTH,

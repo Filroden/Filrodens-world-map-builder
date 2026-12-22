@@ -1793,10 +1793,10 @@ export class MapStudio {
 
     /**
      * A tool's lede for the map in view: its map type's, else its own. Export's offers a scene only
-     * where one can be made (Foundry, on the Surface map; FA5c, the audit's sc 57).
+     * where one can be made (Foundry, on a map with a scene of its own; FA5c, the audit's sc 57).
      */
     #ledeKey(entry) {
-        if (entry?.id === "export" && !(platform.scene.available && this.mapType === MAP_TYPES.SURFACE)) return "FILRODENSWMB.UI.LedeExportImage";
+        if (entry?.id === "export" && !this.#sceneOffered()) return "FILRODENSWMB.UI.LedeExportImage";
         return entry?.ledes?.[this.mapType] ?? entry?.lede ?? null;
     }
 
@@ -2257,8 +2257,8 @@ export class MapStudio {
         context.config = FILRODENSWMB;
         context.activeTool = this.activeTool;
         // Whether the host can export to a scene (Foundry can; the web version cannot)
-        // Scene export is the Surface map's: the Geology and Underground maps export as an image only
-        context.sceneExport = platform.scene.available && this.mapType === MAP_TYPES.SURFACE;
+        // Every map with a scene of its own (Layers 25a): the Geology map exports as an image only
+        context.sceneExport = this.#sceneOffered();
 
         if (regionId === "toolbar") Object.assign(context, this.#railContext());
         if (regionId === "worldbar") context.worldBar = this.#worldBarContext();
@@ -4906,7 +4906,7 @@ export class MapStudio {
         const view = this.#layerView();
         if (!view) return;
         Object.assign(view, change);
-        this.#drawSky();
+        void this.#drawSky();
         this.#drawGeology();
         this.#drawUnderground();
         this.#syncMapControls();
@@ -7236,7 +7236,7 @@ export class MapStudio {
             this.#vectorsDrawnFor = document;
             this._repaintVectors();
         }
-        this.#drawSky();
+        void this.#drawSky();
         this.#drawGeology();
         this.#drawUnderground();
         this.#drawCartography();
@@ -7268,17 +7268,20 @@ export class MapStudio {
         const aerial = this.aerialShown;
         const terrainOf = aerial ? aerial.document : this.#surface;
         const drawn = this.#terrainDrawnFor ?? this.#surface;
+        // What it started, for an export to wait for (Layers 25a); the map in view's own change waits for nothing
+        let work = null;
         if (drawn !== terrainOf) {
             if (aerial && drawn === this.#surface) this.canvasEngine.snapshotBelow();
             this.#terrainDrawnFor = terrainOf;
-            if (aerial && !aerial.terrainMade) void this.#makeAerialTerrain(aerial);
+            if (aerial && !aerial.terrainMade) work = this.#makeAerialTerrain(aerial);
             else if (terrainOf.terrainPending) {
                 // Its terrain changed while another map was in view (4b: Update all's refresh, an edit's change due after the switch)
                 terrainOf.terrainPending = false;
-                void this.generateTerrain();
-            } else if (this.currentElevationData) void this._repaintCanvas(null, { verifyPeak: true });
+                work = this.generateTerrain();
+            } else if (this.currentElevationData) work = this._repaintCanvas(null, { verifyPeak: true });
         }
         this.canvasEngine.showSky(aerial ? { surface: aerial.view.surface, opacity: aerial.view.opacity } : null);
+        return work ?? Promise.resolve();
     }
 
     /**
@@ -7354,7 +7357,7 @@ export class MapStudio {
         SettlementMaps.invalidate(this);
         if (this.mapType === MAP_TYPES.AERIAL && !this.aerialShown) this.#setMapType(MAP_TYPES.SURFACE);
         else {
-            this.#drawSky();
+            void this.#drawSky();
             if (terrain && this.aerialShown?.terrainMade) void this.landMasksChanged(true);
             // Made again when next shown (4b: refreshed by Update all while another map is in view)
             else if (terrain && this.aerial.made?.terrainMade) this.aerial.made.document.terrainPending = true;
@@ -8252,17 +8255,22 @@ export class MapStudio {
             await this.#labelFacesReady();
             const { i18n } = platform;
             const saved = this.currentSaveName || i18n.localize("FILRODENSWMB.UI.UnsavedMapName");
-            // The map exported: the Surface map, or the Geology map or the Underground map in view
+            // The map exported: the Surface map, or the Geology, Underground or Aerial map in view
             // (Sub B2a2b2b2), which is drawn over it on the canvas
             const shown = MapReport.exportedMap(this);
-            // The Geology and Underground maps' images are named as their map, apart from the Surface map's
-            const base = shown.type === MAP_TYPES.SURFACE ? saved : `${saved} - ${shown.name}`;
+            // A layer map's image is named as its map, apart from the Surface map's
+            const base = MapStudio.#exportBase(saved, shown);
             const aged = HistoryView.exportName(this, base);
             const name = TravelView.exportName(this, aged);
             const title = name !== aged ? "FILRODENSWMB.UI.ExportThisJourney" : aged !== base ? "FILRODENSWMB.UI.ExportThisAge" : "FILRODENSWMB.UI.ExportPNG";
             const engine = this.canvasEngine;
             const mapType = shown.type;
-            const report = this.#exportReport(mapType, shown.name, TravelView.exportName(this, HistoryView.exportName(this, saved)), shown.surfaceBeneath);
+            const heading = TravelView.exportName(this, HistoryView.exportName(this, saved));
+            const report = this.#exportReport(mapType, shown.name, heading, shown.surfaceBeneath);
+            // The world's maps (Layers 25a): each ticked drawn on the same area at the same scale, its
+            // own file and sheet; not on Export this age or Export this journey, which are one map's
+            const maps = name === base ? this.#exportMaps() : [];
+            const listed = maps.length > 1;
             const { SETTINGS } = FILRODENSWMB.EXPORT_PNG;
             // What its kind registers (FA4d): the setting remembering its What, and its Report's hint
             const exported = MapKinds.of(mapType).export;
@@ -8285,15 +8293,27 @@ export class MapStudio {
                     },
                 ],
                 kindSetting: exported.what,
-                fileName: ({ preset, scale, kind }) => ExportArea.fileName({ name, preset, scale, kind }),
+                ...(listed ? this.#mapsPart(maps) : {}),
+                // One map ticked is named as its own export; several are the world's zip
+                fileName: ({ preset, scale, kind, part }) => {
+                    const one = part ? maps.find((map) => map.id === part) : null;
+                    const named = one ? MapStudio.#exportBase(saved, { type: one.type, name: one.full }) : listed ? saved : name;
+                    return ExportArea.fileName({ name: named, preset, scale, kind });
+                },
                 samples: async (area, scale, choice) => {
                     const sample = await engine.exportSamples(scale, { area });
                     // A report's pixels are its whole sheet's
                     return choice?.kind === "report" ? { ...sample, pixels: report.pixels(area, scale) } : sample;
                 },
                 draw: async (area, scale, options) => {
+                    // The map ticked shown on the canvas first (the map in view drawn again once the export ends)
+                    if (listed) await this.#showForExport(options.part ?? null);
+                    if (options.signal?.aborted) return null;
                     const map = await engine.drawExport(area, scale, options);
-                    return map && options.kind === "report" && !options.signal?.aborted ? report.draw(map, area) : map;
+                    if (!map || options.kind !== "report" || options.signal?.aborted) return map;
+                    // Its own sheet: its heading and its legend, read with it in view
+                    const drawn = listed ? MapReport.exportedMap(this) : shown;
+                    return (listed ? this.#exportReport(drawn.type, drawn.name, heading, drawn.surfaceBeneath) : report).draw(map, area);
                 },
             });
         } finally {
@@ -8334,9 +8354,122 @@ export class MapStudio {
             drawPreview: (side) => engine.exportPreview(side),
             cutOff: () => this.cutOff(),
             cut: (area) => this.#cutFromArea(area),
-            hold: (on) => this.#holdForExport(on),
+            // Freed once the map in view is drawn again (Layers 25a: after another was drawn for the export)
+            hold: async (on) => {
+                if (!on) await this.#restoreAfterExport();
+                this.#holdForExport(on);
+            },
         };
     }
+
+    /** Whether Export to scene is offered on the map in view: in Foundry, on a map with a scene of its own (Layers 25a; see MapKinds' `export.scene`). */
+    #sceneOffered() {
+        const scene = MapKinds.of(this.mapType)?.export?.scene;
+        return platform.scene.available && !!scene && !scene.page;
+    }
+
+    /** An export's name for one map: the world's for the Surface map, `<world> - <map>` for another. */
+    static #exportBase(saved, { type, name }) {
+        return type === MAP_TYPES.SURFACE ? saved : `${saved} - ${name}`;
+    }
+
+    /**
+     * The world's maps an export may draw together (Layers 25a), top first: the Aerial map, the
+     * Surface map, its Underground maps from the top band down, then the Geology map. Each is
+     * `{ id, type, short, full, map, document }`. None from a settlement map.
+     */
+    #exportMaps() {
+        if (this.inSettlement) return [];
+        const maps = this.worldMaps();
+        const order = [MAP_TYPES.AERIAL, MAP_TYPES.SURFACE, MAP_TYPES.UNDERGROUND, MAP_TYPES.GEOLOGY];
+        return order.flatMap((type) => maps.filter((map) => map.type === type)).map((map) => ({ ...map, ...this.#mapNames(map) }));
+    }
+
+    /** A map's short and full names, as the layer switcher gives them. */
+    #mapNames(map) {
+        const { i18n } = platform;
+        if (map.map?.names) return map.map.names;
+        if (map.type === MAP_TYPES.GEOLOGY) return { short: i18n.localize("FILRODENSWMB.UI.LayerGeology"), full: i18n.localize("FILRODENSWMB.UI.LayerGeologyFull") };
+        return { short: i18n.localize("FILRODENSWMB.UI.LayerSurface"), full: i18n.localize("FILRODENSWMB.UI.LayerSurfaceFull") };
+    }
+
+    /** The id of the map in view among the world's maps (see worldMaps), or null. */
+    #inViewId() {
+        const id = this.mapId;
+        return this.worldMaps().find((map) => WorldRecord.names(id, map))?.id ?? null;
+    }
+
+    /**
+     * The export dialogue's Maps (Layers 25a; the kernel's parts, decision 80): each map by its
+     * short name, only the map in view ticked (the Geology map, last, unticked unless in view),
+     * one ticked alone named as its own export.
+     */
+    #mapsPart(maps) {
+        const inView = this.#inViewId();
+        return {
+            parts: maps.map((map) => ({ id: map.id, name: map.short, on: map.id === inView })),
+            partsLabel: platform.i18n.localize("FILRODENSWMB.UI.ExportMaps"),
+            partOwnName: true,
+        };
+    }
+
+    /** The map in view as an export began (Layers 25a), drawn again once it ends; null while none is drawing another. */
+    #exportShown = null;
+
+    /**
+     * Shows one of the world's maps on the canvas for an export to draw (Layers 25a): its document
+     * in the studio's hands, its terrain, vectors, overlays and Cartography drawn as `#setMapType`
+     * draws them, with its own Show settings, and nothing else changed (the tool open, the panels,
+     * the camera, Undo, what is unsaved). The map in view is kept to be drawn again (see
+     * #restoreAfterExport).
+     * @param {string|null} id - The map's id (see worldMaps); none, the map in view.
+     */
+    async #showForExport(id) {
+        const map = id ? this.worldMap(id) : null;
+        if (!map) return;
+        // The names' placements too: each layout starts from the last, so another map's would move them
+        this.#exportShown ??= { type: this.mapType, document: this.document, underground: this.#undergroundId, labels: this.canvasEngine?.labelPlacements?.() ?? null };
+        await this.#drawForExport(map.type, map.document ?? this.#surface, map.type === MAP_TYPES.UNDERGROUND ? map.id : this.#undergroundId);
+    }
+
+    /** The map in view as the export began drawn again (Layers 25a), once it has drawn others. */
+    async #restoreAfterExport() {
+        const was = this.#exportShown;
+        if (!was) return;
+        this.#exportShown = null;
+        // Drawn again whatever is on the canvas now (a Cancel may stop on the map in view, drawn after another), its names where they were
+        this.canvasEngine?.restoreLabelPlacements?.(was.labels);
+        this.#vectorsDrawnFor = null;
+        await this.#drawForExport(was.type, was.document, was.underground, { again: true });
+    }
+
+    /**
+     * Draws a map on the canvas for an export (see #showForExport): what `#setMapType` draws, with
+     * no tool cancelled and no panel changed, each drawing waited for (the Aerial map's terrain
+     * made the first time, the terrain refreshed), then a moment for the new sprites to reach the GPU.
+     */
+    async #drawForExport(type, document, undergroundId, { again = false } = {}) {
+        if (!again && type === this.mapType && document === this.document && undergroundId === this.#undergroundId) return;
+        await this.#terrainSettled();
+        this.#undergroundId = undergroundId;
+        this.mapType = type;
+        this.document = document;
+        if (document !== this.#vectorsDrawnFor) {
+            this.#vectorsDrawnFor = document;
+            this._repaintVectors();
+        }
+        await this.#drawSky();
+        await this.#terrainSettled();
+        this.#drawGeology();
+        this.#drawUnderground();
+        this.#drawCartography();
+        LinkTool.refresh(this);
+        const activeWindow = this.root?.ownerDocument.defaultView || window;
+        await new Promise((resolve) => activeWindow.setTimeout(resolve, MapStudio.#EXPORT_SETTLE_MS));
+    }
+
+    /** How long new sprites are given to reach the GPU before an export draws them. */
+    static #EXPORT_SETTLE_MS = 250;
 
     /**
      * The export's steer at 4× (DE): Cut regional world… opened on the export's area, which its
@@ -8367,6 +8500,11 @@ export class MapStudio {
             await this.#labelFacesReady();
             const { i18n } = platform;
             const engine = this.canvasEngine;
+            // The world's maps (Layers 25a): a scene for each ticked, the Geology map's picture a page in the Surface map's
+            const maps = this.#exportMaps();
+            const listed = maps.length > 1;
+            const inView = this.#inViewId();
+            const sceneMaps = (ids) => (ids?.length ? ids : [inView]).map((id) => maps.find((map) => map.id === id)).filter(Boolean);
             await ExportDialog.open({
                 ...this.#exportSource(),
                 kind: "scene",
@@ -8378,10 +8516,12 @@ export class MapStudio {
                 minCell: FILRODENSWMB.LIMITS.MIN_GRID_SIZE,
                 // A scene's background must fit the graphics card's largest texture to be shown
                 maxSide: engine.maxTextureSize(),
+                ...(listed ? { ...this.#mapsPart(maps), partsHint: () => MapStudio.#scenesHint() } : {}),
                 samples: (area, scale) => engine.exportSamples(scale, { area, forScene: true }),
-                pageCount: (area) => MapStudio.#pageCount(GeneratedDetails.journalPages(this, { area })),
-                previous: (name) => platform.scene.previous?.(name) ?? null,
-                exportScene: (choice, progress) => this.#exportScene(choice, progress),
+                // The map in view's pages, or, for several, those of each map ticked
+                pageCount: (area, ids) => (listed ? this.#scenePageCount(area, sceneMaps(ids)) : MapStudio.#pageCount(GeneratedDetails.journalPages(this, { area }))),
+                previous: (name, ids) => (listed ? this.#previousScenes(name, sceneMaps(ids)) : (platform.scene.previous?.(name) ?? null)),
+                exportScene: (choice, progress) => this.#exportScenes(choice, progress, listed ? sceneMaps(choice.parts) : null),
             });
         } finally {
             this.#exporting = false;
@@ -8391,6 +8531,143 @@ export class MapStudio {
     /** The map's grid as the scene export snaps to it: its type ("none" for gridless) and size in map pixels. */
     #exportGrid() {
         return { type: this.uiState.gridType ?? "none", size: MapStateManager.gridSizeOf(this.uiState.gridSize) };
+    }
+
+    /** The Maps list's line on Export to scene (Layers 25a): a scene for each map ticked, the Geology map's picture a page. */
+    static #scenesHint() {
+        return platform.i18n.localize("FILRODENSWMB.UI.ExportScenesHint");
+    }
+
+    /**
+     * A map's scene's name (Layers 25a): the Surface map's the Scene name given, another map's
+     * `<scene name> - <map>`, the same whether it is exported alone or with the rest.
+     */
+    static #sceneNameOf(name, map) {
+        return map.type === MAP_TYPES.SURFACE ? name : `${name} - ${map.short}`;
+    }
+
+    /** Whether a map's scene export is a picture in the Surface map's scene's journal (the Geology map's), not a scene. */
+    static #pictureOnly(map) {
+        return !!MapKinds.of(map.type)?.export?.scene?.page;
+    }
+
+    /** The journal pages the scenes of the maps ticked make on an area (each map's read with it in the studio's hands). */
+    #scenePageCount(area, maps) {
+        let count = 0;
+        for (const map of maps) {
+            if (MapStudio.#pictureOnly(map)) continue;
+            count += this.onMap(map.document ?? this.#surface, () => MapStudio.#pageCount(GeneratedDetails.journalPages(this, { area })));
+        }
+        return count;
+    }
+
+    /**
+     * The area and scale each ticked map's scene was made with by an earlier export (Layers 25a),
+     * the Surface map's first, each naming its scene: the dialogue warns of the first that differs.
+     */
+    async #previousScenes(name, maps) {
+        const made = [];
+        const ordered = [...maps.filter((map) => map.type === MAP_TYPES.SURFACE), ...maps.filter((map) => map.type !== MAP_TYPES.SURFACE)];
+        for (const map of ordered) {
+            if (MapStudio.#pictureOnly(map)) continue;
+            const scene = MapStudio.#sceneNameOf(name, map);
+            const previous = await platform.scene.previous?.(scene);
+            if (previous) made.push({ ...previous, scene });
+        }
+        return made;
+    }
+
+    /**
+     * Makes the scenes of the maps ticked (Layers 25a), one after the other on the same area and
+     * scale, each map shown on the canvas in turn (see #showForExport): a scene each (see
+     * #exportScene), the Geology map's picture an image page in the Surface map's scene's journal
+     * (its journal alone when the Surface map is not ticked). The map in view is drawn again, the
+     * world saved once (the journal page ids its maps' items keep), and the map in view's scene
+     * shown. Cancel stops after the scene being made; those made stay. Resolves false when
+     * cancelled before any.
+     * @param {object} choice - The dialogue's (see #exportScene).
+     * @param {object} progress - The dialogue's, with `onPart`, told each map as it is drawn.
+     * @param {object[]|null} maps - The maps ticked (see #exportMaps), or null for the map in view alone.
+     */
+    async #exportScenes(choice, progress, maps) {
+        if (!maps) return this.#exportScene(choice, progress);
+        const { onTile, onPart, signal } = progress;
+        const engine = this.canvasEngine;
+        const width = Math.max(1, Math.round(choice.area.width * choice.scale));
+        const height = Math.max(1, Math.round(choice.area.height * choice.scale));
+        const perPass = ExportScale.tiles(width, height, engine.exportTileLimit()).length;
+        const scenes = maps.filter((map) => !MapStudio.#pictureOnly(map));
+        const pictures = maps.filter((map) => MapStudio.#pictureOnly(map));
+        // Each map's tiles counted as its own, as the dialogue counts each map's (its bar across them all)
+        const perScene = perPass * (choice.gmOverlay ? 2 : 1);
+        const inView = this.#inViewId();
+        const shownScene = scenes.find((map) => map.id === inView) ?? scenes.at(-1) ?? null;
+        const names = [];
+        // The Surface map's scene waits for the Geology map's picture, drawn last as it is listed
+        let surface = null;
+        for (const map of scenes) {
+            onPart?.(map.id);
+            await this.#showForExport(map.id);
+            if (signal.aborted) break;
+            const scene = await this.#drawScene({ ...choice, name: MapStudio.#sceneNameOf(choice.name, map) }, { ...progress, onTile: (done) => onTile(done, perScene) }, map, perPass);
+            if (!scene) break;
+            scene.view = map === shownScene;
+            if (map.type === MAP_TYPES.SURFACE && pictures.length) {
+                surface = scene;
+                continue;
+            }
+            await platform.scene.run(scene);
+            names.push(scene.name);
+        }
+        const imagePages = [];
+        for (const map of signal.aborted ? [] : pictures) {
+            onPart?.(map.id);
+            await this.#showForExport(map.id);
+            if (signal.aborted) break;
+            const picture = await this.#drawPicture(choice, { ...progress, onTile: (done) => onTile(done, perPass) }, map);
+            if (!picture) break;
+            imagePages.push(picture);
+        }
+        if (!signal.aborted) {
+            if (surface) {
+                await platform.scene.run({ ...surface, imagePages });
+                names.push(surface.name);
+            } else if (imagePages.length) await platform.scene.pages({ name: choice.name, folder: choice.folder, imagePages });
+        }
+        // The map in view drawn again before the world is saved with its maps' page ids
+        await this.#restoreAfterExport();
+        if (names.length || imagePages.length) {
+            await this.saveCurrentMap();
+            const { i18n } = platform;
+            // One toast for them all; one scene's names it, as an export of one map does
+            if (signal.aborted) platform.notify.info(i18n.format(names.length === 1 ? "FILRODENSWMB.UI.ExportScenesStoppedOne" : "FILRODENSWMB.UI.ExportScenesStopped", { count: names.length }));
+            else if (names.length === 1) platform.notify.info(i18n.format("FILRODENSWMB.UI.ExportSceneDone", { name: names[0] }));
+            else if (names.length) platform.notify.info(i18n.format("FILRODENSWMB.UI.ExportScenesDone", { count: names.length }));
+            else platform.notify.info(i18n.format("FILRODENSWMB.UI.ExportPictureDone", { name: choice.name }));
+        }
+        return names.length + imagePages.length > 0 && !signal.aborted;
+    }
+
+    /**
+     * The Geology map's picture for the Surface map's scene's journal (Layers 25a): drawn on the
+     * scene's area and scale with what players see, encoded in the scene's format.
+     * @returns {Promise<{key: string, name: string, blob: Blob}|null>} Null when cancelled.
+     */
+    async #drawPicture(choice, { onTile, signal }, map) {
+        const engine = this.canvasEngine;
+        let canvas;
+        try {
+            engine.setRenderPass("player");
+            this._repaintVectors();
+            await new Promise((resolve) => (this.root?.ownerDocument.defaultView || window).setTimeout(resolve, MapStudio.#EXPORT_SETTLE_MS));
+            canvas = signal.aborted ? null : await engine.drawExport(choice.area, choice.scale, { signal, pass: "player", onTile });
+        } finally {
+            engine.setRenderPass("normal");
+            this._repaintVectors();
+        }
+        if (!canvas || signal.aborted) return null;
+        const { blob } = await ImageFormat.encode(canvas, choice.format);
+        return { key: map.type, name: map.full, blob };
     }
 
     /** The journal pages a scene export makes (springs have none). */
@@ -8407,13 +8684,36 @@ export class MapStudio {
      * @param {{onTile: (done: number, total: number) => void, onStage: (key: string) => void, signal: AbortSignal}} progress
      * @returns {Promise<boolean>}
      */
-    async #exportScene(choice, { onTile, onStage, signal }) {
+    async #exportScene(choice, progress) {
+        const engine = this.canvasEngine;
+        const width = Math.max(1, Math.round(choice.area.width * choice.scale));
+        const height = Math.max(1, Math.round(choice.area.height * choice.scale));
+        const perPass = ExportScale.tiles(width, height, engine.exportTileLimit()).length;
+        const total = perPass * (choice.gmOverlay ? 2 : 1);
+        const map = this.#exportMaps().find((one) => one.id === this.#inViewId()) ?? { type: this.mapType };
+        const scene = await this.#drawScene(choice, { ...progress, onTile: (done) => progress.onTile(done, total) }, map, perPass);
+        if (!scene) return false;
+        await platform.scene.run({ ...scene, save: () => this.saveCurrentMap(), notify: true });
+        return true;
+    }
+
+    /**
+     * A map's scene, drawn and worked out with the map in the studio's hands: the player image,
+     * then the GM overlay, drawn in tiles from the area (each pass's vectors rebuilt first, as the
+     * canvas shows them for that pass), the images encoded, the grid cell data its kind carries
+     * (Layers 25a: the Surface map's, the Aerial map's with its open sky, none for a band) and the
+     * journal pages for the area. What the host makes the scene from (see SceneExporter's
+     * SceneExport), with no save; null when cancelled.
+     * @param {object} choice - The dialogue's, its `name` the scene's.
+     * @param {{onTile: (done: number) => void, onStage: (key: string) => void, signal: AbortSignal}} progress - `onTile` counting this scene's tiles.
+     * @param {{type: string, full?: string}} map - The map drawn.
+     * @param {number} perPass - The tiles a pass draws.
+     */
+    async #drawScene(choice, { onTile, onStage, signal }, map, perPass) {
         const engine = this.canvasEngine;
         const { area, scale, format } = choice;
         const width = Math.max(1, Math.round(area.width * scale));
         const height = Math.max(1, Math.round(area.height * scale));
-        const perPass = ExportScale.tiles(width, height, engine.exportTileLimit()).length;
-        const total = perPass * (choice.gmOverlay ? 2 : 1);
         const activeWindow = this.root?.ownerDocument.defaultView || window;
         // Each pass rebuilds the vectors for who sees them; the new sprites need a moment to reach the GPU
         const pass = async (mode, first) => {
@@ -8423,7 +8723,7 @@ export class MapStudio {
             this.#drawUnderground();
             await new Promise((resolve) => activeWindow.setTimeout(resolve, 250));
             if (signal.aborted) return null;
-            return engine.drawExport(area, scale, { signal, pass: mode, onTile: (done) => onTile(first + Math.min(done, perPass), total) });
+            return engine.drawExport(area, scale, { signal, pass: mode, onTile: (done) => onTile(first + Math.min(done, perPass)) });
         };
         let player;
         let gm = null;
@@ -8440,7 +8740,7 @@ export class MapStudio {
             this._repaintVectors();
             this.#drawUnderground();
         }
-        if (!player || signal.aborted) return false;
+        if (!player || signal.aborted) return null;
 
         onStage("FILRODENSWMB.UI.ExportStepEncoding");
         const { blob: playerBlob } = await ImageFormat.encode(player, format);
@@ -8448,16 +8748,19 @@ export class MapStudio {
         onStage("FILRODENSWMB.UI.ExportStepGridData");
         const grid = this.#exportGrid();
         let gridData = null;
-        if (grid.type !== "none") {
+        // Only where its kind carries it (Layers 25a): the maps with terrain
+        const carried = MapKinds.of(map.type)?.export?.scene?.gridData ?? null;
+        if (grid.type !== "none" && carried) {
             try {
-                gridData = GridDataExporter.build(this, { area, offset: SceneArea.offset(area, grid) });
+                const named = { type: map.type, name: map.full ?? this.#mapNames({ type: map.type }).full };
+                gridData = GridDataExporter.build(this, { area, offset: SceneArea.offset(area, grid), map: named, sky: carried === "sky" });
             } catch (error) {
                 // The grid data is an extra: the scene is still made without it
                 console.error("FWMB | Grid data export failed.", error);
             }
         }
-        if (signal.aborted) return false;
-        await platform.scene.run({
+        if (signal.aborted) return null;
+        return {
             name: choice.name,
             folder: choice.folder,
             generateJournals: choice.generateJournals,
@@ -8476,10 +8779,10 @@ export class MapStudio {
             gridData,
             pages: choice.generateJournals ? GeneratedDetails.journalPages(this, { area }) : null,
             made: { x: area.x, y: area.y, width: area.width, height: area.height, scale },
-            save: () => this.saveCurrentMap(),
+            save: null,
             onStage,
-        });
-        return true;
+            notify: false,
+        };
     }
 
     /**

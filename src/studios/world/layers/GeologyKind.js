@@ -138,7 +138,8 @@ export const GEOLOGY_KIND = Object.freeze({
      * Its image export (FA4d, 11.7 and 11.9): the client setting that remembers the What chosen on
      * it (Map only or Report; the key as it has always been), and the Report's hint.
      */
-    export: Object.freeze({ what: "exportWhatGeology", sheetHint: "FILRODENSWMB.UI.ExportSheetHintMap" }),
+    // No scene of its own (Layers 25a, Ken): ticked in Export to scene, its picture is a page in the Surface map's scene's journal
+    export: Object.freeze({ what: "exportWhatGeology", sheetHint: "FILRODENSWMB.UI.ExportSheetHintMap", scene: Object.freeze({ page: true }) }),
 
     /**
      * Its card's own lines (FA4c, 9.3; the rest is every card's, see WorldOverview.card): when it was

@@ -50,6 +50,9 @@ export class MapReport {
         if (app.mapType === MAP_TYPES.GEOLOGY && app.geology?.exists) return { type: MAP_TYPES.GEOLOGY, name: i18n.localize("FILRODENSWMB.UI.LayerGeologyFull"), surfaceBeneath: app.geology.view?.surface === true };
         const underground = app.undergroundShown;
         if (underground?.exists) return { type: MAP_TYPES.UNDERGROUND, name: underground.names.full, surfaceBeneath: underground.view?.surface === true };
+        // The Aerial map in view (Layers 25a), drawn over the Surface map's picture when Show the surface is on
+        const aerial = app.aerialShown;
+        if (aerial) return { type: MAP_TYPES.AERIAL, name: aerial.names.full, surfaceBeneath: aerial.view?.surface === true };
         return { type: MAP_TYPES.SURFACE, name: i18n.localize("FILRODENSWMB.UI.LayerSurfaceFull"), surfaceBeneath: false };
     }
 

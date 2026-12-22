@@ -116,6 +116,11 @@ const scene = {
         const { SceneExporter } = await import("./SceneExporter.js");
         return SceneExporter.run(config);
     },
+    /** Pictures put in the journal named as a scene, with no scene made (see SceneExporter.pages). */
+    async pages(config) {
+        const { SceneExporter } = await import("./SceneExporter.js");
+        return SceneExporter.pages(config);
+    },
     /** The area and scale the scene of this name was made with, or null (see SceneExporter.previous). */
     async previous(name) {
         const { SceneExporter } = await import("./SceneExporter.js");

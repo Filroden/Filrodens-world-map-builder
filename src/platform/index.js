@@ -51,7 +51,8 @@
  * - `grid`: `create({ type, size })`, a grid offering `getOffsetRange(rect)` and
  *   `getVertices({ i, j })` for "square", "hexR" and "hexC".
  * - `scene`: `available` (whether maps can be exported to a scene), `run(config)` with what the
- *   studio has made (see foundry/SceneExporter.js), and `previous(name)`, the area and scale the
+ *   studio has made (see foundry/SceneExporter.js), `pages(config)`, pictures put in the journal
+ *   named as a scene with no scene made, and `previous(name)`, the area and scale the
  *   scene of that name was made with (null on the web, or for no such scene).
  * - `frame`: `setTitle(text)`, the title of what holds the studio (Foundry's window, or the web
  *   page), and `idLength`, how many characters of a saved map's id the title shows (undefined
