@@ -13,6 +13,7 @@ import { WorldSettings } from "./WorldSettings.js";
  *
  *     manifest.json        { format, exportedAt, module: { version }, app, maps: [{ id, name, parentId }],
  *                            worlds: [world record], blobs: [hash], assets: [{ hash, type }] }
+ *                          (a world's links name their maps as a world file does; see LinkTransfer)
  *     maps/<id>.json       each map as MapPackage writes it (`assets` mode)
  *     assets/<hash>.<ext>  each image once, named by its content hash
  *     blobs/<hash>.gz      each blob once (see Blobs), named by its content hash
@@ -322,6 +323,9 @@ function readWorlds(list, mapIds) {
         // The fingerprints of the regional worlds it holds, so Out of date reads the same restored
         const prints = RegionalRecord.checkChildFingerprints(world.childFingerprints);
         if (Object.keys(prints).length) record.childFingerprints = prints;
+        // Its links as the backup holds them, unchecked: LinkTransfer.arrive checks them once its maps are in place
+        if (Array.isArray(world.links)) record.links = world.links;
+        if (Array.isArray(world.removedLinks)) record.removedLinks = world.removedLinks;
         worlds.push(record);
     }
     // A world cannot be its own parent. (A parent the backup does not hold may still be saved where

@@ -117,6 +117,24 @@ test("a world file carries its Underground maps' files, and reading it hands the
     assert.deepEqual(WorldFile.read(JSON.parse(JSON.stringify(carried))).layers.get("underground"), [{ file: { version: 7, anything: true }, card: { number: 3, band: { top: 4, bottom: 5 } }, carried: true }]);
 });
 
+test("what a run's fingerprint reads arrives as it was written, its fields in their own order (Ken's Layers 2.5c tests: every imported map read Out of date)", () => {
+    // Each as the studio makes it, its fields in another order than the import's rules list them
+    const drawn = {
+        manualRivers: [{ id: "river1", name: "Long", points: [{ x: 1, y: 2 }, { x: 3, y: 4 }], width: 4, visibility: "all", nameSource: "random", nameRoll: 0 }],
+        tectonicFaults: [{ id: "fault1", name: "Spine", description: "", points: [{ x: 0, y: 0 }, { x: 9, y: 9 }], type: "range", thickness: 40, strength: 0.5, color: "#aa5500", visibility: "all", style: "fold", revision: 2 }],
+        cultures: [{ id: "sky1", name: "Skyfolk", color: "#7aa6c9", nameBase: "Elven", openness: 0.5, density: 1, lives: ["aerial"], habitat: { river: 0, coast: 0 }, homelands: [{ x: 5, y: 6 }] }],
+        generatorSettings: { nameBase: "Elven", seed: "s", ages: [{ strife: "troubled", events: [{ culture: "sky1", kind: "migration" }], era: "darkAge", id: "age1" }] },
+    };
+    const source = { ...structuredClone(map), ...structuredClone(drawn) };
+    const written = write({ file: { name: "Eldoria", ...source }, cutFrom: null, held: false, regional: null });
+    const read = WorldFile.read(JSON.parse(JSON.stringify(written)));
+    const arrived = MapImport.read(read.maps[0].file, { newId: () => "x" }).mapData;
+    for (const field of ["manualRivers", "tectonicFaults"]) assert.equal(JSON.stringify(arrived[field]), JSON.stringify(drawn[field]), field);
+    const culture = ({ homelands: _homelands, ...rest }) => rest;
+    assert.equal(JSON.stringify(arrived.cultures.map(culture)), JSON.stringify(drawn.cultures.map(culture)));
+    assert.equal(JSON.stringify(arrived.generatorSettings.ages), JSON.stringify(drawn.generatorSettings.ages));
+});
+
 test("a layer map's own Cartography (FA4d) travels in its file through a world file and back, read by its own file's check", async () => {
     const { UndergroundFile } = await import("../../src/studios/world/layers/UndergroundFile.js");
     const cartography = { scaleEnable: true, scaleMatchWorld: true, scaleInterval: 90, scaleValue: 1, scaleMajorTicks: 4, scaleMinorTicks: 4, scaleX: 50, scaleY: 600, borderEnable: true, borderStyle: "ornate", borderColor: "#224466" };

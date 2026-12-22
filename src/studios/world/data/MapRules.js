@@ -1275,12 +1275,18 @@ function cleanNumTree(value, depth) {
     return copy;
 }
 
+/**
+ * An object's known fields, each cleaned by its rule, **in the order the object holds them**: a run's
+ * fingerprint (RunInputs) hashes some of them (cultures, ages, faults, custom rivers) as their JSON,
+ * so a map that arrived with its fields in the rules' order read as out of date though nothing in
+ * it had changed (Ken's Layers 2.5c tests).
+ */
 function cleanObject(value, fields, context) {
     if (!value || typeof value !== "object" || Array.isArray(value)) return DROP;
     const copy = {};
-    for (const [field, rule] of Object.entries(fields)) {
-        if (!Object.hasOwn(value, field)) continue;
-        const cleaned = cleanValue(value[field], rule, context);
+    for (const field of Object.keys(value)) {
+        if (!Object.hasOwn(fields, field)) continue;
+        const cleaned = cleanValue(value[field], fields[field], context);
         if (cleaned !== DROP) copy[field] = cleaned;
     }
     return copy;

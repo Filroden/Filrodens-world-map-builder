@@ -19,6 +19,8 @@ import { WorldSettings } from "./WorldSettings.js";
  *         blobs?,                               // the blobs its maps name (base64 by hash): a regional
  *                                               // world's cutBase, the Geology map's digest
  *         settlements?,                         // its settlement maps (L-surface; the Local studio's records)
+ *         links?, removedLinks?,                // its links, each end by its map's id in the file, and the
+ *                                               // generated ones the reader deleted (see LinkTransfer)
  *       },
  *       maps: [{ id, type, file, carried?, card? }], // its Surface map as a map file (see MapJson)
  *                                               // without the world's settings, then each layer
@@ -67,11 +69,12 @@ export class WorldFile {
      * @param {Array<{type: string, part: string, file: object, card?: object, carried?: boolean, blobs?: Array<{hash: string, bytes: Uint8Array}>}>} [options.layers] -
      *     Its layer maps as each kind gathers them (see MapKinds, `transfer`), in order, each with
      *     its id's suffix (`part`) and the blobs it names.
+     * @param {{links?: object[], removedLinks?: string[]}} [options.links] - Its links as they leave (LinkTransfer.gather).
      * @param {string} options.version - The module's version.
      * @param {Date} [options.exportedAt]
      * @returns {object}
      */
-    static write({ name, mapId, file, disabledIcons = [], cutFrom = null, held = false, regional = null, blobs = new Map(), settlements = [], layers = [], version, exportedAt = new Date() }) {
+    static write({ name, mapId, file, disabledIcons = [], cutFrom = null, held = false, regional = null, blobs = new Map(), settlements = [], layers = [], links = {}, version, exportedAt = new Date() }) {
         const { pinIcons = [], name: _mapName, owners, modelRun, ...data } = file;
         const { settings, mapData } = WorldSettings.split(data);
         settings.icons = { custom: pinIcons, disabled: [...disabledIcons] };
@@ -88,6 +91,8 @@ export class WorldFile {
         for (const layer of layers) for (const { hash, bytes } of layer.blobs ?? []) written.set(hash, bytes);
         if (written.size) world.blobs = Object.fromEntries([...written].map(([hash, bytes]) => [hash, Blobs.toBase64(bytes)]));
         if (settlements.length) world.settlements = settlements;
+        if (links.links?.length) world.links = links.links;
+        if (links.removedLinks?.length) world.removedLinks = links.removedLinks;
         const maps = [{ id: mapId, type: MAP_TYPES.SURFACE, file: mapFile }];
         for (const layer of layers) maps.push({ id: `${mapId}-${layer.part}`, type: layer.type, file: layer.file, ...(layer.carried ? { carried: true, card: layer.card ?? {} } : {}) });
         return { format: WORLD_FILE_FORMAT, formatVersion: WORLD_FORMAT, exportedAt: exportedAt.toISOString(), module: { version }, world, maps };
@@ -103,8 +108,9 @@ export class WorldFile {
      * And its settlement maps as the file holds them (`settlements`, unchecked: the Local studio's
      * rules check each as they arrive), at most LOCAL.MAX_SETTLEMENTS; and its layer maps by type
      * (`layers`, each `[{file, card?, carried?}]` as the file holds them, unchecked: each kind's
-     * `transfer.attach` checks them, with `blobBytes` for the blobs they name).
-     * @returns {{name: string|null, disabledIcons: string[], maps: Array<{id: string|null, type: string, file: object}>, world: {id: string, held: boolean, parentWorldId: string|null, maps: Array<{id: string, type: string}>, regional: object|null}, blobBytes: (hash: string) => Uint8Array|null, settlements: object[], layers: Map<string, Array<{file: object, card?: *, carried?: boolean}>>}}
+     * `transfer.attach` checks them, with `blobBytes` for the blobs they name). Its links as the
+     * file holds them are on the world record (unchecked: LinkTransfer.arrive checks them).
+     * @returns {{name: string|null, disabledIcons: string[], maps: Array<{id: string|null, type: string, file: object}>, world: {id: string, held: boolean, parentWorldId: string|null, maps: Array<{id: string, type: string}>, regional: object|null, links?: Array<*>, removedLinks?: Array<*>}, blobBytes: (hash: string) => Uint8Array|null, settlements: object[], layers: Map<string, Array<{file: object, card?: *, carried?: boolean}>>}}
      * @throws {ImportRefusal}
      */
     static read(parsed) {
@@ -145,6 +151,8 @@ export class WorldFile {
             parentWorldId: cutFrom?.worldId ?? null,
             maps: maps.map(({ id, type }) => ({ id, type })),
             regional: cutFrom ? RegionalRecord.check(world.regional) : null,
+            ...(Array.isArray(world.links) ? { links: world.links } : {}),
+            ...(Array.isArray(world.removedLinks) ? { removedLinks: world.removedLinks } : {}),
         };
         const blobs = world.blobs && typeof world.blobs === "object" && !Array.isArray(world.blobs) ? world.blobs : {};
         const blobBytes = (hash) => (Sanitize.isHash(hash) && typeof blobs[hash] === "string" ? Blobs.fromBase64(blobs[hash]) : null);

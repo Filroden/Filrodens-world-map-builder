@@ -15,6 +15,7 @@ import { WorldFile } from "../data/WorldFile.js";
 import { WorldSettings } from "../data/WorldSettings.js";
 import { Blobs } from "../../../kernel/data/Blobs.js";
 import { RegionalRecord } from "../../../kernel/worlds/RegionalRecord.js";
+import { LinkTransfer } from "./LinkTransfer.js";
 import { MapDialogManager } from "./MapDialogManager.js";
 import { MAP_TYPES, WorldRecord } from "../../../kernel/worlds/WorldRecord.js";
 import { MapKinds } from "./MapKinds.js";
@@ -84,7 +85,7 @@ export class MapTransfer {
         // map with the digest it was made from, each Underground map its file with its network
         const { layers, missing: layersMissing } = await MapTransfer.#gatherLayers(world);
         if (missing + layersMissing > 0) platform.notify.warn(Measure.counted("FILRODENSWMB.UI.BackupImagesLeftOut", missing + layersMissing));
-        const worldFile = WorldFile.write({ name: world?.name ?? name, mapId, file, disabledIcons: loaded.settings?.icons?.disabled ?? [], cutFrom, held: world?.held === true, regional: world?.regional ?? null, blobs, settlements, layers, version: platform.module.version });
+        const worldFile = WorldFile.write({ name: world?.name ?? name, mapId, file, disabledIcons: loaded.settings?.icons?.disabled ?? [], cutFrom, held: world?.held === true, regional: world?.regional ?? null, blobs, settlements, layers, links: LinkTransfer.gather(world, mapId, MapKinds.layers()), version: platform.module.version });
         const safeName = name.replaceAll(/[^a-z0-9]/gi, "_").toLowerCase();
         MapTransfer.download(new Blob([JSON.stringify(worldFile, null, 2)], { type: "application/json" }), `fwmb_${safeName}.json`);
     }
@@ -325,8 +326,8 @@ export class MapTransfer {
                 const { pinIcons, ...rest } = file;
                 file = { ...WorldSettings.split(rest).mapData, ...(pinIcons ? { pinIcons } : {}) };
                 if (!worlds.has(world.id)) {
-                    const { migration: _migration, ...record } = structuredClone(world);
-                    worlds.set(world.id, record);
+                    const { migration: _migration, links: _links, removedLinks: _removed, ...record } = structuredClone(world);
+                    worlds.set(world.id, { ...record, ...LinkTransfer.gather(world, entry.id, MapKinds.layers()) });
                     const kept = await platform.store.listSettlementMaps(world.id);
                     if (kept.length) settlements.set(world.id, kept);
                     for (const kind of MapKinds.layers()) {
@@ -489,6 +490,10 @@ export class MapTransfer {
                 missing += arriving.missing;
                 await kind.transfer.attach(record.id, arriving.entries, { blobBytes: backup.blobBytes ?? (() => null), page: (title) => MapPages.bare(title, kind.lede?.() ?? "") });
             }
+            // Its links last, once every map they join is in place (see LinkTransfer)
+            const whole = await Worlds.get(record.id);
+            const links = whole ? LinkTransfer.arrive(whole, world, restoredMaps[0].id, MapKinds.layers()) : {};
+            if (links.links || links.removedLinks) await platform.store.saveWorld({ ...whole, ...links });
         }
         return { released, missing };
     }
