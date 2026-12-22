@@ -42,6 +42,8 @@ export const AERIAL_KIND = Object.freeze({
     settlements: Object.freeze({
         source: (app, entry) => app.onMap(entry.document, () => SettlementSource.of(app, { sky: true })),
         pin: (app, entry, pinId) => app.onMap(entry.document, () => SettlementSource.pin(app, pinId)),
+        // Its name in the Settlement maps menu where a settlement map's own map can't be told (its pin gone)
+        typeName: "FILRODENSWMB.UI.LayerAerialFull",
         // A report's inset (L-under c): its own picture, while it is the map on the canvas
         inset: (app, entry) => (entry?.document && app.aerialShown?.document === entry.document ? { inset: true } : null),
     }),

@@ -10,6 +10,9 @@ import { WORLD_PARTS } from "../config.js";
  * map without a pin (Its pin has gone). The settlement map then shows Out of date for whatever the
  * run changed about it.
  *
+ * On every map with a run (the Underground maps' and the Aerial map's since Layers 2.5b), a mine's
+ * settlement map following its mine as a town's does its town.
+ *
  * Undoing the run brings the old pins back with their ids, so nothing more is needed for Undo.
  */
 export const SettlementPins = Object.freeze({
@@ -28,10 +31,12 @@ export const SettlementPins = Object.freeze({
         const siteOf = (cell) => mesh?.parentOf?.[cell] ?? cell;
         const spacing = mesh?.modelCount ? Math.sqrt(((app.mapWidth ?? 0) * (app.mapHeight ?? 0)) / mesh.modelCount) : 0;
         const reach = spacing * WORLD_PARTS.FOLLOW_CELLS;
-        const towns = placed.filter((pin) => pin.generated?.kind === "town");
+        const kindOf = (pin) => (pin.generated?.kind === "mine" ? "mine" : "town");
+        const places = placed.filter((pin) => pin.generated?.kind === "town" || pin.generated?.kind === "mine");
         const pairs = [];
         for (const old of gone) {
-            for (const pin of towns) {
+            for (const pin of places) {
+                if (kindOf(pin) !== kindOf(old)) continue;
                 const cells = Number.isInteger(old.cell) && Number.isInteger(pin.cell);
                 const sameCell = cells && old.cell === pin.cell;
                 const sameSite = cells && siteOf(old.cell) === siteOf(pin.cell);

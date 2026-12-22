@@ -1,6 +1,7 @@
 {{!--
     A link in the inspector (see LinkEditor; board Sb6): its name (its kind until named) and kind;
-    who sees it (Sub B2b3b: Everyone, GM only, Hidden), what it joins and how it was made; for a
+    who sees it (Sub B2b3b: Everyone, GM only, Hidden); A settlement at each end, with what each
+    map's last run built there or why it could not (Layers 2.5b); what it joins and how it was made; for a
     generated one, the shared Generated section with Lock (FA4d, 10.4); for a cave mouth, the surface
     above it as it was read (Read from an older surface when the Surface map has changed there
     since); Go to the other end, Zoom to and Delete link. The name applies when committed, one undo
@@ -24,6 +25,14 @@
                 {{#each visibility}}<option value="{{this.value}}" {{#if this.selected}}selected{{/if}}>{{localize this.label}}</option>{{/each}}
             </select>
         </div>
+    </div>
+    <label class="fwmb-checkbox-label">
+        <input type="checkbox" class="fwmb-checkbox" name="linkSeat" {{#if seat.ticked}}checked{{/if}} aria-describedby="fwmb-inspector-link-seat" />
+        {{localize "FILRODENSWMB.UI.LinkSeat"}}
+    </label>
+    <div id="fwmb-inspector-link-seat" class="fwmb-link-seat">
+        <p class="fwmb-hint">{{localize "FILRODENSWMB.UI.LinkSeatHint"}}</p>
+        {{#each seat.lines}}<p class="fwmb-hint">{{this}}</p>{{/each}}
     </div>
     <p class="fwmb-hint fwmb-link-joins">{{joins}}</p>
 </fieldset>

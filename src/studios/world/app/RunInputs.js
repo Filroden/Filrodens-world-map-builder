@@ -5,6 +5,7 @@ import { riverList } from "../generator/GeneratorInput.js";
 import { INFLUENCE_KINDS, NO_INFLUENCE } from "../mesh/Influences.js";
 import { culturesBelow, culturesInSky, panelSettings, resolveUnderground } from "../generator/GeneratorSettings.js";
 import { BandReads } from "./BandReads.js";
+import { LinkSeats } from "./LinkSeats.js";
 import { Regeneration } from "./Regeneration.js";
 import { RunSources } from "./RunSources.js";
 
@@ -14,7 +15,8 @@ import { RunSources } from "./RunSources.js";
  *
  * Eight kinds, each hashed on its own:
  * - routes: the routes the run's trade uses (see RunSources.userRoutes);
- * - seats: the settlement pins it builds on (see RunSources.seats);
+ * - seats: the settlement pins it builds on (see RunSources.seats), and the links with a settlement
+ *   at each end that end on it, by id and point (Layers 2.5b; see LinkSeats.withInputs);
  * - regions: the kept regions of the Political set it builds round (see RunSources.userRegions),
  *   each level's kept regions by land display cell, with their keys and Independent choice;
  * - cultures: the cultures those kept regions are given (see RunSources.regionCultures); a run
@@ -55,7 +57,7 @@ export const SURFACE_INPUTS = Object.freeze({
     /** Each kind's fingerprint now. */
     read: Object.freeze({
         routes: (app) => hashText(JSON.stringify(RunSources.userRoutes(app))),
-        seats: (app) => hashText(JSON.stringify(RunSources.seats(app))),
+        seats: (app) => hashText(LinkSeats.withInputs(app, JSON.stringify(RunSources.seats(app)))),
         regions: (app) => regionsHash(app),
         cultures: (app) => hashText(JSON.stringify(RunSources.regionCultures(app))),
         rivers: (app) => riversHash(app.currentRiverData),
@@ -71,7 +73,8 @@ export const SURFACE_INPUTS = Object.freeze({
  * An Underground map's run's fingerprint (B3b; b3-plan.md §2), read on the band whose document is
  * the studio's (BandReads.bandIn), each kind hashed on its own:
  * - routes: its tunnels as the run's cells read them (their ends, length, class and whether flooded);
- * - seats: the settlement pins of its own the run builds on (an Underground tier or a castle);
+ * - seats: the settlement pins of its own the run builds on (an Underground tier or a castle), and
+ *   its links with a settlement at each end (Layers 2.5b);
  * - caverns: its caverns' records, its water (Water level, Lakes) and painted biomes, and the
  *   world's underground biomes' numbers;
  * - homelands: its homelands, by culture;
@@ -88,7 +91,10 @@ export const UNDERGROUND_INPUTS = Object.freeze({
     optional: Object.freeze([]),
     read: Object.freeze({
         routes: (app) => bandHash(app, (map) => (map.network?.tunnels ?? []).map((tunnel) => [tunnel.a, tunnel.b, tunnel.lengthKm, tunnel.class, tunnel.route?.quickStyle === FILRODENSWMB.ROUTES.FLOODED_TUNNEL_STYLE])),
-        seats: (app) => bandHash(app, (map) => bandSeats(app, map)),
+        seats: (app) => {
+            const map = BandReads.bandIn(app);
+            return map ? hashText(LinkSeats.withInputs(app, JSON.stringify(bandSeats(app, map)))) : bandHash(app);
+        },
         caverns: (app) => bandHash(app, (map) => [map.caverns, map.file?.settings?.waterLevel ?? null, map.file?.settings?.lakes ?? null, map.file?.strokes ?? [], map.biomeTable?.().map((row) => [row.key, row.where ?? null, row.numbers ?? null]) ?? []]),
         homelands: (app) => bandHash(app, (map) => map.file?.homelands ?? {}),
         influences: (app) => influencesHash(BandReads.bandIn(app)?.meshSession?.influences),

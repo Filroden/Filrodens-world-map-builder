@@ -66,3 +66,32 @@ test("one map: no heading", async () => {
     assert.equal(menu.querySelectorAll(".fwmb-menu-heading--map").length, 0);
     assert.equal(menu.querySelectorAll("[data-settlement-row]").length, 1);
 });
+
+test("a settlement map whose pin has gone stays under the map it was made from, never the Surface map (Ken's 25b tests)", () => {
+    const pin = (id) => ({ id, name: id });
+    const band = (id, name, pins) => ({ id, type: "underground", map: { mapId: id, name }, document: { mapPins: pins } });
+    const sky = { id: "a1", type: "aerial", map: { mapId: "a1", name: "the Reach" }, document: { mapPins: [] } };
+    const maps = [{ id: "s1", type: "surface", document: { mapPins: [pin("p1")] } }, band("u1", "the Roots", [pin("p2")]), band("u2", "the Deeps", []), sky];
+    const card = (id, pinId, sourceType, sourceMapId) => ({ id, pinId, name: id, tier: "town", ...(sourceType ? { sourceType } : {}), sourceMapId });
+    const app = {
+        world: { maps, settlements: [card("c1", "p1", null, "s1"), card("c2", "p2", "underground", "u1"), card("c3", "gone", "underground", "u2"), card("c4", "lost", "underground", "s1"), card("c5", "away", "aerial", null)] },
+        mapPins: maps[0].document.mapPins,
+        worldMaps: () => maps,
+        definition: { mapKindFor: (type) => ({ title: (_app, map) => map.name, settlements: { typeName: type === "underground" ? "LayerUndergroundFull" : "LayerAerialFull" } }) },
+        shell: null,
+    };
+    const { groups } = SettlementMaps.menuContext(app);
+    assert.deepEqual(groups.map((group) => [group.heading, group.rows.map((each) => each.id)]), [["LayerSurfaceFull", ["c1"]], ["the Roots", ["c2"]], ["the Deeps", ["c3"]], ["the Reach", ["c5"]], ["LayerUndergroundFull", ["c4"]]]);
+});
+
+test("a held regional world lists its parent's settlement maps of the places on every one of its maps (Ken's 25b tests)", async () => {
+    const card = (id, pinId, sourceType) => ({ id, pinId, name: id, tier: "town", ...(sourceType ? { sourceType } : {}) });
+    const parent = { id: "parent", name: "Aethoria", settlements: [card("c1", "p1"), card("c2", "p2", "underground"), card("c3", "p3", "aerial"), card("c4", "outside", "underground"), card("c5", "p1", "underground")] };
+    installPlatform({ i18n, templates, store: { loadWorld: async (id) => (id === parent.id ? parent : null) } });
+    const map = (id, type, pinId) => ({ id, type, map: { name: id }, document: { mapPins: [{ id: pinId, name: pinId }] } });
+    const maps = [map("surface", "surface", "p1"), map("the Roots", "underground", "p2"), map("the Reach", "aerial", "p3")];
+    const app = { world: { id: "region", held: true, parentWorldId: parent.id, maps, settlements: [] }, mapPins: maps[0].document.mapPins, worldMaps: () => maps, definition: { mapKindFor: () => ({ title: (_app, each) => each.name, settlements: {} }) }, shell: null };
+    SettlementMaps.menuContext(app);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.deepEqual(SettlementMaps.menuContext(app).groups.map((group) => [group.heading, group.rows.map((each) => each.id)]), [["LayerSurfaceFull", ["c1"]], ["the Roots", ["c2"]], ["the Reach", ["c3"]]]);
+});

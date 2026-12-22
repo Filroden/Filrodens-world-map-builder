@@ -2,6 +2,7 @@ import { FILRODENSWMB } from "../../../config.js";
 import { cleanCultures } from "../generator/RegionCultures.js";
 import { culturesBelow, resolveUnderground } from "../generator/GeneratorSettings.js";
 import { GeologyTypes } from "../layers/GeologyTypes.js";
+import { LinkSeats } from "./LinkSeats.js";
 import { Regeneration, isKept } from "./Regeneration.js";
 import { UserFigures } from "./UserFigures.js";
 
@@ -20,6 +21,8 @@ const SEAT_SHORE_PX = 4;
 export class RunSources {
     /** The settlement tiers the world model makes (an Underground map's run's too). */
     static SEAT_KINDS = SEAT_KINDS;
+    /** How far from a seat's point the ground it needs may lie (map pixels; an Underground map's run's too). */
+    static SEAT_SHORE_PX = SEAT_SHORE_PX;
 
     /**
      * The map's own realms, duchies and counties, which a run builds round (see UserRealms): the
@@ -185,6 +188,27 @@ export class RunSources {
             seats.push(seat);
         }
         return seats;
+    }
+
+    /**
+     * The links with a settlement at each end (Layers 2.5b; see LinkSeats) as seats of a town, after
+     * the pins': each by the model cell under its point, where its settlement stands. One in open
+     * water (in the open sky, on the Aerial map), with no land within SEAT_SHORE_PX, is sent with
+     * why (`refused`), so the run's report names it.
+     * @param {object} app
+     * @returns {{cell: number, kind: string, link: string, x: number, y: number, land: boolean|null, refused?: string}[]}
+     */
+    static linkSeats(app) {
+        const session = app.meshSession;
+        if (!session?.mesh) return [];
+        return LinkSeats.marked(app).flatMap((link) => {
+            const { x, y } = LinkSeats.pointOf(app, link);
+            const display = session.cellAt(x, y);
+            if (!(display >= 0)) return [];
+            const land = this.#onLand(app, display, { x, y });
+            const seat = { cell: session.mesh.parentOf[display], kind: "town", link: link.id, x, y, land };
+            return [land === false ? { ...seat, refused: "water" } : seat];
+        });
     }
 
     /**

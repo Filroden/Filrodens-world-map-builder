@@ -18,8 +18,10 @@ import { Measure } from "../../../kernel/data/Measure.js";
 import { mapUnitOf } from "../data/MapScale.js";
 import { Generation } from "./Generation.js";
 import { Inspector } from "./Inspector.js";
+import { LinkSeats } from "./LinkSeats.js";
 import { Regeneration, isKept } from "./Regeneration.js";
 import { AERIAL_INPUTS, RunInputs, UNDERGROUND_INPUTS } from "./RunInputs.js";
+import { WorldLinks } from "./WorldLinks.js";
 import { WorldTables } from "./WorldTables.js";
 
 /** Why a run could not build on a settlement pin as its style asked (see Pipeline.markSeatPlaces), in the order the notices list them. */
@@ -419,6 +421,10 @@ export class GeneratePanel {
      * and the pins whose towns gave up people to keep to theirs. Each is a heading, a tooltip with
      * the detail, and the pins (with their figures) in alphabetical order. Pins deleted since are
      * left out, and a notice with none left is not given.
+     *
+     * The links with a settlement at each end it could not build at (Layers 2.5b) come after the
+     * pins it could not build on, each with where and why; one unticked, moved or deleted since is
+     * left out.
      */
     static #seatNotices(app) {
         const byId = new Map((app.mapPins ?? []).map((pin) => [pin.id, pin]));
@@ -435,6 +441,9 @@ export class GeneratePanel {
             const { heading, hint } = SEAT_NOTICE[reason];
             return { text: platform.i18n.localize(heading), hint: platform.i18n.localize(hint), items: names.get(reason).sort((a, b) => a.localeCompare(b)) };
         });
+        const here = LinkSeats.mapIdOf(app);
+        const links = LinkSeats.refused(app).map(({ link, reason }) => WorldLinks.seatRefusal(app, link, here, reason));
+        if (links.length) notices.push({ text: platform.i18n.localize("FILRODENSWMB.UI.GenerateSeatLinksHeading"), hint: platform.i18n.localize("FILRODENSWMB.UI.GenerateSeatLinksHint"), items: links.sort((a, b) => a.localeCompare(b)) });
         const byName = (a, b) => a.name.localeCompare(b.name);
         const short = (seats?.short ?? []).filter(({ pin }) => byId.has(pin)).map((entry) => ({ ...entry, name: nameOf(entry.pin) })).sort(byName);
         if (short.length) {
@@ -634,7 +643,7 @@ export class GeneratePanel {
             const near = pins.filter((pin) => pin.generated.nearSurface);
             const clearKm = FILRODENSWMB.GENERATOR.BAND.GATE_CLEAR_KM;
             rows.push(["FILRODENSWMB.UI.GenerateResultNearSurface", near.length]);
-            rows.push(["FILRODENSWMB.UI.GenerateResultCaveMouths", near.filter((pin) => String(pin.generated.gate ?? "").startsWith("m")).length]);
+            rows.push(["FILRODENSWMB.UI.GenerateResultCaveMouths", near.filter((pin) => pin.generated.gate && !String(pin.generated.gate).startsWith("g")).length]);
             rows.push(["FILRODENSWMB.UI.GenerateResultGatesClearCount", near.filter((pin) => !(pin.generated.gateClearKm < clearKm)).length]);
         }
         const mines = report.mines

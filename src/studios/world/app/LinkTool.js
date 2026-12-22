@@ -142,7 +142,7 @@ export class LinkTool {
         const here = WorldLinks.here(app);
         if (!here) return { none: localize("FILRODENSWMB.UI.LinksNoMap") };
         const view = ListQuery.view(app, LIST, LinkTool.rows(app), LinkTool.listKinds(app), { kept: true });
-        const { version } = await ListQuery.html(app, LIST, ROWS_TEMPLATE, { rows: view.rows, noMatches: view.controls.noMatches, readOnly: LinkTool.#readOnly(app) }, (row) => [row.id, row.name, row.icon, row.line, row.visibility, row.generated, row.locked, row.edited, row.stale]);
+        const { version } = await ListQuery.html(app, LIST, ROWS_TEMPLATE, { rows: view.rows, noMatches: view.controls.noMatches, readOnly: LinkTool.#readOnly(app) }, (row) => [row.id, row.name, row.icon, row.line, row.visibility, row.generated, row.locked, row.edited, row.stale, row.seat]);
         const generated = WorldLinks.all(app).filter((link) => link.generated);
         const count = (kind) => generated.filter((link) => link.kind === kind).length;
         // The Aerial map's (Layers 4): its anchors, one under each island the model made
@@ -168,7 +168,7 @@ export class LinkTool {
     /**
      * The list's rows (see ListQuery): every link on the map in view, by name, with its kind and
      * the map at its other end (also a kind the filter finds it by), who made it, its Lock, its
-     * visibility and whether its reading is out of date.
+     * visibility, whether its reading is out of date and whether it has a settlement at each end.
      */
     static rows(app) {
         const here = WorldLinks.here(app);
@@ -189,6 +189,7 @@ export class LinkTool {
                     locked: link.generated?.locked === true,
                     edited: link.generated?.edited === true,
                     stale: WorldLinks.stale(app, link),
+                    seat: link.seat === true,
                 };
             })
             .sort((a, b) => collator.compare(a.name, b.name));
@@ -231,6 +232,7 @@ export class LinkTool {
     static inspectRows(app, link) {
         const context = LinkEditor.context(app, link);
         const rows = [{ label: localize("FILRODENSWMB.UI.UndergroundMade"), value: localize(LinkTool.madeKey(link)) }, ...(context.surface ?? [])];
+        if (link.seat) rows.push({ label: localize("FILRODENSWMB.UI.LinkSeatShort"), value: context.seat.lines.join("; ") || localize("FILRODENSWMB.UI.LinkSeatNotRun") });
         if (context.stale) rows.push({ label: localize("FILRODENSWMB.UI.LinkRead"), value: localize("FILRODENSWMB.UI.LinkReadOld") });
         return rows;
     }
@@ -309,7 +311,7 @@ export class LinkTool {
      * is marked edited, and a cave mouth moved reads the surface again.
      * @param {object} app
      * @param {string} id
-     * @param {{name?: string, x?: number, y?: number, locked?: boolean, visibility?: string}} fields
+     * @param {{name?: string, x?: number, y?: number, locked?: boolean, visibility?: string, seat?: boolean}} fields
      * @param {string} key - The step's name, for Undo.
      */
     static update(app, id, fields, key) {
@@ -325,6 +327,10 @@ export class LinkTool {
             if (fields.visibility === "all") delete next.visibility;
             else next.visibility = fields.visibility;
         }
+        if (fields.seat !== undefined) {
+            if (fields.seat) next.seat = true;
+            else delete next.seat;
+        }
         const moved = fields.x !== undefined && (fields.x !== link.x || fields.y !== link.y);
         if (moved) {
             next.x = fields.x;
@@ -332,8 +338,8 @@ export class LinkTool {
             next.reading = WorldLinks.readingOf(app, next);
         }
         if (next.generated) {
-            // Moved, renamed or given another visibility: the reader's, kept by the generator
-            const edited = next.generated.edited || moved || fields.visibility !== undefined || (fields.name !== undefined && (next.name ?? "") !== (link.name ?? ""));
+            // Moved, renamed, given another visibility or a settlement at each end: the reader's, kept by the generator
+            const edited = next.generated.edited || moved || fields.visibility !== undefined || fields.seat !== undefined || (fields.name !== undefined && (next.name ?? "") !== (link.name ?? ""));
             next.generated = { ...next.generated, edited, locked: fields.locked ?? next.generated.locked };
         }
         const links = WorldLinks.all(app).map((each) => (each.id === id ? next : each));
@@ -587,7 +593,8 @@ export class LinkTool {
  * A link in the inspector (inspector-link.hbs; board Sb6): its name and kind, what it joins and how
  * it was made (with Lock for a generated one), the surface above a cave mouth as it was read (Read
  * from an older surface when the Surface map has changed there since), Go to the other end, Zoom to
- * and Delete link.
+ * and Delete link. **A settlement at each end** (Layers 2.5b; see LinkSeats) says what each map's
+ * last run built there, or why it could not.
  */
 export class LinkEditor {
     /** @returns {Promise<boolean>} */
@@ -652,6 +659,7 @@ export class LinkEditor {
             // A generated link's Generated section, with Lock (FA4d, 10.4: the shared one, as pins')
             madeRows: link.generated ? [{ label: localize("FILRODENSWMB.UI.UndergroundMade"), value: localize(made) }] : null,
             visibility: VISIBILITY_CHOICES.map(([value, label]) => ({ value, label, selected: value === (link.visibility ?? "all") })),
+            seat: { ticked: link.seat === true, lines: link.seat ? [here, other].map((mapId) => WorldLinks.seatLine(app, link, mapId)).filter(Boolean) : [] },
             readOnly: app.viewOnly || !!app.world?.held,
         };
     }
@@ -660,6 +668,8 @@ export class LinkEditor {
     static #apply(app, link, form) {
         const visibility = form.elements.linkVisibility?.value;
         if (visibility && visibility !== (link.visibility ?? "all")) return LinkTool.update(app, link.id, { visibility }, "FILRODENSWMB.UI.LinkUndoVisibility");
+        const seat = form.elements.linkSeat?.checked;
+        if (seat !== undefined && seat !== (link.seat === true)) return LinkTool.update(app, link.id, { seat }, seat ? "FILRODENSWMB.UI.LinkUndoSeat" : "FILRODENSWMB.UI.LinkUndoUnseat");
         const name = form.elements.linkName?.value;
         if (name === undefined || name.trim() === (link.name ?? "")) return false;
         return LinkTool.update(app, link.id, { name }, "FILRODENSWMB.UI.LinkUndoRename");

@@ -173,9 +173,10 @@ function bandMines(result, payload) {
     return { own: mines.own, demand, worked: mines.worked, people: Math.round(people) };
 }
 
-/** Where a place's pin stands: its cell's open floor nearest the cell's site (its site may lie in its rock). */
+/** Where a place's pin stands: where it was asked to at a link (Layers 2.5b), else its cell's open floor nearest the cell's site (its site may lie in its rock). */
 function placeStand(place, payload) {
     const { cells } = payload.band;
+    if (Array.isArray(place.stand)) return { x: place.stand[0], y: place.stand[1] };
     if (place.standAt) return place.standAt;
     const at = BandCells.openPixelNear(payload.modelOf, payload.width, place.cell, cells.x[place.cell], cells.y[place.cell]) ?? { x: cells.x[place.cell], y: cells.y[place.cell] };
     place.standAt = at;

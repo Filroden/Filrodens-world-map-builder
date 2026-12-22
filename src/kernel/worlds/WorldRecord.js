@@ -467,6 +467,8 @@ export class WorldRecord {
         if (description) out.description = description;
         // Who sees it (Sub B2b3b): GM only or hidden kept, everyone (the default) left out
         if (raw.visibility === "gm" || raw.visibility === "none") out.visibility = raw.visibility;
+        // A settlement at each end (Layers 2.5b): kept only when ticked, and only `true` is a tick
+        if (raw.seat === true) out.seat = true;
         // The place a run's gate leads to (B3b): its pin's id on the lower map, else none
         out.place = typeof raw.place === "string" && LINK_ID.test(raw.place) ? raw.place : null;
         // A cave mouth's and a sky anchor's reading of the surface where it stands (Layers 4)

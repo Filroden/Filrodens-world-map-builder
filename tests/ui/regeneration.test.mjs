@@ -142,6 +142,7 @@ test("a port or river town standing off its cell's site is not put beside a kept
     assert.deepEqual(Regeneration.placesBeside(app, [next]), [], "a kept pin on its model cell's site");
     app.mapPins = [{ id: "kept", name: "Kept", x: shore.x, y: shore.y, cell: shore.cell }];
     assert.deepEqual(Regeneration.placesBeside(app, [next]), [], "a kept pin on its own cell");
+    assert.deepEqual(Regeneration.placesBeside(app, [next], new Set([next.id])), [next], "a settlement at a link's end stands whatever is kept there (Layers 2.5b)");
 });
 
 test("settlement pins are seats: a hand-placed one gains the run's figures and stays the reader's, a kept generated one is refreshed, and neither gets a pin beside it", async () => {
@@ -362,4 +363,44 @@ test("Mass Edit marks only for changes other than visibility; a region renamed i
     app.meshSession.setLayerSets(app.layerSets);
     RegionPanel.rename(app, "region:r", "New");
     assert.equal(region.generated.edited, true);
+});
+
+test("a link with a settlement at each end is a seat of the Surface map's run (Layers 2.5b): its town the run's own pin at the link, made again there; in the sea, refused; its fingerprint moves with it alone", async () => {
+    const { LinkSeats } = await import("../../src/studios/world/app/LinkSeats.js");
+    const { typed } = await import("../../src/studios/world/data/MapRules.js");
+    const app = studio();
+    const { mesh, aggregates } = app.meshSession;
+    const { buffers, makePayload } = syntheticMap();
+    const bare = await islandResult();
+    app.document = app.surfaceDocument = Object.defineProperties({ id: "surface" }, { modelRun: { get: () => app.modelRun }, mapPins: { get: () => app.mapPins } });
+    Object.assign(app, { mapWidth: WIDTH, mapHeight: HEIGHT, currentElevationData: buffers.elevation, bufferWaterMask: buffers.waterMask });
+    app.uiState.seaLevel = makePayload().seaLevel;
+    const taken = new Set(bare.places.map((place) => place.cell));
+    const land = Array.from({ length: mesh.modelCount }, (_, cell) => cell).find((cell) => !taken.has(cell) && mesh.childrenOf(cell).every((child) => aggregates.land[child] === 1) && bare.modelCells.population[cell] > 0);
+    const at = (x, y) => ({ kind: "caveMouth", upper: "surface", lower: "below", x, y });
+    const mouth = { id: "h1", ...at(mesh.siteX(land), mesh.siteY(land)) };
+    app.worldLinks = [mouth, { id: "h2", ...at(1, 1) }];
+    const plain = RunInputs.of(app);
+    assert.deepEqual(RunSources.linkSeats(app), [], "none ticked, none read");
+    app.worldLinks = app.worldLinks.map((link) => ({ ...link, seat: true }));
+    assert.deepEqual(Object.keys(plain).filter((kind) => plain[kind] !== RunInputs.of(app)[kind]), ["seats"]);
+    const seats = RunSources.linkSeats(app);
+    assert.deepEqual(seats.map(({ link, kind, refused }) => [link, kind, refused]), [["h1", "town", undefined], ["h2", "town", "water"]]);
+    const made = await runGenerator({ ...makePayload(), seats }, { pause: () => Promise.resolve() });
+    // A landmark kept at the mouth does not keep its settlement off
+    app.mapPins = [{ id: "stone", name: "Standing stone", x: mouth.x, y: mouth.y, cell: land }];
+    for (let k = 0; k < 2; k++) {
+        Generation.apply(app, made, { places: { town: false } });
+        const { pin } = LinkSeats.built(app, app.worldLinks[0], app.surfaceDocument);
+        assert.deepEqual([pin.x, pin.y, pin.generated.kind], [mouth.x, mouth.y, "town"], "at the link, whatever Output leaves out");
+        assert.equal(generatedPins(app).filter((each) => each.x === mouth.x && each.y === mouth.y).length, 1);
+        assert.deepEqual(LinkSeats.refused(app).map(({ link, reason }) => [link.id, reason]), [["h2", "water"]]);
+        assert.equal(RunInputs.stale(app), false);
+    }
+    // The run's word on its links, read safely
+    const read = typed("modelRun", { run: "r", seats: { used: 0, unhonoured: [], links: [{ link: "h1", x: 1, y: 2, place: 3 }, { link: "h2", x: 1, y: 2, reason: "water" }, { link: "h3", x: "far", y: 2, place: -4, reason: "<b>" }] } }).seats.links;
+    assert.deepEqual(read.slice(0, 2), [{ link: "h1", x: 1, y: 2, place: 3 }, { link: "h2", x: 1, y: 2, reason: "water" }]);
+    app.worldLinks = [{ id: "h3", ...at(1, 2), seat: true }];
+    app.modelRun = { run: "r", seats: { links: read } };
+    assert.equal(LinkSeats.built(app, app.worldLinks[0], app.surfaceDocument), null, "a broken entry says nothing");
 });

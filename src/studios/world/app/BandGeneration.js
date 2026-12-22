@@ -3,11 +3,14 @@ import { platform } from "../../../platform/index.js";
 import { BandCells } from "../generator/BandCells.js";
 import { generateInBackground } from "../generator/Generate.js";
 import { culturesBelow, dwellingOf, miningAffinityOf, panelSettings, resolveUnderground } from "../generator/GeneratorSettings.js";
+import { CavernRemake } from "../layers/CavernRemake.js";
 import { Geology } from "../layers/Geology.js";
 import { Links } from "../layers/Links.js";
+import { LINK_KINDS } from "../../../kernel/worlds/WorldRecord.js";
 import { RenderTimer } from "../../../kernel/util/RenderTimer.js";
 import { BandReads } from "./BandReads.js";
 import { Generation, RunProgress } from "./Generation.js";
+import { LinkSeats } from "./LinkSeats.js";
 import { UNDERGROUND_INPUTS } from "./RunInputs.js";
 import { RunSources } from "./RunSources.js";
 import { WorldLinks } from "./WorldLinks.js";
@@ -30,7 +33,8 @@ import { WorldLinks } from "./WorldLinks.js";
  *   in caverns the world gave a cave mouth first, then under the least rock, each with a way up clear
  *   of the surface's settlements (GATE_CLEAR_KM). The gate is kept on its pin (`generated.gate` and
  *   `gateAt`), and WorldLinks.generate makes it a cave mouth naming the pin as its place, so a
- *   refresh keeps it.
+ *   refresh keeps it. A cave mouth with a settlement at each end (Layers 2.5b) is a gate first,
+ *   whatever the share, and not kept clear of its own settlement above.
  *
  * Pure of the canvas: it reads the band's map (UndergroundMap) and the Surface map through the studio.
  */
@@ -131,6 +135,35 @@ export class BandGeneration {
     }
 
     /**
+     * The band's links with a settlement at each end (Layers 2.5b; see LinkSeats) as seats of a
+     * town, after the pins': each where it stands on dry floor, or on the nearest dry floor within
+     * RunSources.SEAT_SHORE_PX (a cave mouth stands by its cavern's wall), or in a dry cavern too
+     * small to have a pixel of floor drawn, on the cell the run keeps for it (see BandCells). One in
+     * rock, or in dark water or a drowned cavern, is sent with why (`refused`), so the run's report
+     * names it.
+     */
+    static linkSeats(app, map, built) {
+        const marked = this.onBand(app, map, () => LinkSeats.marked(app));
+        if (!marked.length) return [];
+        const floor = map.floor();
+        const dry = (pixel) => built.pixelNode[pixel] >= 0 && floor.kinds[floor.classes[pixel]]?.group === "floor";
+        return marked.map((link) => {
+            const { x, y } = LinkSeats.pointOf(app, link);
+            const seat = { cell: -1, kind: "town", link: link.id, x, y, land: true };
+            const pixel = nearestPixel(floor, x, y, RunSources.SEAT_SHORE_PX, dry);
+            if (!pixel) {
+                const index = map.caverns.indexOf(CavernRemake.cavernAt(map.caverns, link.x, link.y, 0));
+                const node = index >= 0 ? (built.nodeOf[built.heartOf[index]] ?? -1) : -1;
+                if (node >= 0 && built.cavernOf[node] === index && !built.cells.water[node]) return { ...seat, cell: node };
+                const wet = index >= 0 && map.network.nodes[index]?.kind !== "cavern";
+                return { ...seat, land: false, refused: wet ? "water" : "rock" };
+            }
+            const here = pixel.x === Math.floor(x) && pixel.y === Math.floor(y);
+            return { ...seat, cell: built.pixelNode[pixel.y * floor.width + pixel.x], ...(here ? {} : { at: [pixel.x + 0.5, pixel.y + 0.5] }) };
+        });
+    }
+
+    /**
      * The run's payload for a band (BandRun's): the Surface map's payload's shape, with the band's
      * cells in place of its terrain.
      * @param {object} app
@@ -164,7 +197,7 @@ export class BandGeneration {
             rivers: { pixelsPerBaseline: 1, list: [] },
             mapSeed: String(map.file.seed ?? ""),
             settings: { seed: settings.seed || undefined, nameBase: settings.nameBase, world: settings.world, ages: settings.ages, cultures, underground: { settlements: false, mines: false } },
-            seats: this.seats(app, map, built),
+            seats: [...this.seats(app, map, built), ...this.linkSeats(app, map, built)],
             revision: BAND.SURFACE_RULES[BAND.REVISION],
             userRegions: null,
             routes: [],
@@ -332,7 +365,7 @@ export class BandGeneration {
                     quiet: !inView,
                     placed: (pins) => {
                         this.#records(pins, result);
-                        if (top) this.gates(app, map, pins);
+                        if (top) this.gates(app, map, pins, result);
                     },
                     written: (modelRun) => {
                         modelRun.bandRevision = FILRODENSWMB.GENERATOR.BAND.REVISION;
@@ -375,26 +408,33 @@ export class BandGeneration {
      * (the mouth is the gate), then under the least rock (a point of the cavern's outline under dry
      * land, the lowest clear of the surface's settlements by GATE_CLEAR_KM). Each gated pin keeps
      * its gate's link id and point (root pixels) on its record; WorldLinks.generate makes the link.
+     *
+     * The cave mouths with a settlement at each end come first (see #markedGates), and are not of
+     * the share; no other place takes one of them, honoured or not, as its gate.
      * @param {object} app
      * @param {object} map - The top band.
      * @param {object[]} pins - The pins the run placed.
+     * @param {object|null} [result] - The run's result, for its marked cave mouths' places.
      */
-    static gates(app, map, pins) {
+    static gates(app, map, pins, result = null) {
         const surface = WorldLinks.surfaceNow(app);
         if (!surface) return;
         const BAND = FILRODENSWMB.GENERATOR.BAND;
-        const towns = pins.filter((pin) => pin.generated && TOWN_KINDS.has(pin.generated.kind ?? "town") && pin.generated.cavern);
+        const clearOf = [...surface.settlements, ...BandReads.caseBGates(app)];
+        const marked = LinkSeats.marked(app).filter((link) => link.kind === LINK_KINDS.CAVE_MOUTH);
+        const gated = this.#markedGates(app, { pins, marked, places: result, clearOf, kmPerRootPx: surface.kmPerRootPx });
+        const towns = pins.filter((pin) => pin.generated && !pin.generated.nearSurface && TOWN_KINDS.has(pin.generated.kind ?? "town") && pin.generated.cavern);
         if (!towns.length) return;
         const records = new Map(map.caverns.map((record) => [record.id, record]));
-        const clearOf = [...surface.settlements, ...BandReads.caseBGates(app)];
         const clearPx = BAND.GATE_CLEAR_KM / surface.kmPerRootPx;
         const clear = (x, y) => !clearOf.some((point) => Math.hypot(point.x - x, point.y - y) < clearPx);
-        const mouths = new Map(Links.caveMouths({ caverns: map.caverns, digestAt: surface.digestAt, settlements: surface.settlements, kmPerRootPx: surface.kmPerRootPx }).map((mouth) => [mouth.generated.key, mouth]));
+        const taken = new Set(marked.map((link) => link.id));
+        const generatedMouths = Links.caveMouths({ caverns: map.caverns, digestAt: surface.digestAt, settlements: surface.settlements, kmPerRootPx: surface.kmPerRootPx }).filter((mouth) => !taken.has(mouth.id));
+        const mouths = new Map(generatedMouths.map((mouth) => [mouth.generated.key, mouth]));
         const wanted = Math.max(1, Math.round(towns.length * BAND.NEAR_SURFACE_SHARE));
         const rockOf = (pin) => records.get(pin.generated.cavern)?.rockM ?? Infinity;
         const mouthed = (pin) => (mouths.has(pin.generated.cavern) ? 0 : 1);
         const order = [...towns].sort((a, b) => mouthed(a) - mouthed(b) || rockOf(a) - rockOf(b) || (b.generated.population ?? 0) - (a.generated.population ?? 0) || (a.id < b.id ? -1 : 1));
-        const gated = new Set();
         let count = 0;
         for (const pin of order) {
             if (count >= wanted) break;
@@ -404,7 +444,7 @@ export class BandGeneration {
             if (!record) continue;
             const mouth = mouths.get(cavern);
             let gate = mouth ? { id: mouth.id, x: mouth.x, y: mouth.y } : null;
-            if (!gate) {
+            if (!gate && !taken.has(`g${cavern}`)) {
                 let best = null;
                 for (let k = 0; k + 1 < (record.points?.length ?? 0); k += 2) {
                     const [x, y] = [record.points[k], record.points[k + 1]];
@@ -420,7 +460,58 @@ export class BandGeneration {
             Object.assign(pin.generated, { nearSurface: true, gate: gate.id, gateAt: { x: round16(gate.x), y: round16(gate.y) }, gateClearKm: nearestKm(clearOf, gate, surface.kmPerRootPx) });
         }
     }
+
+    /**
+     * The top band's marked cave mouths (Layers 2.5b) as gates of the settlements the run built at
+     * them: each such pin (the run's own, or a kept one it built on) near the surface by its link,
+     * its distance from the surface's settlements read without the link's own above.
+     * @returns {Set<string>} The caverns they stand in, which take no other gate.
+     */
+    static #markedGates(app, { pins, marked, places: result, clearOf, kmPerRootPx }) {
+        const gated = new Set();
+        // A pin at two of them has the first's
+        const done = new Set();
+        const byLink = new Map((result?.seats?.links ?? []).filter((entry) => Number.isInteger(entry.place)).map((entry) => [entry.link, entry.place]));
+        for (const link of marked) {
+            const index = byLink.get(link.id);
+            if (index === undefined) continue;
+            const place = result.places[index];
+            if (place.cavern) gated.add(place.cavern);
+            const above = LinkSeats.built(app, link, LinkSeats.documentOf(app, link.upper))?.pin ?? null;
+            const own = above ? WorldLinks.toRoot(app, above.x, above.y) : null;
+            const others = own ? clearOf.filter((point) => Math.hypot(point.x - own.x, point.y - own.y) > OWN_PX) : clearOf;
+            const record = { nearSurface: true, gate: link.id, gateAt: { x: link.x, y: link.y }, gateClearKm: nearestKm(others, link, kmPerRootPx) };
+            const kept = new Set(place.seat ?? []);
+            // The run's figures are on a kept pin already (Generation.#writeSeats), on a hand-placed one as `modelled`
+            for (const pin of [...pins.filter((each) => each.generated?.kind === "town" && each.generated.sourceId === index), ...(app.mapPins ?? []).filter((each) => kept.has(each.id))]) {
+                const figures = pin.generated ?? pin.modelled;
+                if (!figures || done.has(pin)) continue;
+                done.add(pin);
+                Object.assign(figures, record);
+            }
+        }
+        return gated;
+    }
 }
+
+/** The nearest pixel of a floor to a map point that `take` allows, within `reach` pixels each way: {x, y}, or null. */
+function nearestPixel({ width, height }, x, y, reach, take) {
+    const [cx, cy] = [Math.floor(x), Math.floor(y)];
+    let best = null;
+    let nearest = Infinity;
+    for (let py = Math.max(0, cy - reach); py <= Math.min(height - 1, cy + reach); py++) {
+        for (let px = Math.max(0, cx - reach); px <= Math.min(width - 1, cx + reach); px++) {
+            const d = (px - cx) ** 2 + (py - cy) ** 2;
+            if (d >= nearest || !take(py * width + px)) continue;
+            nearest = d;
+            best = { x: px, y: py };
+        }
+    }
+    return best;
+}
+
+/** Two points this near (root pixels) are one settlement's: a link's own, read from the same pin. */
+const OWN_PX = 1e-6;
 
 /** Rock's height over the floor in a band's aggregates (mesh units; METRES_PER_UNIT each): a road pays about ten times a floor step to cross it. */
 const ROCK_HEIGHT = 0.12;

@@ -7477,7 +7477,11 @@ export class MapStudio {
         }
         this.showUnsaved();
         this.#updateHistoryButtons();
+        // A link with a settlement at each end is read by both its maps' runs (Layers 2.5b): their
+        // marks in the layer switcher, and the tool open where it says a run is out of date, follow
+        if (touched.size) this.view?.render(["worldbar"]);
         if (this.activeTool === LinkTool.ID) this.view?.render(["context", "editToolbar"]);
+        else if (touched.size && (this.activeTool === "generate" || this.activeTool === "worldOverview")) this.view?.render(["context"]);
         const open = Inspector.current(this);
         if (open?.kind.id === LinkEditor.KIND.id) {
             if (WorldLinks.find(this, open.ref.id)) void LinkEditor.open(this, open.ref.id, { keepFocus: true });

@@ -386,3 +386,93 @@ test("the band's settlement source (L-under a): each place's cavern, tunnels, ga
     assert.ok(place.levels[0].town.gate && place.outside, "its great gate and the town before it");
     assert.equal(place.population, small.population);
 });
+
+// ---------------------------------------------------------------------------- Layers 2.5b: links as seats
+
+test("links with a settlement at each end: ticked, both maps' runs are out of date by their seats alone; run again, each has its settlement at the link, a cave mouth's as its gate, or says why not", { skip: SURFACE_SKIP }, async () => {
+    const { app, top, deep } = world;
+    const { LinkTool, LinkEditor } = await import("../../src/studios/world/app/LinkTool.js");
+    const { LinkSeats } = await import("../../src/studios/world/app/LinkSeats.js");
+    const { GeneratePanel } = await import("../../src/studios/world/app/GeneratePanel.js");
+    Object.assign(app, { surfaceDocument: app.onSurface(() => app.document) });
+    app.mapType = "underground";
+    const changed = (map) => BandGeneration.onBand(app, map, () => RunInputs.changed(app, UNDERGROUND_INPUTS));
+    await runBand(app, top);
+    await runBand(app, deep);
+    app.document = top.document;
+    const wasShown = Object.getOwnPropertyDescriptor(app, "undergroundShown");
+    Object.defineProperty(app, "undergroundShown", { configurable: true, get: () => app.underground.ordered.find((map) => map.document === app.document) ?? null });
+    try {
+        WorldLinks.generate(app);
+        assert.deepEqual([changed(top), changed(deep)], [[], []], "with none ticked, the fingerprints are as they were");
+        // Every link the generator places stands on floor the run can build on, but those into dark water
+        const every = WorldLinks.all(app);
+        app.worldLinks = every.map((link) => ({ ...link, seat: true }));
+        for (const map of [top, deep]) {
+            const seats = BandGeneration.linkSeats(app, map, BandGeneration.cells(app, map));
+            assert.ok(seats.length > 0);
+            assert.deepEqual(seats.filter((seat) => seat.refused === "rock"), [], `${map.names.full}: none in rock`);
+            for (const seat of seats.filter((each) => each.refused)) assert.notEqual(map.network.nodes.find((node) => `m${node.id}` === seat.link)?.kind ?? "drowned", "cavern", `${seat.link} is over dark water`);
+        }
+        app.worldLinks = every;
+
+        const gates = new Set(made(top, "town").map((pin) => pin.generated.gate).filter(Boolean));
+        const dry = new Set(top.network.nodes.filter((node) => node.kind === "cavern").map((node) => `m${node.id}`));
+        const mouth = every.find((link) => dry.has(link.id) && !gates.has(link.id)) ?? every.find((link) => link.kind === "caveMouth");
+        const shaft = every.find((link) => link.kind === "shaft");
+        // One placed by hand in rock, which no run below can build at
+        const frame = top.frame();
+        const rock = top.mask.findIndex((cavern, pixel) => cavern < 0 && [-6, 0, 6].every((dy) => [-6, 0, 6].every((dx) => (top.mask[pixel + dy * frame.width + dx] ?? 0) < 0)));
+        const at = Frame.toRoot(frame, rock % frame.width, Math.floor(rock / frame.width));
+        app.worldLinks = WorldLinks.asLinks(app, [...every, { id: "hrock", kind: "caveMouth", name: "Deepgate", x: at.x, y: at.y, upper: WorldLinks.maps(app).surface, lower: top.id, place: null, reading: null, generated: null }]);
+
+        assert.equal(LinkTool.update(app, shaft.id, { seat: true }, "x"), true);
+        assert.deepEqual([changed(top), changed(deep)], [["seats"], ["seats"]], "a shaft's two maps");
+        assert.equal(WorldLinks.find(app, shaft.id).generated.edited, true, "ticked, the generator's link is the reader's to keep");
+        WorldLinks.step(app, true, []);
+        assert.deepEqual([changed(top), changed(deep)], [[], []], "undone in one step");
+        WorldLinks.step(app, false, []);
+        LinkTool.update(app, mouth.id, { seat: true }, "x");
+        LinkTool.update(app, "hrock", { seat: true }, "x");
+        assert.equal(LinkEditor.context(app, WorldLinks.find(app, mouth.id)).seat.lines.length, 0, "nothing said before a run");
+        assert.equal(LinkTool.rows(app).filter((row) => row.seat).length, 3, "three rows marked");
+
+        const share = Math.max(1, Math.round(made(top, "town").filter((pin) => pin.generated.cavern).length * BAND.NEAR_SURFACE_SHARE));
+        await runBand(app, top);
+        await runBand(app, deep);
+        app.document = top.document;
+        assert.deepEqual([changed(top), changed(deep)], [[], []], "run again, both are up to date");
+
+        for (const [map, link] of [[top, mouth], [top, shaft], [deep, shaft]]) {
+            const point = LinkSeats.pointOf(app, link);
+            const pin = LinkSeats.built(app, WorldLinks.find(app, link.id), map.document)?.pin;
+            assert.ok(pin, `${link.id} on ${map.names.full}`);
+            assert.ok(Math.hypot(pin.x - point.x, pin.y - point.y) <= 6, "the settlement stands at the link");
+            assert.equal(pin.generated.kind, "town");
+        }
+        const gate = made(top, "town").find((pin) => pin.generated.gate === mouth.id);
+        assert.equal(gate, LinkSeats.built(app, WorldLinks.find(app, mouth.id), top.document).pin, "the cave mouth is its settlement's gate");
+        assert.equal(WorldLinks.find(app, mouth.id).place, gate.id, "and names it");
+        const near = made(top, "town").filter((pin) => pin.generated.nearSurface);
+        assert.ok(near.length > 1 && near.length <= share + 2, `${near.length}: its share besides`);
+        assert.equal(new Set(near.map((pin) => pin.generated.cavern)).size, near.length, "still one a cavern");
+        assert.equal(WorldLinks.all(app).filter((link) => link.id === "hrock").length, 1);
+
+        assert.deepEqual(LinkSeats.refused(app).map(({ link, reason }) => [link.id, reason]), [["hrock", "rock"]]);
+        const notices = GeneratePanel.bandResults(app).notices.filter((notice) => notice.text === "FILRODENSWMB.UI.GenerateSeatLinksHeading");
+        assert.equal(notices.length, 1);
+        assert.deepEqual(LinkEditor.context(app, WorldLinks.find(app, "hrock")).seat.lines, notices[0].items, "the inspector says the same line");
+
+        // Saved and read back with the run
+        const back = UndergroundFile.read(JSON.parse(JSON.stringify(top.fileNow())));
+        assert.deepEqual(back.run.seats.links, top.document.modelRun.seats.links);
+
+        // Its settlement is the run's own, made again at the link by the next run; moved, the run has nothing to say of it
+        LinkTool.update(app, mouth.id, { x: mouth.x + 3, y: mouth.y }, "x");
+        assert.deepEqual([changed(top), changed(deep)], [["seats"], []]);
+        assert.equal(LinkSeats.built(app, WorldLinks.find(app, mouth.id), top.document), null);
+    } finally {
+        if (wasShown) Object.defineProperty(app, "undergroundShown", wasShown);
+        else delete app.undergroundShown;
+    }
+});

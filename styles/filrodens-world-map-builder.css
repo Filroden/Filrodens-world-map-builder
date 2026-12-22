@@ -11014,7 +11014,9 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
 .fwmb .fwmb-export-parts .fwmb-setting-row:has(> .fwmb-checkbox:disabled) {
     color: inherit;
 }
+/* A link's tick in a held regional world too, its parent's to change: it reads as ticked (Ken's 25b tests) */
 .fwmb .fwmb-culture-lives .fwmb-checkbox:disabled,
+.fwmb .fwmb-checkbox[name="linkSeat"]:checked:disabled,
 .fwmb .fwmb-export-parts .fwmb-checkbox:disabled {
     opacity: 1;
     cursor: default;
@@ -12424,6 +12426,18 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
 }
 .fwmb-link-item-stale {
     color: var(--fwmb-color-warning);
+}
+/* A settlement at each end (Layers 2.5b): a small settlement before the row's second line */
+.fwmb-link-item-seat {
+    width: var(--fwmb-size-14);
+    height: var(--fwmb-size-14);
+    min-width: var(--fwmb-size-14);
+    margin-inline-end: var(--fwmb-size-4);
+    vertical-align: text-bottom;
+}
+/* Its tick's lines in the inspector, close under one another */
+.fwmb-link-seat .fwmb-hint {
+    margin-block: 0;
 }
 .fwmb-link-stale {
     display: flex;

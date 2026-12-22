@@ -1014,6 +1014,8 @@ const MODEL_RUN = obj({
             // Entered populations (see UserFigures): the pins the run could not bring to their figure, and where the people given up by the others went
             short: list(obj({ pin: ref(), entered: num(RANGE.COUNT), made: num(RANGE.COUNT) })),
             givenUp: list(obj({ pin: ref(), toTowns: num(RANGE.COUNT), toCountry: num(RANGE.COUNT) })),
+            // The links with a settlement at each end (Layers 2.5b): each where the run read it, with the place built there or why none
+            links: list(obj({ link: key, x: num(RANGE.COORD), y: num(RANGE.COORD), place: int(0), reason: enumOf(["noPlace", "water", "islet", "rock"]) })),
         },
         { nullable: true },
     ),

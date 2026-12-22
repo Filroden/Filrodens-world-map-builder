@@ -188,12 +188,14 @@ const ROAD = Object.freeze({ type: "index", scale: 1, offset: 0 });
 /**
  * The run's report on the settlement pins it built on, as the map keeps it: the pins used, those it
  * could not honour, and (when any) those short of their entered populations and those that gave up
- * people to hold to them (see Pipeline.markSeatPlaces).
+ * people to hold to them (see Pipeline.markSeatPlaces); with links that have a settlement at each
+ * end, the place it built at each, by its index, or why none (Layers 2.5b; see LinkSeats.built).
  */
-function seatReport({ used, unhonoured, short, givenUp }) {
+function seatReport({ used, unhonoured, short, givenUp, links }) {
     const report = { used, unhonoured: unhonoured.map(({ pin, kind, reason }) => ({ pin, kind, reason })) };
     if (short?.length) report.short = short.map(({ pin, entered, made }) => ({ pin, entered, made }));
     if (givenUp?.length) report.givenUp = givenUp.map(({ pin, toTowns, toCountry }) => ({ pin, toTowns, toCountry }));
+    if (links?.length) report.links = links.map(({ link, x, y, place, reason }) => (reason ? { link, x, y, reason } : { link, x, y, place }));
     return report;
 }
 

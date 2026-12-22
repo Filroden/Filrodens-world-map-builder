@@ -350,7 +350,7 @@ function undergroundResult(run, result, { plan, payload, feedback, finalRealms, 
 function mergeSeats(surface, below) {
     if (!surface) return below;
     const merged = { used: surface.used + below.used, unhonoured: [...surface.unhonoured, ...below.unhonoured] };
-    for (const key of ["short", "givenUp"]) {
+    for (const key of ["short", "givenUp", "links"]) {
         const list = [...(surface[key] ?? []), ...(below[key] ?? [])];
         if (list.length) merged[key] = list;
     }
@@ -712,26 +712,38 @@ function userFields(unit) {
  * whose town the round's townspeople could not bring to its figure (entered, and made: what the
  * land and trade supported), and `givenUp`, each pin whose town gave up people to hold to its
  * figure (how many went to other towns, and how many stayed in the countryside).
- * @returns {{used: number, unhonoured: {pin: string, kind: string, reason: string}[], short?: {pin: string, entered: number, made: number}[], givenUp?: {pin: string, toTowns: number, toCountry: number}[]}|null}
+ *
+ * A link's seat (Layers 2.5b) stands apart from the pins': its place gets a pin of its own where the
+ * link stands (`stand`; its links on `links`), unless a settlement pin shares its cell and is the
+ * place. The report's `links`, only with some, gives each its place's index, or why it has none.
+ * @returns {{used: number, unhonoured: {pin: string, kind: string, reason: string}[], links?: {link: string, x: number, y: number, place?: number, reason?: string}[], short?: {pin: string, entered: number, made: number}[], givenUp?: {pin: string, toTowns: number, toCountry: number}[]}|null}
  */
 function markSeatPlaces(run, places, realmSeats, towns = []) {
     const seats = run.cells.seats;
-    if (!seats) return run.seatsOffLand?.length ? { used: 0, unhonoured: [...run.seatsOffLand] } : null;
+    const off = run.seatsOffLand ?? [];
+    const links = off.filter((entry) => entry.link !== undefined);
+    if (!seats && !off.length) return null;
     const placeAt = new Map();
     for (const place of places) if (!placeAt.has(place.cell) || place.kind === "town") placeAt.set(place.cell, place);
     const castleAt = new Map(places.filter((place) => place.kind === "castle").map((place) => [place.cell, place]));
-    const unhonoured = [...(run.seatsOffLand ?? [])];
+    const unhonoured = off.filter((entry) => entry.link === undefined);
     const townAt = new Map(towns.map((town) => [town.cell, town]));
     const entered = [];
     let used = 0;
-    for (const [cell, seat] of seats) {
+    for (const [cell, seat] of seats ?? []) {
         const place = seat.kind === "castle" ? castleAt.get(cell) : placeAt.get(cell);
         const town = place?.kind === "town" ? place : null;
         let reason = null;
         if (!place || (seat.kind !== "castle" && !town)) reason = "noPlace";
         else if (seat.kind === "port" && !town.port) reason = "dry";
         else if (seat.kind === "capital" && !realmSeats.has(cell)) reason = "notCapital";
-        if (place) place.seat = [...seat.pins];
+        if (place && seat.pins.length) place.seat = [...seat.pins];
+        for (const { link, x, y, at } of seat.links ?? []) {
+            links.push(town ? { link, x, y, place: places.indexOf(town) } : { link, x, y, reason: "noPlace" });
+            if (!town || seat.pins.length) continue;
+            town.links = [...(town.links ?? []), link];
+            town.stand ??= at ?? [x, y];
+        }
         used += seat.pins.length;
         if (reason) for (const pin of seat.pins) unhonoured.push({ pin, kind: seat.kind, reason });
         if (town && seat.target !== undefined) entered.push({ seat, town, held: townAt.get(cell) });
@@ -748,6 +760,7 @@ function markSeatPlaces(run, places, realmSeats, towns = []) {
     }
     if (short.length) report.short = short;
     if (givenUp.length) report.givenUp = givenUp;
+    if (links.length) report.links = links;
     return report;
 }
 
@@ -840,17 +853,27 @@ const SEAT_LAND_RINGS = 2;
  * A seat may carry an entered population, `target` (a castle never does): its town is held to that
  * figure in the present age (see Trade). An `entered` seat's tier is the target's; where several
  * pins in one cell have one, the largest is the cell's, and `targetPin` names its pin.
- * @returns {Map<number, {kind: string, tier: number|undefined, pins: string[], target?: number, targetPin?: string}>|null}
+ *
+ * A link's seat (Layers 2.5b; see RunSources.linkSeats) has a `link` in place of a pin, and is kept
+ * on its cell's `links`; one its map already refused (`refused`: water, or rock on an Underground
+ * map) is listed in `offLand` with why.
+ * @returns {Map<number, {kind: string, tier: number|undefined, pins: string[], links?: object[], target?: number, targetPin?: string}>|null}
  */
 function seatsOf(list, cells, offLand) {
     if (!Array.isArray(list) || !list.length) return null;
     const seats = new Map();
     for (const seat of list) {
         const { kind, pin } = seat;
+        const isLink = seat.link !== undefined;
+        const named = isLink ? { link: seat.link, x: seat.x, y: seat.y } : { pin, kind };
+        if (isLink && seat.refused) {
+            offLand.push({ ...named, reason: seat.refused });
+            continue;
+        }
         if (!Number.isInteger(seat.cell) || seat.cell < 0 || seat.cell >= cells.count || !Object.hasOwn(SEAT_TIERS, kind)) continue;
         const cell = cells.water[seat.cell] ? landCellFor(cells, seat) : seat.cell;
         if (cell < 0) {
-            offLand.push({ pin, kind, reason: seat.land === true ? "islet" : "water" });
+            offLand.push({ ...named, reason: seat.land === true ? "islet" : "water" });
             continue;
         }
         const target = kind !== "castle" && Number.isFinite(seat.target) && seat.target >= 0 ? seat.target : undefined;
@@ -858,12 +881,13 @@ function seatsOf(list, cells, offLand) {
         const tier = kind === "entered" ? tierOfPopulation(target) : SEAT_TIERS[kind];
         const held = seats.get(cell);
         if (!held) {
-            const entry = { kind, tier, pins: [pin] };
+            const entry = isLink ? { kind, tier, pins: [], links: [{ ...named, at: seat.at }] } : { kind, tier, pins: [pin] };
             if (target !== undefined) Object.assign(entry, { target, targetPin: pin });
             seats.set(cell, entry);
             continue;
         }
-        held.pins.push(pin);
+        if (isLink) (held.links ??= []).push({ ...named, at: seat.at });
+        else held.pins.push(pin);
         if ((tier ?? Infinity) < (held.tier ?? Infinity)) Object.assign(held, { kind, tier });
         if (target !== undefined && !(held.target >= target)) Object.assign(held, { target, targetPin: pin });
     }

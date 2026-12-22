@@ -84,7 +84,11 @@ export class BandSettlementSource {
                 const gate = Frame.fromRoot(frame, generated.gateAt.x, generated.gateAt.y);
                 place.nearSurface = true;
                 place.gate = { x: gate.x, y: gate.y };
-                place.gateBearing = bearingOf(gate.x - pin.x, gate.y - pin.y);
+                // A place standing at its gate (a cave mouth with a settlement at each end, Layers 2.5b)
+                // has it on the side its cavern's heart is not
+                const [hx, hy] = record?.heart ?? [];
+                const from = Math.hypot(gate.x - pin.x, gate.y - pin.y) < AT_GATE_PX && Number.isFinite(hx) ? Frame.fromRoot(frame, hx, hy) : pin;
+                place.gateBearing = bearingOf(gate.x - from.x, gate.y - from.y);
                 place.gateBiome = typeof app.onSurface === "function" ? app.onSurface(() => SettlementSource.biomeAt(app, gate.x, gate.y)) : null;
             }
             places.push(place);
@@ -100,6 +104,9 @@ export class BandSettlementSource {
         };
     }
 }
+
+/** How near its gate (map pixels) a place stands at it. */
+const AT_GATE_PX = 1;
 
 /**
  * A pin placed by hand as a band's place, or null (L-under b): a town where its style's tier is a

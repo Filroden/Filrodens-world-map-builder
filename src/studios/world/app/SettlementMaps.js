@@ -355,12 +355,15 @@ export class SettlementMaps {
         const own = this.#ownCards(app);
         const chain = this.#chainCards(app);
         if (!chain.length) return own;
-        const pins = new Set(onSurface(app, () => app.mapPins ?? []).map((pin) => pin.id));
-        const taken = new Set(own.map((card) => card.pinId));
+        // By the map each pin is on: the places of its Underground and Aerial maps too (Ken's 25b tests)
+        const key = (type, pinId) => `${type}:${pinId}`;
+        const pins = new Set(this.#pinsByMap(app).flatMap(({ type, pins: list }) => list.map((pin) => key(type, pin.id))));
+        const taken = new Set(own.map((card) => key(typeOf(card), card.pinId)));
         const inherited = [];
         for (const card of chain) {
-            if (!pins.has(card.pinId) || taken.has(card.pinId)) continue;
-            taken.add(card.pinId);
+            const at = key(typeOf(card), card.pinId);
+            if (!pins.has(at) || taken.has(at)) continue;
+            taken.add(at);
             inherited.push(card);
         }
         return [...own, ...inherited];
@@ -402,13 +405,30 @@ export class SettlementMaps {
         return entry ? (this.#kind(app, type)?.settlements?.pin(app, entry, pinId) ?? null) : null;
     }
 
+    /**
+     * The map a settlement map belongs to: the one its pin is on, or once the pin has gone the one
+     * it was made from (its card's `sourceMapId`), or the world's only map of its type. Null when it
+     * can't be told, or that map isn't read yet.
+     */
+    static #homeOf(app, type = SURFACE, pinId = null) {
+        const entry = this.#entry(app, type, pinId);
+        if (entry || type === SURFACE || !pinId) return entry;
+        const maps = (app.worldMaps?.() ?? []).filter((each) => each.type === type && each.document);
+        const from = this.#ownCards(app).find((card) => card.pinId === pinId && typeOf(card) === type)?.sourceMapId;
+        const made = from ? maps.find((each) => each.map?.mapId === from) : null;
+        if (made) return made;
+        const listed = Math.max(maps.length, (app.world?.maps ?? []).filter((map) => map.type === type).length);
+        return listed === 1 ? (maps[0] ?? null) : null;
+    }
+
     /** The full name of the map a pin is on ("Surface map", an Underground map's name), for "Made from". */
     static #mapName(app, type = SURFACE, pinId = null) {
-        const surface = platform.i18n.localize("FILRODENSWMB.UI.LayerSurfaceFull");
-        if (type === SURFACE) return surface;
-        const entry = this.#entry(app, type, pinId);
+        const { i18n } = platform;
+        if (type === SURFACE) return i18n.localize("FILRODENSWMB.UI.LayerSurfaceFull");
+        const entry = this.#homeOf(app, type, pinId);
         const kind = this.#kind(app, type);
-        return (entry && kind?.title?.(app, entry.map)) || surface;
+        // Never the Surface map's name for another map's: its type's (`typeName`), where the map can't be told
+        return (entry && kind?.title?.(app, entry.map)) || i18n.localize(kind?.settlements?.typeName ?? "FILRODENSWMB.UI.LayerSurfaceFull");
     }
 
     /** The map type in view, whose pins Make settlement map reads. */
@@ -450,7 +470,8 @@ export class SettlementMaps {
             if (state.source === undefined) state.source = onSurface(app, () => SettlementSource.of(app));
             return state.source;
         }
-        const entry = this.#entry(app, type, pinId);
+        // By the map it was made from once its pin has gone, so it can say so (Pin gone)
+        const entry = this.#homeOf(app, type, pinId);
         const kind = this.#kind(app, type);
         if (!entry || !kind?.settlements) return null;
         const key = `${type}:${entry.id}`;
@@ -687,7 +708,7 @@ export class SettlementMaps {
         const groups = new Map();
         for (const [i, card] of cards.entries()) {
             const type = typeOf(card);
-            const entry = this.#entry(app, type, card.pinId);
+            const entry = this.#homeOf(app, type, card.pinId);
             const key = `${type}:${entry?.id ?? ""}`;
             if (!groups.has(key)) {
                 const at = maps.findIndex((map) => map.type === type && (type === SURFACE || map.id === entry?.id));

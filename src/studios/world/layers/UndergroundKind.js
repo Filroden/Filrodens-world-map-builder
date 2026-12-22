@@ -51,6 +51,8 @@ export const UNDERGROUND_KIND = Object.freeze({
     settlements: Object.freeze({
         source: (app, entry, { surface = null } = {}) => BandSettlementSource.of(app, entry.map, { surface }),
         pin: (_app, _entry, pinId) => ({ id: pinId, biome: null }),
+        // Its name in the Settlement maps menu where a settlement map's own map can't be told (its pin gone)
+        typeName: "FILRODENSWMB.UI.LayerUndergroundFull",
         // A report's inset (L-under c): its own picture, while it is the map on the canvas
         inset: (app, entry) => (entry && app.undergroundShown?.id === entry.id ? { inset: true } : null),
     }),

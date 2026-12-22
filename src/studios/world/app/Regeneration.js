@@ -260,13 +260,18 @@ export class Regeneration {
      * New pins, less those on a kept pin's cell, or whose model cell's site a kept pin stands on (a
      * port or river town stands off its site, on its shore or river). Places below ground and mines
      * of their own (U-surface) share their cells with the surface's places, so each is held apart
-     * only from kept pins of its own family.
+     * only from kept pins of its own family. A settlement at a link's end (Layers 2.5b) stands where
+     * it was asked to whatever is kept there (a landmark at the cave mouth): a kept settlement
+     * there is the place itself, and has no new pin.
+     * @param {object} app
+     * @param {object[]} pins
+     * @param {Set<string>} [standing] - The ids of the pins standing at links.
      */
-    static placesBeside(app, pins) {
+    static placesBeside(app, pins, standing = new Set()) {
         const family = (pin) => (FAMILIES.has(pin.generated?.kind) ? pin.generated.kind : "surface");
         const taken = new Set((app.mapPins ?? []).filter((pin) => Number.isInteger(pin.cell)).map((pin) => `${family(pin)}:${pin.cell}`));
         const siteOf = (cell) => app.meshSession?.mesh?.parentOf?.[cell] ?? cell;
-        return pins.filter((pin) => !taken.has(`${family(pin)}:${pin.cell}`) && !taken.has(`${family(pin)}:${siteOf(pin.cell)}`));
+        return pins.filter((pin) => standing.has(pin.id) || (!taken.has(`${family(pin)}:${pin.cell}`) && !taken.has(`${family(pin)}:${siteOf(pin.cell)}`)));
     }
 }
 

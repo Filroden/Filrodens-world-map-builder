@@ -84,7 +84,12 @@ export function buildGeneratorPayload({ mesh, buffers, seaLevel, kmPerPx, riverD
         mapSeed: String(mapSeed ?? ""),
         settings: structuredClone(settings ?? {}),
         // An entered population only where the pin has one, so a payload without them is as it was
-        seats: seats.map(({ cell, kind, pin, x = null, y = null, land = null, target }) => (Number.isFinite(target) ? { cell, kind, pin, x, y, land, target } : { cell, kind, pin, x, y, land })),
+        // A link's seat (Layers 2.5b) as RunSources.linkSeats gives it
+        seats: seats.map((seat) => {
+            if (seat.link !== undefined) return { ...seat };
+            const { cell, kind, pin, x = null, y = null, land = null, target } = seat;
+            return Number.isFinite(target) ? { cell, kind, pin, x, y, land, target } : { cell, kind, pin, x, y, land };
+        }),
         revision,
         userRegions: userRegions ? structuredClone(userRegions) : null,
         routes: routes.map(({ transport, cells }) => ({ transport, cells: Array.from(cells) })),

@@ -60,6 +60,8 @@ export function materialise(session, result, options) {
     const owners = installPolitical(session, options.layerSets, political.set, political.owners);
     const routes = buildRoutes(session, result, { runId, idFactory, styleFor: options.routeStyleFor, styleFields: options.routeStyleFields, transports: output.routes });
     const pins = buildPins(session, result, { ...options, output });
+    // The settlements at links' ends (Layers 2.5b), which stand there whatever pin is kept beside them
+    const standing = new Set(pins.filter((pin) => result.places[pin.generated.sourceId]?.links).map((pin) => pin.id));
     // The places below ground and the mines of their own (U-surface's case B)
     pins.push(...buildBelowPins(session, result, { ...options, output }));
     // An Underground map's mines of its own (B3b), as case B's
@@ -70,7 +72,7 @@ export function materialise(session, result, options) {
         pins.push(...buildFormerPins(session, result, { ...options, output }));
         if (output.routes.road !== false) routes.push(...buildRoutes(session, { routes: result.oldRoads ?? [] }, { runId, idFactory, styleFor: (_transport, routeClass) => options.routeStyleFor("old", routeClass), styleFields: options.routeStyleFields, old: true }));
     }
-    return { set: political.set, owners, routes, pins, seated };
+    return { set: political.set, owners, routes, pins, seated, standing };
 }
 
 /**
@@ -94,11 +96,12 @@ function seatedFigures(result, runId) {
 const SIZE_TIERS = Object.freeze(["city", "largeTown", "town"]);
 
 /**
- * Whether a place gets a pin: a capital always; otherwise as its kind or size tier is switched on
+ * Whether a place gets a pin: a capital always, and a settlement asked for at a link's end (Layers
+ * 2.5b); otherwise as its kind or size tier is switched on
  * (castles; cities, large towns and towns by their tier 0, 1 and 2).
  */
 function placeWanted(place, places) {
-    if (place.capital) return true;
+    if (place.capital || place.links) return true;
     if (place.kind === "castle") return places.castle !== false;
     return places[SIZE_TIERS[place.tier] ?? "town"] !== false;
 }

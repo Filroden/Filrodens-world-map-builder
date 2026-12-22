@@ -254,6 +254,10 @@ test("a cave mouth's reading goes out of date with the surface's digest, and Ref
     const hash = app.geology.surface.hash;
     app.geology.surface = { ...app.geology.surface, hash: "b".repeat(32) };
     assert.ok(WorldLinks.stale(app, WorldLinks.find(app, "hmine")), "out of date once the hash moves on");
+    const { world } = app;
+    app.world = { ...world, held: true };
+    assert.ok(!WorldLinks.stale(app, WorldLinks.find(app, "hmine")), "never in a held regional world, whose readings are its parent's (Ken's 25b tests)");
+    app.world = world;
     assert.ok(!Links.stale({ ...hand, kind: LINK_KINDS.SHAFT }, "c".repeat(32)), "a shaft is never out of date");
     WorldLinks.generate(app, { maps: [app.underground.ordered[0].id], reread: true });
     assert.equal(WorldLinks.find(app, "hmine").reading.digest, "b".repeat(32), "the reader's own mouth read again");
@@ -439,4 +443,12 @@ test("sky anchors (Layers 4): one under each of the Aerial map's islands, joinin
     } finally {
         LinkTool.choose = choose;
     }
+});
+
+test("a settlement at each end (Layers 2.5b) is kept only when ticked: anything but true is no tick, and an unticked link gains no field", () => {
+    const world = { maps: [{ id: "s1", type: MAP_TYPES.SURFACE }, { id: "u1", type: MAP_TYPES.UNDERGROUND, band: { top: 0.5, bottom: 2 } }] };
+    const maps = WorldRecord.linkMaps(world);
+    const read = (seat) => WorldRecord.link({ id: "h1", kind: LINK_KINDS.CAVE_MOUTH, x: 1, y: 1, upper: "s1", lower: "u1", seat }, maps);
+    assert.equal(read(true).seat, true);
+    for (const seat of [undefined, null, false, "true", "", 1, 0, {}, []]) assert.ok(!("seat" in read(seat)), JSON.stringify(seat));
 });

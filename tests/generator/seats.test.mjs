@@ -132,3 +132,31 @@ test("a pin on land in a model cell counted as sea is built in the land cell bes
     assert.ok(place?.seat?.includes("shore"), "built in the nearest land cell");
     assert.deepEqual(result.seats.unhonoured.map(({ pin, reason }) => [pin, reason]).sort(), [["islet", "islet"], ["offshore", "water"]]);
 });
+
+test("a link with a settlement at each end is a town's seat standing at the link (Layers 2.5b): reported by its link, never as a pin; one refused is reported with why", async () => {
+    await setup();
+    const [own, shared] = emptyLand((c) => cells.food[c]);
+    const sea = Array.from({ length: cells.count }, (_, c) => c).find((c) => cells.water[c]);
+    const at = (cell) => ({ x: cells.x[cell] + 0.25, y: cells.y[cell] - 0.25 });
+    const result = await run([
+        { cell: shared, kind: "town", pin: "pin" },
+        { cell: own, kind: "town", link: "own", ...at(own), land: true },
+        { cell: shared, kind: "town", link: "shared", ...at(shared), land: true },
+        { cell: sea, kind: "town", link: "wet", ...at(sea), land: false, refused: "water" },
+        { cell: -1, kind: "town", link: "walled", x: 1, y: 2, land: false, refused: "rock" },
+    ]);
+    const town = (cell) => result.places.find((place) => place.cell === cell && place.kind === "town");
+    assert.deepEqual(town(own).links, ["own"]);
+    assert.deepEqual(town(own).stand, [at(own).x, at(own).y], "it stands where the link does");
+    assert.equal(town(own).seat, undefined, "a pin of its own");
+    assert.deepEqual([town(shared).seat, town(shared).links, town(shared).stand], [["pin"], undefined, undefined], "a settlement pin in its cell is the place");
+    assert.equal(result.seats.used, 1, "the pins built on");
+    assert.deepEqual(result.seats.unhonoured, [], "no link is a pin it could not honour");
+    const report = new Map(result.seats.links.map((entry) => [entry.link, entry]));
+    assert.equal(result.places[report.get("own").place], town(own));
+    assert.equal(result.places[report.get("shared").place], town(shared));
+    assert.deepEqual([report.get("wet").reason, report.get("walled").reason], ["water", "rock"]);
+    // With only refused links there is still a report
+    const none = await run([{ cell: -1, kind: "town", link: "walled", x: 1, y: 2, land: false, refused: "rock" }]);
+    assert.deepEqual(none.seats, { used: 0, unhonoured: [], links: [{ link: "walled", x: 1, y: 2, reason: "rock" }] });
+});

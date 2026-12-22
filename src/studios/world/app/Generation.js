@@ -242,7 +242,7 @@ export class Generation {
             mapSeed: app.uiState.mapSeed,
             // A sea of cloud (the Aerial map's) feeds no one: no fishing
             settings: { seed: settings.seed || undefined, nameBase: settings.nameBase, world: app.uiState.cloudSea === true ? { ...settings.world, fishing: false } : settings.world, ages: settings.ages, cultures, ...(settings.underground ? { underground: structuredClone(settings.underground) } : {}) },
-            seats: RunSources.seats(app),
+            seats: [...RunSources.seats(app), ...RunSources.linkSeats(app)],
             revision,
             userRegions,
             routes: RunSources.userRoutes(app),
@@ -359,10 +359,10 @@ export class Generation {
         }
         app.mapRoutes.push(...made.routes);
         this.#writeSeats(app, made.seated ?? []);
-        const placed = Regeneration.placesBeside(app, made.pins);
-        if (band) band.placed?.(placed, result);
-        // A settlement map follows its place: the new pin for it takes the old pin's id (L-surface)
-        else SettlementPins.follow(app, replaced, placed, app.settlementPinIds?.() ?? new Set());
+        const placed = Regeneration.placesBeside(app, made.pins, made.standing);
+        // A settlement map follows its place, on every map: the new pin for it takes the old pin's id (L-surface)
+        SettlementPins.follow(app, replaced, placed, app.settlementPinIds?.() ?? new Set());
+        band?.placed?.(placed, result);
         app.mapPins.push(...placed);
         const modelRunBefore = app.modelRun ?? null;
         const revisionBefore = band ? null : GeneratorRevision.of(app.uiState);

@@ -30,3 +30,10 @@ test("a pin with no settlement map, a castle, and a place too far away are left 
     assert.equal(SettlementPins.follow(app, [town("old1", 20, 10, 10), town("old2", 30, 15, 15)], placed, new Set(["old1"])), 0);
     assert.deepEqual(placed.map((pin) => pin.id), ["castle", "far"]);
 });
+
+test("a mine's settlement map follows its mine, never a town beside it, and a town's never a mine", () => {
+    const mine = (id, cell, x, y) => ({ id, cell, x, y, generated: { kind: "mine" } });
+    const placed = [town("t", 40, 50, 50), mine("m", 42, 53, 50)];
+    assert.equal(SettlementPins.follow(app, [mine("oldMine", 40, 50, 50), town("oldTown", 42, 53, 50)], placed, new Set(["oldMine", "oldTown"])), 2);
+    assert.deepEqual(placed.map((pin) => pin.id), ["oldTown", "oldMine"]);
+});

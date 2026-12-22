@@ -4,6 +4,7 @@ import { Digest } from "../layers/Digest.js";
 import { Frame } from "../layers/Frame.js";
 import { Links } from "../layers/Links.js";
 import { platform } from "../../../platform/index.js";
+import { LinkSeats } from "./LinkSeats.js";
 import { placeName } from "../../../kernel/names/PlaceNames.js";
 import { RandomNames } from "./RandomNames.js";
 import { ThematicRun } from "./ThematicRun.js";
@@ -12,6 +13,8 @@ import { ThematicRun } from "./ThematicRun.js";
 const LEDGER = "links";
 /** A link's point is kept to 1/POINT_STEPS of a root pixel (see WorldRecord.link). */
 const POINT_STEPS = 16;
+/** A link placed by hand has an id of its own form (see LinkTool.place): a gate named by one is that link, never the generator's to make. */
+const BY_HAND = /^h/;
 /** Each map document's link steps: `{undo: [{before, after, label}], redo: […]}`. */
 const histories = new WeakMap();
 
@@ -51,6 +54,30 @@ function aerialOf(app) {
 /** Every open map document a link step can be in: the Surface map's, the bands' and the Aerial map's. */
 function documentsOf(app) {
     return [app.surfaceDocument, ...(app.underground?.ordered ?? []).map((map) => map.document), app.aerial?.map?.document].filter(Boolean);
+}
+
+/** Why a run could not build at a link (Pipeline.markSeatPlaces' reasons), as words. */
+const SEAT_WHY = Object.freeze({
+    water: "FILRODENSWMB.UI.LinkSeatWater",
+    islet: "FILRODENSWMB.UI.LinkSeatIslet",
+    rock: "FILRODENSWMB.UI.LinkSeatRock",
+    noPlace: "FILRODENSWMB.UI.LinkSeatNoPlace",
+});
+
+/** A map's name in a sentence: “the Surface map” as it is, any other's in quotes. */
+function quotedMap(app, mapId) {
+    const name = WorldLinks.mapName(app, mapId);
+    return mapId === WorldLinks.maps(app).surface ? name : platform.i18n.format("FILRODENSWMB.UI.LinkSeatMapNamed", { map: name });
+}
+
+/**
+ * The top band's pin a kept cave mouth leads to: the one its run gave it as its gate, else the
+ * settlement built at it, else the pin it named before while that is still there.
+ */
+function placeBelow(app, link, document) {
+    const pins = document.mapPins ?? [];
+    const pin = pins.find((each) => (each.generated ?? each.modelled)?.gate === link.id) ?? (link.seat ? LinkSeats.built(app, link, document)?.pin : null) ?? pins.find((each) => each.id === link.place);
+    return pin?.id ?? null;
 }
 
 export const WorldLinks = Object.freeze({
@@ -373,8 +400,12 @@ export const WorldLinks = Object.freeze({
         return link?.kind === LINK_KINDS.CAVE_MOUTH || link?.kind === LINK_KINDS.SKY_ANCHOR;
     },
 
-    /** Whether a link's reading is out of date with the surface as it is now. */
+    /**
+     * Whether a link's reading is out of date with the surface as it is now. Never in a held
+     * regional world: its links and their readings are its parent's, read from the parent's surface.
+     */
     stale(app, link) {
+        if (app.world?.held) return false;
         return Links.stale(link, app.geology?.surface?.hash ?? null);
     },
 
@@ -411,6 +442,8 @@ export const WorldLinks = Object.freeze({
                     mouth.place = pin.id;
                     continue;
                 }
+                // A cave mouth placed by hand with a settlement at each end (Layers 2.5b) is there already
+                if (BY_HAND.test(gate)) continue;
                 const at = pin.generated.gateAt;
                 if (!at || !Number.isFinite(at.x) || !Number.isFinite(at.y)) continue;
                 const link = { id: gate, kind: LINK_KINDS.CAVE_MOUTH, x: at.x, y: at.y, upper: ids.surface, lower: top.id, place: pin.id, generated: { kind: "link", key: gate, edited: false, locked: false } };
@@ -441,7 +474,35 @@ export const WorldLinks = Object.freeze({
         let merged = Links.merge(WorldLinks.all(app), placed, (link) => !!link.generated && covers(link), app.removedLinks ?? []);
         // Refresh from surface on the top band: the reader's own cave mouths read the surface again too
         if (reread && surface) merged = merged.map((link) => (WorldLinks.readsSurface(link) && covers(link) && !placed.includes(link) ? { ...link, reading: WorldLinks.readingOf(app, link, surface) } : link));
+        // A kept cave mouth names the top band's place it leads to as its run now has it (Layers 2.5b)
+        if (top?.document) merged = merged.map((link) => (link.kind === LINK_KINDS.CAVE_MOUTH && link.lower === top.id && covers(link) && Links.isKept(link) ? { ...link, place: placeBelow(app, link, top.document) } : link));
         WorldLinks.replace(app, WorldLinks.asLinks(app, merged));
+    },
+
+    /**
+     * What a map's last run did at a link with a settlement at each end (Layers 2.5b; see
+     * LinkSeats.built), as a line: the settlement there, or why there is none. Null when the run
+     * has nothing to say of it as it is now.
+     * @param {object} app
+     * @param {object} link
+     * @param {string} mapId - The map at one of its ends.
+     * @returns {string|null}
+     */
+    seatLine(app, link, mapId) {
+        const built = LinkSeats.built(app, link, LinkSeats.documentOf(app, mapId));
+        if (!built) return null;
+        const { i18n } = platform;
+        const map = quotedMap(app, mapId);
+        if (built.pin) return i18n.format("FILRODENSWMB.UI.LinkSeatBuilt", { name: built.pin.name || i18n.localize("FILRODENSWMB.UI.GenerateSeatUnnamed"), map });
+        return WorldLinks.seatRefusal(app, link, mapId, built.reason);
+    },
+
+    /** Why a map's run could not build at a link, as a line ("Cave mouth “Deepgate”: in rock on “The Deeps”"). */
+    seatRefusal(app, link, mapId, reason) {
+        const { i18n } = platform;
+        // Water on the Aerial map is the open sky
+        const key = reason === "water" && mapId === aerialOf(app) ? "FILRODENSWMB.UI.LinkSeatOpenSky" : (SEAT_WHY[reason] ?? SEAT_WHY.noPlace);
+        return i18n.format("FILRODENSWMB.UI.LinkSeatRefused", { kind: WorldLinks.kindName(link), name: WorldLinks.nameOf(link), why: i18n.format(key, { map: quotedMap(app, mapId) }) });
     },
 
     /**
