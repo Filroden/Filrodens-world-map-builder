@@ -110,6 +110,7 @@ export const UNDERGROUND_KIND = Object.freeze({
     cut: Object.freeze({
         taken: (map, plan) => UndergroundCut.of(map, plan),
         print: (app, plan) => cutPrint(app, plan),
+        linkNear: (app, id, crop) => UndergroundCut.linkNear(app.underground?.ordered ?? [], id, crop),
         async entries(app, plan, payload) {
             // Each its parent's records carried into the crop (Sub B2b1)
             const parents = app.underground.ordered.filter((map) => map.exists);

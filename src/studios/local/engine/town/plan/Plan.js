@@ -154,9 +154,9 @@ function grownPoly(poly, margin) {
 }
 
 export function usesPlan(T) {
-    const { input, kind } = T;
+    const { kind } = T;
     // (a carved place of galleries and halls too, its hub on the plan: pre-sign-off, 2026-11-17)
-    return (kind === "town" || kind === "city") && input.layout !== "classic";
+    return kind === "town" || kind === "city";
 }
 
 /**

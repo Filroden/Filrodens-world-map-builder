@@ -129,4 +129,19 @@ test("an Underground map's cut (FA2, 13.2): a tunnel crossing the crop with both
     assert.equal(UndergroundCut.linkNear([map, lower], "s1-c15_15-c3_3", crop), true, "a shaft by its upper cavern");
     assert.equal(UndergroundCut.linkNear([map, lower], "s1-c2_2-c15_15", crop), false);
     assert.equal(UndergroundCut.linkNear([map, lower], "hand-made", crop), true);
+    assert.deepEqual([UndergroundCut.linkNear([map, lower], "gc15_15", crop), UndergroundCut.linkNear([map, lower], "gc2_2", crop)], [true, false], "a run's gate by its cavern (Layers 2.5c)");
+});
+
+test("a deleted sky anchor counts only near the crop, by its island's cell, at any zoom (Layers 2.5c)", async () => {
+    const { AerialCut } = await import("../../src/studios/world/layers/AerialCut.js");
+    const crop = { x: 100, y: 100, width: 100, height: 100 };
+    const sky = { file: { settings: { spacingKm: 20 } } };
+    // 2 km a pixel: cells of 10 pixels
+    const frame = { kmPerPx: 2, zoom: 1, originX: 0, originY: 0 };
+    const near = (id, map = sky, at = frame) => AerialCut.linkNear(map, id, crop, at);
+    assert.deepEqual([near("ai15_15"), near("ai10_15"), near("ai2_2")], [true, true, false]);
+    assert.deepEqual([near("mc2_2"), near("hand-made"), near("ai2_2", null)], [true, true, true], "one it can't place counts as near");
+    // A regional world four times as fine, its corner at root (100, 100): the crop is root 125 to 150
+    const fine = { kmPerPx: 0.5, zoom: 4, originX: 100, originY: 100 };
+    assert.deepEqual([near("ai13_13", sky, fine), near("ai18_13", sky, fine)], [true, false]);
 });

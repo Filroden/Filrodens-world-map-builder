@@ -11,6 +11,8 @@ import { townPrint } from "./helpers.mjs";
 const INPUTS = new URL("./fixtures/inputs/", import.meta.url);
 const PRINTS = JSON.parse(readFileSync(new URL("./fixtures/prints.json", import.meta.url), "utf8"));
 const inputs = Object.fromEntries(readdirSync(INPUTS).map((name) => [name.replace(/\.json$/, ""), JSON.parse(readFileSync(new URL(name, INPUTS), "utf8"))]));
+/** A record's plain fields round an input, as saved: its stamp and its parts among them. */
+const rawOf = (input, extra = {}) => ({ format: SETTLEMENT_FORMAT, version: 1, engineRevision: ENGINE_REVISION, id: "s1", pinId: "p1", parts: {}, input, ...extra });
 const recordOf = (input, extra = {}) => SettlementRecord.create({ id: "s1", pinId: input.id, sourceMapId: "m1", name: input.name, input, keptAt: "2026-11-24T00:00:00.000Z", ...extra });
 
 test("every saved input passes the rules unchanged, and a record round trip keeps it", () => {
@@ -48,12 +50,13 @@ test("input safety: a field the engine would not make itself refuses the record"
         ["a place id that is not an id", { ...base, id: "a.b" }],
         ["no input", null],
     ];
-    for (const [what, input] of bad) assert.equal(SettlementRules.check({ format: SETTLEMENT_FORMAT, version: 1, id: "s1", pinId: "p1", input }), null, what);
+    assert.ok(SettlementRules.check(rawOf(base)), "the input itself is good");
+    for (const [what, input] of bad) assert.equal(SettlementRules.check(rawOf(input)), null, what);
 });
 
 test("input safety: the record round the input takes its defaults, or refuses without an id or pin", () => {
     const input = inputs.Sprinbell;
-    const odd = SettlementRules.check({ format: SETTLEMENT_FORMAT, version: 1, id: "s1", pinId: "p1", input, settings: { walls: "moat" }, look: "neon", revision: -3, savedAt: "yesterday", keptAt: 5, sourceMapId: "../x", parts: { people: "zz", run: "0123abcd", ["__proto__"]: "0123abcd" } });
+    const odd = SettlementRules.check(rawOf(input, { settings: { walls: "moat" }, look: "neon", revision: -3, savedAt: "yesterday", keptAt: 5, sourceMapId: "../x", parts: { people: "zz", run: "0123abcd", ["__proto__"]: "0123abcd" } }));
     assert.deepEqual(odd.settings, { walls: "auto" });
     assert.equal(odd.look, "atlas");
     assert.equal(odd.revision, 1);
@@ -62,11 +65,11 @@ test("input safety: the record round the input takes its defaults, or refuses wi
     assert.equal(odd.sourceMapId, null);
     assert.deepEqual(odd.parts, { run: "0123abcd" });
     assert.equal(Object.getPrototypeOf(odd.parts), Object.prototype);
-    for (const record of [{ format: "other", version: 1, id: "s1", pinId: "p1", input }, { format: SETTLEMENT_FORMAT, version: 2, id: "s1", pinId: "p1", input }, { format: SETTLEMENT_FORMAT, version: 1, pinId: "p1", input }, { format: SETTLEMENT_FORMAT, version: 1, id: "s1", input }]) {
+    for (const record of [rawOf(input, { format: "other" }), rawOf(input, { version: 2 }), rawOf(input, { id: undefined }), rawOf(input, { pinId: undefined })]) {
         assert.equal(SettlementRules.check(record), null);
     }
     // Unsafe keys are dropped before anything is read
-    const tree = JSON.parse(`{"format":"${SETTLEMENT_FORMAT}","version":1,"id":"s1","pinId":"p1","__proto__":{"polluted":true},"input":${JSON.stringify(input)}}`);
+    const tree = JSON.parse(`{"format":"${SETTLEMENT_FORMAT}","version":1,"engineRevision":2,"parts":{},"id":"s1","pinId":"p1","__proto__":{"polluted":true},"input":${JSON.stringify(input)}}`);
     assert.ok(SettlementRules.check(tree));
     assert.equal({}.polluted, undefined);
 });
@@ -126,14 +129,47 @@ test("a culture's names settings (N3) in the input: the chosen ones kept, an unk
     assert.deepEqual(changed, ["cultures"]);
 });
 
+test("an island town's ways down (Layers 2.5c): a part of their own only where its input has them; a name changes none; read safely", () => {
+    const land = inputs.Grironcairn;
+    const ways = [{ kind: "skyAnchor", bearing: 40, km: 12.3, name: "Ambergarde" }, { kind: "landing", bearing: 0, km: 0 }];
+    const sky = { ...land, waysDown: ways };
+    assert.deepEqual(SettlementRules.input(sky), sky, "kept as they are");
+    assert.ok(!("waysDown" in SettlementRules.input(land)), "a town on land gains no field");
+    const parts = SettlementRecord.parts(sky);
+    assert.deepEqual(Object.keys(parts), [...Object.keys(PARTS), "waysDown"]);
+    assert.deepEqual(SettlementRecord.changed(SettlementRecord.parts(land), parts), [], "an island's map kept before them is not Out of date by them");
+    const now = (waysDown) => SettlementRecord.changed(parts, SettlementRecord.parts({ ...land, waysDown }));
+    assert.deepEqual(now([{ ...ways[0], name: "Newtown" }, ways[1]]), [], "a settlement at its foot renamed");
+    assert.deepEqual(now([ways[0]]), ["waysDown"], "one gone");
+    assert.deepEqual(now([{ ...ways[0], bearing: 90 }, ways[1]]), ["waysDown"], "one moved");
+    const bad = [["not a list", "down"], ["a kind that leads nowhere down", [{ ...ways[0], kind: "shaft" }]], ["a bearing past a turn", [{ ...ways[0], bearing: 400 }]], ["a distance not a number", [{ ...ways[0], km: "far" }]], ["a name not words", [{ ...ways[0], name: { a: 1 } }]], ["too many", Array.from({ length: 17 }, () => ways[1])]];
+    for (const [what, waysDown] of bad) assert.equal(SettlementRules.input({ ...land, waysDown }), null, what);
+});
+
+test("a mine's miners and a place below's heat (Layers 2.5c): kept, read safely, in the mine's and the cavern's parts", () => {
+    const pit = { kind: "mine", seed: "P0:pit", name: "Pit", adit: null, shafts: 2, seamBearing: null, stopes: 3, miners: 36, heat: 0.56 };
+    assert.deepEqual(SettlementRules.input(pit), pit);
+    const { miners: _miners, heat: _heat, ...plain } = pit;
+    assert.deepEqual(SettlementRules.input(plain), plain, "a mine without them gains none");
+    assert.deepEqual(SettlementRecord.changed(SettlementRecord.parts(pit), SettlementRecord.parts({ ...pit, miners: 48 })), ["mine"]);
+    for (const [what, input] of [["part of a miner", { ...pit, miners: 1.5 }], ["fewer than none", { ...pit, miners: -1 }], ["miners in words", { ...pit, miners: "many" }], ["a heat past 1", { ...pit, heat: 4 }], ["a heat not a number", { ...pit, heat: null }]]) assert.equal(SettlementRules.input(input), null, what);
+    const town = { kind: "miningTown", town: inputs.Grironcairn, mine: { seamBearing: null, stopes: 6, miners: 72 } };
+    assert.deepEqual(SettlementRules.input(town), town);
+    const hold = { kind: "underground", place: { population: 900 }, cavern: null, heat: 0.56, mine: town.mine };
+    assert.deepEqual(SettlementRecord.changed(SettlementRecord.parts(hold), SettlementRecord.parts({ ...hold, heat: 0.7 })), ["cavern"]);
+});
+
 test("a record's engine revision (FA2): stamped, kept as read, and a newer one left as it is", () => {
     const record = recordOf(inputs.Ambergarde);
     assert.equal(SettlementRecord.card(record).engineRevision, ENGINE_REVISION);
     assert.equal(SettlementRules.ENGINE_REVISION, ENGINE_REVISION);
-    const base = { format: SETTLEMENT_FORMAT, version: 1, id: "s1", pinId: "p1", input: inputs.Sprinbell };
-    assert.equal(SettlementRules.check(base).engineRevision ?? 1, 1, "one saved before the stamp: revision 1");
+    const base = rawOf(inputs.Sprinbell);
+    // The format's own (Layers 2.5c): a record saved before the stamp or the parts was never released
+    assert.equal(SettlementRules.check({ ...base, engineRevision: undefined }), null, "no stamp refuses it");
+    for (const parts of [undefined, null, "all", []]) assert.equal(SettlementRules.check({ ...base, parts }), null, "no parts refuses it");
     assert.equal(SettlementRules.check({ ...base, engineRevision: 1 }).engineRevision, 1, "kept as read");
     assert.equal(SettlementRules.check({ ...base, engineRevision: "2" }), null, "a malformed stamp refuses it");
+    for (const engineRevision of [0, -1, 1.5, null]) assert.equal(SettlementRules.check({ ...base, engineRevision }), null, `${engineRevision} refuses it`);
     assert.equal(SettlementRules.newer(base), null);
     assert.equal(SettlementRules.newer({ ...base, version: 9 }), 9, "saved by a newer version");
     assert.equal(SettlementRules.newer({ ...base, engineRevision: ENGINE_REVISION + 1 }), ENGINE_REVISION + 1, "made by a newer engine");

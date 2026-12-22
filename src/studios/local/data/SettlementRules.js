@@ -3,6 +3,7 @@ import { Sanitize } from "../../../kernel/data/Sanitize.js";
 import { FRAME } from "../engine/LocalInput.js";
 import { LIES } from "../engine/CellContext.js";
 import { ENGINE_REVISION } from "../engine/Town.js";
+import { LINK_KINDS } from "../../../kernel/worlds/WorldRecord.js";
 import { FORMS, HOUSEHOLD_HEADS, LINEAGES, ORDERS, WIVES } from "../../../kernel/names/NameConventions.js";
 
 /**
@@ -39,7 +40,7 @@ const MAX_NAME = 200;
 const MAX_SEED = 200;
 const MAX_TEXT = 80;
 /** Lists' longest, well past what the engine makes (6 neighbours, a handful of roads). */
-const MAX = Object.freeze({ roads: 32, rivers: 16, stretches: 32, neighbours: 32, cultures: 32, sectors: 16, places: 128, way: 512, cells: 4096 });
+const MAX = Object.freeze({ roads: 32, rivers: 16, stretches: 32, neighbours: 32, cultures: 32, sectors: 16, places: 128, way: 512, cells: 4096, waysDown: 16 });
 /** The largest figure a supply holds (people and food), and a distance in km. */
 const BIG = 1e12;
 const FAR_KM = 1e5;
@@ -211,8 +212,21 @@ function input(value) {
             const cultures = list(value.cultures, MAX.cultures, culture, "the cultures");
             return cultures.length ? cultures : refuse("the cultures");
         })(),
+        // An island town's ways down (Layers 2.5c)
+        ...(value.waysDown === undefined ? {} : { waysDown: list(value.waysDown, MAX.waysDown, wayDown, "the ways down") }),
     };
 }
+
+/** A way down from an island: its kind, bearing and distance, and the settlement at its foot. */
+const wayDown = (value) => {
+    object(value, "a way down");
+    return {
+        kind: oneOf(value.kind, [LINK_KINDS.SKY_ANCHOR, LINK_KINDS.LANDING], "a way down's kind"),
+        bearing: bearing(value.bearing, "a way down's bearing"),
+        km: num(value.km, 0, FAR_KM, "a way down's distance"),
+        ...(value.name === undefined ? {} : { name: text(value.name, MAX_NAME, "a way down's name") }),
+    };
+};
 
 /** The most a reading carries (a place below's land before its gate): its depth, a list's length, a string's. */
 const READING = Object.freeze({ DEPTH: 6, LIST: 4096, TEXT: 200, KEYS: 64 });
@@ -237,8 +251,12 @@ function reading(value, depth = 0) {
     return refuse("a reading");
 }
 
-/** A mine as a place's spec gives it: the seam's bearing (or seeded) and its stopes (or the run's). */
-const mineOf = (value) => (object(value, "the mine"), { seamBearing: nullable(value.seamBearing, (b) => bearing(b, "the seam")), stopes: nullable(value.stopes, (n) => int(n, 0, 64, "the stopes")) });
+/** A mine's miners and a band's heat (Layers 2.5c), each only where the input has it. */
+const minersOf = (value) => (value.miners === undefined ? {} : { miners: int(value.miners, 0, KERNEL_PARTS.USER_FIGURES.MAX_POPULATION, "the miners") });
+const heatOf = (value) => (value.heat === undefined ? {} : { heat: share(value.heat, "the heat") });
+
+/** A mine as a place's spec gives it: the seam's bearing (or seeded), its stopes (or the run's) and its miners. */
+const mineOf = (value) => (object(value, "the mine"), { seamBearing: nullable(value.seamBearing, (b) => bearing(b, "the seam")), stopes: nullable(value.stopes, (n) => int(n, 0, 64, "the stopes")), ...minersOf(value) });
 
 /** Distances by bearing round a place (a cavern's walls, its dark water). */
 const byBearing = (value, what) => {
@@ -272,6 +290,8 @@ function spec(value) {
             shafts: int(value.shafts, 0, 8, "the shafts"),
             seamBearing: nullable(value.seamBearing, (b) => bearing(b, "the seam")),
             stopes: nullable(value.stopes, (n) => int(n, 0, 64, "the stopes")),
+            ...minersOf(value),
+            ...heatOf(value),
         };
     }
     const place = object(value.place, "the place");
@@ -289,6 +309,7 @@ function spec(value) {
         cavern: nullable(value.cavern, (cavern) => (object(cavern, "the cavern"), { outline: byBearing(cavern.outline, "the cavern's walls"), water: nullable(cavern.water, (water) => byBearing(water, "the cavern's water")) })),
         capital: !!value.capital,
         rockM: nullable(value.rockM, (m) => num(m, 0, 1e5, "the rock overhead")),
+        ...heatOf(value),
         security: num(value.security, 0, 1, "the security"),
         cultures: (() => {
             const cultures = list(value.cultures, MAX.cultures, culture, "the cultures");
@@ -342,7 +363,7 @@ export class SettlementRules {
 
     /**
      * A settlement map's record read safely, or null when it cannot be trusted (no usable id, pin
-     * or input). Unsafe keys are dropped first (Sanitize.plainTree's walk).
+     * or input, or no engine revision or parts). Unsafe keys are dropped first (Sanitize.plainTree's walk).
      * @param {*} raw
      * @returns {object|null}
      */
@@ -355,12 +376,13 @@ export class SettlementRules {
         }
         if (!isObject(tree) || tree.format !== SETTLEMENT_FORMAT) return null;
         if (!Number.isInteger(tree.version) || tree.version < 1 || tree.version > SETTLEMENT_VERSION) return null;
-        if (tree.engineRevision !== undefined && !(Number.isInteger(tree.engineRevision) && tree.engineRevision >= 1)) return null;
+        // Its engine's stamp and its parts are the format's (Layers 2.5c): one without either was never released
+        if (!Number.isInteger(tree.engineRevision) || tree.engineRevision < 1 || !isObject(tree.parts)) return null;
         if (!ID.test(tree.id ?? "") || !ID.test(tree.pinId ?? "")) return null;
         const checked = SettlementRules.input(tree.input);
         if (!checked) return null;
         const parts = {};
-        if (isObject(tree.parts)) for (const [key, print] of Object.entries(tree.parts)) if (WORD.test(key) && PRINT.test(print ?? "")) parts[key] = print;
+        for (const [key, print] of Object.entries(tree.parts)) if (WORD.test(key) && PRINT.test(print ?? "")) parts[key] = print;
         // A place below's or a mine's (L-under b): its pin's tier and the map it is on
         const placeTier = typeof tree.tier === "string" && WORD.test(tree.tier) ? tree.tier : null;
         const sourceType = typeof tree.sourceType === "string" && /^[a-z][A-Za-z]{0,39}$/.test(tree.sourceType) && tree.sourceType !== "surface" ? tree.sourceType : null;
@@ -369,7 +391,7 @@ export class SettlementRules {
             format: SETTLEMENT_FORMAT,
             version: SETTLEMENT_VERSION,
             // As read (FA2): a newer one is refused when the map is opened (see newer), never changed here
-            engineRevision: tree.engineRevision ?? 1,
+            engineRevision: tree.engineRevision,
             id: tree.id,
             pinId: tree.pinId,
             ...(sourceType ? { sourceType } : {}),

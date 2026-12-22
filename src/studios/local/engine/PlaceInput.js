@@ -6,7 +6,7 @@
  *   working a mine has its mine as a second level (decision 78).
  * - **An island town** on the Aerial map (its source `sky`): a town of the same input, its sea open
  *   sky, so its edge falls into cloud with no harbour and no ships; a port on an air lane (its sea
- *   lanes) has a sky dock.
+ *   lanes) has a sky dock; with its ways down (`waysDown`, Layers 2.5c), which only its Setting reads.
  * - **A place below** (`kind` "underground"): on a Surface map (case B) a carved hold near the
  *   surface, read from its own cell, its gate on the cell's road, else facing downhill; on an
  *   Underground map (its source a band's, BandSettlementSource) from its cavern (walls and dark
@@ -14,6 +14,9 @@
  *   the Surface map's full reading there (`readingAt`), its mine, cultures and security.
  * - **A mine of its own** (`kind` "mine"): one level, reached by an adit from a steep mountainside,
  *   else by shafts.
+ *
+ * A place's mine carries its miners' households (`miners`) and a place or mine below its band's
+ * `heat` (Layers 2.5c), for the report's rows; the engine builds from neither.
  *
  * The style (carved or open floor) and the number of settled levels are the user's, Automatic by
  * default: open floor for a place in a cavern far wider than its map with a rich floor (P-layers'
@@ -74,8 +77,8 @@ export function placeInputFrom(source, pin, options = {}) {
     if (place.kind === "mine") return ownMineSpec(source, place, pin, seed);
     if (place.kind === "underground") return source.band ? bandSpec(source, place, seed, options) : caseBSpec(source, place, pin, seed, options);
     const town = inputFrom(source, pin, { ...(options.seed ? { seed: options.seed } : {}), ...(options.frameShare ? { frameShare: options.frameShare } : {}) });
-    if (source.sky) return { kind: "town", town: skyInput(town) };
-    if (place.mine) return { kind: "miningTown", town, mine: { seamBearing: null, stopes: place.mine.stopes ?? null } };
+    if (source.sky) return { kind: "town", town: { ...skyInput(town), waysDown: place.waysDown ?? [] } };
+    if (place.mine) return { kind: "miningTown", town, mine: mineOf(place) };
     return { kind: "town", town };
 }
 
@@ -105,9 +108,19 @@ function levelsOf(options) {
     return options.levels !== "auto" && Number.isInteger(n) && n >= 1 ? n : null;
 }
 
-/** A mine as the engine takes it from a place's record: the stopes the run worked; the seam's run seeded. */
+/** A mine as the engine takes it from a place's record: the stopes the run worked, and its miners; the seam's run seeded. */
 function mineOf(place) {
-    return place.mine ? { seamBearing: null, stopes: Number.isInteger(place.mine.stopes) ? place.mine.stopes : null } : null;
+    return place.mine ? { seamBearing: null, stopes: Number.isInteger(place.mine.stopes) ? place.mine.stopes : null, ...minersOf(place) } : null;
+}
+
+/** A mine's miners as the run counted them, a household each (HOUSEHOLDS_PER_STOPE), or nothing where no run did. */
+function minersOf(place) {
+    return Number.isInteger(place.mine?.households) ? { miners: place.mine.households } : {};
+}
+
+/** A band's heat where a place's reader gives it (BandSettlementSource). */
+function heatOf(place) {
+    return Number.isFinite(place.heat) ? { heat: place.heat } : {};
 }
 
 /**
@@ -160,6 +173,7 @@ function bandSpec(source, place, seed, options) {
         cavern: cavern ? { outline: cavern.outline, water: cavern.water ?? null } : null,
         capital: !!place.capital,
         rockM: cavern?.rockM ?? null,
+        ...heatOf(place),
         security: place.security ?? 0.5,
         cultures: culturesOf(source, place, place.runCulture ?? null),
         surface,
@@ -182,5 +196,7 @@ function ownMineSpec(source, place, pin, seed) {
         shafts: steep ? 1 : 2,
         seamBearing: null,
         stopes: mineOf(place)?.stopes ?? null,
+        ...minersOf(place),
+        ...heatOf(place),
     };
 }

@@ -35,6 +35,7 @@ const { Frame } = await import("../../src/studios/world/layers/Frame.js");
 const { Geology } = await import("../../src/studios/world/layers/Geology.js");
 const { MapDocument } = await import("../../src/studios/world/app/MapDocument.js");
 const { BandGeneration } = await import("../../src/studios/world/app/BandGeneration.js");
+const { WorldRecord } = await import("../../src/kernel/worlds/WorldRecord.js");
 const { RunInputs, UNDERGROUND_INPUTS } = await import("../../src/studios/world/app/RunInputs.js");
 const { UndergroundFile } = await import("../../src/studios/world/layers/UndergroundFile.js");
 const { WorldLinks } = await import("../../src/studios/world/app/WorldLinks.js");
@@ -377,6 +378,28 @@ test("the band's settlement source (L-under a): each place's cavern, tunnels, ga
     const gated = source.places.filter((place) => place.nearSurface);
     assert.equal(gated.length, towns.filter((pin) => pin.generated.nearSurface).length);
     for (const place of gated) assert.ok(Number.isInteger(place.gateBearing) && Number.isFinite(place.gate.x), `${place.name}: its gate's bearing and point`);
+    // Its band's heat, as its run's cells have it, and its mines' miners (Layers 2.5c)
+    const { cells } = BandGeneration.cells(app, top);
+    const warmth = [...cells.temperature].find((value) => Number.isFinite(value));
+    for (const place of source.places) assert.ok(Math.abs(place.heat - warmth) < 0.001, `${place.name}: its band's heat`);
+    for (const pin of mines) assert.equal(placeInputFrom(source, { id: pin.id }).miners, pin.generated.mine.households, `${pin.name}: its miners`);
+    // A gate the reader deleted stays deleted through a save (Layers 2.5c)
+    // (this world's gates are its caverns' own mouths, so one place's is made at its gate, as where a cavern has none)
+    {
+        const pin = made(top, "town").find((each) => each.generated.gate && each.generated.gateAt);
+        assert.ok(pin, "a place with a gate");
+        const gateId = "gc99_99";
+        const was = { links: app.worldLinks, removed: app.removedLinks, gate: pin.generated.gate };
+        pin.generated.gate = gateId;
+        app.removedLinks = WorldRecord.removedLinks([gateId]);
+        WorldLinks.generate(app);
+        assert.equal(WorldLinks.find(app, gateId), null, "the deleted gate is not placed again");
+        app.removedLinks = [];
+        WorldLinks.generate(app);
+        assert.ok(WorldLinks.find(app, gateId), "but is when it is not deleted");
+        Object.assign(app, { worldLinks: was.links, removedLinks: was.removed });
+        pin.generated.gate = was.gate;
+    }
     // The smallest place near the surface, built: its Entrance on its gate's bearing
     const small = [...gated].sort((a, b) => a.population - b.population)[0];
     const spec = placeInputFrom(source, { id: small.id }, { style: "carved" });

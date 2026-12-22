@@ -156,7 +156,6 @@ import { MAP_TYPES, WorldRecord } from "../../../kernel/worlds/WorldRecord.js";
 import { GeologyMap } from "../layers/GeologyMap.js";
 import { GeologyTypes } from "../layers/GeologyTypes.js";
 import { GeologyTypeEditor } from "./GeologyTypeEditor.js";
-import { UndergroundCut } from "../layers/UndergroundCut.js";
 import { WorldSettings } from "../data/WorldSettings.js";
 import { CropFingerprint } from "./CropFingerprint.js";
 import { Blobs } from "../../../kernel/data/Blobs.js";
@@ -7464,6 +7463,8 @@ export class MapStudio {
      */
     linksChanged(touched = new Set()) {
         if (!this.#isOpen) return;
+        // Its island towns' settlement maps name their ways down (Layers 2.5c), so they read them again
+        if (touched.has(this.aerial?.made?.id)) SettlementMaps.invalidate(this);
         // Drawn again with the names round them (see _repaintVectors)
         this._repaintVectors();
         // Each map at an end of a changed link is written again at the next save, so its journal
@@ -8981,7 +8982,7 @@ export class MapStudio {
                 ],
                 links,
                 // The generated links deleted near the crop, as its fingerprint reads them (FA2, 13.2)
-                removedLinks: (this.removedLinks ?? []).filter((id) => UndergroundCut.linkNear(this.underground.ordered, id, plan.cropBox)),
+                removedLinks: CropFingerprint.removedLinks(this, plan.cropBox),
             });
             const mapId = result?.maps.find((map) => map.type === MAP_TYPES.SURFACE)?.id ?? result?.maps[0]?.id;
             if (!mapId) throw new Error("the regional world could not be saved");

@@ -97,7 +97,7 @@ export const MAX_MAP_NAME = 60;
 export const SINGLE_TYPES = Object.freeze(new Set([MAP_TYPES.SURFACE, MAP_TYPES.GEOLOGY, MAP_TYPES.AERIAL]));
 
 /** The parts of a settlement map's input its card keeps a fingerprint of (see the Local studio's OutOfDate). */
-export const SETTLEMENT_PARTS = Object.freeze(["people", "style", "routes", "rivers", "ground", "cultures", "run", "ways", "gate", "cavern", "mine", "supply"]);
+export const SETTLEMENT_PARTS = Object.freeze(["people", "style", "routes", "rivers", "ground", "cultures", "run", "ways", "gate", "cavern", "mine", "waysDown", "supply"]);
 /** The map types a settlement map may be made from (L-under b): a word, as a map type is. */
 const SOURCE_TYPE = /^[a-z][A-Za-z]{0,39}$/;
 /** A settlement map's supply figures on its card (SettlementRecord.supplyOf), each with its bound. */
@@ -527,10 +527,12 @@ export class WorldRecord {
 
     /**
      * The ids of the generated links the reader deleted (Sub B2b3), so the generator never places
-     * them again (as an Underground map's `removed` caverns): each a link id, once, at most LINK_LIMITS.MAX.
+     * them again (as an Underground map's `removed` caverns): each a link id, once, at most
+     * LINK_LIMITS.MAX. A generated link's id starts with its kind's letter: a cave mouth's "m", a
+     * shaft's "s", a sky anchor's "a" and a run's gate's "g" (WorldLinks.generate).
      */
     static removedLinks(ids) {
-        return [...new Set((Array.isArray(ids) ? ids : []).filter((id) => typeof id === "string" && LINK_ID.test(id) && /^[ms]/.test(id)))].slice(0, LINK_LIMITS.MAX);
+        return [...new Set((Array.isArray(ids) ? ids : []).filter((id) => typeof id === "string" && LINK_ID.test(id) && /^[msag]/.test(id)))].slice(0, LINK_LIMITS.MAX);
     }
 
     /** The links with one end on a map. */

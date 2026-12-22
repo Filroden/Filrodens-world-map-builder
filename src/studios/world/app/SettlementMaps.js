@@ -37,7 +37,7 @@ import { Measure } from "../../../kernel/data/Measure.js";
  */
 const onSurface = (app, read) => (typeof app.onSurface === "function" ? app.onSurface(read) : read());
 
-/** The Surface map's type: a settlement map whose record names no map is the Surface map's (made before L-under b). */
+/** The Surface map's type: a settlement map whose record names no map is the Surface map's (the format's default). */
 const SURFACE = "surface";
 
 /** A card's or record's map type. */

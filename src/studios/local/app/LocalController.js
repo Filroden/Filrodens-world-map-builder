@@ -3,6 +3,7 @@ import { platform } from "../../../platform/index.js";
 import { WorldRecord } from "../../../kernel/worlds/WorldRecord.js";
 import { niceDistance, unitOf } from "../../../kernel/data/MapUnit.js";
 import { Measure } from "../../../kernel/data/Measure.js";
+import { ROLE } from "../engine/Households.js";
 import { COUNTRY_DENSITY_WITHOUT_RUN } from "../engine/Supply.js";
 import { LocalWorkers } from "../LocalWorkers.js";
 import { autoWalled } from "../engine/LocalInput.js";
@@ -33,7 +34,7 @@ const TEMPLATES = "modules/filrodens-world-map-builder/templates/local/";
 const POINTS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 const pointOf = (bearing) => POINTS[Math.round((((bearing % 360) + 360) % 360) / 45) % 8];
 
-/** The Surface map's type: a record naming no map is the Surface map's (made before L-under b). */
+/** The Surface map's type: a record naming no map is the Surface map's (the format's default). */
 const SURFACE = "surface";
 /** A card's or record's map type. */
 const typeOf = (card) => card?.sourceType ?? SURFACE;
@@ -1218,13 +1219,15 @@ export class LocalController {
         return rows;
     }
 
-    /** A mine's figures on its level or its own map (L-under c): stopes worked, ore, the workings' length. */
+    /** A mine's figures on its level or its own map (L-under c): stopes worked, its miners and where they live (Layers 2.5c), ore, the workings' length. */
     #mineRows(shown) {
         if (shown.result?.kind !== "mine") return [];
         const { i18n } = platform;
         const stats = shown.result.stats ?? {};
         const rows = [];
         if (Number.isFinite(stats.stopes)) rows.push({ label: i18n.localize("FILRODENSWMB.UI.ReportStopes"), value: Measure.count(stats.stopes) });
+        const miners = this.#minersRow(this.#record?.input ?? this.#input(), Number.isFinite(stats.stopes) ? stats.stopes * ROLE.MINERS_PER_STOPE : null);
+        if (miners) rows.push(miners);
         if (Number.isFinite(stats.oreTonnes)) rows.push({ label: i18n.localize("FILRODENSWMB.UI.ReportOre"), value: i18n.format("FILRODENSWMB.UI.ReportTonnes", { tonnes: Measure.count(stats.oreTonnes) }) });
         if (Number.isFinite(stats.waysKm)) rows.push({ label: i18n.localize("FILRODENSWMB.UI.ReportWorkings"), value: Measure.small(this.#unit(), stats.waysKm) });
         return rows;
@@ -1232,9 +1235,19 @@ export class LocalController {
 
     /** The settlement's Setting (L-under c; SettingRows): where it stands, from its input. */
     #settingRows(input) {
+        return SettingRows.of(input, this.#rowTools());
+    }
+
+    /** A mine's Miners row (Layers 2.5c; SettingRows.miners), or null with no mine: `drawn`, the miners the workings drawn would take. */
+    #minersRow(input, drawn = null) {
+        return SettingRows.miners(input, { ...this.#rowTools(), count: (n) => Measure.count(n), name: this.#settlementName(), drawn });
+    }
+
+    /** The words and measures SettingRows writes its rows with. */
+    #rowTools() {
         const { i18n } = platform;
         const unit = this.#unit();
-        return SettingRows.of(input, { localize: (key) => i18n.localize(key), format: (key, data) => i18n.format(key, data), height: (metres) => Measure.small(unit, metres / 1000) });
+        return { localize: (key) => i18n.localize(key), format: (key, data) => i18n.format(key, data), height: (metres) => Measure.small(unit, metres / 1000) };
     }
 
     /**
@@ -2330,7 +2343,7 @@ export class LocalController {
 
     /**
      * From the pin (board L2): the settlement and its cultures, then its Setting (SettingRows, the
-     * report's rows; L-under c), and a town's frame.
+     * report's rows; L-under c), its mine's miners, and a town's frame.
      */
     #fromThePin(whole) {
         const { i18n } = platform;
@@ -2342,7 +2355,7 @@ export class LocalController {
         return {
             settlement: i18n.format("FILRODENSWMB.UI.FromPinSettlement", { name: this.#settlementName(), what: this.#kindLine(input ?? whole) }),
             cultures: cultures.map((culture) => `${culture.name} ${percent(culture.share)}`).join(", ") || null,
-            rows: this.#settingRows(whole),
+            rows: [...this.#settingRows(whole), ...[this.#minersRow(whole)].filter(Boolean)],
             frame: input?.frame ? i18n.format("FILRODENSWMB.UI.FromPinFrame", { width: small(input.frame.width), height: small(input.frame.height), unit: unit.small.name }) : null,
         };
     }

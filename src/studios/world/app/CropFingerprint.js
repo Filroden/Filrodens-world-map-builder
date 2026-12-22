@@ -4,7 +4,6 @@ import { INFLUENCE_KINDS } from "../mesh/Influences.js";
 import { routeMarkedLine } from "../mesh/Resample.js";
 import { Links } from "../layers/Links.js";
 import { WorldLinks } from "./WorldLinks.js";
-import { UndergroundCut } from "../layers/UndergroundCut.js";
 import { MapKinds } from "./MapKinds.js";
 
 /**
@@ -63,13 +62,26 @@ export class CropFingerprint {
     }
 
     /**
+     * The generated links the reader deleted that lie near a crop, as each layer map's kind places
+     * them by the feature they stood at (MapKinds, `cut.linkNear`): what the fingerprint hashes and
+     * the cut carries.
+     * @param {object} app
+     * @param {{x: number, y: number, width: number, height: number}} crop - In the map's pixels.
+     * @returns {string[]}
+     */
+    static removedLinks(app, crop) {
+        const kinds = MapKinds.layers().filter((kind) => kind.cut.linkNear);
+        return (app.removedLinks ?? []).filter((id) => kinds.every((kind) => kind.cut.linkNear(app, id, crop)));
+    }
+
+    /**
      * The reader's own links inside the crop (placed by hand, edited or locked), in id order, and
      * the generated links deleted; null where there are none.
      * @returns {{own: object[], removed: string[]}|null}
      */
     static #links(app, crop) {
         const all = WorldLinks.all(app);
-        const removed = [...(app.removedLinks ?? [])].filter((id) => UndergroundCut.linkNear(app.underground?.ordered ?? [], id, crop)).sort();
+        const removed = CropFingerprint.removedLinks(app, crop).sort();
         const frame = WorldLinks.frame(app);
         const own = all
             .filter((link) => Links.isKept(link))

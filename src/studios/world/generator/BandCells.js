@@ -45,6 +45,17 @@ const LAND = 0;
 /** A floor kind's numbers where it has none (a world's own biome read before B3b): Bare floor's. */
 const fallbackNumbers = () => FILRODENSWMB.UNDERGROUND.BIOMES.find((row) => row.key === FILRODENSWMB.UNDERGROUND.FALLBACK_BIOME).numbers;
 
+/**
+ * A band's heat by its depth (its middle's), as a share: what its cells' temperature is, and what a
+ * place's settlement map says of it (BandSettlementSource).
+ * @param {{top: number, bottom: number}} band - In km below the datum.
+ * @returns {number} 0 to 1.
+ */
+export function bandHeat(band) {
+    const C = FILRODENSWMB.GENERATOR.BAND.CELLS;
+    return Math.min(1, C.HEAT_AT_TOP + (C.HEAT_PER_KM * (band.top + band.bottom)) / 2);
+}
+
 export class BandCells {
     /**
      * A band's cells.
@@ -300,7 +311,7 @@ export class BandCells {
             neighbourStart,
             neighbourList: Int32Array.from(flat),
         };
-        const heat = Math.min(1, C.HEAT_AT_TOP + (C.HEAT_PER_KM * (band.top + band.bottom)) / 2);
+        const heat = bandHeat(band);
         for (let node = 0; node < count; node++) {
             const cell = modelOf[node];
             cells.x[node] = mesh.sites[2 * cell];

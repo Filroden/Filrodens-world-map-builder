@@ -14,6 +14,7 @@ import { AERIAL_VIEW } from "./AerialMap.js";
 import { AerialTransfer } from "./AerialTransfer.js";
 import { LayerFile } from "./LayerFile.js";
 import { SettlementSource } from "../settlement/SettlementSource.js";
+import { WaysDown } from "../settlement/WaysDown.js";
 
 /**
  * The Aerial map's registration (Layers 4; see MapKinds): one per world, a map of the Surface map's
@@ -37,10 +38,11 @@ export const AERIAL_KIND = Object.freeze({
 
     /**
      * Its settlement maps (L-under b; see MapKinds and SettlementMaps): its island towns, read from
-     * its own document, its sea open sky (an edge falling into cloud, a port's sky dock).
+     * its own document, its sea open sky (an edge falling into cloud, a port's sky dock), each with
+     * its ways down (Layers 2.5c; WaysDown).
      */
     settlements: Object.freeze({
-        source: (app, entry) => app.onMap(entry.document, () => SettlementSource.of(app, { sky: true })),
+        source: (app, entry) => app.onMap(entry.document, () => WaysDown.into(app, SettlementSource.of(app, { sky: true }))),
         pin: (app, entry, pinId) => app.onMap(entry.document, () => SettlementSource.pin(app, pinId)),
         // Its name in the Settlement maps menu where a settlement map's own map can't be told (its pin gone)
         typeName: "FILRODENSWMB.UI.LayerAerialFull",
@@ -137,6 +139,7 @@ export const AERIAL_KIND = Object.freeze({
     cut: Object.freeze({
         taken: (map, plan) => AerialCut.taken(map, plan),
         print: (app, plan) => AerialCut.print(app, plan),
+        linkNear: (app, id, crop) => AerialCut.linkNear(app.aerial?.made, id, crop, WorldLinks.frame(app)),
         async entries(app, plan, payload) {
             const map = app.aerial?.made ?? null;
             const file = await AerialCut.fileFor(app, plan, payload);

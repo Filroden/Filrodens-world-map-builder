@@ -23,12 +23,16 @@ import { Measure } from "../../../kernel/data/Measure.js";
 
 const RESTORE_TEMPLATE = "modules/filrodens-world-map-builder/templates/world/dialogs/restore-backup.hbs";
 const BYTES_PER_MEGABYTE = 1048576;
+/** The most maps of a kind read from an arriving world: the most any kind keeps (WorldRecord's limits). */
+const MAX_LAYER_ENTRIES = 16;
 
 /**
  * Maps leaving and arriving: a single map's JSON export and import, and the backup of every saved
  * map (Back up all maps, Restore from backup). Every map that arrives goes through the same steps
  * (MapImport for its data, MapPackage for its images and custom pin icons, MapNames for its name),
  * whichever file it came in, and arrives as a new saved map: nothing already saved is changed.
+ * A world's layer maps go by their kinds' transfers, their decorations' images carried round them
+ * here, so no kind has to (Layers 2.5c; MapPackage.prepareLayer and resolveLayer).
  *
  * From v5 Export JSON writes a world file (see WorldFile): the world with the settings it reads and
  * its icons, its map, and its link to the world it was cut from. Import reads a world file or a 4.3
@@ -65,7 +69,6 @@ export class MapTransfer {
             return;
         }
         const { file, missing } = await MapPackage.prepare({ mapData, owners: await platform.store.loadMapOwners(mapId), modelRun: await platform.store.loadMapModelRun(mapId), name, icons: loaded.settings?.icons?.custom ?? getCustomPinIconEntries(), mode: "embed", read: (src) => platform.assets.read(src) });
-        if (missing > 0) platform.notify.warn(Measure.counted("FILRODENSWMB.UI.BackupImagesLeftOut", missing));
         // Its link to the world it was cut from, so an import where that world is still saved goes back under it
         const world = loaded.world;
         const parent = world?.parentWorldId ? await Worlds.get(world.parentWorldId) : null;
@@ -79,7 +82,8 @@ export class MapTransfer {
         const settlements = world?.id ? await platform.store.listSettlementMaps(world.id) : [];
         // Its layer maps, each as its kind gathers it (FA4b; see MapKinds, `transfer`): the Geology
         // map with the digest it was made from, each Underground map its file with its network
-        const layers = await MapTransfer.#gatherLayers(world);
+        const { layers, missing: layersMissing } = await MapTransfer.#gatherLayers(world);
+        if (missing + layersMissing > 0) platform.notify.warn(Measure.counted("FILRODENSWMB.UI.BackupImagesLeftOut", missing + layersMissing));
         const worldFile = WorldFile.write({ name: world?.name ?? name, mapId, file, disabledIcons: loaded.settings?.icons?.disabled ?? [], cutFrom, held: world?.held === true, regional: world?.regional ?? null, blobs, settlements, layers, version: platform.module.version });
         const safeName = name.replaceAll(/[^a-z0-9]/gi, "_").toLowerCase();
         MapTransfer.download(new Blob([JSON.stringify(worldFile, null, 2)], { type: "application/json" }), `fwmb_${safeName}.json`);
@@ -108,11 +112,13 @@ export class MapTransfer {
         const saved = new Set((await platform.store.listMaps()).map((map) => map.id));
         const result = await MapTransfer.#bringIn(mapFile, { fallback, taken, parentId: (id) => (id && saved.has(id) ? id : null), disabledIcons: worldFile?.disabledIcons ?? [] });
         let released = false;
+        let { missing } = result;
         if (worldFile) {
             const settled = await MapTransfer.#settleWorlds({ worlds: [worldFile.world], blobBytes: worldFile.blobBytes, settlementsOf: () => worldFile.settlements, layersOf: (kind) => worldFile.layers.get(kind.transfer.key) ?? [] }, new Map([[first.id, result.id]]));
-            released = settled.length > 0;
+            released = settled.released.length > 0;
+            missing += settled.missing;
         }
-        return { ...result, released };
+        return { ...result, missing, released };
     }
 
     // ------------------------------------------------------------------ the backup
@@ -222,15 +228,56 @@ export class MapTransfer {
 
     /**
      * A world's layer maps as they leave in a world file, each kind's gathered (FA4b; see
-     * MapKinds, `transfer`), with its type, its id's suffix and the blobs it names.
+     * MapKinds, `transfer`), with its type, its id's suffix and the blobs it names; and how many of
+     * their images could not be carried.
      */
     static async #gatherLayers(world) {
         const layers = [];
+        let missing = 0;
         for (const kind of MapKinds.layers()) {
-            const gathered = await kind.transfer.gather(world);
-            gathered.forEach((entry, index) => layers.push({ ...entry, type: kind.type, part: kind.transfer.part(entry, index) }));
+            const gathered = await MapTransfer.#gatherKind(kind, world, { mode: "embed" });
+            missing += gathered.missing;
+            gathered.entries.forEach((entry, index) => layers.push({ ...entry, type: kind.type, part: kind.transfer.part(entry, index) }));
         }
-        return layers;
+        return { layers, missing };
+    }
+
+    /**
+     * A kind's maps of a world as they leave, their decorations' images carried as `mode` says
+     * (Layers 2.5c; MapPackage.prepareLayer). A map left out is carried untouched.
+     */
+    static async #gatherKind(kind, world, { mode, assets }) {
+        const entries = [];
+        let missing = 0;
+        for (const entry of await kind.transfer.gather(world)) {
+            if (entry.carried) {
+                entries.push(entry);
+                continue;
+            }
+            const prepared = await MapPackage.prepareLayer({ file: entry.file, mode, assets, read: (src) => platform.assets.read(src) });
+            missing += prepared.missing;
+            entries.push({ ...entry, file: prepared.file });
+        }
+        return { entries, missing };
+    }
+
+    /**
+     * A kind's maps as they arrived, their decorations' images checked and stored the host's way;
+     * one carried (left out where it came from) untouched.
+     */
+    static async #layersArriving(entries, assetBytes) {
+        const out = [];
+        let missing = 0;
+        for (const entry of Array.isArray(entries) ? entries.slice(0, MAX_LAYER_ENTRIES) : []) {
+            if (!entry || entry.carried) {
+                out.push(entry);
+                continue;
+            }
+            const resolved = await MapPackage.resolveLayer({ file: entry.file, assetBytes, keep: (bytes, type, hash) => platform.assets.keep(bytes, type, hash) });
+            missing += resolved.missing;
+            out.push({ ...entry, file: resolved.file });
+        }
+        return { entries: out, missing };
     }
 
     /** Every map written out under the overlay (see #pack). */
@@ -283,7 +330,8 @@ export class MapTransfer {
                     const kept = await platform.store.listSettlementMaps(world.id);
                     if (kept.length) settlements.set(world.id, kept);
                     for (const kind of MapKinds.layers()) {
-                        const gathered = await kind.transfer.gather(world);
+                        const { entries: gathered, missing: layerMissing } = await MapTransfer.#gatherKind(kind, world, { mode, assets });
+                        missing += layerMissing;
                         if (!gathered.length) continue;
                         for (const { hash, bytes } of gathered.flatMap((entry) => entry.blobs ?? [])) blobs.set(hash, bytes);
                         if (!layers.has(kind.transfer.key)) layers.set(kind.transfer.key, new Map());
@@ -374,7 +422,11 @@ export class MapTransfer {
                     summary.failed.push({ name: map.name, reason });
                 }
             }
-            if (backup.worlds?.length) summary.released = await MapTransfer.#settleWorlds({ ...backup, layersOf: (kind, worldId) => kind.transfer.fromBackup(backup.layerOf?.(kind.transfer.key, worldId) ?? null) }, newIds);
+            if (backup.worlds?.length) {
+                const settled = await MapTransfer.#settleWorlds({ ...backup, layersOf: (kind, worldId) => kind.transfer.fromBackup(backup.layerOf?.(kind.transfer.key, worldId) ?? null) }, newIds);
+                summary.released = settled.released;
+                summary.missing += settled.missing;
+            }
         } finally {
             overlay.end();
         }
@@ -390,10 +442,12 @@ export class MapTransfer {
      * and named in the summary (Ken, 2026-11-18).
      * @param {object} backup - As Backup.read gives it.
      * @param {Map<string, string>} newIds - Each restored map's new id, by its id in the backup.
-     * @returns {Promise<string[]>} The names of the worlds released.
+     * @returns {Promise<{released: string[], missing: number}>} The names of the worlds released, and
+     *     how many of their layer maps' images were left out.
      */
     static async #settleWorlds(backup, newIds) {
         const released = [];
+        let missing = 0;
         const newWorldIds = new Map();
         const backupById = new Map(backup.worlds.map((world) => [world.id, world]));
         const depth = (world, seen = new Set()) => (world?.parentWorldId && backupById.has(world.parentWorldId) && !seen.has(world.id) ? 1 + depth(backupById.get(world.parentWorldId), seen.add(world.id)) : 0);
@@ -430,9 +484,13 @@ export class MapTransfer {
             // Its layer maps, each kind's checked as it arrives (FA4b; see MapKinds, `transfer`): the
             // Geology map when its digest arrived whole (otherwise one is made as it is next opened),
             // each Underground map's file; a left-out map carried as it came
-            for (const kind of MapKinds.layers()) await kind.transfer.attach(record.id, backup.layersOf?.(kind, world.id) ?? [], { blobBytes: backup.blobBytes ?? (() => null), page: (title) => MapPages.bare(title, kind.lede?.() ?? "") });
+            for (const kind of MapKinds.layers()) {
+                const arriving = await MapTransfer.#layersArriving(backup.layersOf?.(kind, world.id) ?? [], backup.assetBytes);
+                missing += arriving.missing;
+                await kind.transfer.attach(record.id, arriving.entries, { blobBytes: backup.blobBytes ?? (() => null), page: (title) => MapPages.bare(title, kind.lede?.() ?? "") });
+            }
         }
-        return released;
+        return { released, missing };
     }
 
     /**

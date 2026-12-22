@@ -12,6 +12,7 @@ const { unzipSync, strFromU8, strToU8 } = await import("../../vendor/fflate/ffla
 const { LocalExport } = await import("../../src/studios/local/app/LocalExport.js");
 const { Report } = await import("../../src/studios/local/app/Report.js");
 const { SettingRows } = await import("../../src/studios/local/app/SettingRows.js");
+const { FILRODENSWMB } = await import("../../src/config.js");
 
 test("the parts ticked keep their order, and the last one ticked stays ticked", () => {
     const parts = [{ id: "0" }, { id: "1" }, { id: "2" }];
@@ -80,6 +81,12 @@ test("an island town's Setting: its height above the cloud, open sky and air lan
     assert.deepEqual(ids(rows), ["height", "climate", "openSky", "airLanes"]);
     assert.match(rows[0].value, /SettingHeightSky/);
     assert.equal(rows[2].value, 'FILRODENSWMB.UI.SettingOpenSky{"side":"W"}');
+    // Its ways down (Layers 2.5c), after Open sky
+    const sky = { shore: { body: "sky", side: 270 }, waterRoutes: [] };
+    const ways = SettingRows.of({ ...sky, waysDown: [{ kind: "skyAnchor", bearing: 45, km: 2.4, name: "Ambergarde" }, { kind: "landing", bearing: 0, km: 0.2 }] }, tools);
+    assert.deepEqual(ids(ways), ["openSky", "waysDown", "airLanes"]);
+    assert.equal(ways[1].value, `FILRODENSWMB.UI.FromPinWayDownTo${JSON.stringify({ way: 'FILRODENSWMB.UI.FromPinWayDown{"kind":"FILRODENSWMB.UI.LinkKindSkyAnchor","distance":"2400 m","side":"NE"}', name: "Ambergarde" })}; FILRODENSWMB.UI.FromPinWayDownHere{"kind":"FILRODENSWMB.UI.LinkKindLanding"}`);
+    assert.equal(SettingRows.of({ ...sky, waysDown: [] }, tools)[1].value, "FILRODENSWMB.UI.FromPinNoWaysDown");
 });
 
 test("a place below's Setting: depth, ground, dark water only in a cavern, ways out, the surface above", () => {
@@ -89,6 +96,33 @@ test("a place below's Setting: depth, ground, dark water only in a cavern, ways 
     const rock = SettingRows.of({ kind: "underground", rockM: 40, cavern: null, tunnels: [] }, tools);
     assert.deepEqual(ids(rock), ["depth", "ground", "waysOut"], "case B: no cavern, so no dark water");
     assert.equal(rock[2].value, "FILRODENSWMB.UI.FromPinNoTunnels");
+    // Its band's heat (Layers 2.5c), after Depth; none for case B
+    const heat = (value) => SettingRows.of({ kind: "underground", rockM: 400, cavern: { water: null }, heat: value }, tools);
+    assert.deepEqual(ids(heat(0.5625)), ["depth", "heat", "ground", "darkWater", "waysOut"]);
+    assert.deepEqual([0.51, 0.5625, 0.9].map((value) => heat(value)[1].value), ["Mild", "Warm", "Hot"].map((word, k) => `FILRODENSWMB.UI.SettingHeat{"warmth":"FILRODENSWMB.UI.Warmth${word}","temperature":"${["51%", "56%", "90%"][k]}"}`));
+});
+
+test("a long value in the report's sections runs on under itself, clear of its label (Layers 2.5c)", () => {
+    const measure = () => (text) => text.length * 10;
+    const value = Array.from({ length: 6 }, (_, k) => `Sky anchor, ${k},300 m to the NE`).join("; ");
+    const rows = Report.blockRows({ heading: "Aloft", sub: "Town", panel: null, titles: { totals: "Totals" }, after: [{ title: "Setting", rows: [{ label: "Ways down", value }, { label: "Air lanes", value: "None" }] }], foot: "Seed" }, "serif", measure).filter((row) => row.kind === "pair");
+    assert.ok(rows.length > 2);
+    assert.deepEqual([rows[0].cells[0][0], rows[1].cells[0][0], rows.at(-1).cells[0]], ["Ways down", "", ["Air lanes", "None"]]);
+    assert.equal(rows.slice(0, -1).map((row) => row.cells[0][1]).join(" "), value, "every word kept");
+    const longest = Math.max(...rows.map((row) => measure()(row.cells[0][1])));
+    assert.ok(longest + measure()("Ways down") < FILRODENSWMB.LOCAL.EXPORT.REPORT.SIDE_PX, `${longest} px`);
+});
+
+test("a mine's Miners (Layers 2.5c): how many and where they live; none with no mine, or a count not known", () => {
+    const miners = (input, extra = {}) => SettingRows.miners(input, { ...tools, count: (n) => String(n), name: "Karak Dum", ...extra })?.value ?? null;
+    assert.equal(miners({ kind: "underground", mine: { stopes: 10, miners: 120 } }), 'FILRODENSWMB.UI.MinersPlace{"count":"120","name":"Karak Dum"}');
+    assert.match(miners({ kind: "miningTown", town: {}, mine: { stopes: 2, miners: 24 } }), /MinersPlace/);
+    assert.match(miners({ kind: "mine", miners: 36 }), /MinersCountry\{"count":"36"/);
+    assert.match(miners({ kind: "mine", miners: 36, heat: 0.56 }), /MinersCaverns/, "a mine below");
+    assert.equal(miners({ kind: "mine" }), null, "placed by hand: no run counted them");
+    assert.match(miners({ kind: "mine" }, { drawn: 48 }), /"count":"48"/, "but its workings, once drawn, do");
+    assert.equal(miners({ kind: "underground", mine: null }, { drawn: 48 }), null);
+    assert.equal(miners({ biome: "hills" }), null);
 });
 
 test("a mine's Setting: its way in; a mining town's, its town's; nothing for no input", () => {

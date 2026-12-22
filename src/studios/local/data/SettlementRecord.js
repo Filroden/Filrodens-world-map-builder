@@ -47,6 +47,12 @@ export const PARTS = Object.freeze({
 });
 
 /**
+ * An island town's own part (Layers 2.5c): its ways down, printed only where its input has them, so
+ * a town on land, and an island's kept before it, is never Out of date by it.
+ */
+export const SKY_PARTS = Object.freeze({ waysDown: Object.freeze(["waysDown"]) });
+
+/**
  * A place's own parts by its spec's kind (L-under b), each its fields by path: a place below's
  * people, style, cultures and run from its place and run, its ways (the tunnels leaving its
  * cavern), its gate (its bearing and the land before it), its cavern and its mine; a town working
@@ -60,11 +66,11 @@ export const PLACE_PARTS = Object.freeze({
         run: Object.freeze(["security"]),
         ways: Object.freeze(["tunnels"]),
         gate: Object.freeze(["gateBearing", "surface"]),
-        cavern: Object.freeze(["cavern", "floorBiome", "rockM"]),
+        cavern: Object.freeze(["cavern", "floorBiome", "rockM", "heat"]),
         mine: Object.freeze(["mine"]),
     }),
     miningTown: Object.freeze({ mine: Object.freeze(["mine"]) }),
-    mine: Object.freeze({ mine: Object.freeze(["adit", "shafts", "seamBearing", "stopes"]) }),
+    mine: Object.freeze({ mine: Object.freeze(["adit", "shafts", "seamBearing", "stopes", "miners", "heat"]) }),
 });
 
 /** The specs that are places with levels (Underground.PLACE_KINDS, read here without the engine). */
@@ -77,7 +83,7 @@ export const isSpec = (input) => SPEC_KINDS.includes(input?.kind);
 export const townInputOf = (input) => (!isSpec(input) ? (input ?? null) : (input.town ?? null));
 
 /** Every fingerprinted part, as Out of date compares them. */
-const ALL_PARTS = Object.freeze([...new Set([...Object.keys(PARTS), ...Object.values(PLACE_PARTS).flatMap((parts) => Object.keys(parts))])]);
+const ALL_PARTS = Object.freeze([...new Set([...Object.keys(PARTS), ...Object.keys(SKY_PARTS), ...Object.values(PLACE_PARTS).flatMap((parts) => Object.keys(parts))])]);
 
 /** Every part Out of date can name: the fingerprinted ones, then "supply" (compared by its figures). */
 export const OUT_OF_DATE_PARTS = Object.freeze([...ALL_PARTS, "supply"]);
@@ -110,6 +116,7 @@ export class SettlementRecord {
     static parts(input) {
         const town = townInputOf(input);
         const parts = town ? Object.fromEntries(Object.entries(PARTS).map(([part, fields]) => [part, printOf(town, fields)])) : {};
+        if (town?.waysDown) for (const [part, fields] of Object.entries(SKY_PARTS)) parts[part] = printOf(town, fields);
         for (const [part, fields] of Object.entries(PLACE_PARTS[input?.kind] ?? {})) if (isSpec(input)) parts[part] = printOf(input, fields);
         return parts;
     }

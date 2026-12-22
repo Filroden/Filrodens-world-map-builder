@@ -93,6 +93,7 @@ test("the record's rules: a cave mouth joins the Surface map and the top band, a
     const listed = WorldRecord.validLinks(world, [link({}), link({}), link({ id: "h2", lower: "u3" }), "not a link", link({ id: "h3" })]);
     assert.deepEqual(listed.map((each) => each.id), ["h1", "h3"], "duplicates and broken links dropped alone");
     assert.deepEqual(WorldRecord.removedLinks(["mc1_2", "mc1_2", "s1-c1_1-c2_2", "h1", 7, "<x>"]), ["mc1_2", "s1-c1_1-c2_2"], "only generated ids, once");
+    assert.deepEqual(WorldRecord.removedLinks(["ai3_4", "gc1_2", "hai3_4", "a<b>"]), ["ai3_4", "gc1_2"], "a sky anchor's and a gate's too (Layers 2.5c)");
     assert.equal(WorldRecord.linksOf(listed, "u2").length, 2);
     assert.equal(WorldRecord.withoutMap(listed, "u1").length, 0);
 });
@@ -423,6 +424,15 @@ test("sky anchors (Layers 4): one under each of the Aerial map's islands, joinin
     const after = WorldLinks.all(app);
     assert.deepEqual(after.find((link) => link.id === edited.id), edited, "the edited anchor kept");
     assert.ok(after.some((link) => link.id === "hland"), "the landing kept");
+    // A deleted one stays deleted through a save and an opening (Layers 2.5c)
+    const gone = after.find((link) => link.kind === LINK_KINDS.SKY_ANCHOR && !Links.isKept(link));
+    const world = { ...WorldLinks.asWorld(app), links: after.filter((link) => link.id !== gone.id), removedLinks: [gone.id] };
+    WorldLinks.load(app, JSON.parse(JSON.stringify({ ...world, removedLinks: WorldRecord.removedLinks(world.removedLinks) })));
+    WorldLinks.generate(app, { maps: [sky.id] });
+    assert.equal(WorldLinks.find(app, gone.id), null, "never placed again");
+    app.removedLinks = [];
+    WorldLinks.generate(app, { maps: [sky.id] });
+    assert.ok(WorldLinks.find(app, gone.id), "and placed again only when no longer deleted");
     const generated = after.filter((link) => link.kind === LINK_KINDS.SKY_ANCHOR && !Links.isKept(link));
     assert.deepEqual(new Set(generated.map((link) => link.id)), new Set(sky.anchors.map((anchor) => `a${anchor.island}`).filter((id) => id !== edited.id)), "the rest under the islands as they are now");
     // Removing the Aerial map takes its links with it

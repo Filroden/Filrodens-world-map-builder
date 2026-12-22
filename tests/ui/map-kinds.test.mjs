@@ -415,9 +415,6 @@ const REASONS = [
     "#undergroundNumber()",
     "this.underground.made.find((map) => map.number === shownNumber)",
     "this.#undergroundId = shown.id",
-    // The links between maps (Sub B2b3), which run between the Surface and Underground maps
-    "UndergroundCut.linkNear(",
-    'import { UndergroundCut } from "../layers/UndergroundCut.js"',
     // The Surface map's own settings that hold its layers' types and colours, left out of its content's hash
     '"undergroundBiomes", "undergroundBiomeColors", "customRocks", "customDeposits", "nextCustomRockId", "nextCustomDepositId", "geologyColors"',
 ];

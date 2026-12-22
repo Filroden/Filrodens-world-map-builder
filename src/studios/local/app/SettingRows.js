@@ -5,11 +5,15 @@
  *
  * - **A town** (the Surface map's): **Land** (biome and lie), **Height**, **Climate**, **Water**, **Roads**;
  * - **An island town** (its sea open sky, the Aerial map's): **Height** (above the sea of cloud),
- *   **Climate**, **Open sky** (the side the island falls away on), **Air lanes**;
+ *   **Climate**, **Open sky** (the side the island falls away on), **Ways down** (its island's sky
+ *   anchors and landings, Layers 2.5c), **Air lanes**;
  * - **A place below** (a band's, or case B under the Surface map): **Depth** (the rock overhead),
- *   **Ground** (a cavern floor or solid rock), **Dark water**, **Ways out** (its tunnels and gate),
+ *   **Heat** (its band's; none for case B), **Ground** (a cavern floor or solid rock), **Dark water**, **Ways out** (its tunnels and gate),
  *   **The surface above** (the land at its gate);
- * - **A mine of its own:** **Way in** (an adit, or shafts).
+ * - **A mine of its own:** **Way in** (an adit, or shafts), **Heat** below.
+ *
+ * And apart from the Setting, **Miners** (`miners`): a mine's, in the report's mine figures and in
+ * **From the pin**.
  *
  * A row with no meaning there is left out (a case B place has no cavern, so no dark water). The
  * place is told apart by its input's own kind, never by the map type: what differs by map is in
@@ -17,6 +21,7 @@
  *
  * Pure: it is handed its words and measures.
  */
+import { LINK_KINDS } from "../../../kernel/worlds/WorldRecord.js";
 import { isSpec } from "../data/SettlementRecord.js";
 
 const POINTS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
@@ -37,8 +42,27 @@ export const SettingRows = Object.freeze({
         if (!isSpec(input)) return townRows(input, tools);
         if (input.kind === "miningTown") return input.town ? townRows(input.town, tools) : [];
         if (input.kind === "underground") return belowRows(input, tools);
-        if (input.kind === "mine") return [row("FILRODENSWMB.UI.Setting.wayIn", tools.localize(input.adit != null ? "FILRODENSWMB.UI.FromPinMineAdit" : "FILRODENSWMB.UI.FromPinMineShafts"), tools)];
+        if (input.kind === "mine") return [row("FILRODENSWMB.UI.Setting.wayIn", tools.localize(input.adit != null ? "FILRODENSWMB.UI.FromPinMineAdit" : "FILRODENSWMB.UI.FromPinMineShafts"), tools), ...heatRow(input, tools)];
         return [];
+    },
+
+    /**
+     * A mine's **Miners** (Layers 2.5c): how many, and where they live: in the settlement that works
+     * it, or for a mine of its own in the country (below, the caverns) round it.
+     * @param {object} input - A record's input.
+     * @param {object} tools - As `of`'s, with:
+     * @param {(n: number) => string} tools.count
+     * @param {string} tools.name - The settlement's name, as its map is called now.
+     * @param {number|null} [tools.drawn] - The miners the workings drawn would take, for a mine no run counted (placed by hand).
+     * @returns {{id: string, label: string, value: string}|null} Null for a settlement with no mine, or a count not known.
+     */
+    miners(input, tools) {
+        const own = input?.kind === "mine";
+        const mine = own ? input : isSpec(input) ? input.mine : null;
+        const count = mine ? (mine.miners ?? tools.drawn ?? null) : null;
+        if (!Number.isFinite(count)) return null;
+        const words = !own ? "FILRODENSWMB.UI.MinersPlace" : input.heat === undefined ? "FILRODENSWMB.UI.MinersCountry" : "FILRODENSWMB.UI.MinersCaverns";
+        return row("FILRODENSWMB.UI.Setting.miners", tools.format(words, { count: tools.count(count), name: tools.name }), tools);
     },
 });
 
@@ -46,6 +70,37 @@ export const SettingRows = Object.freeze({
 function row(key, value, { localize }) {
     const text = String(value ?? "");
     return { id: key.slice(key.lastIndexOf(".") + 1), label: localize(key), value: text.charAt(0).toLocaleUpperCase() + text.slice(1) };
+}
+
+/** A band's heat in words, from each share up. */
+const WARMTH = Object.freeze([
+    [0.75, "FILRODENSWMB.UI.WarmthHot"],
+    [0.55, "FILRODENSWMB.UI.WarmthWarm"],
+    [0, "FILRODENSWMB.UI.WarmthMild"],
+]);
+
+/** The **Heat** row of a place or mine below, or none. */
+function heatRow(input, tools) {
+    if (!Number.isFinite(input.heat)) return [];
+    const warmth = tools.localize(WARMTH.find(([from]) => input.heat >= from)[1]);
+    return [row("FILRODENSWMB.UI.Setting.heat", tools.format("FILRODENSWMB.UI.SettingHeat", { warmth, temperature: percent(input.heat) }), tools)];
+}
+
+/** Nearer than this (km), a way down stands in the settlement itself. */
+const IN_PLACE_KM = 0.5;
+/** Each way down's kind, as the Links tool names it. */
+const WAY_DOWN = Object.freeze({ [LINK_KINDS.SKY_ANCHOR]: "FILRODENSWMB.UI.LinkKindSkyAnchor", [LINK_KINDS.LANDING]: "FILRODENSWMB.UI.LinkKindLanding" });
+
+/** An island town's ways down in words: each its kind, how far and which way, and the settlement at its foot. */
+function waysDown(ways, { localize, format, height }) {
+    if (!ways.length) return localize("FILRODENSWMB.UI.FromPinNoWaysDown");
+    return ways
+        .map((way) => {
+            const kind = localize(WAY_DOWN[way.kind]);
+            const words = way.km < IN_PLACE_KM ? format("FILRODENSWMB.UI.FromPinWayDownHere", { kind }) : format("FILRODENSWMB.UI.FromPinWayDown", { kind, distance: height(way.km * 1000), side: pointOf(way.bearing) });
+            return way.name ? format("FILRODENSWMB.UI.FromPinWayDownTo", { way: words, name: way.name }) : words;
+        })
+        .join("; ");
 }
 
 const percent = (share) => `${Math.round(Math.max(0, Math.min(1, Number(share) || 0)) * 100)}%`;
@@ -61,6 +116,8 @@ function townRows(input, tools) {
     if (input.climate) rows.push(row("FILRODENSWMB.UI.Setting.climate", format("FILRODENSWMB.UI.SettingClimate", { temperature: percent(input.climate.temperature), moisture: percent(input.climate.moisture) }), tools));
     if (sky) {
         rows.push(row("FILRODENSWMB.UI.Setting.openSky", input.shore ? format("FILRODENSWMB.UI.SettingOpenSky", { side: pointOf(input.shore.side) }) : localize("FILRODENSWMB.UI.FromPinNoWater"), tools));
+        // None on a settlement map kept before they were read (Layers 2.5c)
+        if (input.waysDown) rows.push(row("FILRODENSWMB.UI.Setting.waysDown", waysDown(input.waysDown, tools), tools));
         const lanes = (input.waterRoutes ?? []).map((route) => pointOf(route.bearing));
         rows.push(row("FILRODENSWMB.UI.Setting.airLanes", lanes.length ? format("FILRODENSWMB.UI.FromPinRoads", { count: lanes.length, ways: [...new Set(lanes)].join(", ") }) : localize("FILRODENSWMB.UI.FromPinNoRoads"), tools));
         return rows;
@@ -79,6 +136,7 @@ function belowRows(spec, tools) {
     const { localize, format, height } = tools;
     const rows = [];
     if (Number.isFinite(spec.rockM)) rows.push(row("FILRODENSWMB.UI.Setting.depth", format("FILRODENSWMB.UI.SettingDepth", { depth: height(spec.rockM) }), tools));
+    rows.push(...heatRow(spec, tools));
     rows.push(row("FILRODENSWMB.UI.Setting.ground", localize(spec.cavern ? "FILRODENSWMB.UI.FromPinCavern" : "FILRODENSWMB.UI.FromPinRock"), tools));
     if (spec.cavern) rows.push(row("FILRODENSWMB.UI.Setting.darkWater", localize(spec.cavern.water ? "FILRODENSWMB.UI.FromPinDarkWater" : "FILRODENSWMB.UI.FromPinNoWater"), tools));
     const ways = (spec.tunnels ?? []).map((tunnel) => pointOf(tunnel.bearing));

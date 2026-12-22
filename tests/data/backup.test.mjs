@@ -144,6 +144,49 @@ test("keep (Maps only) carries no images: paths stay, embedded images go", async
     assert.equal(file.pinIcons[0].src, "worlds/w/icon.png");
 });
 
+test("a layer map's image decorations (Layers 2.5c) go the Surface map's way: embedded, packaged once or kept as paths, and back; a drawn one as it is", async () => {
+    const { UndergroundFile } = await import("../../src/studios/world/layers/UndergroundFile.js");
+    const image = { id: "decoAAAAAAAAAAAA", type: "decoration", name: "Rose", src: "worlds/w/deco.png", x: 40, y: 40, rotation: 0, scale: 1, opacity: 1, visibility: "all" };
+    const lost = { ...image, id: "decoBBBBBBBBBBBB", src: "worlds/w/gone.png" };
+    const compass = { id: "compass000000001", type: "decoration", kind: "compass", name: "Compass", x: 40, y: 40, rotation: 0, scale: 1, opacity: 1, visibility: "all" };
+    const layer = () => UndergroundFile.write({ ...UndergroundFile.create({ number: 1, name: "the Deeps", seed: "s-1", band: { top: 0.5, bottom: 2 } }), decorations: [image, compass, lost] });
+    const surface = savedMap();
+    for (const [mode, src] of [["embed", /^data:image\/png;base64,/], ["assets", /^fwmb-asset:[0-9a-f]{32}$/], ["keep", /^worlds\/w\/deco\.png$/]]) {
+        const from = host();
+        const assets = new Map();
+        await MapPackage.prepare({ mapData: surface, icons: [], mode, read: from.read, assets });
+        const packaged = assets.size;
+        const file = layer();
+        const out = await MapPackage.prepareLayer({ file, mode, read: from.read, assets });
+        assert.equal(file.decorations[0].src, "worlds/w/deco.png", "the saved file is left as it was");
+        assert.match(out.file.decorations[0].src, src, mode);
+        assert.deepEqual(out.file.decorations[1], file.decorations[1], `${mode}: the drawn one as it is`);
+        assert.equal(out.missing, mode === "keep" ? 0 : 1, `${mode}: the image that can't be read is counted`);
+        assert.equal(assets.size, packaged, `${mode}: the Surface map's image packaged once`);
+
+        const to = host();
+        const back = await MapPackage.resolveLayer({ file: JSON.parse(JSON.stringify(out.file)), assetBytes: (hash) => assets.get(hash)?.bytes ?? null, keep: to.keep, check: CHECK });
+        const checked = UndergroundFile.read(back.file);
+        assert.deepEqual(checked.decorations.map((decoration) => decoration.id), mode === "keep" ? [image.id, compass.id, lost.id] : [image.id, compass.id], mode);
+        assert.match(checked.decorations[0].src, mode === "keep" ? src : /^worlds\/other\/fwmb-assets\/[0-9a-f]{32}\.png$/, `${mode}: stored the host's way`);
+        assert.equal(back.missing, mode === "keep" ? 0 : 1, `${mode}: and the lost one counted on arrival`);
+    }
+    // Embedded images don't travel in "Maps only"
+    const embedded = await MapPackage.prepareLayer({ file: { decorations: [{ ...image, src: dataUrl(png(9)) }] }, mode: "keep" });
+    assert.deepEqual([embedded.missing, "src" in embedded.file.decorations[0]], [1, false]);
+});
+
+test("input safety: a layer map's arriving decorations are checked before any image of theirs is read or stored (Layers 2.5c)", async () => {
+    const to = host();
+    const good = { id: "decoAAAAAAAAAAAA", type: "decoration", name: "Rose", x: 1, y: 1, rotation: 0, scale: 1, visibility: "all" };
+    const arrive = (decorations) => MapPackage.resolveLayer({ file: { version: 1, decorations }, assetBytes: () => null, keep: to.keep, check: CHECK });
+    const bad = await arrive(["not one", null, { ...good, src: "javascript:alert(1)" }, { ...good, id: "<b>", src: dataUrl(png(1)) }, { ...good, src: dataUrl(png(1)), x: "left" }]);
+    assert.deepEqual([bad.file.decorations, to.kept.length], [[], 0], "none kept, nothing stored");
+    const fake = await arrive([{ ...good, src: `data:image/png;base64,${Buffer.from("<html>not an image</html>").toString("base64")}` }, { ...good, id: "decoBBBBBBBBBBBB", src: `fwmb-asset:${"0".repeat(32)}` }]);
+    assert.deepEqual([fake.file.decorations, fake.missing, to.kept.length], [[], 2, 0], "not an image, and one the backup doesn't hold");
+    for (const file of [null, "a file", { version: 1 }, { version: 1, decorations: "none" }]) assert.deepEqual(await MapPackage.resolveLayer({ file, keep: to.keep }), { file, missing: 0 }, "a file with none is given back as it is");
+});
+
 // ------------------------------------------------------------------ Backup
 
 test("a backup round-trips its maps, regional maps after their parents, with each image once", async () => {

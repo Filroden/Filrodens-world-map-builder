@@ -94,7 +94,12 @@ export const Report = Object.freeze({
         const section = ({ title: name, rows: pairs = [], lines = [] }) => {
             if (!pairs.length && !lines.length) return;
             title(name);
-            for (const pair of pairs) rows.push({ kind: "pair", cells: [[pair.label, pair.value]], font: pair.current ? `bold ${TYPE.body}px ${face}` : body, height: TYPE.line });
+            for (const pair of pairs) {
+                const font = pair.current ? `bold ${TYPE.body}px ${face}` : body;
+                // A long value (an island town's ways down) runs on under itself, clear of its label
+                const lines = wrapText(pair.value, width - measure(font)(pair.label) - TYPE.body, measure(font));
+                lines.forEach((line, index) => rows.push({ kind: "pair", cells: [[index ? "" : pair.label, line]], font, height: TYPE.line }));
+            }
             for (const line of lines) text(line);
         };
         before.forEach(section);

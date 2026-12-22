@@ -44,7 +44,9 @@ import { AERIAL_KIND } from "../layers/AerialKind.js";
  *   order), `cancel(app)`, `after(app, step, isUndo)` (see LayerHistory);
  * - `cut`: `taken(map, plan)` (what a cut takes of it), `print(app, plan)` (what the crop
  *   fingerprint hashes, read from `taken`: null where the user has nothing of their own there, so
- *   earlier fingerprints stand) and `entries(app, plan, payload)` (the regional world's maps);
+ *   earlier fingerprints stand), `entries(app, plan, payload)` (the regional world's maps) and,
+ *   where the generator places links by its features, `linkNear(app, id, crop)` (whether one the
+ *   reader deleted lies near the crop; true for an id it can't place);
  * - `transfer`: `key` (its maps' type in a world file and its folder and manifest list in a
  *   backup), `gather(world)` (`[{file, card?, carried?, blobs}]`: a left-out map's stored file and
  *   card carried untouched), `part(entry, index)` (its id's suffix in a world file),

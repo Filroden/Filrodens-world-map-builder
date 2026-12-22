@@ -1,6 +1,7 @@
 import { MapSettings } from "../app/MapSettings.js";
 import { RegionalExtractor } from "../app/RegionalExtractor.js";
 import { AerialFile } from "./AerialFile.js";
+import { Frame } from "./Frame.js";
 
 /** The most samples a carried climate grid keeps (as AerialMap's own). */
 const CLIMATE_SAMPLES = 65536;
@@ -73,6 +74,27 @@ export class AerialCut {
             routes: taken.routes.map((route) => ({ id: route.id, waypoints: route.waypoints })),
             run: map.document.modelRun?.run ?? null,
         };
+    }
+
+    /**
+     * Whether a generated sky anchor the reader deleted lies near a crop (as
+     * UndergroundCut.linkNear for the caverns' links): its id names its island ("ai<i>_<j>"),
+     * placed by its grid cell of Island spacing (see Islands.build), a cell's margin round it. An
+     * id that names no island, or a map with no spacing to place it by, counts as near.
+     * @param {object|null} map - The AerialMap.
+     * @param {string} id
+     * @param {{x: number, y: number, width: number, height: number}} cropBox - In the map's pixels.
+     * @param {ReturnType<typeof Frame.of>} frame - The open world's.
+     * @returns {boolean}
+     */
+    static linkNear(map, id, cropBox, frame) {
+        const cell = /^ai(\d+)_(\d+)$/.exec(id ?? "");
+        const spacing = Number(map?.file?.settings?.spacingKm) / (frame.kmPerPx * frame.zoom);
+        if (!cell || !(spacing > 0)) return true;
+        const [i, j] = [Number(cell[1]), Number(cell[2])];
+        const from = Frame.fromRoot(frame, (i - 1) * spacing, (j - 1) * spacing);
+        const to = Frame.fromRoot(frame, (i + 2) * spacing, (j + 2) * spacing);
+        return to.x >= cropBox.x && from.x <= cropBox.x + cropBox.width && to.y >= cropBox.y && from.y <= cropBox.y + cropBox.height;
     }
 
     /**

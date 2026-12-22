@@ -1,5 +1,6 @@
 import { FILRODENSWMB } from "../../../config.js";
 import { ImageCheck } from "../../../kernel/data/ImageCheck.js";
+import { LayerFile } from "../layers/LayerFile.js";
 import { MapJson } from "./MapJson.js";
 import { ASSET_SCHEME } from "../../../kernel/data/Sanitize.js";
 
@@ -26,6 +27,9 @@ import { ASSET_SCHEME } from "../../../kernel/data/Sanitize.js";
  * never stops a map: a decoration without its image is removed, a reference image is dropped, and
  * pins on a missing icon fall back to the default, as an unknown icon always has. A decoration the
  * module draws (a compass rose, a cartouche) has no image, so it is carried as it is.
+ *
+ * A layer map's file (the Geology, Underground and Aerial maps') uses images in its decorations
+ * alone: `prepareLayer` and `resolveLayer` carry them by the same steps (Layers 2.5c).
  */
 export class MapPackage {
     /**
@@ -60,13 +64,7 @@ export class MapPackage {
         const state = { missing: 0, hashes: new Set() };
         const carry = (src) => carryOut(src, { mode, read, assets, state });
 
-        for (const decoration of file.mapDecorations ?? []) {
-            // A decoration the module draws has no image to carry
-            if (isDrawn(decoration)) continue;
-            const src = await carry(decoration.src);
-            if (src) decoration.src = src;
-            else delete decoration.src;
-        }
+        if (file.mapDecorations) file.mapDecorations = await decorationsOut(file.mapDecorations, carry);
         if (file.reference?.src) {
             const src = await carry(file.reference.src);
             file.reference = src ? { ...file.reference, src } : null;
@@ -99,18 +97,7 @@ export class MapPackage {
         const state = { missing: 0, kept: new Map() };
         const bring = (src) => bringIn(src, { assetBytes, keep, check, state });
 
-        const decorations = [];
-        for (const decoration of mapData.mapDecorations ?? []) {
-            if (isDrawn(decoration)) {
-                decorations.push(decoration);
-                continue;
-            }
-            const src = await bring(decoration.src);
-            if (src) decorations.push({ ...decoration, src });
-            // A decoration that arrived without its image (left out when the file was written) counts as one missing
-            else if (!decoration.src) state.missing += 1;
-        }
-        if (mapData.mapDecorations) mapData.mapDecorations = decorations;
+        if (mapData.mapDecorations) mapData.mapDecorations = await decorationsIn(mapData.mapDecorations, bring, state);
         if (mapData.reference) {
             const src = await bring(mapData.reference.src);
             mapData.reference = src ? { ...mapData.reference, src } : null;
@@ -131,6 +118,44 @@ export class MapPackage {
     }
 
     /**
+     * A layer map's file written out with its decorations' images carried as `mode` says (see
+     * prepare); the file given is left as it was, and one with no decorations is given back as it is.
+     * @param {object} options
+     * @param {object} options.file - The layer map's file, as its kind's transfer gathers it.
+     * @param {"embed"|"assets"|"keep"} options.mode
+     * @param {(src: string) => Promise<Uint8Array|null>} [options.read]
+     * @param {Map<string, {type: string, bytes: Uint8Array}>} [options.assets]
+     * @returns {Promise<{file: object, missing: number}>}
+     */
+    static async prepareLayer({ file, mode, read = async () => null, assets = new Map() }) {
+        if (!Array.isArray(file?.decorations)) return { file, missing: 0 };
+        const state = { missing: 0, hashes: new Set() };
+        const decorations = await decorationsOut(file.decorations, (src) => carryOut(src, { mode, read, assets, state }));
+        return { file: { ...file, decorations }, missing: state.missing };
+    }
+
+    /**
+     * A layer map's file read in with its decorations' images brought in the host's way (see
+     * resolve). Its decorations are checked first by the rules every layer file's are
+     * (LayerFile.decorations), so nothing in an untrusted file is fetched or stored that the map
+     * would not keep.
+     * @param {object} options
+     * @param {*} options.file - As it arrived, not yet checked by its kind.
+     * @param {(hash: string) => Uint8Array|null} [options.assetBytes]
+     * @param {(bytes: Uint8Array, type: string, hash: string) => Promise<string>} options.keep
+     * @param {object} [options.check]
+     * @returns {Promise<{file: *, missing: number}>}
+     */
+    static async resolveLayer({ file, assetBytes = () => null, keep, check = {} }) {
+        if (!Array.isArray(file?.decorations)) return { file, missing: 0 };
+        const state = { missing: 0, kept: new Map() };
+        // One left without its image when the file was written: dropped by the rules, counted here
+        for (const decoration of file.decorations.slice(0, LayerFile.MAX_DECORATIONS)) if (decoration && typeof decoration === "object" && !decoration.src && !decoration.kind) state.missing += 1;
+        const decorations = await decorationsIn(LayerFile.decorations(file.decorations), (src) => bringIn(src, { assetBytes, keep, check, state }), state);
+        return { file: { ...file, decorations }, missing: state.missing };
+    }
+
+    /**
      * The hash an image is known by in a backup: the first 128 bits of its SHA-256, in hex.
      * @param {Uint8Array} bytes
      * @returns {Promise<string>}
@@ -143,6 +168,38 @@ export class MapPackage {
 
 /** Whether a decoration is one the module draws (it has a kind) rather than an image. */
 const isDrawn = (decoration) => FILRODENSWMB.DECORATIONS.KINDS.includes(decoration?.kind);
+
+/** A map's decorations written out, each image through `carry`; one whose image can't be carried keeps its place without it. */
+async function decorationsOut(decorations, carry) {
+    const out = [];
+    for (const decoration of decorations) {
+        // A decoration the module draws has no image to carry
+        if (isDrawn(decoration)) {
+            out.push(decoration);
+            continue;
+        }
+        const { src: from, ...rest } = decoration;
+        const src = await carry(from);
+        out.push(src ? { ...decoration, src } : rest);
+    }
+    return out;
+}
+
+/** A map's decorations read in, each image through `bring`; one without its image goes, counted in `state.missing`. */
+async function decorationsIn(decorations, bring, state) {
+    const out = [];
+    for (const decoration of decorations) {
+        if (isDrawn(decoration)) {
+            out.push(decoration);
+            continue;
+        }
+        const src = await bring(decoration.src);
+        if (src) out.push({ ...decoration, src });
+        // A decoration that arrived without its image (left out when the file was written) counts as one missing
+        else if (!decoration.src) state.missing += 1;
+    }
+    return out;
+}
 
 /** How many bytes of the SHA-256 name an asset (32 hex characters, see Sanitize's packaged images). */
 const HASH_BYTES = 16;

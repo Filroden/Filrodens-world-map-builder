@@ -241,9 +241,9 @@ test("PlaceInput: each kind's spec from a parent's source (a band's places, a mi
         mapSeed: "P0JBVA",
         band: { top: 0.5, bottom: 2 },
         places: [
-            { id: "hold", name: "Karak", kind: "underground", population: 9000, mix: [{ culture: "stonefolk", share: 1 }], cavern, tunnels: [{ bearing: 30, class: "main" }, { bearing: 150, class: "side" }], nearSurface: true, gate: { x: 10, y: 10 }, gateBearing: 250, security: 0.4, runCulture: "stonefolk", mine: { stopes: 5 } },
+            { id: "hold", name: "Karak", kind: "underground", population: 9000, mix: [{ culture: "stonefolk", share: 1 }], cavern, tunnels: [{ bearing: 30, class: "main" }, { bearing: 150, class: "side" }], nearSurface: true, gate: { x: 10, y: 10 }, gateBearing: 250, security: 0.4, runCulture: "stonefolk", mine: { stopes: 5, households: 60 }, heat: 0.56 },
             { id: "deep", name: "Low", kind: "underground", population: 2000, mix: [], cavern: { ...cavern, radiusKm: 4 }, tunnels: [{ bearing: 90, class: "main" }] },
-            { id: "pit", name: "Pit", kind: "mine", mine: { stopes: 3 } },
+            { id: "pit", name: "Pit", kind: "mine", mine: { stopes: 3, households: 36 }, heat: 0.56 },
         ],
         surface: null,
         cultures: [{ id: "stonefolk", name: "Stonefolk", colour: "#b0794b", openness: 0.5, nameBase: "Dwarven" }],
@@ -254,7 +254,7 @@ test("PlaceInput: each kind's spec from a parent's source (a band's places, a mi
     assert.equal(hold.kind, "underground");
     assert.equal(hold.seed, "P0JBVA:hold");
     assert.deepEqual([hold.gateBearing, hold.style, hold.floorBiome, hold.rockM, hold.security], [250, "floor", "fungusForest", 640, 0.4], "near the surface, Automatic's open floor in a wide cavern with a rich floor");
-    assert.deepEqual(hold.mine, { seamBearing: null, stopes: 5 });
+    assert.deepEqual([hold.mine, hold.heat], [{ seamBearing: null, stopes: 5, miners: 60 }, 0.56]);
     assert.equal(hold.cultures[0].name, "Stonefolk");
     assert.equal(placeInputFrom(source, { id: "hold" }, { style: "carved", levels: 3 }).style, "carved", "the user's style");
     assert.equal(placeInputFrom(source, { id: "hold" }, { levels: 3 }).levels, 3, "the user's levels");
@@ -262,7 +262,7 @@ test("PlaceInput: each kind's spec from a parent's source (a band's places, a mi
     const deep = placeInputFrom(source, { id: "deep" });
     assert.deepEqual([deep.gateBearing, deep.style], [null, "carved"], "deep down and in a small cavern, carved");
     const pit = placeInputFrom(source, { id: "pit" });
-    assert.deepEqual([pit.kind, pit.adit, pit.shafts, pit.stopes], ["mine", null, 2, 3], "a mine below: shafts");
+    assert.deepEqual([pit.kind, pit.adit, pit.shafts, pit.stopes, pit.miners, pit.heat], ["mine", null, 2, 3, 36, 0.56], "a mine below: shafts");
     assert.equal(autoStyle({ radiusKm: PLACE.FLOOR_RADIUS_KM, floorBiome: "shore" }), "floor");
     assert.equal(autoStyle({ radiusKm: 40, floorBiome: "scree" }), "carved");
     assert.equal(autoStyle(null), "carved");

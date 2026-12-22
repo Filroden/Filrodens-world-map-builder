@@ -13,12 +13,14 @@
  * - **its gate** (a place near the surface, decision 77): the bearing from the place to its gate,
  *   the gate's point on the Surface map and the biome the Surface map shows there, for the full
  *   reading of the land before the gate (LocalInput.readingAt, on the Surface map's source);
- * - **its mine,** cultures, and its run cell's security and main culture.
+ * - **its mine,** cultures, and its run cell's security and main culture;
+ * - **its heat** (Layers 2.5c): the band's by its depth, as its cells' temperature (bandHeat).
  *
  * Read on the main thread; only the input made from it goes on to a worker. Nothing here touches
  * Foundry globals or the DOM.
  */
 import { UserFigures } from "../app/UserFigures.js";
+import { bandHeat } from "../generator/BandCells.js";
 import { Caverns } from "../layers/Caverns.js";
 import { Frame } from "../layers/Frame.js";
 import { Tunnels } from "../layers/Tunnels.js";
@@ -52,6 +54,7 @@ export class BandSettlementSource {
         const kmPerPx = kmPerRootPx / frame.zoom;
         const run = onBand(app, map, () => SettlementSource.runCells(app));
         const ways = tunnelsOf(map, network, mesh, mask, frame.width);
+        const heat = +bandHeat(map.file.band).toFixed(3);
         const places = [];
         for (const pin of map.document.mapPins ?? []) {
             if (!Number.isFinite(pin.x) || !Number.isFinite(pin.y)) continue;
@@ -76,6 +79,7 @@ export class BandSettlementSource {
                 population: town ? UserFigures.shown(pin) : null,
                 mix: generated.mix ?? (culture ? [{ culture, share: 1 }] : []),
                 ...(generated.mine ? { mine: { ...generated.mine } } : {}),
+                heat,
                 cavern: record ? cavernOf(record, k, pin, { frame, floor, mask, kmPerPx, kmPerRootPx }) : null,
                 tunnels: k >= 0 ? (ways.get(k) ?? []).map((way) => ({ bearing: bearingOf(way.at[0] - pin.x, way.at[1] - pin.y), class: way.class })) : [],
                 ...runOf(run, pin),

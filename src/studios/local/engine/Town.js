@@ -48,14 +48,12 @@ export const PLANS = Object.freeze({
 // Revision 2 (the quality round, V0 to V6, 2026-11-14 to 2026-11-17): the plan-first layout core
 // for towns and cities on the surface, on open cavern floors, before a hold's gate and in carved
 // chambers; buildings that are not homes, back buildings and courts; estates and faubourgs; walls
-// in a half-moon against a mountain; fields cut along the land's grain; frames to 24 × 18 km. A
-// place built at revision 1 is built differently at revision 2 from the same seed. Revision 2 also
+// in a half-moon against a mountain; fields cut along the land's grain; frames to 24 × 18 km. It
 // takes in the changes made before the round's sign-off (2026-11-17): villages nucleated round
 // their green, the upper tier kept by the landmarks, no fans of lanes, no bare stubs, churchyards'
 // graves, a twin chamber's second chamber and a galleried place's hub on the plan, each roof's
 // material, the built-up ground's outline, and the suburbs' lanes grown slowly. A revision is
-// raised only against a released one (Ken, 2026-11-17: the live engine is revision 1, so the whole
-// round is revision 2).
+// raised only against a released one, and revision 2 is the first released.
 export const ENGINE_REVISION = 2;
 
 /** A village of this many people or more has a manor beyond its houses. */

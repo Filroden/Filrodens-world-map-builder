@@ -107,7 +107,7 @@ export class UndergroundCut {
 
     /**
      * Whether a generated link the reader deleted lies near a crop (FA2, 13.2): its id names its
-     * cavern (a cave mouth's, "m<cavern>", on the top band) or caverns (a shaft's,
+     * cavern (a cave mouth's, "m<cavern>", or a run's gate's, "g<cavern>", on the top band) or caverns (a shaft's,
      * "s<number>-<upper>-<lower>", the upper on the map of that number), placed by its cell (see
      * near). An id that names none it can place counts as near.
      * @param {object[]} maps - The world's Underground maps, by depth.
@@ -117,7 +117,7 @@ export class UndergroundCut {
      */
     static linkNear(maps, id, cropBox) {
         const made = maps.filter((map) => map.exists);
-        const mouth = /^m(c\d+_\d+)$/.exec(id ?? "");
+        const mouth = /^[mg](c\d+_\d+)$/.exec(id ?? "");
         if (mouth) return !made[0] || UndergroundCut.near(made[0], mouth[1], cropBox);
         const shaft = /^s(\d+)-(c\d+_\d+)-c\d+_\d+$/.exec(id ?? "");
         if (!shaft) return true;
