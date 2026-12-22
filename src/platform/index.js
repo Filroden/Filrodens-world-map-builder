@@ -43,6 +43,9 @@
  *   kind, worldId })`, what was done to a world told to the other tabs (never this one), and
  *   `listen(callback)` to hear them (returns a function that stops listening). A host that gives
  *   none claims every world, as before WL.
+ * - `keeping`: how the host looks after saved worlds (WS). `available` is false where the host's own
+ *   files keep them (Foundry), and nothing about it is shown there. On the web, `later` is the maps
+ *   version 4 saved after they were copied: `ids()`, and `each(bring)` (see web/versionFour.js).
  * - `assets`: `url(path)`, a stored asset path as a URL that resolves the same from any page or
  *   stylesheet; `read(src)`, an image's bytes (or null); `keep(bytes, type, hash)`, a checked image
  *   stored the host's way, resolving with the source to save (see MapPackage).

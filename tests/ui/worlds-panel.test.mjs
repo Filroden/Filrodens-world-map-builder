@@ -156,6 +156,20 @@ test("Draw thumbnails ends the foot's row of buttons while some worlds have no t
     assert.ok(box.querySelector(".fwmb-worlds-foot .fwmb-hint"), "the hint stays");
 });
 
+test("maps version 4 saved later are offered in the foot, and nowhere else (WS)", async () => {
+    let box = await draw(studio());
+    assert.equal(box.querySelector(".fwmb-worlds-later"), null);
+    installPlatform({ keeping: { available: true, later: { ids: async () => ["a", "b"] } } });
+    try {
+        box = await draw(studio());
+        const offer = box.querySelector(".fwmb-worlds-foot .fwmb-worlds-later");
+        assert.equal(offer.querySelector("p").textContent, "LaterMaps 2");
+        assert.equal(offer.querySelector('[data-action="copyLaterMaps"]').textContent, "LaterMapsCopy");
+    } finally {
+        installPlatform({ keeping: { available: false } });
+    }
+});
+
 test("the summary says where the worlds are kept and how many there are", async () => {
     await worlds();
     assert.equal((await WorldsPanel.context(studio())).summary, "WorldsSavedWeb · WorldsCount 2 · WorldRegionalCount 2");

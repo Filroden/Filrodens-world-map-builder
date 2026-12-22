@@ -18,19 +18,31 @@
  */
 import { deepClone, randomID } from "./utils.js";
 
-/** The database and its object store. */
-const DATABASE = "fwmb-maps";
+/**
+ * v5's own database and its object stores (WS). v4's (`fwmb-maps`) is another, copied into this one
+ * and never changed (see versionFour.js).
+ */
+const DATABASE = "fwmb-worlds";
 const STORE = "maps";
 const WORLDS = "worlds";
 const SETTLEMENTS = "settlements";
-/** 2 adds the world records (v5), 3 the settlement maps (v5, L-surface). */
-const DATABASE_VERSION = 3;
+/** Small records about the keeping itself: the copy of v4's maps (see versionFour.js). */
+const KEEP = "keep";
+/** Raised with the stores; a page still open on an older one is asked to let go (see `onNewer`). */
+const DATABASE_VERSION = 1;
 
 /** Records kept in memory (tests, and browsers where IndexedDB is refused). */
 export class MemoryRecords {
     #records = new Map();
     #worlds = null;
     #settlements = null;
+    #keep = null;
+
+    /** The small records about the keeping itself (made when first asked for). */
+    get keep() {
+        this.#keep ??= new MemoryRecords();
+        return this.#keep;
+    }
 
     /** The world records kept beside these (made when first asked for). */
     get worlds() {
@@ -59,6 +71,12 @@ export class MemoryRecords {
     async all() {
         return [...this.#records.values()].map(deepClone);
     }
+
+    async ids() {
+        return [...this.#records.keys()];
+    }
+
+    close() {}
 }
 
 /** Records in the browser's IndexedDB, keyed by id. Every read returns a fresh copy. */
@@ -67,10 +85,20 @@ export class IndexedDbRecords {
     #store;
     #worlds = null;
     #settlements = null;
+    #keep = null;
+
+    /** Called when a newer version asks for the database; without one, it is let go at once. */
+    onNewer = null;
 
     constructor(db, store = STORE) {
         this.#db = db;
         this.#store = store;
+    }
+
+    /** The small records about the keeping itself, in the same database. */
+    get keep() {
+        this.#keep ??= new IndexedDbRecords(this.#db, KEEP);
+        return this.#keep;
     }
 
     /** The world records, in the same database. */
@@ -86,12 +114,15 @@ export class IndexedDbRecords {
     }
 
     /**
-     * Opens (creating if need be) the saved maps database.
+     * Opens (creating if need be) the saved maps database. A page still open on an older version of
+     * it holds this up until it closes; the request then goes through by itself.
      *
      * @param {IDBFactory} [factory]
+     * @param {object} [options]
+     * @param {() => void} [options.onBlocked] - Another page holds it up: say so.
      * @returns {Promise<IndexedDbRecords>}
      */
-    static open(factory = globalThis.indexedDB) {
+    static open(factory = globalThis.indexedDB, { onBlocked = () => {} } = {}) {
         return new Promise((resolve, reject) => {
             if (!factory) {
                 reject(new Error("IndexedDB is not available"));
@@ -99,13 +130,22 @@ export class IndexedDbRecords {
             }
             const request = factory.open(DATABASE, DATABASE_VERSION);
             request.onupgradeneeded = () => {
-                for (const name of [STORE, WORLDS, SETTLEMENTS]) {
+                for (const name of [STORE, WORLDS, SETTLEMENTS, KEEP]) {
                     if (!request.result.objectStoreNames.contains(name)) request.result.createObjectStore(name, { keyPath: "id" });
                 }
             };
-            request.onsuccess = () => resolve(new IndexedDbRecords(request.result));
+            request.onsuccess = () => {
+                const records = new IndexedDbRecords(request.result);
+                request.result.onversionchange = (event) => {
+                    // No new version: the browser is deleting the database, and closes it itself
+                    if (event.newVersion === null) return;
+                    if (records.onNewer) records.onNewer();
+                    else records.close();
+                };
+                resolve(records);
+            };
             request.onerror = () => reject(request.error);
-            request.onblocked = () => reject(new Error("The saved maps database is open in another window with an older version."));
+            request.onblocked = () => onBlocked();
         });
     }
 
@@ -133,6 +173,15 @@ export class IndexedDbRecords {
 
     all() {
         return this.#request("readonly", (store) => store.getAll());
+    }
+
+    ids() {
+        return this.#request("readonly", (store) => store.getAllKeys());
+    }
+
+    /** Closes the database, once what is being written is written: nothing can be read or saved after. */
+    close() {
+        this.#db.close();
     }
 }
 

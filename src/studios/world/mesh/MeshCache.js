@@ -83,7 +83,11 @@ export class IndexedDbStore {
             request.onupgradeneeded = () => {
                 for (const space of [DATA, USAGE]) if (!request.result.objectStoreNames.contains(space)) request.result.createObjectStore(space);
             };
-            request.onsuccess = () => resolve(new IndexedDbStore(request.result));
+            request.onsuccess = () => {
+                // Never in the way of a newer version: a closed cache is a miss (WS)
+                request.result.onversionchange = () => request.result.close();
+                resolve(new IndexedDbStore(request.result));
+            };
             request.onerror = () => reject(request.error);
             request.onblocked = () => reject(new Error("The mesh cache database is blocked by another window."));
         });

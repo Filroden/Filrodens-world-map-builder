@@ -8,8 +8,9 @@
  *    there);
  * 2. reads the module's manifest, picks a language from the browser's preferences and loads its
  *    strings over the English ones;
- * 3. opens the saved maps database, builds the web platform services and installs them in place of
- *    Foundry's (see src/platform);
+ * 3. builds the web platform services and installs them in place of Foundry's (see src/platform),
+ *    then opens the saved worlds, version 4's maps copied in first (see openWorlds.js), a page in
+ *    the studio's place saying what stands in the way when something does;
  * 4. loads every template, draws the studio's frame (templates/shell/studio.hbs) into the page and
  *    mounts the shell, with the studios the site offers, in it.
  *
@@ -55,14 +56,11 @@ async function loadStrings(manifest, { chooseLanguage, flattenStrings }) {
     return { lang: chosen.lang, strings: flattenStrings(...files) };
 }
 
-/** Where saved maps are kept: IndexedDB, or memory for this visit when the browser refuses it. */
-async function openRecords({ IndexedDbRecords, MemoryRecords }) {
-    try {
-        return { records: await IndexedDbRecords.open(), persistent: true };
-    } catch (error) {
-        console.warn(`FWMB | Saved maps cannot be kept in this browser (${error?.message ?? error}); they will last until the page is closed.`);
-        return { records: new MemoryRecords(), persistent: false };
-    }
+/** Version 4's maps saved to a file, offered when they cannot be copied. */
+async function backUpVersionFour(maps) {
+    const [{ EarlierMaps }, { MapTransfer }] = await Promise.all([import("../src/studios/world/data/EarlierMaps.js"), import("../src/studios/world/app/MapTransfer.js")]);
+    const { name, bytes } = await EarlierMaps.backup(maps);
+    MapTransfer.download(new Blob([bytes], { type: "application/json" }), name);
 }
 
 /**
@@ -75,9 +73,13 @@ async function start() {
     followSystemTheme();
     const frame = document.getElementById("fwmb-app");
 
-    const [i18nModule, storeModule, { createWebPlatform }, { installPlatform, platform }, { FilePickerElement }, { WebTooltips }] = await Promise.all([
+    const [i18nModule, { createWebStore, MemoryRecords }, { createWebKeeping }, { openWorlds }, { createStartPage }, { createLetGo }, { createWebPlatform }, { installPlatform, platform }, { FilePickerElement }, { WebTooltips }] = await Promise.all([
         import("../src/platform/web/i18n.js"),
         import("../src/platform/web/store.js"),
+        import("../src/platform/web/keeping.js"),
+        import("../src/platform/web/openWorlds.js"),
+        import("../src/platform/web/startPage.js"),
+        import("../src/platform/web/letGo.js"),
         import("../src/platform/web/index.js"),
         import("../src/platform/index.js"),
         import("../src/platform/web/FilePickerElement.js"),
@@ -85,7 +87,7 @@ async function start() {
     ]);
 
     const manifest = await fetchJson("module.json");
-    const [{ lang, strings }, { records, persistent }] = await Promise.all([loadStrings(manifest, i18nModule), openRecords(storeModule)]);
+    const { lang, strings } = await loadStrings(manifest, i18nModule);
     document.documentElement.lang = lang;
 
     installPlatform(
@@ -94,13 +96,39 @@ async function start() {
             lang,
             handlebars: globalThis.Handlebars,
             fetchTemplate: (path) => fetchText(`templates/${path}`),
-            records,
+            // Until the saved worlds are open, below
+            records: new MemoryRecords(),
             frame,
             manifest,
             baseUrl: document.baseURI,
         }),
     );
     describeFailure = (detail) => platform.i18n.format("FILRODENSWMB.Web.StartFailed", { detail });
+    const [{ registerPinIconSettings }, { attachTheme, registerThemeSettings }] = await Promise.all([import("../src/kernel/data/pinIcons.js"), import("../src/shell/Theme.js")]);
+    registerPinIconSettings();
+    registerThemeSettings();
+    // The colour theme chosen in the studio, on the frame and on <body> (where the tooltip is)
+    attachTheme(frame);
+    attachTheme(document.body);
+
+    // The saved worlds, before anything that reads them
+    let shell = null;
+    let leaving = false;
+    const reload = () => {
+        leaving = true;
+        globalThis.location.reload();
+    };
+    const page = createStartPage(frame, { i18n: platform.i18n, reload });
+    const { records, persistent } = await openWorlds({ factory: globalThis.indexedDB ?? null, locks: platform.worldLocks, page, backUp: backUpVersionFour });
+    installPlatform({ store: createWebStore(records), keeping: createWebKeeping(records) });
+    // A newer version asking for them: at once when nothing is unsaved, never before the studio is up
+    const letGo = createLetGo({ shell: () => shell, close: () => records.close(), page, platform: () => platform, reload });
+    let asked = false;
+    records.onNewer = () => {
+        asked = true;
+        if (shell) letGo();
+    };
+
     // A picked image is known by its bytes and an SVG is cleaned before the studio keeps it (see ImageCheck)
     const [{ ImageCheck }, { ImportRefusal, Sanitize }] = await Promise.all([import("../src/kernel/data/ImageCheck.js"), import("../src/kernel/data/Sanitize.js")]);
     FilePickerElement.define(customElements, {
@@ -109,20 +137,13 @@ async function start() {
         onRefused: (error) => platform.notify.error(Sanitize.refusalMessage(error instanceof ImportRefusal ? error : new ImportRefusal("image"), platform.i18n)),
     });
 
-    const [{ registerPinIconSettings }, { Shell }, { STUDIOS }, { attachTheme, registerThemeSettings }, { registerExportFormatSettings }] = await Promise.all([
-        import("../src/kernel/data/pinIcons.js"),
+    const [{ Shell }, { STUDIOS }, { registerExportFormatSettings }] = await Promise.all([
         import("../src/shell/Shell.js"),
         import("../src/studios/index.js"),
-        import("../src/shell/Theme.js"),
         import("../src/kernel/export/ImageFormat.js"),
     ]);
-    registerPinIconSettings();
     registerExportFormatSettings();
-    registerThemeSettings();
     Shell.registerSettings(STUDIOS);
-    // The colour theme chosen in the studio, on the frame and on <body> (where the tooltip is)
-    attachTheme(frame);
-    attachTheme(document.body);
 
     await platform.templates.load(await fetchJson(TEMPLATE_LIST));
     frame.innerHTML = await platform.templates.render(`modules/${manifest.id}/templates/shell/studio.hbs`, {});
@@ -131,13 +152,14 @@ async function start() {
 
     // Saved maps made into worlds, and the like, before any studio opens
     await Shell.prepare(STUDIOS);
-    const shell = new Shell({ studios: STUDIOS });
+    shell = new Shell({ studios: STUDIOS });
     shell.mount(frame.querySelector(".fwmb-studio"));
+    if (asked) letGo();
     if (!persistent) platform.notify.warn(platform.i18n.localize("FILRODENSWMB.Web.StorageUnavailable"), { permanent: true });
 
     // Leaving the page with unsaved changes asks first, as closing the studio's window does in Foundry
     globalThis.addEventListener("beforeunload", (event) => {
-        if (shell.isDirty) event.preventDefault();
+        if (shell.isDirty && !leaving) event.preventDefault();
     });
     // For the tutorial runner and the smoke checks: the shell, and the World studio's controller
     globalThis.fwmbShell = shell;

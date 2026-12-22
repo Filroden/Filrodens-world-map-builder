@@ -128,4 +128,4 @@ const scene = {
     },
 };
 
-export const foundryPlatform = Object.freeze({ i18n, notify, utils, templates, fonts, dialogs, settings, store, assets: foundryAssets, module: moduleInfo, grid, scene, frame: foundryFrame, worldLocks: foundryWorldLocks });
+export const foundryPlatform = Object.freeze({ i18n, notify, utils, templates, fonts, dialogs, settings, store, assets: foundryAssets, module: moduleInfo, grid, scene, frame: foundryFrame, worldLocks: foundryWorldLocks, keeping: Object.freeze({ available: false }) });

@@ -6,6 +6,8 @@
     Draw thumbnails (S0 step 8d; Ken, 2026-11-22) sits at the row's far end, sized to its label,
     shown only while some worlds have no thumbnail (see WorldThumbnails); it goes under the row
     only when the panel is too narrow for both.
+    Under them, on the web, the maps version 4 saved after v5 copied its maps (WS; see EarlierMaps),
+    shown only while there are any.
 --}}
 <div class="fwmb-worlds-foot">
     <div class="fwmb-worlds-foot-buttons">
@@ -15,5 +17,11 @@
         <button type="button" class="fwmb-btn" data-action="restoreBackup" data-tooltip="{{localize 'FILRODENSWMB.UI.RestoreFromBackupHint'}}"><span class="fwmb-icon fwmb-icon--folder-open" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.RestoreFromBackup"}}</button>
     </div>
     {{#if worlds.thumbnails}}<button type="button" class="fwmb-btn fwmb-worlds-thumbnails" data-action="drawThumbnails" data-tooltip="{{worlds.thumbnails.hint}}"><span class="fwmb-icon fwmb-icon--image" aria-hidden="true"></span>{{worlds.thumbnails.label}}</button>{{/if}}
+    {{#if worlds.later}}
+    <div class="fwmb-worlds-later">
+        <p class="fwmb-hint">{{worlds.later}}</p>
+        <button type="button" class="fwmb-btn" data-action="copyLaterMaps"><span class="fwmb-icon fwmb-icon--content-copy" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.LaterMapsCopy"}}</button>
+    </div>
+    {{/if}}
     {{#if worlds.web}}<p class="fwmb-hint">{{localize "FILRODENSWMB.UI.WorldsBackupHint"}}</p>{{/if}}
 </div>

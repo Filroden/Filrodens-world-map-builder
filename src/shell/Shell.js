@@ -120,6 +120,19 @@ export class Shell {
         return !!this.studio?.isDirty;
     }
 
+    /** Whether the open studio is at work on something (a save, a run) that closing would cut short. */
+    get isBusy() {
+        return (this.studio?.processingTasks ?? 0) > 0;
+    }
+
+    /**
+     * Saves what is open, as its own Save does.
+     * @returns {Promise<boolean>} Whether it was saved.
+     */
+    async save() {
+        return (await this.studio?.saveCurrentMap()) === true;
+    }
+
     /**
      * Whether the host may close: the open studio decides (it may ask about unsaved changes).
      * @returns {Promise<boolean>}

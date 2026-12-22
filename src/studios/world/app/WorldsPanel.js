@@ -7,6 +7,8 @@ import { platform } from "../../../platform/index.js";
 import { MARKS as ALL_MARKS } from "./Marks.js";
 import { MapNotices } from "./MapNotices.js";
 import { DeleteWords } from "./DeleteWords.js";
+import { EarlierMaps } from "../data/EarlierMaps.js";
+import { Measure } from "../../../kernel/data/Measure.js";
 
 /**
  * The marks a world's card carries besides how many of its maps need doing (FA4a, decision 69; see
@@ -106,7 +108,10 @@ export class WorldsPanel {
         // thumbnails in the foot (S0 step 8d), shown only while there are any
         const missing = WorldThumbnails.missing(tree).length;
         const thumbnails = missing ? { label: i18n.format("FILRODENSWMB.UI.DrawThumbnails", { count: missing }), hint: i18n.localize("FILRODENSWMB.UI.DrawThumbnailsHint") } : null;
-        return { query, web, summary, empty: index.size === 0, noMatches: index.size > 0 && cards.length === 0, cards, thumbnails };
+        // Maps version 4 saved after they were copied (WS), offered while there are any
+        const laterCount = await EarlierMaps.count();
+        const later = laterCount ? Measure.counted("FILRODENSWMB.UI.LaterMaps", laterCount) : null;
+        return { query, web, later, summary, empty: index.size === 0, noMatches: index.size > 0 && cards.length === 0, cards, thumbnails };
     }
 
     /**

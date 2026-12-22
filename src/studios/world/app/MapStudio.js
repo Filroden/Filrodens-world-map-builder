@@ -161,6 +161,7 @@ import { CropFingerprint } from "./CropFingerprint.js";
 import { Blobs } from "../../../kernel/data/Blobs.js";
 import { WorldMaps } from "../data/WorldMaps.js";
 import { WorldMigration } from "../data/WorldMigration.js";
+import { EarlierMaps } from "../data/EarlierMaps.js";
 import { SettlementMaps } from "./SettlementMaps.js";
 import { RouteStandIn } from "./RouteStandIn.js";
 import { PaintedAreas } from "./PaintedAreas.js";
@@ -410,6 +411,7 @@ export class MapStudio {
         backToRegional()                { this.backToRegional(); },
         importMapJson(e, t)             { this._onImportMapJson(e, t); },
         backUpMaps(e, t)                { this._onBackUpMaps(e, t); },
+        copyLaterMaps()                 { this._onCopyLaterMaps(); },
         restoreBackup(e, t)             { this._onRestoreBackup(e, t); },
         drawThumbnails()                { this._onDrawThumbnails(); },
         importSettings(e, t)            { this._onImportSettings(e, t); },
@@ -9245,6 +9247,22 @@ export class MapStudio {
         } finally {
             this.#endProcessing();
         }
+    }
+
+    /** Copy version 4's maps again: those it saved after v5 copied them, each as a new world (WS; see EarlierMaps). */
+    async _onCopyLaterMaps() {
+        await this.#startProcessing(platform.i18n.localize("FILRODENSWMB.UI.LaterMapsCopying"));
+        try {
+            const { done, failed } = await EarlierMaps.bringIn();
+            if (done) platform.notify.info(Measure.counted("FILRODENSWMB.UI.LaterMapsDone", done));
+            if (failed) platform.notify.error(Measure.counted("FILRODENSWMB.UI.LaterMapsFailed", failed));
+        } catch (error) {
+            console.error("FWMB | Copying version 4's maps again failed:", error);
+            platform.notify.error(platform.i18n.localize("FILRODENSWMB.UI.ImportError"));
+        } finally {
+            this.#endProcessing();
+        }
+        this.view?.render(["toolbar", "context"]);
     }
 
     /** Back up all maps: every saved map, with its images and custom pin icons, in one zip (see MapTransfer.backUp). */
