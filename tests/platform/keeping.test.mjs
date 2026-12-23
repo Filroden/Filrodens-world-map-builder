@@ -243,9 +243,23 @@ test("Not now starts the count again without forgetting the last backup, and a b
     for (let i = 1; i < SAVES; i++) await reminder.saved();
     assert.equal((await reminder.describe()).due, false);
     await reminder.saved();
-    assert.deepEqual(await reminder.describe(), { due: true, backedUpAt: null, saves: SAVES + 1 });
+    assert.deepEqual(await reminder.describe(), { due: true, say: true, backedUpAt: null, saves: SAVES + 1 });
     await reminder.backedUp();
-    assert.deepEqual(await reminder.describe(), { due: false, backedUpAt: NOW.toISOString(), saves: 0 });
+    assert.deepEqual(await reminder.describe(), { due: false, say: false, backedUpAt: NOW.toISOString(), saves: 0 });
+});
+
+test("a save's message says it again after five more saves, answered or not, and not before", async () => {
+    const reminder = createReminder({ records: new MemoryRecords(), now: () => NOW });
+    const said = [];
+    for (let save = 1; save <= 12; save++) {
+        await reminder.saved();
+        if (!(await reminder.describe()).say) continue;
+        reminder.said();
+        said.push(save);
+        // The first is put off, the next left to fade
+        if (save === 1) await reminder.notNow();
+    }
+    assert.deepEqual(said, [1, 6, 11]);
 });
 
 // --- Asking the browser to keep them

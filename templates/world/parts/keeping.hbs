@@ -1,23 +1,28 @@
 {{!--
     How the browser keeps the worlds, in Worlds' foot on the web (WS; see Keeping): the backup
     reminder while one is due, the copy kept in a folder where the browser can write to one, and
-    what the browser promises. Quiet lines, never a warning mark. Redrawn by itself as a copy is
+    what the browser promises, in one block with the notice block's look. It takes the warning
+    look only when a folder's copies have stopped by themselves. Redrawn by itself as a copy is
     written, so the rest of Worlds is left alone.
 --}}
-{{#if reminder}}
-<div class="fwmb-worlds-line">
-    <p class="fwmb-hint">{{reminder}}</p>
-    <button type="button" class="fwmb-btn" data-action="backUpMaps"><span class="fwmb-icon fwmb-icon--save" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.KeepingBackUpNow"}}</button>
-    <button type="button" class="fwmb-btn" data-action="putOffBackup">{{localize "FILRODENSWMB.UI.KeepingNotNow"}}</button>
-</div>
-{{/if}}
-{{#if folder}}
-<div class="fwmb-worlds-line">
-    {{#if folder.text}}<p class="fwmb-hint" role="status">{{folder.text}}</p>{{/if}}
-    {{#each folder.buttons}}<button type="button" class="fwmb-btn" data-action="{{action}}">{{label}}</button>{{/each}}
-</div>
-{{/if}}
-<div class="fwmb-worlds-line">
-    <p class="fwmb-hint">{{browser.text}}</p>
-    {{#if browser.backUp}}<button type="button" class="fwmb-btn" data-action="backUpMaps"><span class="fwmb-icon fwmb-icon--save" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.KeepingBackUpNow"}}</button>{{/if}}
-</div>
+<section class="fwmb-notice-block fwmb-keeping{{#if needs}} fwmb-keeping--needs{{/if}}" aria-labelledby="fwmb-keeping-title">
+    <h3 class="fwmb-notice-head" id="fwmb-keeping-title"><span class="fwmb-icon fwmb-icon--save" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.KeepingTitle"}}</h3>
+    {{#if reminder}}
+    <div class="fwmb-worlds-line fwmb-worlds-line--due">
+        <p class="fwmb-hint">{{reminder}}</p>
+        <button type="button" class="fwmb-btn fwmb-btn--primary" data-action="backUpMaps">{{localize "FILRODENSWMB.UI.KeepingBackUpNow"}}</button>
+        <button type="button" class="fwmb-btn" data-action="putOffBackup">{{localize "FILRODENSWMB.UI.KeepingNotNow"}}</button>
+    </div>
+    {{/if}}
+    {{#if folder}}
+    <div class="fwmb-worlds-line{{#if needs}} fwmb-worlds-line--due{{/if}}">
+        {{#if needs}}<span class="fwmb-icon fwmb-icon--warning-mark" aria-hidden="true"></span>{{/if}}
+        <p class="fwmb-hint" role="status">{{folder.text}}</p>
+        {{#each folder.buttons}}<button type="button" class="fwmb-btn" data-action="{{action}}">{{label}}</button>{{/each}}
+    </div>
+    {{/if}}
+    <div class="fwmb-worlds-line">
+        <p class="fwmb-hint">{{browser.text}}</p>
+        {{#if browser.backUp}}<button type="button" class="fwmb-btn" data-action="backUpMaps">{{localize "FILRODENSWMB.UI.KeepingBackUpNow"}}</button>{{/if}}
+    </div>
+</section>

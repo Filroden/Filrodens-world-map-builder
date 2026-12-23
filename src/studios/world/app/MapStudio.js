@@ -418,7 +418,7 @@ export class MapStudio {
         chooseFolderCopy()              { this._onChooseFolderCopy(); },
         allowFolderCopy()               { platform.keeping.folder.ask({ again: true }); },
         retryFolderCopy()               { platform.keeping.folder.resume(); },
-        stopFolderCopy()                { platform.keeping.folder.stop(); },
+        stopFolderCopy()                { Keeping.stopFolder((title, text, confirmLabel) => MapDialogManager._confirmDialog(title, text, { confirmLabel, destructive: false })); },
         restoreBackup(e, t)             { this._onRestoreBackup(e, t); },
         drawThumbnails()                { this._onDrawThumbnails(); },
         importSettings(e, t)            { this._onImportSettings(e, t); },

@@ -4,7 +4,7 @@ import { platform } from "../../../platform/index.js";
 /**
  * The care of worlds saved in a browser, as the World studio shows it (WS; the web host does the
  * work, see platform.keeping): what the browser promises, the copy kept in a folder and the backup
- * reminder, as lines in Worlds' foot, and the reminder on a save's message once a visit. A host
+ * reminder, as a block in Worlds' foot, and the reminder on a save's message. A host
  * whose own files keep the worlds (Foundry) has none of it, and nothing here is shown.
  */
 const TEMPLATE = "modules/filrodens-world-map-builder/templates/world/parts/keeping.hbs";
@@ -12,9 +12,6 @@ const DAY_MS = 86400000;
 
 const t = (key, data) => (data ? platform.i18n.format(key, data) : platform.i18n.localize(key));
 const care = () => (platform.keeping?.available ? platform.keeping : null);
-
-/** Whether a save's message has carried the reminder in this visit. */
-let reminded = false;
 
 /** Whole days between a time and now, by the calendar. */
 function daysAgo(time, now) {
@@ -49,7 +46,7 @@ export class Keeping {
     }
 
     /**
-     * A world was saved: said, with the backup reminder when one is due and none was shown in this visit.
+     * A world was saved: said, with the backup reminder when the reminder says to (see web/reminder.js).
      * @param {object} app
      * @param {string} name
      * @param {{counts?: boolean}} [options] - Whether a backup would hold it (a world with no maps yet is in none).
@@ -61,15 +58,15 @@ export class Keeping {
         if (keeping && counts) {
             try {
                 await keeping.reminder.saved();
-                due = await Keeping.#due();
+                if ((await keeping.reminder.describe()).say) due = await Keeping.#due();
             } catch (error) {
                 console.warn("FWMB | The backup reminder could not be read:", error);
             }
         }
-        if (!due || reminded) {
+        if (!due) {
             platform.notify.info(text);
         } else {
-            reminded = true;
+            keeping.reminder.said();
             platform.notify.info(`${text} ${due}`, {
                 actions: [
                     { label: t("FILRODENSWMB.UI.KeepingBackUpNow"), run: () => app._onBackUpMaps() },
@@ -84,6 +81,14 @@ export class Keeping {
     static async backedUp(app) {
         await care()?.reminder.backedUp();
         if (app) await Keeping.refresh(app);
+    }
+
+    /** Stop copying asks first, saying what is lost and what stays. */
+    static async stopFolder(confirm) {
+        const { folder } = care();
+        const { name, state } = await folder.describe();
+        const text = [t("FILRODENSWMB.UI.KeepingStopConfirm"), ...(state === "writing" ? [t("FILRODENSWMB.UI.KeepingStopFinishes")] : [])].join(" ");
+        if (await confirm(t("FILRODENSWMB.UI.KeepingStopTitle", { folder: name }), text, t("FILRODENSWMB.UI.KeepingStopAct"))) await folder.stop();
     }
 
     static async notNow(app) {
@@ -104,6 +109,8 @@ export class Keeping {
         const [granted, folder, due] = await Promise.all([keeping.persistence.granted(), keeping.folder.describe(), Keeping.#due()]);
         const kept = keeping.clearsUnvisited ? "FILRODENSWMB.UI.KeepingWeek" : granted ? "FILRODENSWMB.UI.KeepingGranted" : "FILRODENSWMB.UI.KeepingMayClear";
         return {
+            // A copy the user asked for has stopped: the block takes the warning look
+            needs: ["paused", "gone", "failed"].includes(folder.state),
             browser: { text: t(kept), backUp: !due && (keeping.clearsUnvisited || !granted) && !Keeping.#works(folder) },
             reminder: due,
             folder: keeping.folder.available ? Keeping.#folderLine(folder) : null,
@@ -141,7 +148,7 @@ export class Keeping {
         const button = (action, label) => ({ action, label: t(label) });
         const stop = button("stopFolderCopy", "FILRODENSWMB.UI.KeepingFolderStop");
         const choose = button("chooseFolderCopy", "FILRODENSWMB.UI.KeepingFolderChoose");
-        if (state === "none") return { text: null, buttons: [button("chooseFolderCopy", "FILRODENSWMB.UI.KeepingFolderOffer")] };
+        if (state === "none") return { text: t("FILRODENSWMB.UI.KeepingFolderAbout"), buttons: [button("chooseFolderCopy", "FILRODENSWMB.UI.KeepingFolderOffer")] };
         if (state === "writing") return { text: t("FILRODENSWMB.UI.KeepingFolderWriting", { folder: name }), buttons: [stop] };
         if (state === "paused") return { text: t("FILRODENSWMB.UI.KeepingFolderPaused", { folder: name }), buttons: [button("allowFolderCopy", "FILRODENSWMB.UI.KeepingFolderAllow"), stop] };
         if (state === "gone") return { text: t("FILRODENSWMB.UI.KeepingFolderGone", { folder: name }), buttons: [choose, stop] };

@@ -203,7 +203,7 @@ test("the backup reminder shows while due, its buttons in place of the browser l
     Object.assign(care, { granted: false, available: true, reminder: { due: true, backedUpAt: null, saves: 1 } });
     assert.deepEqual(await lines(), [
         ["KeepingNeverBackedUp", ["backUpMaps", "putOffBackup"]],
-        [null, ["chooseFolderCopy"]],
+        ["KeepingFolderAbout", ["chooseFolderCopy"]],
         ["KeepingMayClear", []],
     ]);
     care.reminder = { due: true, backedUpAt: new Date(Date.now() - 6 * 86400000).toISOString(), saves: 4 };
@@ -229,6 +229,29 @@ test("each way a folder's copy can stop is said, with what to do about it", asyn
     assert.deepEqual(await said({ state: "failed", reason: "tooLong", detail: "Harbour" }), ["KeepingFolderTooLong Maps,Harbour", ["retryFolderCopy", "stopFolderCopy"]]);
     assert.equal((await said({ state: "failed", reason: "full" }))[0].split(" ")[0], "KeepingFolderFull");
     assert.equal((await said({ state: "failed", reason: "other" }))[0].split(" ")[0], "KeepingFolderFailed");
+});
+
+test("the block takes the warning look only when a folder's copies have stopped by themselves", async () => {
+    care.available = true;
+    const warns = async (folder, reminder = care.reminder) => {
+        Object.assign(care, { folder, reminder });
+        return !!(await draw(studio())).querySelector(".fwmb-keeping--needs .fwmb-icon--warning-mark");
+    };
+    for (const state of ["paused", "gone", "failed"]) assert.equal(await warns({ state }), true, state);
+    for (const state of ["none", "working", "writing"]) assert.equal(await warns({ state }, { due: true, backedUpAt: null, saves: 1 }), false, state);
+});
+
+test("stopping the copies asks first, and Cancel keeps them", async () => {
+    const { Keeping } = await import("../../src/studios/world/app/Keeping.js");
+    let stopped = 0;
+    let asked = null;
+    care.folder = { state: "writing" };
+    keeping.folder.stop = async () => (stopped += 1);
+    await Keeping.stopFolder(async (title, text) => ((asked = [title, text]), false));
+    assert.deepEqual([asked, stopped], [["KeepingStopTitle Maps", "KeepingStopConfirm KeepingStopFinishes"], 0]);
+    care.folder = { state: "working" };
+    await Keeping.stopFolder(async (title, text) => ((asked = [title, text]), true));
+    assert.deepEqual([asked[1], stopped], ["KeepingStopConfirm", 1]);
 });
 
 test("Foundry's Worlds has none of these lines", async () => {

@@ -8,11 +8,17 @@ import {listTemplates, PAGE, SITE_EXCLUDED_FOLDERS, SITE_EXTENSIONS, SITE_FILES,
 //   npm run pack:web  the web version's site, into dist-web/ (see web-site.mjs for what it holds)
 const isWeb = process.argv.includes('--web');
 
-// .wrangler is Cloudflare's local cache from deploying the web version by hand, which no pack
-// needs. samples holds the tutorial's map files, which the wiki links on GitHub and the module
+// samples holds the tutorial's map files, which the wiki links on GitHub and the module
 // never reads. design holds internal work (prototypes, checks, scratch files, notes) that the
 // module never reads, so no pack carries it
-const excludedFolders = ['dist', 'dist-web', 'node_modules', '.git', '.github', '.wrangler', 'design', 'samples', 'scripts', 'tests', 'wiki'];
+const excludedFolders = ['dist', 'dist-web', 'node_modules', 'design', 'samples', 'scripts', 'tests', 'wiki'];
+
+// What the module ships from the repository's root beside its folders: a hidden folder there, or a
+// document that isn't one of these, is somebody's own tools or notes, and is left out of the pack
+const SHIPPED_DOCS = ['README.md', 'LICENSE.md', 'VERSION.md'];
+const root = fs.readdirSync('.', { withFileTypes: true });
+const hiddenFolders = root.filter((entry) => entry.isDirectory() && entry.name.startsWith('.')).map((entry) => entry.name);
+const otherDocs = root.filter((entry) => entry.isFile() && entry.name.endsWith('.md') && !SHIPPED_DOCS.includes(entry.name)).map((entry) => entry.name);
 
 // The web page, the web host's services and the libraries Foundry already provides (PixiJS and
 // Handlebars) are for the web version only. They are removed by path after the copy: the copy
@@ -31,8 +37,8 @@ async function packModule() {
     './dist',
     ['js', 'mjs', 'json', 'css', 'hbs', 'svg', 'md', 'html', 'woff2', 'txt'],
     [],
-    excludedFolders,
-    ['package.json', 'package-lock.json', 'GEMINI.md', '.DS_Store', '.gitignore', '.gitattributes']
+    [...excludedFolders, ...hiddenFolders],
+    [...otherDocs, 'package.json', 'package-lock.json', '.DS_Store', '.gitignore', '.gitattributes']
   );
   for (const folder of webOnlyPaths) fs.rmSync(path.join('./dist', folder), { recursive: true, force: true });
 }
