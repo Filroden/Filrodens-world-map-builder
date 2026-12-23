@@ -28,15 +28,34 @@ const i18n = { localize: (key) => key.replace("FILRODENSWMB.UI.", ""), format: (
 const handlebars = Handlebars.create();
 registerHelpers(handlebars, i18n);
 const templates = createWebTemplates({ handlebars, prefix: "modules/filrodens-world-map-builder/templates/", fetchText: async (path) => readFileSync(join(ROOT, "templates", path), "utf8") });
-await templates.load(["shell/parts/inspector-foot.hbs", "shell/parts/notice-block.hbs", "shell/parts/notice-item.hbs", "world/tools-manage.hbs", "world/tools-manage-head.hbs", "world/tools-manage-foot.hbs", "world/parts/inspector-world.hbs"]);
+await templates.load(["shell/parts/inspector-foot.hbs", "shell/parts/notice-block.hbs", "shell/parts/notice-item.hbs", "world/tools-manage.hbs", "world/tools-manage-head.hbs", "world/tools-manage-foot.hbs", "world/parts/keeping.hbs", "world/parts/inspector-world.hbs"]);
 
 const settings = new Map();
 let host = null;
 let next = 0;
+/** The web host's care of the worlds (see platform.keeping), in the state a test sets. */
+const care = { granted: true, folder: { state: "none" }, available: false, week: false, reminder: { due: false, backedUpAt: null, saves: 0 }, later: [] };
+const keeping = {
+    available: true,
+    get clearsUnvisited() {
+        return care.week;
+    },
+    persistence: { granted: async () => care.granted },
+    folder: {
+        get available() {
+            return care.available;
+        },
+        describe: async () => ({ name: "Maps", copiedAt: null, ...care.folder }),
+    },
+    reminder: { describe: async () => care.reminder },
+    later: { ids: async () => care.later },
+};
 const newId = () => `id${String(++next).padStart(4, "0")}`;
 function install() {
     settings.clear();
+    Object.assign(care, { granted: true, folder: { state: "none" }, available: false, week: false, reminder: { due: false, backedUpAt: null, saves: 0 }, later: [] });
     installPlatform({
+        keeping,
         i18n,
         templates,
         module: { version: "5.0.0", host: "web", hostVersion: null },
@@ -146,28 +165,77 @@ test("Draw thumbnails ends the foot's row of buttons while some worlds have no t
     const { region, coast, old } = await worlds();
     let box = await draw(studio());
     const foot = box.querySelector(".fwmb-panel-foot .fwmb-worlds-foot");
-    assert.deepEqual([...foot.children].map((child) => child.className), ["fwmb-worlds-foot-buttons", "fwmb-btn fwmb-worlds-thumbnails", "fwmb-hint"], "after the four buttons, before the web's hint");
+    assert.deepEqual([...foot.children].map((child) => child.className), ["fwmb-worlds-foot-buttons", "fwmb-btn fwmb-worlds-thumbnails", "fwmb-worlds-keeping"], "after the four buttons, before the web's lines");
     const button = foot.querySelector('[data-action="drawThumbnails"]');
     assert.equal(button.textContent, "DrawThumbnails 3");
     assert.equal(button.dataset.tooltip, "DrawThumbnailsHint");
     for (const world of [region, coast, old]) await Worlds.setThumbnail(world.id, world.maps[0].id, THUMB);
     box = await draw(studio());
     assert.equal(box.querySelector('[data-action="drawThumbnails"]'), null, "gone once every world has one");
-    assert.ok(box.querySelector(".fwmb-worlds-foot .fwmb-hint"), "the hint stays");
+    assert.ok(box.querySelector(".fwmb-worlds-foot .fwmb-hint"), "the web's lines stay");
 });
 
 test("maps version 4 saved later are offered in the foot, and nowhere else (WS)", async () => {
     let box = await draw(studio());
     assert.equal(box.querySelector(".fwmb-worlds-later"), null);
-    installPlatform({ keeping: { available: true, later: { ids: async () => ["a", "b"] } } });
-    try {
-        box = await draw(studio());
-        const offer = box.querySelector(".fwmb-worlds-foot .fwmb-worlds-later");
-        assert.equal(offer.querySelector("p").textContent, "LaterMaps 2");
-        assert.equal(offer.querySelector('[data-action="copyLaterMaps"]').textContent, "LaterMapsCopy");
-    } finally {
-        installPlatform({ keeping: { available: false } });
-    }
+    care.later = ["a", "b"];
+    box = await draw(studio());
+    const offer = box.querySelector(".fwmb-worlds-foot .fwmb-worlds-later");
+    assert.equal(offer.querySelector("p").textContent, "LaterMaps 2");
+    assert.equal(offer.querySelector('[data-action="copyLaterMaps"]').textContent, "LaterMapsCopy");
+});
+
+/** The foot's lines about keeping the worlds: each one's text and its buttons' actions. */
+async function lines() {
+    const box = await draw(studio());
+    return [...box.querySelectorAll("[data-keeping] .fwmb-worlds-line")].map((line) => [line.querySelector("p")?.textContent ?? null, [...line.querySelectorAll("button")].map((button) => button.dataset.action)]);
+}
+
+test("the foot says what the browser promises, and offers a backup where it promises nothing (WSb)", async () => {
+    assert.deepEqual(await lines(), [["KeepingGranted", []]]);
+    care.granted = false;
+    assert.deepEqual(await lines(), [["KeepingMayClear", ["backUpMaps"]]]);
+    Object.assign(care, { granted: true, week: true });
+    assert.deepEqual(await lines(), [["KeepingWeek", ["backUpMaps"]]], "Safari, whatever it granted");
+});
+
+test("the backup reminder shows while due, its buttons in place of the browser line's, and never while a folder's copies work", async () => {
+    Object.assign(care, { granted: false, available: true, reminder: { due: true, backedUpAt: null, saves: 1 } });
+    assert.deepEqual(await lines(), [
+        ["KeepingNeverBackedUp", ["backUpMaps", "putOffBackup"]],
+        [null, ["chooseFolderCopy"]],
+        ["KeepingMayClear", []],
+    ]);
+    care.reminder = { due: true, backedUpAt: new Date(Date.now() - 6 * 86400000).toISOString(), saves: 4 };
+    assert.match((await lines())[0][0], /^KeepingBackedUpDays \d+ KeepingSaves 4$/);
+    care.folder = { state: "working", copiedAt: new Date().toISOString() };
+    const working = await lines();
+    assert.equal(working.length, 2);
+    assert.match(working[0][0], /^KeepingFolderCopiedToday Maps,/);
+    assert.deepEqual(working.map((line) => line[1]), [["stopFolderCopy"], []]);
+    care.folder = { state: "paused" };
+    assert.equal((await lines()).length, 3, "paused, the reminder is back");
+});
+
+test("each way a folder's copy can stop is said, with what to do about it", async () => {
+    care.available = true;
+    const said = async (folder) => {
+        care.folder = folder;
+        return (await lines())[0];
+    };
+    assert.deepEqual(await said({ state: "writing" }), ["KeepingFolderWriting Maps", ["stopFolderCopy"]]);
+    assert.deepEqual(await said({ state: "paused" }), ["KeepingFolderPaused Maps", ["allowFolderCopy", "stopFolderCopy"]]);
+    assert.deepEqual(await said({ state: "gone" }), ["KeepingFolderGone Maps", ["chooseFolderCopy", "stopFolderCopy"]]);
+    assert.deepEqual(await said({ state: "failed", reason: "tooLong", detail: "Harbour" }), ["KeepingFolderTooLong Maps,Harbour", ["retryFolderCopy", "stopFolderCopy"]]);
+    assert.equal((await said({ state: "failed", reason: "full" }))[0].split(" ")[0], "KeepingFolderFull");
+    assert.equal((await said({ state: "failed", reason: "other" }))[0].split(" ")[0], "KeepingFolderFailed");
+});
+
+test("Foundry's Worlds has none of these lines", async () => {
+    installPlatform({ keeping: Object.freeze({ available: false }) });
+    const box = await draw(studio());
+    assert.equal(box.querySelector("[data-keeping], .fwmb-worlds-line"), null);
+    assert.deepEqual([...box.querySelectorAll(".fwmb-panel-foot [data-action]")].map((button) => button.dataset.action), ["newWorld", "importMapJson", "backUpMaps", "restoreBackup"]);
 });
 
 test("the summary says where the worlds are kept and how many there are", async () => {

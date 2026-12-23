@@ -1,0 +1,23 @@
+{{!--
+    How the browser keeps the worlds, in Worlds' foot on the web (WS; see Keeping): the backup
+    reminder while one is due, the copy kept in a folder where the browser can write to one, and
+    what the browser promises. Quiet lines, never a warning mark. Redrawn by itself as a copy is
+    written, so the rest of Worlds is left alone.
+--}}
+{{#if reminder}}
+<div class="fwmb-worlds-line">
+    <p class="fwmb-hint">{{reminder}}</p>
+    <button type="button" class="fwmb-btn" data-action="backUpMaps"><span class="fwmb-icon fwmb-icon--save" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.KeepingBackUpNow"}}</button>
+    <button type="button" class="fwmb-btn" data-action="putOffBackup">{{localize "FILRODENSWMB.UI.KeepingNotNow"}}</button>
+</div>
+{{/if}}
+{{#if folder}}
+<div class="fwmb-worlds-line">
+    {{#if folder.text}}<p class="fwmb-hint" role="status">{{folder.text}}</p>{{/if}}
+    {{#each folder.buttons}}<button type="button" class="fwmb-btn" data-action="{{action}}">{{label}}</button>{{/each}}
+</div>
+{{/if}}
+<div class="fwmb-worlds-line">
+    <p class="fwmb-hint">{{browser.text}}</p>
+    {{#if browser.backUp}}<button type="button" class="fwmb-btn" data-action="backUpMaps"><span class="fwmb-icon fwmb-icon--save" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.KeepingBackUpNow"}}</button>{{/if}}
+</div>

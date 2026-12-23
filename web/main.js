@@ -120,9 +120,9 @@ async function start() {
     };
     const page = createStartPage(frame, { i18n: platform.i18n, reload });
     const { records, persistent } = await openWorlds({ factory: globalThis.indexedDB ?? null, locks: platform.worldLocks, page, backUp: backUpVersionFour });
-    installPlatform({ store: createWebStore(records), keeping: createWebKeeping(records) });
+    installPlatform({ store: createWebStore(records), keeping: createWebKeeping(records, { locks: platform.worldLocks }) });
     // A newer version asking for them: at once when nothing is unsaved, never before the studio is up
-    const letGo = createLetGo({ shell: () => shell, close: () => records.close(), page, platform: () => platform, reload });
+    const letGo = createLetGo({ shell: () => shell, close: () => records.close(), writing: () => platform.keeping.folder.writing, page, platform: () => platform, reload });
     let asked = false;
     records.onNewer = () => {
         asked = true;
@@ -157,9 +157,10 @@ async function start() {
     if (asked) letGo();
     if (!persistent) platform.notify.warn(platform.i18n.localize("FILRODENSWMB.Web.StorageUnavailable"), { permanent: true });
 
-    // Leaving the page with unsaved changes asks first, as closing the studio's window does in Foundry
+    // Leaving the page with unsaved changes asks first, as closing the studio's window does in
+    // Foundry; and while a copy is being written to the folder, so staying lets it finish (WS)
     globalThis.addEventListener("beforeunload", (event) => {
-        if (shell.isDirty && !leaving) event.preventDefault();
+        if ((shell.isDirty || platform.keeping.folder.writing) && !leaving) event.preventDefault();
     });
     // For the tutorial runner and the smoke checks: the shell, and the World studio's controller
     globalThis.fwmbShell = shell;

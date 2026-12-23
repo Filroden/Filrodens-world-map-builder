@@ -32,6 +32,7 @@ export function createWebWorldLocks({ locks = globalThis.navigator?.locks ?? nul
     };
 
     const listeners = new Set();
+    const followers = new Set();
     let channel = null;
     const openChannel = () => {
         if (channel || !Channel) return channel;
@@ -112,11 +113,17 @@ export function createWebWorldLocks({ locks = globalThis.navigator?.locks ?? nul
 
         /** Tells the other tabs (never this one) what was done to a world. */
         tell(news) {
+            for (const follower of followers) follower(news);
             try {
                 openChannel()?.postMessage({ kind: news.kind, worldId: news.worldId ?? null });
             } catch (error) {
                 console.warn("FWMB | The other tabs could not be told:", error);
             }
+        },
+
+        /** Hears what this tab tells (the copy kept in a folder; see keeping.js). */
+        follow(callback) {
+            followers.add(callback);
         },
 
         /** Hears what the other tabs tell; returns a function that stops listening. */

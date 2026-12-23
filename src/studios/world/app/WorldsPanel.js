@@ -8,6 +8,7 @@ import { MARKS as ALL_MARKS } from "./Marks.js";
 import { MapNotices } from "./MapNotices.js";
 import { DeleteWords } from "./DeleteWords.js";
 import { EarlierMaps } from "../data/EarlierMaps.js";
+import { Keeping } from "./Keeping.js";
 import { Measure } from "../../../kernel/data/Measure.js";
 
 /**
@@ -111,7 +112,7 @@ export class WorldsPanel {
         // Maps version 4 saved after they were copied (WS), offered while there are any
         const laterCount = await EarlierMaps.count();
         const later = laterCount ? Measure.counted("FILRODENSWMB.UI.LaterMaps", laterCount) : null;
-        return { query, web, later, summary, empty: index.size === 0, noMatches: index.size > 0 && cards.length === 0, cards, thumbnails };
+        return { query, keeping: await Keeping.context(), later, summary, empty: index.size === 0, noMatches: index.size > 0 && cards.length === 0, cards, thumbnails };
     }
 
     /**

@@ -18,10 +18,10 @@
     </div>
     {{#if worlds.thumbnails}}<button type="button" class="fwmb-btn fwmb-worlds-thumbnails" data-action="drawThumbnails" data-tooltip="{{worlds.thumbnails.hint}}"><span class="fwmb-icon fwmb-icon--image" aria-hidden="true"></span>{{worlds.thumbnails.label}}</button>{{/if}}
     {{#if worlds.later}}
-    <div class="fwmb-worlds-later">
+    <div class="fwmb-worlds-line fwmb-worlds-later">
         <p class="fwmb-hint">{{worlds.later}}</p>
         <button type="button" class="fwmb-btn" data-action="copyLaterMaps"><span class="fwmb-icon fwmb-icon--content-copy" aria-hidden="true"></span>{{localize "FILRODENSWMB.UI.LaterMapsCopy"}}</button>
     </div>
     {{/if}}
-    {{#if worlds.web}}<p class="fwmb-hint">{{localize "FILRODENSWMB.UI.WorldsBackupHint"}}</p>{{/if}}
+    {{#if worlds.keeping}}<div class="fwmb-worlds-keeping" data-keeping>{{> "modules/filrodens-world-map-builder/templates/world/parts/keeping.hbs" worlds.keeping}}</div>{{/if}}
 </div>

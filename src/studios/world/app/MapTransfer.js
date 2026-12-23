@@ -15,6 +15,7 @@ import { WorldFile } from "../data/WorldFile.js";
 import { WorldSettings } from "../data/WorldSettings.js";
 import { Blobs } from "../../../kernel/data/Blobs.js";
 import { RegionalRecord } from "../../../kernel/worlds/RegionalRecord.js";
+import { JobWorker } from "../../../kernel/workers/JobWorker.js";
 import { LinkTransfer } from "./LinkTransfer.js";
 import { MapDialogManager } from "./MapDialogManager.js";
 import { MAP_TYPES, WorldRecord } from "../../../kernel/worlds/WorldRecord.js";
@@ -23,6 +24,8 @@ import { MapPages } from "./MapPages.js";
 import { Measure } from "../../../kernel/data/Measure.js";
 
 const RESTORE_TEMPLATE = "modules/filrodens-world-map-builder/templates/world/dialogs/restore-backup.hbs";
+/** Where a background copy's zip is made (see packQuietly). */
+const BACKUP_WORKER = new URL("../data/BackupWorker.js", import.meta.url);
 const BYTES_PER_MEGABYTE = 1048576;
 /** The most maps of a kind read from an arriving world: the most any kind keeps (WorldRecord's limits). */
 const MAX_LAYER_ENTRIES = 16;
@@ -130,21 +133,22 @@ export class MapTransfer {
      * larger than LIMITS.BACKUP.WARN_BYTES; refuses, listing what to shorten, when any map holds
      * text past its limit.
      * @param {{start: Function, text: Function, end: Function}} overlay
+     * @returns {Promise<boolean>} Whether a backup was downloaded.
      */
     static async backUp(overlay) {
         const entries = await savedMaps();
         if (!entries.length) {
             platform.notify.warn(platform.i18n.localize("FILRODENSWMB.UI.BackupNoMaps"));
-            return;
+            return false;
         }
         try {
             const packed = await MapTransfer.#packUnder(overlay, entries, "assets");
             if (packed.tooLong.length) {
                 await MapDialogManager.showOverLimit(packed.tooLong);
-                return;
+                return false;
             }
             const backup = await MapTransfer.#chooseSize(packed, entries, overlay);
-            if (!backup) return;
+            if (!backup) return false;
             await overlay.start(platform.i18n.localize("FILRODENSWMB.UI.BackupZipping"));
             try {
                 const bytes = Backup.pack({ maps: backup.maps, assets: backup.assets, worlds: backup.worlds, blobs: backup.blobs, settlements: backup.settlements, layers: backup.layers, app: platform.module.host, version: platform.module.version });
@@ -154,9 +158,42 @@ export class MapTransfer {
             }
             platform.notify.info(Measure.counted("FILRODENSWMB.UI.BackupDone", backup.maps.length));
             if (backup.missing > 0) platform.notify.warn(Measure.counted("FILRODENSWMB.UI.BackupImagesLeftOut", backup.missing));
+            return true;
         } catch (error) {
             console.error("FWMB | Backup failed:", error);
             platform.notify.error(platform.i18n.localize("FILRODENSWMB.UI.BackupFailed"));
+            return false;
+        }
+    }
+
+    /**
+     * The same backup with everything in it, made in the background for the copy kept in a folder
+     * (WS; see Keeping): no overlay and no questions, pausing between maps, its zip made in a worker.
+     * @returns {Promise<{bytes: Uint8Array}|{refused: "tooLong"|"tooLarge", detail?: string}|null>}
+     *     Null when no map is saved; refused where a restore would refuse it.
+     */
+    static async packQuietly() {
+        const saved = await savedMaps();
+        if (!saved.length) return null;
+        const packed = await MapTransfer.#pack(saved, { text: () => {} }, "assets", breathe);
+        if (packed.tooLong.length) return { refused: "tooLong", detail: packed.tooLong[0].map };
+        if (!packed.maps.length) return null;
+        const limits = FILRODENSWMB.LIMITS.BACKUP;
+        const entries = {};
+        let unpacked = 0;
+        for (const [name, content] of Backup.entries({ ...packed, app: platform.module.host, version: platform.module.version })) {
+            entries[name] = content;
+            unpacked += (Array.isArray(content) ? content[0] : content).length;
+            await breathe();
+        }
+        if (unpacked > limits.UNPACKED_BYTES || Object.keys(entries).length > limits.ENTRIES) return { refused: "tooLarge" };
+        const worker = new JobWorker(BACKUP_WORKER);
+        try {
+            const buffers = Object.values(entries).map((content) => (Array.isArray(content) ? content[0] : content).buffer);
+            const bytes = await worker.run("zip", { entries }, { transfer: [...new Set(buffers)] });
+            return bytes.length > limits.BYTES ? { refused: "tooLarge" } : { bytes };
+        } finally {
+            worker.terminate();
         }
     }
 
@@ -296,7 +333,7 @@ export class MapTransfer {
      * and the blobs those name (backup format 2); text past its limit is gathered rather than
      * written.
      */
-    static async #pack(entries, overlay, mode) {
+    static async #pack(entries, overlay, mode, pause = async () => {}) {
         const assets = new Map();
         const maps = [];
         const tooLong = [];
@@ -309,6 +346,7 @@ export class MapTransfer {
         let missing = 0;
         for (const [index, entry] of entries.entries()) {
             overlay.text(platform.i18n.format("FILRODENSWMB.UI.BackupPacking", { index: index + 1, count: entries.length }));
+            await pause();
             // The map with its world's settings, and its world's icons
             const loaded = await WorldMaps.load(entry.id);
             const mapData = loaded?.payload;
@@ -587,6 +625,9 @@ function unresolvedPins(pins = [], icons = []) {
     const ids = new Set(icons.map((entry) => entry.id));
     return pins.filter((pin) => pin?.icon && !Object.hasOwn(FILRODENSWMB.INFRASTRUCTURE_ICONS, pin.icon) && !ids.has(pin.icon)).length;
 }
+
+/** Lets the page draw and answer before background work goes on. */
+const breathe = () => new Promise((done) => setTimeout(done, 0));
 
 const numberedName = (name, number) => platform.i18n.format("FILRODENSWMB.UI.NumberedMapName", { name, number });
 

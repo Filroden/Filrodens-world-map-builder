@@ -58,7 +58,21 @@ export class Backup {
     }
 
     /**
-     * The backup file's bytes.
+     * The backup file's bytes (see entries).
+     * @returns {Uint8Array}
+     */
+    static pack(options) {
+        return Backup.zip(Object.fromEntries(Backup.entries(options)));
+    }
+
+    /** A backup's entries as one zip. */
+    static zip(entries) {
+        return zipSync(entries, { level: JSON_LEVEL });
+    }
+
+    /**
+     * What a backup file holds, an entry at a time (its name, and its bytes as fflate takes them),
+     * so a copy made in the background can pause between them.
      * @param {object} options
      * @param {{id: string, name: string, parentId: string|null, file: object}[]} options.maps
      * @param {Map<string, {type: string, bytes: Uint8Array}>} options.assets - By content hash.
@@ -70,9 +84,9 @@ export class Backup {
      * @param {"foundry"|"web"} options.app
      * @param {string} options.version - The module's version.
      * @param {Date} [options.exportedAt]
-     * @returns {Uint8Array}
+     * @yields {[string, Uint8Array|[Uint8Array, object]]}
      */
-    static pack({ maps, assets, worlds = [], blobs = new Map(), settlements = new Map(), layers = new Map(), app, version, exportedAt = new Date() }) {
+    static *entries({ maps, assets, worlds = [], blobs = new Map(), settlements = new Map(), layers = new Map(), app, version, exportedAt = new Date() }) {
         for (const key of layers.keys()) if (!Backup.isLayerKey(key)) throw new Error(`not a backup folder: ${key}`);
         const manifest = {
             format: Backup.FORMAT,
@@ -86,14 +100,13 @@ export class Backup {
             settlements: [...settlements.keys()],
             ...Object.fromEntries([...layers].map(([key, byWorld]) => [key, [...byWorld.keys()]])),
         };
-        const entries = { [MANIFEST]: strToU8(JSON.stringify(manifest, null, 2)) };
-        for (const [worldId, records] of settlements) entries[`${SETTLEMENTS}${worldId}.json`] = strToU8(JSON.stringify(records));
-        for (const [key, byWorld] of layers) for (const [worldId, content] of byWorld) entries[`${key}/${worldId}.json`] = strToU8(JSON.stringify(content));
-        for (const { id, file } of maps) entries[`${MAPS}${id}.json`] = strToU8(JSON.stringify(file));
+        yield [MANIFEST, strToU8(JSON.stringify(manifest, null, 2))];
+        for (const [worldId, records] of settlements) yield [`${SETTLEMENTS}${worldId}.json`, strToU8(JSON.stringify(records))];
+        for (const [key, byWorld] of layers) for (const [worldId, content] of byWorld) yield [`${key}/${worldId}.json`, strToU8(JSON.stringify(content))];
+        for (const { id, file } of maps) yield [`${MAPS}${id}.json`, strToU8(JSON.stringify(file))];
         // Images and blobs are already compressed, so they are stored as they are
-        for (const [hash, { type, bytes }] of assets) entries[`${ASSETS}${hash}.${IMAGE_TYPES[type].extension}`] = [bytes, { level: 0 }];
-        for (const [hash, bytes] of blobs) entries[`${BLOBS}${hash}.gz`] = [bytes, { level: 0 }];
-        return zipSync(entries, { level: JSON_LEVEL });
+        for (const [hash, { type, bytes }] of assets) yield [`${ASSETS}${hash}.${IMAGE_TYPES[type].extension}`, [bytes, { level: 0 }]];
+        for (const [hash, bytes] of blobs) yield [`${BLOBS}${hash}.gz`, [bytes, { level: 0 }]];
     }
 
     /**

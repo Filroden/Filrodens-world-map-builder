@@ -20,6 +20,7 @@ const { createWebStore, MemoryRecords } = await import("../../src/platform/web/s
 const { createWebTemplates, registerHelpers } = await import("../../src/platform/web/templates.js");
 const { createWebAssets } = await import("../../src/platform/web/assets.js");
 const { FilePickerElement } = await import("../../src/platform/web/FilePickerElement.js");
+const { createNotifications } = await import("../../src/platform/web/notifications.js");
 const { createWebPlatform } = await import("../../src/platform/web/index.js");
 
 // --- utils
@@ -263,6 +264,30 @@ test("a folder picker has no browse button", () => {
 });
 
 // --- the services together
+
+test("a message with buttons leaves by itself, later than one without (WSb)", (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const frame = document.createElement("div");
+    const notify = createNotifications(frame);
+    notify.info("Saved.");
+    notify.info("Saved.", { actions: [{ label: "Back up now", run: () => {} }] });
+    const shown = () => frame.querySelectorAll(".fwmb-notification").length;
+    t.mock.timers.tick(5000);
+    assert.equal(shown(), 1);
+    t.mock.timers.tick(10000);
+    assert.equal(shown(), 0, "it lies over the map's controls, so it never stays for good");
+});
+
+test("a message's buttons run what they are for and close it (WSb)", () => {
+    const frame = document.createElement("div");
+    const done = [];
+    createNotifications(frame).info("Saved.", { actions: [{ label: "Back up now", run: () => done.push("back up") }, { label: "Not now", run: () => done.push("not now") }] });
+    const buttons = [...frame.querySelectorAll(".fwmb-notification .fwmb-btn")];
+    assert.deepEqual(buttons.map((button) => button.textContent), ["Back up now", "Not now"]);
+    buttons[0].click();
+    assert.deepEqual(done, ["back up"]);
+    assert.equal(frame.querySelector(".fwmb-notification"), null);
+});
 
 test("the web platform has every service, without the scene export", () => {
     const frame = document.createElement("div");

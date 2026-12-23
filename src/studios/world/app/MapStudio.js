@@ -162,6 +162,7 @@ import { Blobs } from "../../../kernel/data/Blobs.js";
 import { WorldMaps } from "../data/WorldMaps.js";
 import { WorldMigration } from "../data/WorldMigration.js";
 import { EarlierMaps } from "../data/EarlierMaps.js";
+import { Keeping } from "./Keeping.js";
 import { SettlementMaps } from "./SettlementMaps.js";
 import { RouteStandIn } from "./RouteStandIn.js";
 import { PaintedAreas } from "./PaintedAreas.js";
@@ -412,6 +413,12 @@ export class MapStudio {
         importMapJson(e, t)             { this._onImportMapJson(e, t); },
         backUpMaps(e, t)                { this._onBackUpMaps(e, t); },
         copyLaterMaps()                 { this._onCopyLaterMaps(); },
+        // How the browser keeps the worlds (WS; see Keeping)
+        putOffBackup()                  { Keeping.notNow(this); },
+        chooseFolderCopy()              { this._onChooseFolderCopy(); },
+        allowFolderCopy()               { platform.keeping.folder.ask({ again: true }); },
+        retryFolderCopy()               { platform.keeping.folder.resume(); },
+        stopFolderCopy()                { platform.keeping.folder.stop(); },
         restoreBackup(e, t)             { this._onRestoreBackup(e, t); },
         drawThumbnails()                { this._onDrawThumbnails(); },
         importSettings(e, t)            { this._onImportSettings(e, t); },
@@ -579,6 +586,8 @@ export class MapStudio {
 
     /** Stops following the page's full screen (see platform.frame.fullscreen). */
     #stopFullscreenWatch = null;
+    /** Stops the folder copy telling this studio (see Keeping.attach). */
+    #stopKeeping = null;
 
     /** The save under way, or null (see saveCurrentMap). */
     #activeSave = null;
@@ -2591,6 +2600,7 @@ export class MapStudio {
         this.#stopFullscreenWatch = platform.frame?.fullscreen?.onChange(() => this.#syncFullscreen()) ?? null;
         this.view.render();
         this.#showTitle();
+        this.#stopKeeping = Keeping.attach(this, () => MapTransfer.packQuietly());
     }
 
     /**
@@ -3962,6 +3972,8 @@ export class MapStudio {
         this.#layout = null;
         this.#stopFullscreenWatch?.();
         this.#stopFullscreenWatch = null;
+        this.#stopKeeping?.();
+        this.#stopKeeping = null;
         AppearanceMenu.close(this.root);
         // A redraw still queued would draw into a window that is going away
         this.view?.destroy();
@@ -6001,6 +6013,8 @@ export class MapStudio {
             if (!mapName) return false; // User cancelled the save prompt (or left the name blank)
         }
 
+        // What the browser answers only to a press: to keep the worlds, and the folder's permission (WS)
+        Keeping.saving();
         try {
             // 2. Lock the UI and show the spinner
             await this.#startProcessing(platform.i18n.localize("FILRODENSWMB.UI.SavingMap"));
@@ -6011,7 +6025,7 @@ export class MapStudio {
             if (saved) {
                 this.currentSaveId = saved.mapId;
                 this.isDirty = false; // Successfully saved, map is no longer dirty
-                platform.notify.info(platform.i18n.format("FILRODENSWMB.UI.SaveSuccess", { name: saved.name }));
+                await Keeping.saved(this, saved.name, { counts: !!this.world?.maps?.length });
                 // A new saved map also belongs in the saved maps list, if it is showing
                 this.view?.render(createsNewMap && this.activeTool === "manage" ? ["toolbar", "context"] : ["toolbar"]);
                 return true;
@@ -9267,7 +9281,17 @@ export class MapStudio {
 
     /** Back up all maps: every saved map, with its images and custom pin icons, in one zip (see MapTransfer.backUp). */
     async _onBackUpMaps(_event, _target) {
-        await MapTransfer.backUp(this.#processingOverlay());
+        if (await MapTransfer.backUp(this.#processingOverlay())) await Keeping.backedUp(this);
+    }
+
+    /** Keep a copy in a folder (WS): the browser asks for one, and every world is copied to it. */
+    async _onChooseFolderCopy() {
+        try {
+            await platform.keeping.folder.choose();
+        } catch (error) {
+            console.error("FWMB | The folder could not be used:", error);
+            platform.notify.error(platform.i18n.localize("FILRODENSWMB.UI.KeepingFolderRefused"));
+        }
     }
 
     /** Restore from backup: maps from a backup zip added as new saved maps (see MapTransfer.restore). */
@@ -9874,6 +9898,7 @@ export class MapStudio {
         const { i18n } = platform;
         const name = String(this.root?.querySelector('.fwmb-context-panel input[name="newWorldName"]')?.value ?? this.#newWorldName).trim() || i18n.localize("FILRODENSWMB.UI.NewWorldName");
         const settings = this.#worldSettingsNow();
+        Keeping.saving();
         await this.#startProcessing(i18n.localize("FILRODENSWMB.UI.SavingMap"));
         let result;
         try {
@@ -9893,7 +9918,7 @@ export class MapStudio {
         this.isDirty = false;
         this.#mapToolWorldId = this.world.id;
         this.#captureEditorBaseline();
-        platform.notify.info(i18n.format("FILRODENSWMB.UI.SaveSuccess", { name }));
+        await Keeping.saved(this, name, { counts: false });
         await this.switchTool("worldOverview", { force: true });
         this.view?.render(["worldbar", "toolbar", "context"]);
     }
@@ -10124,8 +10149,10 @@ export class MapStudio {
         const notes = [];
         if (plan.released.length) notes.push(platform.i18n.format("FILRODENSWMB.UI.DeleteWorldReleases", { names: names(plan.released) }));
         if (plan.movedUp.length) notes.push(platform.i18n.format("FILRODENSWMB.UI.DeleteWorldMovesUp", { names: names(plan.movedUp) }));
+        const kept = await Keeping.deleteNote();
+        if (kept) notes.push(kept);
         // Plain text: the dialogue escapes it (see MapDialogManager._confirmDialog)
-        const content = notes.length ? [platform.i18n.localize("FILRODENSWMB.UI.DeleteConfirm"), ...notes].join(" ") : undefined;
+        const content = [platform.i18n.localize("FILRODENSWMB.UI.DeleteWorldConfirm"), ...notes].join(" ");
         // Its title names the world (FA5c, Ken's §10, 2), its button the act
         const title = name ? platform.i18n.format("FILRODENSWMB.UI.DeleteNamedTitle", { name }) : undefined;
         const confirmed = await MapDialogManager._confirmDialog(title, content, { confirmLabel: platform.i18n.localize(DeleteWords.world) });

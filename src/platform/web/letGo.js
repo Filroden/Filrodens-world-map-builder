@@ -12,12 +12,13 @@ const LOOK_MS = 1000;
  * @param {object} options
  * @param {() => object|null} options.shell - The studio's shell, null before it is mounted.
  * @param {() => void} options.close - Closes the database.
+ * @param {() => boolean} [options.writing] - Whether a copy is being written to the folder.
  * @param {{ask: (kind: string) => Promise<string>}} options.page
  * @param {() => object} options.platform
  * @param {() => void} options.reload - Reloads the page without asking about unsaved changes.
  * @returns {() => Promise<void>} Called when a newer version asks.
  */
-export function createLetGo({ shell, close, page, platform, reload, wait = (ms) => new Promise((done) => setTimeout(done, ms)) }) {
+export function createLetGo({ shell, close, writing = () => false, page, platform, reload, wait = (ms) => new Promise((done) => setTimeout(done, ms)) }) {
     let going = false;
 
     async function choose() {
@@ -39,9 +40,10 @@ export function createLetGo({ shell, close, page, platform, reload, wait = (ms) 
         if (going) return;
         going = true;
         let asked = false;
-        while (shell()?.isDirty || shell()?.isBusy) {
+        const busy = () => shell()?.isBusy || writing();
+        while (shell()?.isDirty || busy()) {
             // Work under way is let finish before anything is asked of it
-            if (!shell().isBusy && !asked) {
+            if (!busy() && !asked) {
                 asked = true;
                 const choice = await choose();
                 if (choice === "reload" || (choice === "save" && (await shell()?.save()))) {

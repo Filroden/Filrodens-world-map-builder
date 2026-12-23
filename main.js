@@ -142,6 +142,7 @@ Hooks.once("init", async () => {
         "modules/filrodens-world-map-builder/templates/world/parts/inspector-route.hbs",
         "modules/filrodens-world-map-builder/templates/world/parts/inspector-set.hbs",
         "modules/filrodens-world-map-builder/templates/world/parts/inspector-world.hbs",
+        "modules/filrodens-world-map-builder/templates/world/parts/keeping.hbs",
         "modules/filrodens-world-map-builder/templates/world/parts/inspector-world-map.hbs",
         "modules/filrodens-world-map-builder/templates/world/tools-manage-foot.hbs",
         "modules/filrodens-world-map-builder/templates/world/tools-scene-foot.hbs",

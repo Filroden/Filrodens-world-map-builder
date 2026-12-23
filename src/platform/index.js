@@ -21,7 +21,8 @@
  *
  * - `i18n`: `localize(key)`, `format(key, data)` (`{name}` placeholders), `lang` (language code).
  * - `notify`: `info(text, options)`, `warn(...)`, `error(...)`; `options.permanent` keeps the
- *   message until it is dismissed.
+ *   message until it is dismissed; on the web, `options.actions` (`{ label, run }`) adds buttons,
+ *   and the message then stays longer.
  * - `utils`: `randomID()` (16 characters), `deepClone(value)`, `debounce(fn, ms)`,
  *   `mergeObject(target, source)` (Foundry's semantics: a deep merge into `target`, which is
  *   returned, with dotted keys in `source` expanded), `escapeHtml(text)`, `readForm(form)` (a
@@ -44,7 +45,9 @@
  *   `listen(callback)` to hear them (returns a function that stops listening). A host that gives
  *   none claims every world, as before WL.
  * - `keeping`: how the host looks after saved worlds (WS). `available` is false where the host's own
- *   files keep them (Foundry), and nothing about it is shown there. On the web, `later` is the maps
+ *   files keep them (Foundry), and nothing about it is shown there (see the World studio's Keeping).
+ *   On the web: `persistence` (`granted()`, `ask()`), `folder` (the copy kept in a folder; see
+ *   web/folderCopy.js), `reminder` (web/reminder.js), `clearsUnvisited` (Safari's week), and `later`, the maps
  *   version 4 saved after they were copied: `ids()`, and `each(bring)` (see web/versionFour.js).
  * - `assets`: `url(path)`, a stored asset path as a URL that resolves the same from any page or
  *   stylesheet; `read(src)`, an image's bytes (or null); `keep(bytes, type, hash)`, a checked image
