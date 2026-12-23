@@ -10,6 +10,9 @@
  * Escape belongs to the studio: Foundry's own Escape (closing the window on top, as a keypress)
  * never closes it (Ken, 2026-12-03). Its close button and Foundry's other ways still do.
  *
+ * The studio stays in Foundry's own window: a request to detach it (Foundry 14's Detach Window) is
+ * refused with a notice (see _configureRenderOptions; Ken, 2026-12-23).
+ *
  * The studio sets the window's title (the open map and whether it has unsaved changes) through
  * the platform's frame service, which passes it to the window attached to it (see setTitle).
  */
@@ -17,6 +20,7 @@ import { FILRODENSWMB } from "../../config.js";
 import { Shell } from "../../shell/Shell.js";
 import { attachTheme } from "../../shell/Theme.js";
 import { STUDIOS } from "../../studios/index.js";
+import { platform } from "../index.js";
 import { foundryFrame } from "./index.js";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
@@ -56,6 +60,22 @@ export class StudioWindow extends HandlebarsApplicationMixin(ApplicationV2) {
             height: window.innerHeight * OPENING_SIZE.height,
         });
         super(options);
+    }
+
+    /**
+     * Refuses to move the studio into another browser window, saying so. Every way of asking comes
+     * through here (the header's Detach Window, a macro or module calling detachWindow(), a window
+     * already detached taking this one in), and the rest of the request goes ahead. In a second
+     * window the studio's redraws fail, and closing that window would lose unsaved changes with no
+     * question asked. Foundry's control is left in place, so whoever looks for it is told why.
+     */
+    _configureRenderOptions(options) {
+        if (options.window?.detached || options.window?.windowId) {
+            delete options.window.detached;
+            delete options.window.windowId;
+            platform.notify.warn(platform.i18n.localize("FILRODENSWMB.UI.DetachRefused"), { permanent: true });
+        }
+        super._configureRenderOptions(options);
     }
 
     /** Mounts the studio in the window's frame the first time the window is drawn. */

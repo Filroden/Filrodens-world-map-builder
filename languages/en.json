@@ -2609,6 +2609,7 @@
     "FILRODENSWMB.UI.HelpRepository": "Repository",
     "FILRODENSWMB.UI.HelpLicence": "MIT license",
     "FILRODENSWMB.UI.HelpWebVersion": "Use it on the web",
+    "FILRODENSWMB.UI.DetachRefused": "The World Map Builder can’t be moved to a window of its own in Foundry. To use it in its own window, open the web version at fwmb.filroden.com. Worlds saved in Foundry are not there until you export them and import them on the web.",
     "FILRODENSWMB.UI.HelpFoundryModule": "Get the Foundry module",
     "FILRODENSWMB.UI.HelpHelp": "Help",
     "FILRODENSWMB.UI.HelpChangelog": "Changelog",

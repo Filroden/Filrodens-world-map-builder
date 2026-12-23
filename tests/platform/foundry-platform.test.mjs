@@ -35,6 +35,36 @@ test("the title goes to the attached window, whole ids and all, and nowhere once
     assert.deepEqual(titles, ["Map: Harbour"]);
 });
 
+test("the studio's window is never detached: every request is refused with a notice, the rest of it kept", async () => {
+    const kept = { foundry: globalThis.foundry, game: globalThis.game, ui: globalThis.ui };
+    const warned = [];
+    const passed = [];
+    class ApplicationV2 {
+        _configureRenderOptions(options) {
+            passed.push(structuredClone(options));
+        }
+    }
+    globalThis.foundry = { applications: { api: { ApplicationV2, HandlebarsApplicationMixin: (base) => base } }, utils: { mergeObject: Object.assign, escapeHTML: (text) => text } };
+    globalThis.game = { i18n: { localize: (key) => key } };
+    globalThis.ui = { notifications: { warn: (text, options) => warned.push([text, options.permanent]) } };
+    globalThis.window = { innerWidth: 1000, innerHeight: 800 };
+    try {
+        const { StudioWindow } = await import("../../src/platform/foundry/StudioWindow.js");
+        const frame = new StudioWindow();
+        // The header's Detach Window and detachWindow(); another window taking it in; an ordinary
+        // render, one that re-attaches, and one with no window options
+        for (const options of [{ window: { detached: true, title: "Map" } }, { force: true, window: { windowId: "other" } }, { window: { title: "Map" } }, { window: { detached: false } }, { force: true }]) frame._configureRenderOptions(options);
+        assert.deepEqual(passed, [{ window: { title: "Map" } }, { force: true, window: {} }, { window: { title: "Map" } }, { window: { detached: false } }, { force: true }]);
+        assert.deepEqual(warned, [
+            ["FILRODENSWMB.UI.DetachRefused", true],
+            ["FILRODENSWMB.UI.DetachRefused", true],
+        ]);
+    } finally {
+        delete globalThis.window;
+        Object.assign(globalThis, kept);
+    }
+});
+
 test("settings are namespaced to the module", () => {
     const calls = [];
     globalThis.game = { settings: { register: (...args) => calls.push(["register", ...args]), get: (...args) => calls.push(["get", ...args]), set: (...args) => calls.push(["set", ...args]) } };
