@@ -2772,9 +2772,12 @@ export class MapStudio {
     /**
      * Before an export: every label's face has loaded (or failed), and the labels are drawn in
      * them, so no label is exported in a fallback face (see LabelFonts).
+     * @param {{afresh?: boolean}} [options] - `afresh` places the names again from the start, for a
+     *     map just opened, whose names may have been placed at a fallback face's widths.
      */
-    async #labelFacesReady() {
+    async #labelFacesReady({ afresh = false } = {}) {
         await LabelFonts.ready(this.#labelFields());
+        if (afresh) this.canvasEngine?.forgetLabelPlacements?.();
         this._repaintVectors();
     }
 
@@ -9595,6 +9598,9 @@ export class MapStudio {
     async #drawMissingThumbnail({ wait = false } = {}) {
         const world = this.world;
         if (!world || this.viewOnly) return false;
+        // Its names in their own faces, as an export's, and placed at those faces' widths: just
+        // opened, the faces may still be loading
+        if (world.maps?.some((map) => !map.thumbnail)) await this.#labelFacesReady({ afresh: true });
         const drawn = await this.#writeThumbnails(world, MapKinds.all().filter((kind) => !kind.layer));
         const layers = async () => {
             for (const kind of MapKinds.layers()) await kind.ready(this);

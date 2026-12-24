@@ -156,3 +156,10 @@ test("a new map's label styles use vendored families, and their names are locali
         if (style.italic) assert.ok(family.styles.includes("italic"), `${style.fontFamily} has an italic`);
     }
 });
+
+test("a world's missing card is drawn only once its names' faces have loaded, as an export is", () => {
+    const studio = readFileSync(new URL("../../src/studios/world/app/MapStudio.js", import.meta.url), "utf8");
+    const body = studio.slice(studio.indexOf("async #drawMissingThumbnail("));
+    const waits = body.indexOf("await this.#labelFacesReady({ afresh: true })");
+    assert.ok(waits > 0 && waits < body.indexOf("this.#writeThumbnails("), "the faces are waited for before the picture is drawn");
+});

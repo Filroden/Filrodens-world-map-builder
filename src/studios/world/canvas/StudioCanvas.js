@@ -28,6 +28,7 @@ import { mapUnitOf, scaleBarTick } from "../data/MapScale.js";
 import { GeologyLayer } from "./GeologyLayer.js";
 import { UndergroundLayer } from "./UndergroundLayer.js";
 import { PolygonEditOverlay } from "./PolygonEditOverlay.js";
+import { CanvasTexture } from "./CanvasTexture.js";
 import { MapThumbnail, THUMBNAIL_SIDE } from "./MapThumbnail.js";
 
 /** The cursor over each part of the crop box (see #getCropHitZone); anywhere else shows the crosshair. */
@@ -1852,7 +1853,7 @@ export class StudioCanvas {
             // Icon paths are stored as the host names them (a built-in icon by its module path);
             // the host turns them into a URL the page can load (see platform.assets)
             const texturePath = platform.assets.url(resolvePinIconPath(pin.icon));
-            const sprite = new PIXI.Sprite(PIXI.Texture.from(texturePath));
+            const sprite = new PIXI.Sprite(CanvasTexture.of(PIXI, texturePath));
 
             // Apply multiplicative tinting (defaults to white if missing)
             if (pin.color) {
@@ -1886,7 +1887,7 @@ export class StudioCanvas {
      * right, so it scales with the pin and the map's symbol size.
      */
     #drawMineMark(pin, size) {
-        const mark = new PIXI.Sprite(PIXI.Texture.from(platform.assets.url(resolvePinIconPath(MINE_MARK.ICON))));
+        const mark = new PIXI.Sprite(CanvasTexture.of(PIXI, platform.assets.url(resolvePinIconPath(MINE_MARK.ICON))));
         mark.width = size * MINE_MARK.SIZE;
         mark.height = size * MINE_MARK.SIZE;
         mark.anchor.set(0.5);
@@ -2445,7 +2446,9 @@ export class StudioCanvas {
         // A face still loading was drawn in the fallback: once it arrives the labels are drawn
         // again, unless they have been drawn since (see LabelFonts)
         LabelFonts.load(drawn).then((asked) => {
-            if (asked && this.#labelArgs === args && !this.#destroyed) this.renderLabels(...args);
+            if (!asked || this.#labelArgs !== args || this.#destroyed) return;
+            this.forgetLabelPlacements();
+            this.renderLabels(...args);
         });
     }
 
@@ -2455,6 +2458,14 @@ export class StudioCanvas {
     /** Where the names were last placed, each pass's (see LabelLayout.kept): an export drawing other maps puts it back. */
     labelPlacements() {
         return this.#labelLayout.kept();
+    }
+
+    /**
+     * Lets go of where the names were placed, so the next drawing places them afresh: once their
+     * faces have loaded, as names measured in a fallback face were placed at its widths.
+     */
+    forgetLabelPlacements() {
+        this.#labelLayout.restore([]);
     }
 
     /** Puts back what labelPlacements gave, so the next drawing of the names places them as they were. */
@@ -2512,7 +2523,7 @@ export class StudioCanvas {
         const resScale = this.#symbolSizeScale();
         this.#links = links.filter((link) => this.#isVisibleInCurrentPass(link.visibility, "all", false));
         for (const link of this.#links) {
-            const sprite = new PIXI.Sprite(PIXI.Texture.from(platform.assets.url(link.path)));
+            const sprite = new PIXI.Sprite(CanvasTexture.of(PIXI, platform.assets.url(link.path)));
             if (link.color) sprite.tint = ColorMath.hexToPackedInt(link.color);
             const size = PIN_PX * UNIT * resScale * (link.scale || FILRODENSWMB.PINS.DEFAULT_SCALE);
             sprite.width = size;
@@ -2900,7 +2911,7 @@ export class StudioCanvas {
             }
             if (!dec.src) return;
 
-            const sprite = new PIXI.Sprite(PIXI.Texture.from(platform.assets.url(dec.src)));
+            const sprite = new PIXI.Sprite(CanvasTexture.of(PIXI, platform.assets.url(dec.src)));
             sprite.anchor.set(0.5);
             sprite.x = dec.x;
             sprite.y = dec.y;

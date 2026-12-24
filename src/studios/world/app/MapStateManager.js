@@ -146,6 +146,10 @@ export class MapStateManager {
             globalMoisture: FILRODENSWMB.DEFAULTS.GLOBAL_MOISTURE,
             "noise.offsetX": 0,
             "noise.offsetY": 0,
+            // No field sets these: a regional map takes its own from its parent (see RegionalExtractor)
+            "noise.moistureOffset": FILRODENSWMB.NOISE.OFFSET_MOISTURE,
+            "noise.tempOffset": FILRODENSWMB.NOISE.OFFSET_TEMP,
+            windDistance: FILRODENSWMB.CLIMATE.WIND_DISTANCE,
 
             "noise.elevation.scale": Math.min(Math.max(FILRODENSWMB.LIMITS.NOISE_SCALE_MIN, Math.round(FILRODENSWMB.NOISE.ELEVATION.SCALE * ratio)), FILRODENSWMB.LIMITS.NOISE_SCALE_MAX),
             "noise.elevation.octaves": FILRODENSWMB.NOISE.ELEVATION.OCTAVES,

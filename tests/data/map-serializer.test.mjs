@@ -46,6 +46,20 @@ test("every setting is either saved with a map or of the session only, never bot
     for (const key of saved) assert.ok(!session.has(key), `${key} is in both lists`);
     for (const key of defaults) assert.ok(saved.has(key) || session.has(key), `${key} is in neither list`);
     for (const key of session) assert.ok(defaults.includes(key), `${key} is of the session but has no default`);
+    for (const key of saved) assert.ok(defaults.includes(key), `${key} is saved but has no default`);
+});
+
+test("a file without the climate offsets and the wind's reach opens with their defaults", async () => {
+    const raw = fixture(FIXTURES[2]);
+    delete raw.params.noise.moistureOffset;
+    delete raw.params.noise.tempOffset;
+    delete raw.params.climate?.windDistance;
+    const { uiState } = await load(host(), raw);
+    const defaults = MapStateManager.buildDefaultUiState(2000, 1400);
+    for (const key of ["noise.moistureOffset", "noise.tempOffset", "windDistance"]) {
+        assert.equal(uiState[key], defaults[key], key);
+        assert.equal(typeof uiState[key], "number", key);
+    }
 });
 
 test("the check on the lists finds what it looks for", () => {
