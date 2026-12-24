@@ -1,11 +1,11 @@
 // Version 4's maps copied into v5's own database (src/platform/web/versionFour.js; WS), on records
 // in memory: the copy, cut short after each write and resumed; records already there; v4's left as
 // they were; the maps v4 saves afterwards; and the page that opens it all (openWorlds.js) and makes
-// way for a newer version (letGo.js). The browsers' own part (a tab holding the database, the
+// way for a newer version, or reloads for one on the server (letGo.js). The browsers' own part (a tab holding the database, the
 // upgrade abandoned) is checked with the real v4.3 in design/checks/ws/a-check.mjs.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createLetGo } from "../../src/platform/web/letGo.js";
+import { createLetGo, reloadForNewer } from "../../src/platform/web/letGo.js";
 import { openWorlds } from "../../src/platform/web/openWorlds.js";
 import { MemoryRecords } from "../../src/platform/web/store.js";
 import { copyVersionFour, createLaterMaps, fingerprint, isCopied } from "../../src/platform/web/versionFour.js";
@@ -195,8 +195,10 @@ function tab({ dirty = false, busy = 0, choice = "cancel", saves = true } = {}) 
         dialogs: { choose: async () => (done.push("asked"), choice) },
     };
     const page = { ask: async (kind) => done.push(kind) };
-    const letGo = createLetGo({ shell: () => shell, close: () => done.push("close"), page, platform: () => platform, reload: () => done.push("reload"), wait: async () => (state.busy ? state.busy-- : (state.dirty = false)) });
-    return { letGo, done };
+    const wait = async () => (state.busy ? state.busy-- : (state.dirty = false));
+    const reload = () => done.push("reload");
+    const letGo = createLetGo({ shell: () => shell, close: () => done.push("close"), page, platform: () => platform, reload, wait });
+    return { letGo, reloadNow: () => reloadForNewer({ shell, writing: () => state.busy > 0, platform, reload, wait }), done };
 }
 
 test("a tab with nothing unsaved lets go at once and says so", async () => {
@@ -224,4 +226,19 @@ test("a tab at work finishes it before anything is asked", async () => {
     const { letGo, done } = tab({ dirty: true, busy: 2, choice: "save" });
     await letGo();
     assert.deepEqual(done, ["asked", "save", "close", "reload"]);
+});
+
+test("Reload on the newer version's message asks only about unsaved changes, once work under way is done", async () => {
+    const outcomes = [
+        [{}, true, ["reload"]],
+        [{ dirty: true, busy: 2, choice: "save" }, true, ["asked", "save", "reload"]],
+        [{ dirty: true, choice: "reload" }, true, ["asked", "reload"]],
+        [{ dirty: true, choice: "cancel" }, false, ["asked"]],
+        [{ dirty: true, choice: "save", saves: false }, false, ["asked", "save"]],
+    ];
+    for (const [options, reloading, expected] of outcomes) {
+        const { reloadNow, done } = tab(options);
+        assert.equal(await reloadNow(), reloading, JSON.stringify(options));
+        assert.deepEqual(done, expected, JSON.stringify(options));
+    }
 });

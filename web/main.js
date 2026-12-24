@@ -23,12 +23,12 @@ globalThis.PIXI = PIXI;
 /** Where the templates list is (written by the web pack, or served by the development server). */
 const TEMPLATE_LIST = "templates.json";
 
-const fetchFrom = (path, read) =>
-    fetch(new URL(path, document.baseURI)).then((response) => {
+const fetchFrom = (path, read, options) =>
+    fetch(new URL(path, document.baseURI), options).then((response) => {
         if (!response.ok) throw new Error(`${path}: ${response.status} ${response.statusText}`);
         return read(response);
     });
-const fetchJson = (path) => fetchFrom(path, (response) => response.json());
+const fetchJson = (path, options) => fetchFrom(path, (response) => response.json(), options);
 const fetchText = (path) => fetchFrom(path, (response) => response.text());
 
 /**
@@ -73,13 +73,14 @@ async function start() {
     followSystemTheme();
     const frame = document.getElementById("fwmb-app");
 
-    const [i18nModule, { createWebStore, MemoryRecords }, { createWebKeeping }, { openWorlds }, { createStartPage }, { createLetGo }, { createWebPlatform }, { installPlatform, platform }, { FilePickerElement }, { WebTooltips }] = await Promise.all([
+    const [i18nModule, { createWebStore, MemoryRecords }, { createWebKeeping }, { openWorlds }, { createStartPage }, { createLetGo, reloadForNewer }, { watchForNewerVersion }, { createWebPlatform }, { installPlatform, platform }, { FilePickerElement }, { WebTooltips }] = await Promise.all([
         import("../src/platform/web/i18n.js"),
         import("../src/platform/web/store.js"),
         import("../src/platform/web/keeping.js"),
         import("../src/platform/web/openWorlds.js"),
         import("../src/platform/web/startPage.js"),
         import("../src/platform/web/letGo.js"),
+        import("../src/platform/web/newerVersion.js"),
         import("../src/platform/web/index.js"),
         import("../src/platform/index.js"),
         import("../src/platform/web/FilePickerElement.js"),
@@ -114,6 +115,7 @@ async function start() {
     // The saved worlds, before anything that reads them
     let shell = null;
     let leaving = false;
+    let newer = null;
     const reload = () => {
         leaving = true;
         globalThis.location.reload();
@@ -122,7 +124,12 @@ async function start() {
     const { records, persistent } = await openWorlds({ factory: globalThis.indexedDB ?? null, locks: platform.worldLocks, page, backUp: backUpVersionFour });
     installPlatform({ store: createWebStore(records), keeping: createWebKeeping(records, { locks: platform.worldLocks }) });
     // A newer version asking for them: at once when nothing is unsaved, never before the studio is up
-    const letGo = createLetGo({ shell: () => shell, close: () => records.close(), writing: () => platform.keeping.folder.writing, page, platform: () => platform, reload });
+    const writing = () => platform.keeping.folder.writing;
+    const close = () => {
+        newer?.stop();
+        records.close();
+    };
+    const letGo = createLetGo({ shell: () => shell, close, writing, page, platform: () => platform, reload });
     let asked = false;
     records.onNewer = () => {
         asked = true;
@@ -154,14 +161,26 @@ async function start() {
     await Shell.prepare(STUDIOS);
     shell = new Shell({ studios: STUDIOS });
     shell.mount(frame.querySelector(".fwmb-studio"));
-    if (asked) letGo();
     if (!persistent) platform.notify.warn(platform.i18n.localize("FILRODENSWMB.Web.StorageUnavailable"), { permanent: true });
 
     // Leaving the page with unsaved changes asks first, as closing the studio's window does in
     // Foundry; and while a copy is being written to the folder, so staying lets it finish (WS)
     globalThis.addEventListener("beforeunload", (event) => {
-        if ((shell.isDirty || platform.keeping.folder.writing) && !leaving) event.preventDefault();
+        if ((shell.isDirty || writing()) && !leaving) event.preventDefault();
     });
+
+    // A tab left open for days says when the server has a newer version (BR). The message stays
+    // until it is closed: it may come while no one is at the page
+    newer = watchForNewerVersion({
+        version: manifest.version,
+        read: () => fetchJson("module.json", { cache: "no-store" }),
+        show: () =>
+            platform.notify.info(platform.i18n.localize("FILRODENSWMB.Web.NewerReady"), {
+                permanent: true,
+                actions: [{ label: platform.i18n.localize("FILRODENSWMB.Web.Reload"), run: () => reloadForNewer({ shell, writing, platform, reload }) }],
+            }),
+    });
+    if (asked) letGo();
     // For the tutorial runner and the smoke checks: the shell, and the World studio's controller
     globalThis.fwmbShell = shell;
     globalThis.fwmbStudio = shell.studio;
