@@ -40,6 +40,7 @@ import { ThematicView } from "./ThematicView.js";
 import { HistoryView } from "./HistoryView.js";
 import { TravelView } from "./TravelView.js";
 import { TerrainUpgrade } from "./TerrainUpgrade.js";
+import { VersionFiveNotice } from "./VersionFiveNotice.js";
 import { RiverSources } from "../generation/RiverSources.js";
 import { ProceduralOrchestrator } from "../ProceduralOrchestrator.js";
 import { LandMaskGenerator } from "../generation/LandMaskGenerator.js";
@@ -2478,6 +2479,7 @@ export class MapStudio {
             this.isDirty = false;
             // Unless a map was loaded meanwhile, the new map gets its (empty) display mesh
             if (!this.currentSaveId) MeshIntegration.startNewMap(this);
+            VersionFiveNotice.offer(this);
         }, 50);
     }
 

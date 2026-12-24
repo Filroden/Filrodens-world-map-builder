@@ -16,7 +16,20 @@ import { deepClone, randomID } from "./utils.js";
 /** The database and its object store. */
 const DATABASE = "fwmb-maps";
 const STORE = "maps";
+/** Version 1 in every version 4 release: version 5 asks for one up to find out whether a tab holds it. */
 const DATABASE_VERSION = 1;
+
+/** When a map was last saved, in local storage: version 5 offers those saved after it copied them. */
+const SAVED_AT = "fwmb.v4SavedAt";
+
+/** Notes the time of a save. A browser that refuses local storage never fails the save itself. */
+function noteSave() {
+    try {
+        globalThis.localStorage.setItem(SAVED_AT, new Date().toISOString());
+    } catch {
+        // Only version 5's offer of later maps goes without
+    }
+}
 
 /** Records kept in memory (tests, and browsers where IndexedDB is refused). */
 export class MemoryRecords {
@@ -43,6 +56,9 @@ export class MemoryRecords {
 export class IndexedDbRecords {
     #db;
 
+    /** Called when a newer version asks for the database; without one, it is let go at once. */
+    onNewer = null;
+
     constructor(db) {
         this.#db = db;
     }
@@ -63,7 +79,16 @@ export class IndexedDbRecords {
             request.onupgradeneeded = () => {
                 if (!request.result.objectStoreNames.contains(STORE)) request.result.createObjectStore(STORE, { keyPath: "id" });
             };
-            request.onsuccess = () => resolve(new IndexedDbRecords(request.result));
+            request.onsuccess = () => {
+                const records = new IndexedDbRecords(request.result);
+                request.result.onversionchange = (event) => {
+                    // No new version: the browser is deleting the database, which is no newer version of ours
+                    if (event.newVersion === null) records.close();
+                    else if (records.onNewer) records.onNewer();
+                    else records.close();
+                };
+                resolve(records);
+            };
             request.onerror = () => reject(request.error);
             request.onblocked = () => reject(new Error("The saved maps database is open in another window with an older version."));
         });
@@ -83,8 +108,10 @@ export class IndexedDbRecords {
         return this.#request("readonly", (store) => store.get(id));
     }
 
-    put(record) {
-        return this.#request("readwrite", (store) => store.put(record));
+    async put(record) {
+        const key = await this.#request("readwrite", (store) => store.put(record));
+        noteSave();
+        return key;
     }
 
     delete(id) {
@@ -93,6 +120,11 @@ export class IndexedDbRecords {
 
     all() {
         return this.#request("readonly", (store) => store.getAll());
+    }
+
+    /** Closes the database, once what is being written is written: nothing can be read or saved after. */
+    close() {
+        this.#db.close();
     }
 }
 

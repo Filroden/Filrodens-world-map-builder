@@ -5134,6 +5134,23 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
     }
 }
 
+/* Wide enough for three named buttons side by side; a row that is still too narrow wraps */
+.fwmb .fwmb-overlay:is(.fwmb-newer-dialog, .fwmb-version-five-dialog) {
+    width: min(34rem, calc(100% - 2rem));
+}
+
+.fwmb :is(.fwmb-newer-dialog, .fwmb-version-five-dialog) .fwmb-overlay-footer {
+    flex-wrap: wrap;
+}
+
+.fwmb :is(.fwmb-newer-dialog, .fwmb-version-five-dialog) .fwmb-overlay-footer .fwmb-btn {
+    flex: 1 0 auto;
+}
+
+.fwmb .fwmb-version-five-dialog p {
+    margin: 0;
+}
+
 /* ===================================================================
    BIOME RULE EDITOR
 =================================================================== */

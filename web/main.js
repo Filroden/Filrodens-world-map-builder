@@ -22,12 +22,12 @@ globalThis.PIXI = PIXI;
 /** Where the templates list is (written by the web pack, or served by the development server). */
 const TEMPLATE_LIST = "templates.json";
 
-const fetchFrom = (path, read) =>
-    fetch(new URL(path, document.baseURI)).then((response) => {
+const fetchFrom = (path, read, options) =>
+    fetch(new URL(path, document.baseURI), options).then((response) => {
         if (!response.ok) throw new Error(`${path}: ${response.status} ${response.statusText}`);
         return read(response);
     });
-const fetchJson = (path) => fetchFrom(path, (response) => response.json());
+const fetchJson = (path, options) => fetchFrom(path, (response) => response.json(), options);
 const fetchText = (path) => fetchFrom(path, (response) => response.text());
 
 /**
@@ -75,18 +75,27 @@ async function start() {
     followSystemTheme();
     const frame = document.getElementById("fwmb-app");
 
-    const [i18nModule, storeModule, { createWebPlatform }, { installPlatform, platform }, { FilePickerElement }, { WebTooltips }] = await Promise.all([
+    const [i18nModule, storeModule, { createWebPlatform }, { installPlatform, platform }, { FilePickerElement }, { WebTooltips }, { askToReload, createLetGo }, { showVersionFivePage }, { watchForNewerVersion }] = await Promise.all([
         import("../src/platform/web/i18n.js"),
         import("../src/platform/web/store.js"),
         import("../src/platform/web/index.js"),
         import("../src/platform/index.js"),
         import("../src/platform/web/FilePickerElement.js"),
         import("../src/platform/web/tooltips.js"),
+        import("../src/platform/web/letGo.js"),
+        import("../src/platform/web/startPage.js"),
+        import("../src/platform/web/newerVersion.js"),
     ]);
 
     const manifest = await fetchJson("module.json");
     const [{ lang, strings }, { records, persistent }] = await Promise.all([loadStrings(manifest, i18nModule), openRecords(storeModule)]);
     document.documentElement.lang = lang;
+    // Version 5 asking for the saved maps while this page is still starting: nothing is unsaved yet
+    let madeWay = false;
+    records.onNewer = () => {
+        madeWay = true;
+        records.close();
+    };
 
     installPlatform(
         createWebPlatform({
@@ -109,15 +118,17 @@ async function start() {
         onRefused: (error) => platform.notify.error(Sanitize.refusalMessage(error instanceof ImportRefusal ? error : new ImportRefusal("image"), platform.i18n)),
     });
 
-    const [{ registerPinIconSettings }, { MapStudio }, { attachTheme, registerThemeSettings }, { registerExportFormatSettings }] = await Promise.all([
+    const [{ registerPinIconSettings }, { MapStudio }, { attachTheme, registerThemeSettings }, { registerExportFormatSettings }, { VersionFiveNotice }] = await Promise.all([
         import("../src/data/pinIcons.js"),
         import("../src/applications/MapStudio.js"),
         import("../src/ui/Theme.js"),
         import("../src/tools/ImageFormat.js"),
+        import("../src/applications/VersionFiveNotice.js"),
     ]);
     registerPinIconSettings();
     registerExportFormatSettings();
     registerThemeSettings();
+    VersionFiveNotice.registerSettings();
     // The colour theme chosen in the studio, on the frame and on <body> (where the tooltip is)
     attachTheme(frame);
     attachTheme(document.body);
@@ -127,14 +138,42 @@ async function start() {
     MapStudio.applyTextDirection(frame);
     new WebTooltips(frame);
 
+    let leaving = false;
+    const reload = () => {
+        leaving = true;
+        globalThis.location.reload();
+    };
+    const showPage = () => showVersionFivePage(frame, { i18n: platform.i18n, reload });
+    if (madeWay) {
+        showPage();
+        return;
+    }
+
     const studio = new MapStudio();
     studio.mount(frame.querySelector(".fwmb-studio"));
     if (!persistent) platform.notify.warn(platform.i18n.localize("FILRODENSWMB.Web.StorageUnavailable"), { permanent: true });
 
     // Leaving the page with unsaved changes asks first, as closing the studio's window does in Foundry
     globalThis.addEventListener("beforeunload", (event) => {
-        if (studio.isDirty) event.preventDefault();
+        if (studio.isDirty && !leaving) event.preventDefault();
     });
+
+    // A tab left open for days says when the server has a newer version
+    const newer = watchForNewerVersion({
+        version: manifest.version,
+        read: () => fetchJson("module.json", { cache: "no-store" }),
+        show: () => {
+            const { i18n } = platform;
+            const run = () => askToReload({ studio, title: i18n.localize("FILRODENSWMB.Web.NewerReadyTitle"), text: i18n.localize("FILRODENSWMB.Web.NewerReadyUnsaved"), platform, reload });
+            platform.notify.info(i18n.localize("FILRODENSWMB.Web.NewerReady"), { permanent: true, actions: [{ label: i18n.localize("FILRODENSWMB.Web.Reload"), run }] });
+        },
+    });
+    // And one open when version 5 is opened in another makes way for it
+    const closeRecords = () => {
+        newer.stop();
+        records.close();
+    };
+    records.onNewer = createLetGo({ studio, close: closeRecords, showPage, platform, reload });
     globalThis.fwmbStudio = studio;
 }
 
