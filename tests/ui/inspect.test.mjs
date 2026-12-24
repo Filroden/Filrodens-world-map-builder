@@ -5,7 +5,7 @@
 // last), only what the map draws (the detail level, the Regions menu, the Visibility filters with
 // a GM-only set passing its visibility down), unnamed routes of a kind and class sharing a row,
 // each route naming the next settlement the map shows along it, and the shell's reader holding a
-// point on a click but not on a drag, letting go on Ctrl+click. The real fixtures are read in the browser checks.
+// point on a click but not on a drag, letting go on Ctrl+click, and its card following the pointer. The real fixtures are read in the browser checks.
 import "../mesh/foundry-stubs.mjs";
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
@@ -24,6 +24,7 @@ installPlatform({
 
 const { defineStudio } = await import("../../src/shell/StudioRegistry.js");
 const { MapReader } = await import("../../src/shell/MapReader.js");
+const { SHELL_PARTS } = await import("../../src/shell/config.js");
 const { WORLD_DEFINITION } = await import("../../src/studios/world/definition.js");
 const { LocalStudio } = await import("../../src/studios/local/LocalStudio.js");
 const { SURFACE_INSPECT, nextSettlements } = await import("../../src/studios/world/inspect/SurfaceKinds.js");
@@ -293,6 +294,37 @@ test("the reader lays its sheet over the canvas's container as it is now, not as
     assert.equal(surface.children.length, 1, "the touch sheet is on the container now in the page");
     reader.destroy();
     first.remove();
+    surface.remove();
+});
+
+test("the card follows the pointer across several cells, its words and its place, though the ground is one thing everywhere", async () => {
+    const surface = document.createElement("div");
+    document.body.append(surface);
+    // Room for a card beside every point (happy-dom lays nothing out)
+    Object.defineProperties(surface, { clientWidth: { value: 1000 }, clientHeight: { value: 800 } });
+    const ground = { icon: "elevation", at: (_app, x) => ({ key: "ground", cell: Math.floor(x / 10) }), row: (_app, { cell }) => ({ name: `Biome ${cell}`, kind: `${cell} km` }), fold: () => ({}) };
+    const reader = new MapReader({ app: {}, inspect: { kinds: [], ground }, surface, t: { localize: (key) => key, format: (key) => key }, toScreen: (x, y) => ({ x, y }) });
+    const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+    const card = () => surface.querySelector(".fwmb-mc");
+    const name = () => card()?.querySelector(".fwmb-mc-row b").textContent;
+    reader.hover(5, 100, { clientX: 5, clientY: 100 });
+    await wait(SHELL_PARTS.INSPECT_REST_MS + 50);
+    assert.equal(name(), "Biome 0", "the card shows once the pointer rests");
+    for (const x of [15, 25, 35, 45]) {
+        reader.hover(x, 100, { clientX: x, clientY: 100 });
+        await wait(40);
+        assert.equal(name(), `Biome ${Math.floor(x / 10)}`, `the card reads the cell at ${x}`);
+        assert.equal(card().style.left, `${x + SHELL_PARTS.INSPECT_CARD_GAP_PX}px`, `the card lies beside ${x}`);
+    }
+    // Within one cell it says the same, so it is the same element, moved
+    const before = card();
+    reader.hover(48, 100, { clientX: 48, clientY: 100 });
+    await wait(40);
+    assert.equal(card(), before);
+    assert.equal(card().style.left, `${48 + SHELL_PARTS.INSPECT_CARD_GAP_PX}px`);
+    reader.leave();
+    assert.equal(card(), null);
+    reader.destroy();
     surface.remove();
 });
 

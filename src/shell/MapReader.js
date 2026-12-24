@@ -8,10 +8,11 @@ import { buildMapCard, placeMapCard } from "./MapCard.js";
  * kind's things at a point into one list, in the registration's order with the ground last, and:
  *
  * - **Rest:** once the pointer has stayed within INSPECT_STILL_PX screen pixels for
- *   INSPECT_REST_MS, the map card shows beside it. While it shows, a move that leaves the list the
- *   same (compared by the items' keys) leaves it be; a move that changes the list rebuilds it in
- *   place beside the pointer. It hides when the pointer leaves the map, on a press, on a pan or a
- *   zoom, and while the studio says a fold's outline is showing (suspend).
+ *   INSPECT_REST_MS, the map card shows beside it. While it shows it follows the pointer, at most
+ *   once a frame, and is built again when anything it says changes: its rows' words, not only
+ *   which things they are, since the ground is the same thing everywhere. It hides when the
+ *   pointer leaves the map, on a press, on a pan or a zoom, and while the studio says a fold's
+ *   outline is showing (suspend).
  * - **Hold:** a primary press and release that moves less than the drag threshold holds the point:
  *   the card goes and the studio is told (onHold) with the list, to drop its marker and list it in
  *   its panel. A press that moves further does nothing. A click off the map lets go. On touch (a
@@ -35,7 +36,7 @@ export class MapReader {
     #rest = null;
     #restTimer = null;
     #card = null;
-    #cardKeys = "";
+    #cardSays = "";
     #frame = null;
     #pending = null;
     #press = null;
@@ -213,7 +214,7 @@ export class MapReader {
         this.#rest = null;
     }
 
-    /** Reads the point under a moving pointer at most once a frame while the card shows. */
+    /** Reads the point under a moving pointer, and brings the card to it, at most once a frame while the card shows. */
     #queueUpdate(x, y) {
         this.#pending = { x, y };
         if (this.#frame !== null) return;
@@ -224,8 +225,7 @@ export class MapReader {
             this.#pending = null;
             if (!point || !this.#card) return;
             const list = this.gather(point.x, point.y);
-            if (keysOf(list) === this.#cardKeys) return;
-            if (!list.length) this.#hideCard();
+            if (list.length && saysOf(list) === this.#cardSays) this.#placeCard(point.x, point.y);
             else this.#showCard(point.x, point.y, list);
         });
     }
@@ -239,14 +239,19 @@ export class MapReader {
         if (this.#card) this.#card.replaceWith(card);
         else this.#surfaceNow().append(card);
         this.#card = card;
-        this.#cardKeys = keysOf(list);
-        placeMapCard(card, this.#surfaceNow(), this.#toScreen(x, y), SHELL_PARTS.INSPECT_CARD_GAP_PX);
+        this.#cardSays = saysOf(list);
+        this.#placeCard(x, y);
+    }
+
+    /** Lays the card beside a map point. */
+    #placeCard(x, y) {
+        placeMapCard(this.#card, this.#surfaceNow(), this.#toScreen(x, y), SHELL_PARTS.INSPECT_CARD_GAP_PX);
     }
 
     #hideCard() {
         this.#card?.remove();
         this.#card = null;
-        this.#cardKeys = "";
+        this.#cardSays = "";
     }
 
     /** The touch sheet at the canvas's foot, with the held list (none closes it). */
@@ -259,7 +264,7 @@ export class MapReader {
     }
 }
 
-/** A list's identity: its items' keys in order. */
-function keysOf(list) {
-    return list.map((entry) => entry.key).join("|");
+/** What a card of a list says: each row's thing and everything MapCard draws of it, in order. */
+function saysOf(list) {
+    return JSON.stringify(list.map(({ key, icon, row }) => [key, icon, row.name, row.kind, row.figure, row.set, row.gmOnly]));
 }

@@ -733,6 +733,8 @@ export class StudioCanvas {
     #handlePointerMove(e, canvasElement) {
         const coords = this.#getMapCoordinates(e, canvasElement);
 
+        // Choosing a cut, the information bar reads the map as with any other tool
+        if (this.isCropMode) this.#hoverLater(() => this.onCanvasHover?.(coords.x, coords.y));
         if (this.activeCropAction) {
             this.#processCropDrag(coords);
             return;
