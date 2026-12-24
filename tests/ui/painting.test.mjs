@@ -167,3 +167,11 @@ test("Routes and pins has Pin and Route on every map that has it: an Underground
     assert.deepEqual(groups("surface"), [["pin", "route"], ["select", "draw", "edit"]]);
     assert.deepEqual(groups("underground"), [["pin", "route"], ["select", "draw", "edit"]]);
 });
+
+test("a pan under way comes before the crop's own hover, so a right or middle drag moves the map while a cut is chosen", () => {
+    // StudioCanvas needs a graphics context, so its order is read here; design/checks/inspect/tools-check.mjs drags for real
+    const source = readFileSync(join(ROOT, "src/studios/world/canvas/StudioCanvas.js"), "utf8");
+    const move = source.slice(source.indexOf("    #handlePointerMove(e, canvasElement) {"), source.indexOf("    #hoverLater(run) {"));
+    const order = ["if (this.activeCropAction)", "if (this.isDragging)", "if (this.isCropMode)"].map((branch) => move.indexOf(branch));
+    assert.ok(order[0] > 0 && order[0] < order[1] && order[1] < order[2], `the branches in order (${order})`);
+});

@@ -727,20 +727,15 @@ export class StudioCanvas {
 
     /**
      * Routes a pointer move to whichever interaction is under way, in priority order: a crop box
-     * being drawn or moved, the crop tool's hover cursor, panning the reference image, panning the
-     * map, dragging a node or shape, painting with the brush, and finally plain hovering.
+     * being drawn or moved, panning the reference image, panning the map, the crop tool's hover
+     * cursor, dragging a node or shape, painting with the brush, and finally plain hovering.
      */
     #handlePointerMove(e, canvasElement) {
         const coords = this.#getMapCoordinates(e, canvasElement);
 
-        // Choosing a cut, the information bar reads the map as with any other tool
-        if (this.isCropMode) this.#hoverLater(() => this.onCanvasHover?.(coords.x, coords.y));
         if (this.activeCropAction) {
+            this.#hoverLater(() => this.onCanvasHover?.(coords.x, coords.y));
             this.#processCropDrag(coords);
-            return;
-        }
-        if (this.isCropMode) {
-            this.#showCropCursor(coords, canvasElement);
             return;
         }
         if (this.isDraggingReference) {
@@ -749,6 +744,12 @@ export class StudioCanvas {
         }
         if (this.isDragging) {
             this.#panMap(e);
+            return;
+        }
+        if (this.isCropMode) {
+            // Choosing a cut, the information bar reads the map as with any other tool
+            this.#hoverLater(() => this.onCanvasHover?.(coords.x, coords.y));
+            this.#showCropCursor(coords, canvasElement);
             return;
         }
         const tool = this.#pointerTool();
