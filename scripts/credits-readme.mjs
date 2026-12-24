@@ -11,13 +11,17 @@ import { CREDITS_MARKERS, creditsTable } from "../src/data/credits.js";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const README = join(ROOT, "README.md");
 
-/** The README with its table written from the credits. */
+/**
+ * The README with its table written from the credits, in the README's own line endings (a Windows
+ * checkout has CRLF, so the table is written with them there).
+ */
 export function writtenReadme(readme, strings) {
     const start = readme.indexOf(CREDITS_MARKERS.start);
     const end = readme.indexOf(CREDITS_MARKERS.end);
     if (start === -1 || end === -1) throw new Error("The README has no credits markers");
-    const table = creditsTable((key) => strings[key] ?? key);
-    return `${readme.slice(0, start + CREDITS_MARKERS.start.length)}\n${table}\n${readme.slice(end)}`;
+    const eol = readme.includes("\r\n") ? "\r\n" : "\n";
+    const table = creditsTable((key) => strings[key] ?? key).replace(/\r?\n/g, eol);
+    return `${readme.slice(0, start + CREDITS_MARKERS.start.length)}${eol}${table}${eol}${readme.slice(end)}`;
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

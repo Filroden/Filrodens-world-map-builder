@@ -1171,6 +1171,8 @@ export const FILRODENSWMB = {
         WIKI: "https://filroden.com/modules/filroden-s-world-map-builder/wiki/",
         TUTORIAL: "https://filroden.com/modules/filroden-s-world-map-builder/wiki/tutorial-01-a-new-world/",
         ISSUE: "https://github.com/Filroden/Filrodens-world-map-builder/issues/new",
+        // What version 5 brings and how to get ready for it (see VersionFiveNotice)
+        VERSION_FIVE: "https://filroden.com/modules/filroden-s-world-map-builder/wiki/updating-to-5-0-0/",
         // The other host: the web version from Foundry, the Foundry module from the web
         WEB_VERSION: "https://fwmb.filroden.com",
         FOUNDRY_PACKAGE: "https://foundryvtt.com/packages/filrodens-world-map-builder",
