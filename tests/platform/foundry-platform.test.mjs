@@ -206,7 +206,7 @@ test("a map handed neither a page nor a summary keeps its page, and a new one ge
     }
 });
 
-test("a settlement map written again over its page drops its old record with ForcedDeletion, not the deprecated -= key", async () => {
+test("a settlement map written again over its page is one update, its old fields dropped with ForcedDeletion; a write that fails leaves the record it had (RFc, P1)", async () => {
     const store = await import("../../src/platform/foundry/store.js");
     const { FILRODENSWMB } = await import("../../src/config.js");
     const id = FILRODENSWMB.ID;
@@ -219,11 +219,16 @@ test("a settlement map written again over its page drops its old record with For
     globalThis.game = { packs: { get: () => pack } };
     try {
         assert.deepEqual(await store.saveSettlementMap("w1", { id: "s1", name: "Castford" }, { name: "Castford", html: "<p>Castford</p>" }), { id: "s1" });
-        const [cleared, written] = page.updates;
-        assert.deepEqual(Object.keys(cleared), [`flags.${id}.settlement`]);
-        assert.ok(cleared[`flags.${id}.settlement`] instanceof ForcedDeletion);
-        assert.ok(page.updates.every((update) => Object.keys(update).every((key) => !key.includes("-="))), "no -= key");
-        assert.deepEqual(written[`flags.${id}.settlement`], { id: "s1", name: "Castford" });
+        assert.equal(page.updates.length, 1, "one write: nothing is ever deleted before the new record is in");
+        const written = page.updates[0][`flags.${id}.settlement`];
+        assert.ok(written.old instanceof ForcedDeletion, "a field it no longer has goes");
+        assert.deepEqual({ id: written.id, name: written.name }, { id: "s1", name: "Castford" });
+        assert.ok(!JSON.stringify(Object.keys(page.updates[0])).includes("-="), "no -= key");
+        page.update = async () => {
+            throw new Error("the server went away");
+        };
+        await assert.rejects(store.saveSettlementMap("w1", { id: "s1", name: "Lost" }, { name: "Lost", html: "" }), /went away/);
+        assert.deepEqual(page.flags[id].settlement, { id: "s1", old: true }, "the record it had is still there");
     } finally {
         delete globalThis.foundry;
         delete globalThis.game;

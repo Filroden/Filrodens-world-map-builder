@@ -10,12 +10,18 @@ import { Window } from "happy-dom";
 
 const window = new Window({ url: "http://localhost/" });
 const observers = [];
+/** The frames asked for and not drawn yet (see settled). */
+const waiting = new Set();
 Object.assign(globalThis, {
     window,
     document: window.document,
     devicePixelRatio: 1,
-    requestAnimationFrame: (fn) => setTimeout(fn, 0),
-    cancelAnimationFrame: (id) => clearTimeout(id),
+    requestAnimationFrame: (fn) => {
+        const id = setTimeout(() => (waiting.delete(id), fn()), 0);
+        waiting.add(id);
+        return id;
+    },
+    cancelAnimationFrame: (id) => (waiting.delete(id), clearTimeout(id)),
     ResizeObserver: class {
         constructor(callback) {
             this.callback = callback;
@@ -56,20 +62,28 @@ function canvasOver(element) {
     return { canvas, asked };
 }
 
-const frames = (n = 4) => new Promise((resolve) => setTimeout(resolve, n * 5));
+/**
+ * Resolves once the canvas has drawn all it had to: no frame is waiting, and the pictures the last
+ * one asked for (ready at once here) have asked for no other. However busy the computer, unlike a
+ * fixed wait (RFc, T1).
+ */
+async function settled() {
+    do await new Promise((resolve) => setTimeout(resolve, 0));
+    while (waiting.size);
+}
 
 test("before it has a size it asks for no tiles, and shows the framing once it has one", async () => {
     const { element, size } = host(0, 0);
     const { canvas, asked } = canvasOver(element);
     try {
         canvas.show(TOWN, { home: true });
-        await frames();
+        await settled();
         assert.equal(asked.length, 0, "nothing drawn while hidden");
         // The frame shows it: the resize arrives
         size.width = 1200;
         size.height = 900;
         observers.at(-1).callback([]);
-        await frames();
+        await settled();
         assert.ok(Math.abs(canvas.view.mPerPx - 1) < 1e-9, `the town view fits: ${canvas.view.mPerPx} m a pixel`);
         assert.ok(asked.length > 0, "tiles asked for once shown");
         assert.ok(asked.every((view) => view.mPerPx < COARSE_M && view.rect[2] - view.rect[0] <= FRAME.width), `every tile within the frame's scale: ${JSON.stringify(asked.map((v) => v.mPerPx))}`);
@@ -83,11 +97,11 @@ test("zoomed out past the coarse picture's detail, it asks for no tiles", async 
     const { canvas, asked } = canvasOver(element);
     try {
         canvas.show([-FRAME.width, -FRAME.height, FRAME.width, FRAME.height]);
-        await frames();
+        await settled();
         assert.ok(canvas.view.mPerPx > COARSE_M, "the view is coarser than the coarse picture");
         assert.equal(asked.length, 0);
         canvas.zoom(64);
-        await frames();
+        await settled();
         assert.ok(asked.length > 0 && asked.every((view) => view.mPerPx < COARSE_M), "zoomed in, sharper tiles");
     } finally {
         canvas.destroy();
@@ -100,11 +114,11 @@ test("its pictures are clipped to the frame: a tile at its edge runs past it", a
     try {
         // The frame's bottom right corner, at a tile level
         canvas.show([2400, 1800, 3600, 2700]);
-        await frames();
+        await settled();
         assert.ok(asked.some((view) => view.rect[2] > FRAME.width / 2 || view.rect[3] > FRAME.height / 2), "a tile runs past the frame's edge");
         drawn.length = 0;
         canvas.zoom(1.0001);
-        await frames();
+        await settled();
         const { rect, mPerPx } = canvas.view;
         const clip = drawn.findIndex(([key]) => key === "clip");
         const frameRect = drawn[clip - 1];
@@ -128,21 +142,21 @@ test("each view of the drawing keeps its own pictures: going back to a view seen
     try {
         canvas.show(TOWN, { home: true });
         await canvas.drawCoarse();
-        await frames(20);
+        await settled();
         const plain = asked.length;
         assert.ok(plain > 1, "the coarse picture and the town view's tiles");
         await canvas.setVariant("wealth");
-        await frames(20);
+        await settled();
         const wealth = asked.filter((v) => v === "wealth").length;
         assert.equal(wealth, plain, "the view's own coarse picture and tiles");
         await canvas.setVariant(null);
         await canvas.setVariant("wealth");
-        await frames(20);
+        await settled();
         assert.equal(asked.length, plain * 2, "nothing drawn again for a view already seen");
         assert.equal(canvas.variant, "wealth");
         // Drawn again (Generate again): every view's pictures go
         canvas.clear();
-        await frames(20);
+        await settled();
         assert.ok(asked.length > plain * 2);
     } finally {
         canvas.destroy();

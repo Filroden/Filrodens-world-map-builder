@@ -221,6 +221,67 @@ test("a Geology map whose saved surface is gone is made again from the surface w
     assert.deepEqual(geology.file.deposits, kept.deposits, "its deposit edits kept");
 });
 
+/** A world with rock painted on its Geology map, saved; its reopening studio; and what puts right what `break` broke. */
+async function paintedWorld() {
+    const app = studio();
+    await app.geology.open(null);
+    await edit(app, () => {});
+    for (const type of ["limestone", "granite", "basalt", "sandstone"]) {
+        app.geology.beginStroke(type, 6);
+        app.geology.extendStroke(30, 30);
+        app.geology.extendStroke(40, 30);
+        if (app.geology.endStroke()) break;
+    }
+    const { Worlds } = await import("../../src/kernel/worlds/Worlds.js");
+    const entry = await app.geology.saveEntry({ asNew: false });
+    assert.equal(entry.data.strokes.length, 1, "one stroke painted");
+    const surfaceEntry = { id: null, type: MAP_TYPES.SURFACE, data: { mapWidth: SIZE, mapHeight: SIZE }, owners: {}, modelRun: null, changed: true, card: app.geology.surfaceCard() };
+    const saved = await Worlds.save({ world: null, name: "Painted", settings: { setup: {} }, maps: [surfaceEntry, entry], datum: app.geology.worldDatum });
+    const reopened = studio();
+    reopened.world = saved.world;
+    return { reopened, world: saved.world, mapId: Worlds.mapOf(saved.world, MAP_TYPES.GEOLOGY), strokes: entry.data.strokes };
+}
+
+test("a Geology map whose rock can't be made as it opens is made again with its painted rock kept, never as a new one (RFc, W2)", async () => {
+    const { reopened, world, mapId, strokes } = await paintedWorld();
+    const { GenerationWorkers } = await import("../../src/studios/world/tools/GenerationWorkers.js");
+    const { runOne } = GenerationWorkers;
+    let failed = 0;
+    GenerationWorkers.runOne = function (type, ...rest) {
+        if (type === "geology" && !failed++) return Promise.reject(new Error("the job stopped"));
+        return runOne.call(GenerationWorkers, type, ...rest);
+    };
+    try {
+        await reopened.geology.open(world);
+        assert.equal(failed, 1, "the opening's own job was the one to fail");
+        await edit(reopened, () => {});
+    } finally {
+        GenerationWorkers.runOne = runOne;
+    }
+    assert.equal(reopened.geology.exists, true);
+    assert.deepEqual(notices.at(-1), ["info", "FILRODENSWMB.UI.GeologyRebuilt"], "told");
+    const entry = await reopened.geology.saveEntry({ asNew: false });
+    assert.equal(entry.id, mapId, "saved as the same map");
+    assert.deepEqual(entry.data.strokes, strokes, "its painted rock kept");
+});
+
+test("a Geology map whose file can't be read this time is left out: no new one is made, and a save leaves its file alone (RFc, W2)", async () => {
+    const { reopened, world, mapId } = await paintedWorld();
+    const kept = structuredClone(await platform.store.loadMapData(mapId));
+    const { store } = platform;
+    installPlatform({ store: { ...store, loadMapData: async () => Promise.reject(new Error("the read failed")) } });
+    try {
+        await reopened.geology.open(world);
+    } finally {
+        installPlatform({ store });
+    }
+    await edit(reopened, () => {});
+    assert.deepEqual(reopened.geology.leftOut, { reason: "unreadable" });
+    assert.equal(reopened.geology.exists, false);
+    assert.equal(await reopened.geology.saveEntry({ asNew: false }), null);
+    assert.deepEqual(await platform.store.loadMapData(mapId), kept);
+});
+
 test("its own Cartography (FA4d): the Surface map's scale bar to start, its own and its decorations saved in its file, and opened again as they were", async () => {
     const app = studio();
     app.uiState.cartographyScaleEnable = true;

@@ -25,6 +25,22 @@ export class WorldMaps {
         return { payload: WorldSettings.merge(settings, mapData, { inline: !world.held }), world, settings };
     }
 
+    /**
+     * Everything the studio reads of a saved map to open it (see load), with its owner arrays and
+     * its run: read whole before anything of the studio is changed, so a read that fails changes
+     * nothing (RFc, W1).
+     * @param {string} mapId
+     * @returns {Promise<{payload: object, world: object|null, settings: object|null, owners: object|null, modelRun: object|null}>}
+     * @throws When any of it can't be read, or the map is not saved.
+     */
+    static async read(mapId) {
+        const loaded = await WorldMaps.load(mapId);
+        if (!loaded) throw new Error(`the map ${mapId} is not in the store`);
+        const owners = await platform.store.loadMapOwners(mapId);
+        const modelRun = await platform.store.loadMapModelRun(mapId);
+        return { ...loaded, owners, modelRun };
+    }
+
     /** A saved map's payload with its world's settings merged in (see load), or null. */
     static async payload(mapId) {
         return (await WorldMaps.load(mapId))?.payload ?? null;

@@ -684,7 +684,7 @@
 .fwmb-list-item {
     display: flex;
     align-items: center;
-    gap: var(--fwmb-size-4);
+    gap: 0.5rem;
     min-height: 2.25rem;
     padding: 0 0.5rem;
     padding-inline-start: calc(0.5rem + var(--depth, 0) * 1.25rem);
@@ -3449,38 +3449,15 @@ label.fwmb-notice-item {
     background: transparent;
 }
 
-.fwmb-version img {
-    flex: 1;
-    min-height: 0;
-    width: 100%;
-    object-fit: cover;
-    display: block;
-}
 .fwmb-version:hover {
     border-color: var(--fwmb-border-strong);
-}
-.fwmb-version[aria-checked="true"] {
-    border-color: var(--fwmb-accent-secondary);
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--fwmb-accent-secondary) 35%, transparent);
-}
-.fwmb-version-bar .fwmb-kind {
-    margin-inline-start: auto;
-}
-.fwmb-version-bar .fwmb-radio {
-    margin: 0;
-}
-.fwmb-version[aria-checked="true"] .fwmb-version-bar {
-    background: var(--fwmb-bg-selected);
-}
-.fwmb-version[aria-checked="true"] .fwmb-radio {
-    border: 5px solid var(--fwmb-accent-secondary);
 }
 
 /* --- Share bar --- */
 /* v5: a share bar (the Explore panels): user colours keep an edge */
 .fwmb-share-bar {
     height: 0.625rem;
-    border-radius: 3px;
+    border-radius: 4px;
     overflow: hidden;
     display: flex;
     background: var(--fwmb-range-track);
@@ -3708,7 +3685,7 @@ label.fwmb-notice-item {
 .fwmb-scale-track {
     position: relative;
     flex: 1;
-    height: 2.5rem;
+    height: 2.25rem;
     margin-inline: 1rem;
     cursor: pointer;
     touch-action: none;
@@ -4676,8 +4653,8 @@ button.fwmb-format {
     flex-direction: column;
     padding: 0;
     border: 0.125rem solid transparent;
-    border-radius: 10px;
-    background: repeating-linear-gradient(135deg, #24221b 0 0.625rem, #1f1d17 0.625rem 1.25rem);
+    border-radius: 8px;
+    background: var(--fwmb-bg-panel);
     overflow: hidden;
     cursor: pointer;
     font: inherit;
@@ -4685,9 +4662,6 @@ button.fwmb-format {
     text-align: start;
     min-height: 0;
     min-width: 0;
-}
-.fwmb-version[data-state="ready"] {
-    background: #1c1b16;
 }
 .fwmb-version.fwmb-is-selected {
     outline: 4px solid var(--fwmb-accent-secondary);
@@ -4756,19 +4730,12 @@ button.fwmb-format {
     display: none;
 }
 .fwmb-version-bar {
-    flex: none;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.375rem 0.625rem;
-    border-top: 1px solid var(--fwmb-border-main);
     height: 0.25rem;
     border-radius: 2px;
     background: #4a473c;
     overflow: hidden;
 }
 .fwmb-version-bar b {
-    font-weight: 700;
     display: block;
     height: 100%;
     width: 0;

@@ -8,9 +8,10 @@
     rail with its own head (parts/page-head.hbs) in the panel header's place; while a homeland or an
     event's place is picked on the map from one (panel.picking) the panel gives way to the map. While
     a brush is in use the
-    sections whose settings regenerate the map are paused (fwmb-locked).
+    sections whose settings regenerate the map are paused (fwmb-locked). data-panel-of says which
+    opening of which world its fields show (see MapStudio's panelOf).
 --}}
-<form class="{{#if isLocked}}fwmb-locked{{/if}}{{#if panel.board}} fwmb-panel--board{{#if panel.boardRail}} fwmb-panel--board-rail{{/if}}{{/if}}{{#if panel.page}} fwmb-panel--page{{/if}}{{#if panel.picking}} fwmb-panel--picking{{/if}}" aria-label="{{panel.title}}">
+<form data-panel-of="{{panelOf}}" class="{{#if isLocked}}fwmb-locked{{/if}}{{#if panel.board}} fwmb-panel--board{{#if panel.boardRail}} fwmb-panel--board-rail{{/if}}{{/if}}{{#if panel.page}} fwmb-panel--page{{/if}}{{#if panel.picking}} fwmb-panel--picking{{/if}}" aria-label="{{panel.title}}">
     {{#if panel.page}}{{> "modules/filrodens-world-map-builder/templates/shell/parts/page-head.hbs"}}
     {{else}}{{> "modules/filrodens-world-map-builder/templates/shell/parts/panel-header.hbs"}}{{/if}}
     {{#if panelHeadPartial}}<div class="fwmb-panel-head">{{> (lookup . 'panelHeadPartial') }}</div>{{/if}}

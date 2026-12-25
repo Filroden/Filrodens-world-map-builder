@@ -154,7 +154,8 @@ export class IndexedDbRecords {
             const transaction = this.#db.transaction(this.#store, mode);
             const request = operate(transaction.objectStore(this.#store));
             transaction.oncomplete = () => resolve(request.result);
-            transaction.onerror = () => reject(transaction.error);
+            // The request's own error: the transaction has none until it aborts, just after
+            transaction.onerror = (event) => reject(event.target?.error ?? transaction.error);
             transaction.onabort = () => reject(transaction.error);
         });
     }

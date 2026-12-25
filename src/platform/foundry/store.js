@@ -427,7 +427,7 @@ export async function saveWorld(record) {
 }
 
 /** The map types' names on a world's page. */
-const MAP_TYPE_LABELS = Object.freeze({ surface: "FILRODENSWMB.JOURNAL.WorldMapSurface", geology: "FILRODENSWMB.JOURNAL.WorldMapGeology", underground: "FILRODENSWMB.JOURNAL.WorldMapUnderground" });
+const MAP_TYPE_LABELS = Object.freeze({ surface: "FILRODENSWMB.JOURNAL.WorldMapSurface", geology: "FILRODENSWMB.JOURNAL.WorldMapGeology", underground: "FILRODENSWMB.JOURNAL.WorldMapUnderground", aerial: "FILRODENSWMB.JOURNAL.WorldMapAerial" });
 
 /**
  * A world journal's readable page (templates/world/world-summary.hbs): its maps, the world it was
@@ -531,10 +531,10 @@ export async function saveSettlementMap(worldId, record, page = {}) {
     };
     const existing = settlementPage(document, record.id);
     if (existing) {
-        // The record is written whole: a field it no longer has is not kept (Foundry's ForcedDeletion,
-        // which replaces the deprecated "-=key" syntax)
-        await existing.update({ [`flags.${FILRODENSWMB.ID}.${SETTLEMENT_FLAG}`]: new foundry.data.operators.ForcedDeletion() }, { render: false });
-        await existing.update(data);
+        // The record is written whole, a field it no longer has removed in the same update, so a
+        // write that fails leaves the record as it was (RFc, P1)
+        const path = `flags.${FILRODENSWMB.ID}.${SETTLEMENT_FLAG}`;
+        await existing.update({ ...data, [path]: withStaleKeysDeleted(settlementOf(existing), record) });
     } else {
         const sort = Math.max(0, ...document.pages.contents.map((each) => each.sort ?? 0)) + foundry.CONST.SORT_INTEGER_DENSITY;
         await document.createEmbeddedDocuments("JournalEntryPage", [{ ...foundry.utils.expandObject(data), sort }]);

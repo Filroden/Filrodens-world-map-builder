@@ -80,6 +80,9 @@ export class StudioView {
     /** The object the action handlers run as. */
     #controller;
 
+    /** @type {(error: unknown, action: string) => void} */
+    #onError;
+
     /** @type {(regions: string[]) => void} */
     #afterRender;
 
@@ -122,8 +125,10 @@ export class StudioView {
      *     the name its data-list-rows gives.
      * @param {(list: HTMLElement) => void} [options.settleList] - Marks a versioned list's rows just
      *     scrolled onto the page as afterRender marks those already there (see ListWindow).
+     * @param {(error: unknown, action: string) => void} [options.onError] - Told an error an action
+     *     handler threw or rejected with, so no press fails in silence. Without it the error is the page's.
      */
-    constructor({ root, regions, renderTemplate, buildContext, actions, controller, afterRender = () => {}, listRows = () => "", settleList = () => {} }) {
+    constructor({ root, regions, renderTemplate, buildContext, actions, controller, afterRender = () => {}, listRows = () => "", settleList = () => {}, onError = null }) {
         this.#root = root;
         this.#regions = regions;
         this.#renderTemplate = renderTemplate;
@@ -133,6 +138,7 @@ export class StudioView {
         this.#afterRender = afterRender;
         this.#listRows = listRows;
         this.#settleList = settleList;
+        this.#onError = onError;
 
         this.#hold = new StudioHold(root);
         root.addEventListener("click", this.#onClick);
@@ -180,6 +186,11 @@ export class StudioView {
             this.#pending.add(id);
         }
         return this.#flushed;
+    }
+
+    /** Resolves once every redraw asked for so far has landed (or failed). */
+    get settled() {
+        return this.#drawing.catch(() => {});
     }
 
     /** Draws every queued region, in the order the regions were declared. */
@@ -335,8 +346,19 @@ export class StudioView {
         const target = event.target.closest?.("[data-action]");
         if (!target || !this.#root.contains(target) || target.closest("dialog")) return;
         if (this.#hold.refuses(target.dataset.action)) return;
-        const handler = this.#actions[target.dataset.action];
-        if (handler) handler.call(this.#controller, event, target);
+        const { action } = target.dataset;
+        const handler = this.#actions[action];
+        if (!handler) return;
+        if (!this.#onError) {
+            handler.call(this.#controller, event, target);
+            return;
+        }
+        try {
+            const done = handler.call(this.#controller, event, target);
+            if (typeof done?.catch === "function") done.catch((error) => this.#onError(error, action));
+        } catch (error) {
+            this.#onError(error, action);
+        }
     };
 
     /** Keeps a slider's value display and filled track in step as it moves. */

@@ -72,7 +72,7 @@ export class AerialMaps {
     async #load(world, generation) {
         const card = WorldRecord.orderedMaps(world).find((map) => map.type === MAP_TYPES.AERIAL);
         if (!card) return;
-        const checked = AerialFile.check(await platform.store.loadMapData(card.id));
+        const checked = await LayerLoad.read(card.id, (data) => AerialFile.check(data));
         if (this.#loads.gone(generation)) return;
         if (!checked.file) {
             console.warn("FWMB | The Aerial map's file can't be read, so it is left out and kept as it is.");

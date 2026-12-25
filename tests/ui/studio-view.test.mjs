@@ -267,3 +267,45 @@ test("a redraw asked for while a slower one is drawing lands after it, so the ne
     await Promise.all([older, newer]);
     assert.ok(root.querySelector(".fwmb-toolbar .icon.b"), "the newer state is drawn last");
 });
+
+test("settled waits for every redraw asked for so far, and for one that fails (RFc, W6)", async () => {
+    let release;
+    const slow = new Promise((resolve) => (release = resolve));
+    let fails = false;
+    const view = makeView({
+        buildContext: async () => {
+            await slow;
+            if (fails) throw new Error("no context");
+            return { ...state };
+        },
+    });
+    view.render(["toolbar"]);
+    let landed = false;
+    const settled = view.settled.then(() => (landed = true));
+    await Promise.resolve();
+    assert.equal(landed, false, "still drawing");
+    release();
+    await settled;
+    assert.ok(root.querySelector(".fwmb-toolbar"), "drawn by the time it settles");
+    fails = true;
+    view.render(["toolbar"]).catch(() => {});
+    await view.settled;
+});
+
+test("an action that throws or rejects is told, with its name, and the next press works (RFc, W3)", async () => {
+    const told = [];
+    let presses = 0;
+    const fail = (error) => {
+        presses++;
+        if (presses === 1) throw error;
+        if (presses === 2) return Promise.reject(error);
+        return undefined;
+    };
+    const view = makeView({ actions: { pick: () => fail(new Error("refused")) }, onError: (error, action) => told.push([error.message, action]) });
+    await view.render(["toolbar"]);
+    const button = root.querySelector('[data-action="pick"]');
+    for (let n = 0; n < 3; n++) button.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.deepEqual(told, [["refused", "pick"], ["refused", "pick"]]);
+    assert.equal(presses, 3);
+});

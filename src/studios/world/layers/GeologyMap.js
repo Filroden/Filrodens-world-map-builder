@@ -180,7 +180,7 @@ export class GeologyMap {
     async #load(world, generation) {
         const mapId = Worlds.mapOf(world, MAP_TYPES.GEOLOGY);
         if (!mapId) return;
-        const checked = GeologyFile.check(await platform.store.loadMapData(mapId));
+        const checked = await LayerLoad.read(mapId, (data) => GeologyFile.check(data));
         if (this.#loads.gone(generation)) return;
         // A file this version can't read (FA2, 13.1 and 13.7): left out, kept in the store as it is,
         // never made again or saved over until the user chooses to (see remake), as an Underground
@@ -203,22 +203,32 @@ export class GeologyMap {
             this.#carried = file;
             return;
         }
-        const bytes = await platform.store.loadMapBlob(mapId, file.madeFrom);
-        const record = bytes ? await Blobs.unpack(bytes, file.madeFrom) : null;
+        const record = await GeologyMap.#digestOf(mapId, file.madeFrom);
         if (this.#loads.gone(generation)) return;
-        // Its digest gone or damaged (13.1): made again from the surface now, the user's painted rock
-        // and deposit edits kept over it, as a regional world's first opening keeps its parent's;
-        // nothing is lost, so it is done without asking, and told
-        if (!record) {
-            console.warn("FWMB | The Geology map's saved digest can't be read, so it is made again from the Surface map, its edits kept.");
+        const made = record ? await this.#make(record, file.seed, file) : null;
+        if (this.#loads.gone(generation)) return;
+        // Its digest gone or damaged (13.1), or its rock not made from it (RFc, W2): made again from
+        // the surface now, the user's painted rock and deposit edits kept over it, as a regional
+        // world's first opening keeps its parent's; nothing is lost, so it is done without asking, and told
+        if (!made) {
+            console.warn("FWMB | The Geology map can't be opened from its saved digest, so it is made again from the Surface map, its edits kept.");
             this.mapId = mapId;
             this.#carried = file;
             this.rebuilt = true;
             return;
         }
-        const made = await this.#make(record, file.seed, file);
-        if (this.#loads.gone(generation) || !made) return;
         Object.assign(this, { mapId, file, record, madeFrom: file.madeFrom, made, changed: false });
+    }
+
+    /** The digest a saved map was made from, or null when it is gone, damaged or can't be read. */
+    static async #digestOf(mapId, hash) {
+        try {
+            const bytes = await platform.store.loadMapBlob(mapId, hash);
+            return bytes ? await Blobs.unpack(bytes, hash) : null;
+        } catch (error) {
+            console.error("FWMB | The Geology map's digest could not be read:", error);
+            return null;
+        }
     }
 
     /** The terrain is being refreshed: its digest is taken again once it settles. */

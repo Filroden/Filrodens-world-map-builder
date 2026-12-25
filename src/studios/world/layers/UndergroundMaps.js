@@ -90,7 +90,7 @@ export class UndergroundMaps {
     async #load(world, generation) {
         const cards = WorldRecord.orderedMaps(world).filter((map) => map.type === MAP_TYPES.UNDERGROUND);
         for (const card of cards) {
-            const checked = UndergroundFile.check(await platform.store.loadMapData(card.id));
+            const checked = await LayerLoad.read(card.id, (data) => UndergroundFile.check(data));
             if (this.#loads.gone(generation)) return;
             if (!checked.file) {
                 console.warn("FWMB | An Underground map's file can't be read, so it is left out and kept as it is.");

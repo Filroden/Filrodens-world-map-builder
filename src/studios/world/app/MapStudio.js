@@ -162,6 +162,7 @@ import { Blobs } from "../../../kernel/data/Blobs.js";
 import { WorldMaps } from "../data/WorldMaps.js";
 import { WorldMigration } from "../data/WorldMigration.js";
 import { EarlierMaps } from "../data/EarlierMaps.js";
+import { Failures } from "./Failures.js";
 import { Keeping } from "./Keeping.js";
 import { SettlementMaps } from "./SettlementMaps.js";
 import { RouteStandIn } from "./RouteStandIn.js";
@@ -2262,6 +2263,8 @@ export class MapStudio {
     async #buildRegionContext(regionId) {
         const context = {};
 
+        // Read before anything is awaited: a panel begun for the world before never takes this one's
+        context.panelOf = this.panelOf ?? "";
         context.hasPendingFeatureMath = this.hasPendingFeatureMath;
 
         context.config = FILRODENSWMB;
@@ -2588,6 +2591,7 @@ export class MapStudio {
             actions: MapStudio.ACTIONS,
             controller: this,
             afterRender: (regions) => this.#afterRegionsDrawn(regions),
+            onError: (error) => Failures.action(this, error),
             listRows: (list) => this.listHtml?.[list]?.html ?? "",
             // Rows scrolled onto the page are marked as those drawn with the panel are (see ListWindow)
             settleList: (list) => {
@@ -5654,6 +5658,8 @@ export class MapStudio {
      * @param {object|null} [modelRun] - The generator's saved outputs (see platform.store.loadMapModelRun).
      */
     async #ingestMapPayload(rawPayload, rawOwners = {}, modelRun = null, { generate = true, report = true } = {}) {
+        // Nothing is read from a panel until the file's settings are in the state (see panelOf)
+        this.#forgetPanel();
         // A copy of the saved file, its migrations run (see MapSerializer.prepare)
         const payload = MapSerializer.prepare(rawPayload);
         // A map loaded is its world's Surface map, made; a world with no maps reads its settings
@@ -5681,6 +5687,7 @@ export class MapStudio {
         this.brushEngine = this.#createBrushEngine();
 
         const { history, unresolvedPins } = await MapSerializer.readContent(payload, this);
+        this.#panelReady();
         // The relief emphasis slider is in the map region, drawn once, and a save reads the value back from it
         this.#syncReliefEmphasisSlider();
         this.tectonicFeatureCache = {};
@@ -6003,7 +6010,8 @@ export class MapStudio {
             platform.notify.warn(this.#viewOnlyLine());
             return false;
         }
-        let mapName = this.currentSaveName;
+        const nameBefore = this.currentSaveName;
+        let mapName = nameBefore;
         const createsNewMap = asNew || !this.currentSaveId;
 
         // 1. Ask for the name BEFORE locking the UI. This sits outside the try block below: its
@@ -6032,10 +6040,16 @@ export class MapStudio {
                 // A new saved map also belongs in the saved maps list, if it is showing
                 this.view?.render(createsNewMap && this.activeTool === "manage" ? ["toolbar", "context"] : ["toolbar"]);
                 return true;
-            } else {
-                platform.notify.error(platform.i18n.localize("FILRODENSWMB.UI.SaveError"));
-                return false;
             }
+            // The open world keeps its own name, not the one a copy was to have
+            this.currentSaveName = nameBefore;
+            Failures.save(this, null, mapName);
+            return false;
+        } catch (error) {
+            // The store refused (a full one throws): what is open stays open, unsaved (RFc, W3)
+            this.currentSaveName = this.world?.name ?? nameBefore;
+            Failures.save(this, error, mapName);
+            return false;
         } finally {
             this.#endProcessing();
         }
@@ -6891,6 +6905,7 @@ export class MapStudio {
         // back with its settings below)
         MapSerializer.blankSettings(this);
         if (world) WorldEditors.restoreWorld(this, world);
+        this.#panelReady();
         PinStyles.ensure(this);
         this.#syncMapControls();
         this.#syncReliefEmphasisSlider();
@@ -9560,7 +9575,12 @@ export class MapStudio {
             // A world with no maps has nothing a world file could hold yet
             export: () => (mapId ? this.#handleMapExport(mapId, name) : null),
         };
-        await handlers[action]?.();
+        // Called from Worlds' menus and the inspector too, whose presses the studio's view doesn't carry
+        try {
+            await handlers[action]?.();
+        } catch (error) {
+            Failures.action(this, error);
+        }
     }
 
     async #handleMapLoad(mapId, name) {
@@ -9698,7 +9718,38 @@ export class MapStudio {
     }
 
     /**
-     * Loads a saved map and its world (see #handleMapLoad); true once it is open.
+     * Opens a saved map and its world (see #openMap); true once it is open. When any step of it
+     * fails the world is closed again, so nothing of the world open before is left under its name
+     * for a save to write over it (RFc, W1), and Worlds is shown, saying which could not be opened.
+     */
+    async #loadMap(mapId, name, options = {}) {
+        if (await this.#refuseWithoutDrawing()) return false;
+        try {
+            return await this.#openMap(mapId, name, options);
+        } catch (error) {
+            // Draw thumbnails goes on to the next world, and lists those not opened itself
+            await this.#openingFailed(error, name, { quiet: options.thumbnailOnly === true });
+            return false;
+        }
+    }
+
+    /** A world that failed as it was opened: closed, and Worlds shown, saying so (unless `quiet`). */
+    async #openingFailed(error, name, { quiet = false } = {}) {
+        if (quiet) console.error("FWMB | A world could not be opened:", error);
+        Inspector.close(this);
+        // A world too large for the page's memory must not be what the empty map is sized by
+        this.mapWidth = FILRODENSWMB.DEFAULTS.MAP_WIDTH;
+        this.mapHeight = FILRODENSWMB.DEFAULTS.MAP_HEIGHT;
+        this.#closeWorld();
+        this.#clearMap();
+        if (quiet) return;
+        Failures.opening(error, name);
+        await this.switchTool("manage", { force: true });
+        this.view?.render(["worldbar", "toolbar", "context", "editToolbar"]);
+    }
+
+    /**
+     * Loads a saved map and its world (see #loadMap); true once it is open.
      * @param {string} mapId
      * @param {string} name
      * @param {{thumbnailOnly?: boolean, announce?: boolean}} [options] - `thumbnailOnly`: opened
@@ -9706,8 +9757,7 @@ export class MapStudio {
      *     stops there, true only when one was written; `announce`: whether "map loaded" and what
      *     the load converted are said (not when Draw thumbnails opens the world open before it again).
      */
-    async #loadMap(mapId, name, { thumbnailOnly = false, announce = true } = {}) {
-        if (await this.#refuseWithoutDrawing()) return false;
+    async #openMap(mapId, name, { thumbnailOnly = false, announce = true } = {}) {
         // Opened from Worlds: leave it first, so the load draws on the map in view and not on Worlds
         // and its inspector redrawn at every step (which slowed a load to tens of seconds)
         if (this.activeTool === "manage") {
@@ -9715,62 +9765,77 @@ export class MapStudio {
             await this._onCloseWorlds();
         }
 
+        // The draws asked for until now are the world being left's: they land before its panel is emptied
+        await this.view?.settled;
         this.#forgetPanel();
         // Back to (a held regional world's Open parent world settings) goes once another world opens
         this.#backTo = null;
-        // The map's data with its world's settings merged in (see WorldMaps)
-        const loaded = await WorldMaps.load(mapId);
-        if (loaded) {
-            const { payload, world, settings } = loaded;
-            // Claimed for editing, or view only when another tab or window holds it (WL): set
-            // before anything below draws, so no Create tool shows. Draw thumbnails claims nothing
-            await this.#takeAccess(world?.id ?? null, { claim: !thumbnailOnly });
-            this.currentSaveId = mapId;
-            // The world's name (FA4b: a map's journal entry is named "{world}: {map}")
-            this.currentSaveName = world?.name ?? name;
-            this.world = world;
-            this.#setMapType(MAP_TYPES.SURFACE);
-            this.worldSettingsOpened = settings;
-            this.#useWorldIcons(settings?.icons ?? WorldMigration.hostIcons());
-            const owners = await platform.store.loadMapOwners(mapId);
-            const modelRun = await platform.store.loadMapModelRun(mapId);
-            // A world opens on its Surface map; its Geology map loads beside it (see GeologyMap), made
-            // at the Surface map's frame. Opened here, with nothing awaited before the ingest reads the
-            // frame (MapSerializer.readFrame, before its first await), so the Geology map is never
-            // made at the frame of the world open before (or the default 1000 by 1000)
-            this.geology.open(world);
-            // Its Underground maps likewise (Sub B2a2), each mask made at the same frame
-            this.#undergroundId = null;
-            if (!thumbnailOnly) this.underground.open(world);
-            else this.underground.reset();
-            // Its Aerial map likewise (Layers 4), its terrain made the first time it is shown
-            this.#terrainDrawnFor = null;
-            if (!thumbnailOnly) this.aerial.open(world);
-            else this.aerial.reset();
-            // Its links between its maps (Sub B2b3), each end under its map's saved id
-            WorldLinks.reset(this);
-            WorldLinks.load(this, world);
-            await this.#ingestMapPayload(payload, owners, modelRun, { report: announce && !thumbnailOnly });
-            // The settings as loaded (the defaults a load fills in included): a save that leaves
-            // them so does not raise their revision. Nothing below changes them.
-            this.worldSettingsOpened = this.#worldSettingsNow();
-            this.#captureEditorBaseline();
-            this.inheritedStrokes = world?.held && RegionalRecord.isCurrent(world.regional) ? (RegionalRecord.forMap(world.regional, mapId)?.inheritedStrokes ?? 0) : undefined;
-            await this.#refreshStale();
-            // A world made from a 4.3 map has no thumbnail until its first save in v5: one is drawn
-            // now, from the map as saved, before anything below changes it (S0 step 8d)
-            const drawn = this.viewOnly ? false : await this.#drawMissingThumbnail({ wait: thumbnailOnly });
-            if (thumbnailOnly) {
-                // Nothing of it was changed or is to be asked: what its opening does waits for the
-                // next time it is opened
-                this.isDirty = false;
-                return drawn;
-            }
-            if (announce) platform.notify.info(platform.i18n.localize("FILRODENSWMB.UI.LoadSuccess"));
+        // The map's data with its world's settings merged in, its regions' arrays and its run: all
+        // read before anything is set (see WorldMaps.read)
+        const { payload, world, settings, owners, modelRun } = await WorldMaps.read(mapId);
+        // Claimed for editing, or view only when another tab or window holds it (WL): set
+        // before anything below draws, so no Create tool shows. Draw thumbnails claims nothing
+        await this.#takeAccess(world?.id ?? null, { claim: !thumbnailOnly });
+        this.currentSaveId = mapId;
+        // The world's name (FA4b: a map's journal entry is named "{world}: {map}")
+        this.currentSaveName = world?.name ?? name;
+        this.world = world;
+        this.#setMapType(MAP_TYPES.SURFACE);
+        this.worldSettingsOpened = settings;
+        this.#useWorldIcons(settings?.icons ?? WorldMigration.hostIcons());
+        // A world opens on its Surface map; its Geology map loads beside it (see GeologyMap), made
+        // at the Surface map's frame. Opened here, with nothing awaited before the ingest reads the
+        // frame (MapSerializer.readFrame, before its first await), so the Geology map is never
+        // made at the frame of the world open before (or the default 1000 by 1000)
+        this.geology.open(world);
+        // Its Underground maps likewise (Sub B2a2), each mask made at the same frame
+        this.#undergroundId = null;
+        if (!thumbnailOnly) this.underground.open(world);
+        else this.underground.reset();
+        // Its Aerial map likewise (Layers 4), its terrain made the first time it is shown
+        this.#terrainDrawnFor = null;
+        if (!thumbnailOnly) this.aerial.open(world);
+        else this.aerial.reset();
+        // Its links between its maps (Sub B2b3), each end under its map's saved id
+        WorldLinks.reset(this);
+        WorldLinks.load(this, world);
+        await this.#ingestMapPayload(payload, owners, modelRun, { report: announce && !thumbnailOnly });
+        // The settings as loaded (the defaults a load fills in included): a save that leaves
+        // them so does not raise their revision. Nothing below changes them.
+        this.worldSettingsOpened = this.#worldSettingsNow();
+        this.#captureEditorBaseline();
+        this.inheritedStrokes = world?.held && RegionalRecord.isCurrent(world.regional) ? (RegionalRecord.forMap(world.regional, mapId)?.inheritedStrokes ?? 0) : undefined;
+        await this.#refreshStale();
+        // A world made from a 4.3 map has no thumbnail until its first save in v5: one is drawn
+        // now, from the map as saved, before anything below changes it (S0 step 8d)
+        const drawn = this.viewOnly ? false : await this.#drawMissingThumbnail({ wait: thumbnailOnly });
+        if (thumbnailOnly) {
+            // Nothing of it was changed or is to be asked: what its opening does waits for the
+            // next time it is opened
+            this.isDirty = false;
+            return drawn;
+        }
+        if (announce) platform.notify.info(platform.i18n.localize("FILRODENSWMB.UI.LoadSuccess"));
 
-            this.view?.render(["toolbar", "context"]);
-            // A map migrated or given a new mesh as it opened has changes to save
-            this.isDirty = MeshIntegration.changedOnLoad(this);
+        this.view?.render(["toolbar", "context"]);
+        // A map migrated or given a new mesh as it opened has changes to save
+        this.isDirty = MeshIntegration.changedOnLoad(this);
+        await this.#finishOpening();
+
+        // Offered only once the map is fully generated and marked clean: the check reads the
+        // generated climate, and an update applied here must leave the map marked unsaved.
+        // The tool it was left on, then, for a world made from a 4.3 map, the notice saying what
+        // that means, once
+        await this.#openWorldOnItsTool();
+        return true;
+    }
+
+    /**
+     * What an open map's own state asks for once, as it opens (each kept with its next save): the
+     * world is open and whole without it, so a step that fails is told, not a reason to close it.
+     */
+    async #finishOpening() {
+        try {
             // A regional map cut before regional maps carried their parent's run reads it from its
             // parent, so its thematic layers and farmland have figures (kept with its next save)
             if (await ParentRunRecovery.recover(this)) this._repaintVectors();
@@ -9793,15 +9858,9 @@ export class MapStudio {
                 this.infillPending = false;
                 if (InfillInput.offered(this)) await Infilling.run(this, { ask: false });
             }
-
-            // Offered only once the map is fully generated and marked clean: the check reads the
-            // generated climate, and an update applied here must leave the map marked unsaved.
-            // The tool it was left on, then, for a world made from a 4.3 map, the notice saying what
-            // that means, once
-            await this.#openWorldOnItsTool();
-            return true;
+        } catch (error) {
+            Failures.unfinished(error, this.currentSaveName);
         }
-        return false;
     }
 
     /**
@@ -9836,10 +9895,27 @@ export class MapStudio {
      * Empties the panel as a world is left. It still shows the world being left (a world page's
      * fields, from Open parent world settings, Back to or New world), and nothing of it may be read
      * into the world opening: each tool switch and save reads the panel's fields into the state
-     * (MapStateManager.getMapParameters). The next draw fills it for the world opened.
+     * (MapStateManager.getMapParameters). The next draw fills it for the world opened. Until that
+     * world's settings are in the state (see #panelReady) no panel is read at all, so a draw of the
+     * world being left that lands later changes nothing (RFc, W6).
      */
     #forgetPanel() {
+        this.panelOf = null;
         this.root?.querySelector(".fwmb-context-panel")?.replaceChildren();
+    }
+
+    /**
+     * Which opening of which world the tool panel must show for its fields to be read: the open
+     * world's id and a count of the openings (the same world opened again must not take what an
+     * earlier panel held), written on the panel as it is drawn (context.hbs, data-panel-of). Null
+     * while a world is being opened or closed: nothing is read from any panel then.
+     */
+    panelOf = null;
+    #openings = 0;
+
+    /** The state holds the settings of the world opened or being made: panels drawn from now on show it. */
+    #panelReady() {
+        this.panelOf = `${this.world?.id ?? "new"}:${++this.#openings}`;
     }
 
     /**
@@ -9909,13 +9985,13 @@ export class MapStudio {
         let result;
         try {
             result = await Worlds.save({ world: null, name, settings, maps: [] });
+            if (!result) Failures.save(this, null, name);
+        } catch (error) {
+            Failures.save(this, error, name);
         } finally {
             this.#endProcessing();
         }
-        if (!result) {
-            platform.notify.error(i18n.localize("FILRODENSWMB.UI.SaveError"));
-            return;
-        }
+        if (!result) return;
         this.world = result.world;
         await this.#takeAccess(result.world.id);
         this.currentSaveName = name;
@@ -9949,6 +10025,8 @@ export class MapStudio {
         await this.#startProcessing(platform.i18n.format("FILRODENSWMB.UI.OpeningWorld", { name: world.name || "" }));
         try {
             await this.#openMapless(world);
+        } catch (error) {
+            await this.#openingFailed(error, world.name);
         } finally {
             this.#endProcessing();
         }
@@ -10312,14 +10390,20 @@ export class MapStudio {
 
     async _onSaveMap(event, target) {
         if (target) target.disabled = true;
-        await this.saveCurrentMap();
-        if (target) target.disabled = false;
+        try {
+            await this.saveCurrentMap();
+        } finally {
+            if (target) target.disabled = false;
+        }
     }
 
     async _onSaveMapAs(event, target) {
         if (target) target.disabled = true;
-        await this.saveCurrentMap({ asNew: true });
-        if (target) target.disabled = false;
+        try {
+            await this.saveCurrentMap({ asNew: true });
+        } finally {
+            if (target) target.disabled = false;
+        }
     }
 
     /**
