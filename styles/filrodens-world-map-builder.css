@@ -1,8 +1,127 @@
 /* ===================================================================
+   --- FILRODEN'S WORLD MAP BUILDER: THE STUDIO ---
+   Every surface of the studio, in both hosts, loaded after the fonts (fwmb-fonts.css), the tokens
+   (fwmb-theme.css) and the icons' pictures (fwmb-icons.css).
+
+   A selector is written once: change its rule rather than add a second one further down. Where two
+   rules weigh the same the later one wins, so moving a rule can change how something looks.
+
+   Contents
+
+     COMMON UI ELEMENTS
+       Headings
+       Icons
+
+     DESIGN SYSTEM COMPONENTS
+       Small icons
+       Section titles and labels
+       Buttons
+       Mode buttons
+       Fields
+       Slider
+       Colour swatch
+       Badges
+       Panel, section and Next foot
+       List and tree rows
+       Tooltip and toast
+       Dialogue and inspector
+       Rail
+       Context bar
+       Canvas overlays
+       Processing overlay
+
+     DESIGN SYSTEM COMPONENTS: V5
+       Tags, ledes and choice cards
+       Action list
+       Dense rail
+       Map controls' menus
+       Crop control
+       World bar
+       Worlds
+       World overview board
+       Panel bodies
+       State marks
+       Segmented choices
+       Go links
+       Notices
+       Notice block
+       Overview cards
+       Share bar
+       Export dialogue
+       Report sheet
+       Export to an existing scene
+       Drawing on screen
+
+     LOCAL STUDIO
+       Settlement bar and levels
+       Settlement map controls
+       Households and supply on the map
+       Settlement legends
+       Settlement panels
+       Four versions
+       Kept version
+       Settlement maps menu
+       Settlement maps table
+       Touch: the components
+
+     WORLD PAGES
+       Read by
+       World tables
+       Page parts
+       World overview page
+
+     BASE CONTROLS
+       Scrollbars
+       The host's tooltip
+       Plain buttons
+       Inputs
+       Selects and options
+       Checkboxes and radio buttons
+       Links
+       Two-column layout
+       Fieldsets and forms
+       Text and states
+
+     UTILITY CLASSES
+       Tool content
+
+     SCENE SIDEBAR BUTTON
+
+     MAIN UI
+       Range sliders
+       Stacked form groups
+       Map area
+       The context bar's layout
+       Tool panel
+       Tool panel paused while painting
+       Biome legend
+       Move and zoom controls
+       Dropdown menu
+       Pin and route pickers
+       Custom select
+       Setting rows
+       Dialogue layout
+       Inspector layout
+       Processing card
+       Biome rule editor
+       Biome group card
+       Rule row
+       Axis track
+       Custom rule rows
+       Regions panel
+       Spacing helpers
+       Entered figures on settlement pins
+       Cultures on political regions
+       Inspect: the map card, the held point and the touch sheet
+       Touch targets
+       Map stack
+=================================================================== */
+
+/* ===================================================================
    --- COMMON UI ELEMENTS ---
 =================================================================== */
 
-/* --- HEADINGS ---
+/* --- Headings ---
    A heading in the studio has no look of its own until a class of ours gives it one: no margin,
    padding or border, the font and colour of the text around it. Foundry's stylesheet gives every
    h1 to h6 its own font, size, colour, margins, line height and borders, and the browser gives each
@@ -22,7 +141,8 @@
     text-shadow: none;
 }
 
-/* --- UI ICONS --- */
+/* --- Icons ---
+   How an icon is drawn; which picture each name shows is in fwmb-icons.css. */
 .fwmb-icon {
     display: inline-block;
     width: var(--fwmb-size-20);
@@ -51,502 +171,6 @@
     transform: scaleX(calc(-1 * var(--fwmb-dir-flip)));
 }
 
-/* --- MATERIAL DESIGN ICONS --- */
-.fwmb-icon--map {
-    --fwmb-mask: url("../assets/icons/map.svg");
-}
-.fwmb-icon--hex {
-    --fwmb-mask: url("../assets/icons/hive.svg");
-}
-.fwmb-icon--layers {
-    --fwmb-mask: url("../assets/icons/layers.svg");
-}
-.fwmb-icon--gradient {
-    --fwmb-mask: url("../assets/icons/gradient.svg");
-}
-.fwmb-icon--history {
-    --fwmb-mask: url("../assets/icons/history.svg");
-}
-.fwmb-icon--detail {
-    --fwmb-mask: url("../assets/icons/filter_list.svg");
-}
-.fwmb-icon--pentagon {
-    --fwmb-mask: url("../assets/icons/pentagon.svg");
-}
-.fwmb-icon--generate {
-    --fwmb-mask: url("../assets/icons/castle.svg");
-}
-.fwmb-icon--elevation {
-    --fwmb-mask: url("../assets/icons/elevation.svg");
-}
-.fwmb-icon--check {
-    --fwmb-mask: url("../assets/icons/check.svg");
-}
-.fwmb-icon--shuffle {
-    --fwmb-mask: url("../assets/icons/shuffle.svg");
-}
-.fwmb-icon--travel-explore {
-    --fwmb-mask: url("../assets/icons/travel_explore.svg");
-}
-.fwmb-icon--file-open {
-    --fwmb-mask: url("../assets/icons/file_open.svg");
-}
-.fwmb-icon--save {
-    --fwmb-mask: url("../assets/icons/save.svg");
-}
-.fwmb-icon--save-as {
-    --fwmb-mask: url("../assets/icons/save_as.svg");
-}
-.fwmb-icon--accept {
-    --fwmb-mask: url("../assets/icons/check.svg");
-}
-.fwmb-icon--delete {
-    --fwmb-mask: url("../assets/icons/delete.svg");
-}
-.fwmb-icon--cancel {
-    --fwmb-mask: url("../assets/icons/cancel.svg");
-}
-.fwmb-icon--arrow-back {
-    --fwmb-mask: url("../assets/icons/arrow_back.svg");
-}
-.fwmb-icon--colorize {
-    --fwmb-mask: url("../assets/icons/colorize.svg");
-}
-.fwmb-icon--brush {
-    --fwmb-mask: url("../assets/icons/brush.svg");
-}
-.fwmb-icon--select {
-    --fwmb-mask: url("../assets/icons/select.svg");
-}
-.fwmb-icon--open-with {
-    --fwmb-mask: url("../assets/icons/open_with.svg");
-}
-.fwmb-icon--grid-on {
-    --fwmb-mask: url("../assets/icons/grid_3x3.svg");
-}
-.fwmb-icon--grid-off {
-    --fwmb-mask: url("../assets/icons/grid_3x3_off.svg");
-}
-.fwmb-icon--zoom-in {
-    --fwmb-mask: url("../assets/icons/zoom_in.svg");
-}
-.fwmb-icon--zoom-out {
-    --fwmb-mask: url("../assets/icons/zoom_out.svg");
-}
-.fwmb-icon--center-focus {
-    --fwmb-mask: url("../assets/icons/center_focus_strong.svg");
-}
-/* v5's own (see icons-licence.md): a world, the Geology map, Create, and the Out of date mark */
-.fwmb-icon--public {
-    --fwmb-mask: url("../assets/icons/public.svg");
-}
-.fwmb-icon--strata {
-    --fwmb-mask: url("../assets/icons/strata.svg");
-}
-/* The Aerial map (Layers 4): Material Symbols' cloud */
-.fwmb-icon--cloud {
-    --fwmb-mask: url("../assets/icons/cloud.svg");
-}
-.fwmb-icon--mode-create {
-    --fwmb-mask: url("../assets/icons/mode_create.svg");
-}
-.fwmb-icon--underground {
-    --fwmb-mask: url("../assets/icons/format_image_back.svg");
-}
-.fwmb-icon--link-vertical {
-    --fwmb-mask: url("../assets/icons/swap_vertical_circle.svg");
-}
-.fwmb-icon--arrow-circle-down {
-    --fwmb-mask: url("../assets/icons/arrow_circle_down.svg");
-}
-.fwmb-icon--arrow-circle-up {
-    --fwmb-mask: url("../assets/icons/arrow_circle_up.svg");
-}
-.fwmb-icon--list-arrow {
-    --fwmb-mask: url("../assets/icons/list_arrow.svg");
-}
-.fwmb-icon--landslide {
-    --fwmb-mask: url("../assets/icons/landslide.svg");
-}
-.fwmb-icon--warning-mark {
-    --fwmb-mask: url("../assets/icons/warning_mark.svg");
-}
-.fwmb-icon--broken-image {
-    --fwmb-mask: url("../assets/icons/broken_image.svg");
-}
-.fwmb-icon--location-off {
-    --fwmb-mask: url("../assets/icons/location_off.svg");
-}
-.fwmb-icon--run {
-    --fwmb-mask: url("../assets/icons/play_arrow.svg");
-}
-.fwmb-icon--groups {
-    --fwmb-mask: url("../assets/icons/groups.svg");
-}
-.fwmb-icon--tune {
-    --fwmb-mask: url("../assets/icons/tune.svg");
-}
-.fwmb-icon--landscape {
-    --fwmb-mask: url("../assets/icons/landscape.svg");
-}
-.fwmb-icon--water-drop {
-    --fwmb-mask: url("../assets/icons/water_drop.svg");
-}
-.fwmb-icon--format-color-reset {
-    --fwmb-mask: url("../assets/icons/format_color_reset.svg");
-}
-.fwmb-icon--temperature {
-    --fwmb-mask: url("../assets/icons/device_thermostat.svg");
-}
-.fwmb-icon--forest {
-    --fwmb-mask: url("../assets/icons/forest.svg");
-}
-.fwmb-icon--location-city {
-    --fwmb-mask: url("../assets/icons/location_city.svg");
-}
-/* A settlement's levels (L-under b): stairs for an entrance or hall, home for a town, hardware for a mine */
-.fwmb-icon--stairs {
-    --fwmb-mask: url("../assets/icons/stairs.svg");
-}
-.fwmb-icon--home {
-    --fwmb-mask: url("../assets/icons/home.svg");
-}
-.fwmb-icon--hardware {
-    --fwmb-mask: url("../assets/icons/hardware.svg");
-}
-.fwmb-icon--folder-open {
-    --fwmb-mask: url("../assets/icons/folder_open.svg");
-}
-.fwmb-icon--edit-arrow-down {
-    --fwmb-mask: url("../assets/icons/edit_arrow_down.svg");
-}
-.fwmb-icon--edit-arrow-up {
-    --fwmb-mask: url("../assets/icons/edit_arrow_up.svg");
-}
-.fwmb-icon--undo {
-    --fwmb-mask: url("../assets/icons/undo.svg");
-}
-.fwmb-icon--redo {
-    --fwmb-mask: url("../assets/icons/redo.svg");
-}
-.fwmb-icon--format-paint {
-    --fwmb-mask: url("../assets/icons/format_paint.svg");
-}
-.fwmb-icon--format-color-fill {
-    --fwmb-mask: url("../assets/icons/format_color_fill.svg");
-}
-.fwmb-icon--add-location-alt {
-    --fwmb-mask: url("../assets/icons/add_location_alt.svg");
-}
-.fwmb-icon--ink-eraser {
-    --fwmb-mask: url("../assets/icons/ink_eraser.svg");
-}
-.fwmb-icon--three-d {
-    --fwmb-mask: url("../assets/icons/3d.svg");
-}
-.fwmb-icon--scatter-plot {
-    --fwmb-mask: url("../assets/icons/scatter_plot.svg");
-}
-.fwmb-icon--content-copy {
-    --fwmb-mask: url("../assets/icons/content_copy.svg");
-}
-.fwmb-icon--edit {
-    --fwmb-mask: url("../assets/icons/edit.svg");
-}
-.fwmb-icon--edit-off {
-    --fwmb-mask: url("../assets/icons/edit_off.svg");
-}
-.fwmb-icon--edit-square {
-    --fwmb-mask: url("../assets/icons/edit_square.svg");
-}
-.fwmb-icon--file-export {
-    --fwmb-mask: url("../assets/icons/file_export.svg");
-}
-.fwmb-icon--upload-file {
-    --fwmb-mask: url("../assets/icons/upload_file.svg");
-}
-.fwmb-icon--more-vert {
-    --fwmb-mask: url("../assets/icons/more_vert.svg");
-}
-.fwmb-icon--contrast {
-    --fwmb-mask: url("../assets/icons/contrast.svg");
-}
-.fwmb-icon--fullscreen {
-    --fwmb-mask: url("../assets/icons/fullscreen.svg");
-}
-.fwmb-icon--fullscreen_exit {
-    --fwmb-mask: url("../assets/icons/fullscreen_exit.svg");
-}
-.fwmb-icon--help {
-    --fwmb-mask: url("../assets/icons/help.svg");
-}
-.fwmb-icon--open-in-new {
-    --fwmb-mask: url("../assets/icons/open_in_new.svg");
-}
-.fwmb-icon--image {
-    --fwmb-mask: url("../assets/icons/image.svg");
-}
-.fwmb-icon--insert-text {
-    --fwmb-mask: url("../assets/icons/insert_text.svg");
-}
-.fwmb-icon--filter-center-focus {
-    --fwmb-mask: url("../assets/icons/filter_center_focus.svg");
-}
-.fwmb-icon--visibility {
-    --fwmb-mask: url("../assets/icons/visibility.svg");
-}
-.fwmb-icon--visibility-off {
-    --fwmb-mask: url("../assets/icons/visibility_off.svg");
-}
-.fwmb-icon--place {
-    --fwmb-mask: url("../assets/icons/add_location.svg");
-}
-.fwmb-icon--timeline {
-    --fwmb-mask: url("../assets/icons/timeline.svg");
-}
-.fwmb-icon--arrow-drop-down {
-    --fwmb-mask: url("../assets/icons/arrow_drop_down.svg");
-}
-.fwmb-icon--explore {
-    --fwmb-mask: url("../assets/icons/explore.svg");
-}
-.fwmb-icon--png {
-    --fwmb-mask: url("../assets/icons/file_png.svg");
-}
-.fwmb-icon--add {
-    --fwmb-mask: url("../assets/icons/add.svg");
-}
-.fwmb-icon--drag-indicator {
-    --fwmb-mask: url("../assets/icons/drag_indicator.svg");
-}
-.fwmb-icon--arrow-upward {
-    --fwmb-mask: url("../assets/icons/arrow_upward.svg");
-}
-.fwmb-icon--arrow-downward {
-    --fwmb-mask: url("../assets/icons/arrow_downward.svg");
-}
-.fwmb-icon--subdirectory {
-    --fwmb-mask: url("../assets/icons/subdirectory_arrow_right.svg");
-}
-.fwmb-icon--merge {
-    --fwmb-mask: url("../assets/icons/call_merge.svg");
-}
-.fwmb-icon--remove {
-    --fwmb-mask: url("../assets/icons/remove.svg");
-}
-.fwmb-icon--variable-remove {
-    --fwmb-mask: url("../assets/icons/variable_remove.svg");
-}
-.fwmb-icon--gesture {
-    --fwmb-mask: url("../assets/icons/gesture.svg");
-}
-.fwmb-icon--slope {
-    --fwmb-mask: url("../assets/icons/signal_cellular_null.svg");
-}
-.fwmb-icon--plateau {
-    --fwmb-mask: url("../assets/icons/rectangle.svg");
-}
-.fwmb-icon--security {
-    --fwmb-mask: url("../assets/icons/security.svg");
-}
-.fwmb-icon--lock {
-    --fwmb-mask: url("../assets/icons/lock.svg");
-}
-.fwmb-icon--lock-open {
-    --fwmb-mask: url("../assets/icons/lock_open.svg");
-}
-.fwmb-icon--crop {
-    --fwmb-mask: url("../assets/icons/crop.svg");
-}
-.fwmb-icon--water {
-    --fwmb-mask: url("../assets/icons/water.svg");
-}
-.fwmb-icon--upgrade {
-    --fwmb-mask: url("../assets/icons/upgrade.svg");
-}
-.fwmb-icon--sync {
-    --fwmb-mask: url("../assets/icons/sync.svg");
-}
-.fwmb-icon--sync_disabled {
-    --fwmb-mask: url("../assets/icons/sync_disabled.svg");
-}
-.fwmb-icon--info {
-    --fwmb-mask: url("../assets/icons/info.svg");
-}
-.fwmb-icon--palette {
-    --fwmb-mask: url("../assets/icons/palette.svg");
-}
-.fwmb-icon--ssid-chart {
-    --fwmb-mask: url("../assets/icons/ssid_chart.svg");
-}
-
-/* --- PINHEAD ICONS --- */
-.fwmb-icon--anchor {
-    --fwmb-mask: url("../assets/pinhead-icons/anchor.svg");
-}
-.fwmb-icon--bridge {
-    --fwmb-mask: url("../assets/pinhead-icons/bridge.svg");
-}
-.fwmb-icon--castle_keep {
-    --fwmb-mask: url("../assets/pinhead-icons/castle_keep.svg");
-}
-.fwmb-icon--castle {
-    --fwmb-mask: url("../assets/pinhead-icons/castle.svg");
-}
-.fwmb-icon--cave {
-    --fwmb-mask: url("../assets/pinhead-icons/cave.svg");
-}
-.fwmb-icon--cindercone_volcano_erupting {
-    --fwmb-mask: url("../assets/pinhead-icons/cindercone_volcano_erupting.svg");
-}
-.fwmb-icon--circle {
-    --fwmb-mask: url("../assets/pinhead-icons/circle.svg");
-}
-.fwmb-icon--circle_outline {
-    --fwmb-mask: url("../assets/pinhead-icons/circle_outline.svg");
-}
-.fwmb-icon--circle_outline_with_dot {
-    --fwmb-mask: url("../assets/pinhead-icons/circle_outline_with_dot.svg");
-}
-.fwmb-icon--city_gate {
-    --fwmb-mask: url("../assets/pinhead-icons/city_gate.svg");
-}
-.fwmb-icon--column_shrine {
-    --fwmb-mask: url("../assets/pinhead-icons/column_shrine.svg");
-}
-.fwmb-icon--domed_tower {
-    --fwmb-mask: url("../assets/pinhead-icons/domed_tower.svg");
-}
-.fwmb-icon--dot {
-    --fwmb-mask: url("../assets/pinhead-icons/dot.svg");
-}
-.fwmb-icon--dot_outline {
-    --fwmb-mask: url("../assets/pinhead-icons/dot_outline.svg");
-}
-.fwmb-icon--fortress {
-    --fwmb-mask: url("../assets/pinhead-icons/fortress.svg");
-}
-.fwmb-icon--geyser_from_ground {
-    --fwmb-mask: url("../assets/pinhead-icons/geyser_from_ground.svg");
-}
-.fwmb-icon--map_pin {
-    --fwmb-mask: url("../assets/pinhead-icons/map_pin.svg");
-}
-.fwmb-icon--map_pin_outline {
-    --fwmb-mask: url("../assets/pinhead-icons/map_pin_outline.svg");
-}
-.fwmb-icon--map_pin_outline_with_dot {
-    --fwmb-mask: url("../assets/pinhead-icons/map_pin_outline_with_dot.svg");
-}
-.fwmb-icon--map_pin_with_dot {
-    --fwmb-mask: url("../assets/pinhead-icons/map_pin_with_dot.svg");
-}
-.fwmb-icon--megalith {
-    --fwmb-mask: url("../assets/pinhead-icons/megalith.svg");
-}
-.fwmb-icon--mineshaft_profile {
-    --fwmb-mask: url("../assets/pinhead-icons/mineshaft_profile.svg");
-}
-.fwmb-icon--obelisk {
-    --fwmb-mask: url("../assets/pinhead-icons/obelisk.svg");
-}
-.fwmb-icon--obelisk_on_plinth {
-    --fwmb-mask: url("../assets/pinhead-icons/obelisk_on_plinth.svg");
-}
-.fwmb-icon--place_of_worship_building {
-    --fwmb-mask: url("../assets/pinhead-icons/place_of_worship_building.svg");
-}
-.fwmb-icon--shipwreck_in_water {
-    --fwmb-mask: url("../assets/pinhead-icons/shipwreck_in_water.svg");
-}
-.fwmb-icon--skull {
-    --fwmb-mask: url("../assets/pinhead-icons/skull.svg");
-}
-.fwmb-icon--star {
-    --fwmb-mask: url("../assets/pinhead-icons/star.svg");
-}
-.fwmb-icon--circle_outline_with_dot_outline {
-    --fwmb-mask: url("../assets/pinhead-icons/circle_outline_with_dot_outline.svg");
-}
-.fwmb-icon--circle_outline_with_star {
-    --fwmb-mask: url("../assets/pinhead-icons/circle_outline_with_star.svg");
-}
-.fwmb-icon--circle_with_dot {
-    --fwmb-mask: url("../assets/pinhead-icons/circle_with_dot.svg");
-}
-.fwmb-icon--circle_with_dot_outline {
-    --fwmb-mask: url("../assets/pinhead-icons/circle_with_dot_outline.svg");
-}
-.fwmb-icon--broadleaved_tree {
-    --fwmb-mask: url("../assets/pinhead-icons/broadleaved_tree.svg");
-}
-.fwmb-icon--campsite {
-    --fwmb-mask: url("../assets/pinhead-icons/campsite.svg");
-}
-.fwmb-icon--cannon {
-    --fwmb-mask: url("../assets/pinhead-icons/cannon.svg");
-}
-.fwmb-icon--classical_building {
-    --fwmb-mask: url("../assets/pinhead-icons/classical_building.svg");
-}
-.fwmb-icon--conifer_tree {
-    --fwmb-mask: url("../assets/pinhead-icons/conifer_tree.svg");
-}
-.fwmb-icon--dagger {
-    --fwmb-mask: url("../assets/pinhead-icons/dagger.svg");
-}
-.fwmb-icon--dot_with_rays_down {
-    --fwmb-mask: url("../assets/pinhead-icons/dot_with_rays_down.svg");
-}
-.fwmb-icon--dot_with_rays_left {
-    --fwmb-mask: url("../assets/pinhead-icons/dot_with_rays_left.svg");
-}
-.fwmb-icon--dot_with_rays_right {
-    --fwmb-mask: url("../assets/pinhead-icons/dot_with_rays_right.svg");
-}
-.fwmb-icon--dot_with_rays_up {
-    --fwmb-mask: url("../assets/pinhead-icons/dot_with_rays_up.svg");
-}
-.fwmb-icon--exclamation_point {
-    --fwmb-mask: url("../assets/pinhead-icons/exclamation_point.svg");
-}
-.fwmb-icon--fence {
-    --fwmb-mask: url("../assets/pinhead-icons/fence.svg");
-}
-.fwmb-icon--flagstick_with_pennant {
-    --fwmb-mask: url("../assets/pinhead-icons/flagstick_with_pennant.svg");
-}
-.fwmb-icon--gable_roofed_shelter {
-    --fwmb-mask: url("../assets/pinhead-icons/gable_roofed_shelter.svg");
-}
-.fwmb-icon--gravestone {
-    --fwmb-mask: url("../assets/pinhead-icons/gravestone.svg");
-}
-.fwmb-icon--jp_landmark {
-    --fwmb-mask: url("../assets/pinhead-icons/jp_landmark.svg");
-}
-.fwmb-icon--lighthouse {
-    --fwmb-mask: url("../assets/pinhead-icons/lighthouse.svg");
-}
-.fwmb-icon--memorial_stone {
-    --fwmb-mask: url("../assets/pinhead-icons/memorial_stone.svg");
-}
-.fwmb-icon--mesoamerican_pyramid {
-    --fwmb-mask: url("../assets/pinhead-icons/mesoamerican_pyramid.svg");
-}
-.fwmb-icon--observatory_dome {
-    --fwmb-mask: url("../assets/pinhead-icons/observatory_dome.svg");
-}
-.fwmb-icon--palace {
-    --fwmb-mask: url("../assets/pinhead-icons/palace.svg");
-}
-.fwmb-icon--question_mark {
-    --fwmb-mask: url("../assets/pinhead-icons/question_mark.svg");
-}
-.fwmb-icon--wall_tent {
-    --fwmb-mask: url("../assets/pinhead-icons/wall_tent.svg");
-}
-
 /* ===================================================================
    --- DESIGN SYSTEM COMPONENTS ---
    The design system's component styles: buttons, modes, fields, badges, panels and sections,
@@ -559,6 +183,8 @@
 .fwmb {
     font: 400 0.8125rem/1.125rem var(--fwmb-font-ui);
     color: var(--fwmb-text-primary);
+    --fwmb-range-track-height: 0.375rem;
+    --fwmb-range-thumb-size: 1rem;
 }
 .fwmb *,
 .fwmb *::before,
@@ -566,13 +192,13 @@
     box-sizing: border-box;
 }
 
-/* ---------- Icons: a small size beside the default ---------- */
+/* --- Small icons --- */
 .fwmb-icon--small {
     width: 1rem;
     height: 1rem;
 }
 
-/* ---------- Section titles and labels ---------- */
+/* --- Section titles and labels --- */
 /* A title's state marks wrap under it where the inspector is narrow (Out of date, Unsaved) */
 .fwmb-section-title {
     display: flex;
@@ -602,22 +228,8 @@
     font: 500 0.8125rem/1rem var(--fwmb-font-readout);
     font-variant-numeric: tabular-nums;
 }
-.fwmb-info {
-    width: 1rem;
-    height: 1rem;
-    border-radius: 50%;
-    border: 1.5px solid currentColor;
-    color: var(--fwmb-text-muted);
-    display: inline-grid;
-    place-items: center;
-    font: 700 0.625rem/1 var(--fwmb-font-ui);
-    flex: none;
-}
-.fwmb-info::before {
-    content: "i";
-}
 
-/* ---------- Buttons ---------- */
+/* --- Buttons --- */
 .fwmb-btn {
     height: 1.75rem;
     min-width: 1.75rem;
@@ -643,8 +255,6 @@
 .fwmb-btn:focus-visible,
 .fwmb-mode:focus-visible,
 .fwmb-input:focus-visible,
-.fwmb-select:focus-visible,
-.fwmb-check:focus-visible .fwmb-box,
 .fwmb-swatch:focus-visible,
 .fwmb-list-item:focus-visible,
 .fwmb-rail-btn:focus-visible,
@@ -655,8 +265,7 @@
 }
 .fwmb-btn:disabled,
 .fwmb-mode:disabled,
-.fwmb-input:disabled,
-.fwmb-select:disabled {
+.fwmb-input:disabled {
     opacity: 0.45;
     cursor: default;
     pointer-events: none;
@@ -774,7 +383,7 @@
     color: var(--fwmb-accent-secondary-hover);
 }
 
-/* ---------- Mode buttons (the context bar's pointer modes; a radio group) ---------- */
+/* --- Mode buttons --- */
 .fwmb-modes {
     display: inline-flex;
     gap: 0.25rem;
@@ -801,9 +410,8 @@
     color: var(--fwmb-text-on-accent);
 }
 
-/* ---------- Fields ---------- */
-.fwmb-input,
-.fwmb-select {
+/* --- Fields --- */
+.fwmb-input {
     height: 1.75rem;
     min-width: 7.5rem;
     padding: 0 0.5rem;
@@ -823,36 +431,15 @@
     font: 500 0.8125rem/1rem var(--fwmb-font-readout);
     font-variant-numeric: tabular-nums;
 }
-.fwmb-input:hover,
-.fwmb-select:hover {
+.fwmb-input:hover {
     border-color: var(--fwmb-accent-main);
-}
-.fwmb-input--placeholder {
-    color: var(--fwmb-text-muted);
 }
 .fwmb-input[aria-invalid="true"] {
     border-color: var(--fwmb-color-danger);
     box-shadow: inset 0 0 0 1px var(--fwmb-color-danger);
 }
-.fwmb-field-error {
-    color: var(--fwmb-color-danger);
-    font-size: 0.75rem;
-    line-height: 1rem;
-}
-.fwmb-select {
-    justify-content: space-between;
-    cursor: pointer;
-}
-.fwmb-select::after {
-    content: "";
-    width: 0;
-    height: 0;
-    border-left: 0.3125rem solid transparent;
-    border-right: 0.3125rem solid transparent;
-    border-top: 0.375rem solid var(--fwmb-text-secondary);
-}
 
-/* ---------- Slider: label row (name, info, value) above a full-width track ---------- */
+/* --- Slider --- */
 .fwmb-slider-group {
     display: grid;
     grid-template-columns: 1fr auto;
@@ -872,63 +459,13 @@
     color: var(--fwmb-accent-main);
 }
 
-/* ---------- Checkbox and switch ---------- */
-.fwmb-check {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    cursor: pointer;
-}
-.fwmb-check .fwmb-box {
-    width: 1rem;
-    height: 1rem;
-    border-radius: 3px;
-    border: 1.5px solid var(--fwmb-border-strong);
-    background: var(--fwmb-bg-base);
-    display: grid;
-    place-items: center;
-}
-.fwmb-check:hover .fwmb-box {
-    border-color: var(--fwmb-accent-main);
-}
-.fwmb-check[aria-checked="true"] .fwmb-box {
-    background: var(--fwmb-fill-accent);
-    border-color: var(--fwmb-fill-accent-edge);
-}
-.fwmb-check[aria-checked="true"] .fwmb-box::after {
-    content: "";
-    width: 0.5rem;
-    height: 0.25rem;
-    border: 2px solid var(--fwmb-text-on-accent);
-    border-top: 0;
-    border-right: 0;
-    transform: rotate(-45deg) translate(1px, -1px);
-}
-.fwmb-check[aria-checked="mixed"] .fwmb-box::after {
-    content: "";
-    width: 0.5rem;
-    height: 0.125rem;
-    background: var(--fwmb-accent-main);
-}
 
-/* ---------- Colour swatch ---------- */
-.fwmb-swatch {
-    width: 1.75rem;
-    height: 1.75rem;
-    border-radius: 6px;
-    border: 1px solid var(--fwmb-border-strong);
-    background: var(--swatch, transparent);
-    cursor: pointer;
-    flex: none;
-}
-.fwmb-swatch--wide {
-    width: 4rem;
-}
+/* --- Colour swatch --- */
 .fwmb-swatch:hover {
     border-color: var(--fwmb-accent-main);
 }
 
-/* ---------- Badges ---------- */
+/* --- Badges --- */
 .fwmb-badge {
     display: inline-flex;
     align-items: center;
@@ -956,12 +493,8 @@
     font-family: var(--fwmb-font-readout);
     font-variant-numeric: tabular-nums;
 }
-.fwmb-badge--problem {
-    background: var(--fwmb-fill-negative);
-    color: var(--fwmb-text-inverse);
-}
 
-/* ---------- Panel, section (collapsible) and Next footer ---------- */
+/* --- Panel, section and Next foot --- */
 .fwmb-panel {
     background: var(--fwmb-bg-panel);
     border-inline-end: 1px solid var(--fwmb-border-main);
@@ -1142,7 +675,7 @@
     gap: 0.25rem;
 }
 
-/* ---------- List and tree rows ---------- */
+/* --- List and tree rows --- */
 .fwmb-list {
     display: flex;
     flex-direction: column;
@@ -1151,7 +684,7 @@
 .fwmb-list-item {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--fwmb-size-4);
     min-height: 2.25rem;
     padding: 0 0.5rem;
     padding-inline-start: calc(0.5rem + var(--depth, 0) * 1.25rem);
@@ -1240,10 +773,10 @@
     background: var(--fwmb-bg-hover);
 }
 /* A row's own buttons show their hover over the row's: one step up from the row's hover */
-.fwmb .fwmb-list-item :is(button, .fwmb-btn, .fwmb-eye, a):hover {
+.fwmb .fwmb-list-item :is(button, .fwmb-btn, a):hover {
     background: var(--fwmb-bg-highlight);
 }
-.fwmb .fwmb-list-item:is([aria-selected="true"], .fwmb-is-working) :is(button, .fwmb-btn, .fwmb-eye, a):hover {
+.fwmb .fwmb-list-item:is([aria-selected="true"], .fwmb-is-working) :is(button, .fwmb-btn, a):hover {
     background: var(--fwmb-bg-hover);
 }
 /* Delete keeps its own hover in a row (an icon button included): it fills with the negative tone, as
@@ -1310,8 +843,6 @@
 .fwmb-history-realm {
     flex: 1;
     min-inline-size: 0;
-}
-.fwmb-history-realm {
     display: flex;
     flex-direction: column;
     padding-block: 0.25rem;
@@ -1465,9 +996,6 @@
 .fwmb-list-item[aria-expanded="true"] .fwmb-tw::before {
     transform: rotate(90deg);
 }
-.fwmb-list-item--add {
-    color: var(--fwmb-text-muted);
-}
 /* Creating entries: every open branch ends with an add row that adds to that branch, indented to
    where the new entry will sit; an empty level says so above it; a new entry is named in its row */
 .fwmb-list-add {
@@ -1507,32 +1035,6 @@
     min-width: 0;
     height: 1.5rem;
 }
-.fwmb-eye {
-    width: 1.5rem;
-    height: 1.5rem;
-    display: grid;
-    place-items: center;
-    border-radius: 6px;
-    flex: none;
-    color: var(--fwmb-accent-main);
-}
-.fwmb-eye::before {
-    content: "";
-    width: 0.875rem;
-    height: 0.5625rem;
-    border: 1.5px solid currentColor;
-    border-radius: 50% / 60%;
-    background: radial-gradient(circle, currentColor 0 32%, transparent 36%);
-}
-.fwmb-eye--gm {
-    color: var(--fwmb-color-warning);
-}
-.fwmb-eye--off {
-    color: var(--fwmb-text-muted);
-}
-.fwmb-eye--off::before {
-    background: linear-gradient(135deg, transparent 45%, currentColor 45% 55%, transparent 55%);
-}
 .fwmb-chip-swatch {
     width: 0.75rem;
     height: 0.75rem;
@@ -1566,46 +1068,8 @@
     line-height: 1;
 }
 
-/* ---------- Menus (popover) ---------- */
-.fwmb-dropdown-menu {
-    min-width: 11rem;
-    padding: 0.25rem;
-    border-radius: 10px;
-    border: 1px solid var(--fwmb-border-main);
-    background: var(--fwmb-bg-panel);
-    box-shadow: var(--fwmb-shadow-popout);
-    display: flex;
-    flex-direction: column;
-}
-.fwmb-menu-item {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    height: 1.875rem;
-    padding: 0 0.5rem;
-    border-radius: 6px;
-    color: var(--fwmb-text-primary);
-    cursor: pointer;
-}
-.fwmb-menu-item:is(:hover, :focus-visible) {
-    background: var(--fwmb-bg-hover);
-    outline: none;
-}
-.fwmb-menu-item--danger {
-    color: var(--fwmb-color-danger);
-}
-.fwmb-menu-item .fwmb-kbd {
-    margin-inline-start: auto;
-    color: var(--fwmb-text-muted);
-    font: 500 0.75rem/1 var(--fwmb-font-readout);
-}
-.fwmb-menu-sep {
-    height: 1px;
-    background: var(--fwmb-border-subtle);
-    margin: 0.25rem 0;
-}
 
-/* ---------- Tooltip and toast ---------- */
+/* --- Tooltip and toast --- */
 .fwmb-tooltip {
     max-width: 16rem;
     padding: 0.375rem 0.625rem;
@@ -1615,10 +1079,6 @@
     font-size: 0.75rem;
     line-height: 1rem;
     box-shadow: var(--fwmb-shadow-popout);
-}
-.fwmb-tooltip .fwmb-key {
-    font-weight: 700;
-    display: block;
 }
 .fwmb-toast {
     display: flex;
@@ -1641,14 +1101,8 @@
     flex: none;
     background: var(--fwmb-color-success);
 }
-.fwmb-toast--warn .fwmb-dot {
-    background: var(--fwmb-color-warning);
-}
-.fwmb-toast--error .fwmb-dot {
-    background: var(--fwmb-color-danger);
-}
 
-/* ---------- Dialogue (modal) and inspector (docked): the same Overlay, two placements ---------- */
+/* --- Dialogue and inspector --- */
 .fwmb-overlay {
     display: flex;
     flex-direction: column;
@@ -1677,9 +1131,6 @@
 .fwmb-overlay-header .fwmb-kind {
     color: var(--fwmb-text-muted);
     font-size: 0.75rem;
-}
-.fwmb-overlay-header .fwmb-close {
-    margin-inline-start: auto;
 }
 .fwmb-overlay-body {
     padding: 0.75rem;
@@ -1777,16 +1228,8 @@
     margin-block: 0;
     line-height: 1rem;
 }
-.fwmb-overlay-footer > .fwmb-start .fwmb-check {
-    margin: 0;
-}
-.fwmb-scrim {
-    position: absolute;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.45);
-}
 
-/* ---------- Rail (left tool strip) ---------- */
+/* --- Rail --- */
 .fwmb-rail-stage {
     font: 700 0.625rem/1 var(--fwmb-font-ui);
     letter-spacing: 0.06em;
@@ -1859,7 +1302,7 @@
     margin: 0.25rem 0;
 }
 
-/* ---------- Context bar (above the canvas, never over it; one row) ---------- */
+/* --- Context bar --- */
 .fwmb-edit-toolbar .fwmb-sep {
     width: 1px;
     height: 1.5rem;
@@ -1872,8 +1315,7 @@
     gap: 0.375rem;
     color: var(--fwmb-text-secondary);
 }
-.fwmb-edit-toolbar .fwmb-state b,
-.fwmb-edit-toolbar .fwmb-state--working {
+.fwmb-edit-toolbar .fwmb-state b {
     color: var(--fwmb-accent-secondary);
 }
 .fwmb-edit-toolbar .fwmb-grow {
@@ -1884,7 +1326,7 @@
     column-gap: 0.5rem;
 }
 
-/* ---------- Canvas and its four overlays (always visible while the canvas is) ---------- */
+/* --- Canvas overlays --- */
 .fwmb-map-overlay {
     position: absolute;
     background: var(--fwmb-overlay-bg);
@@ -1983,6 +1425,10 @@
     display: flex;
     align-items: center;
     gap: 0.375rem;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 .fwmb-legends .fwmb-classes i {
     width: 0.625rem;
@@ -2025,7 +1471,7 @@
     border: 1px solid #000;
 }
 
-/* ---------- Processing overlay ---------- */
+/* --- Processing overlay --- */
 .fwmb-processing {
     display: flex;
     flex-direction: column;
@@ -2181,32 +1627,8 @@
     background: var(--fwmb-range-fill);
 }
 
-/* Legend forms (the thematic layers'): a graded scale (.fwmb-ramp), a key + label list whose key is
-   a colour swatch or a symbol (.fwmb-classes), or a plain text list (.fwmb-terms). */
-.fwmb-legends .fwmb-classes .fwmb-sym {
-    width: 0.875rem;
-    height: 0.875rem;
-    flex: none;
-    display: grid;
-    place-items: center;
-    color: var(--fwmb-overlay-text);
-    font: 700 0.75rem/1 var(--fwmb-font-ui);
-}
-.fwmb-legends .fwmb-terms {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    display: flex;
-    flex-direction: column;
-    gap: 0.125rem;
-}
-.fwmb-legends .fwmb-terms li {
-    display: flex;
-    gap: 0.5rem;
-}
-.fwmb-legends .fwmb-terms .fwmb-k {
-    min-width: 4.5rem;
-}
+/* Legend forms (the thematic layers'): a graded scale (.fwmb-ramp), or a key + label list whose key
+   is a colour swatch or a symbol (.fwmb-classes). */
 .fwmb-legends .fwmb-legend.fwmb-is-folded > :not(.fwmb-title) {
     display: none;
 }
@@ -2277,12 +1699,6 @@
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
-}
-.fwmb-legends .fwmb-classes span {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 }
 .fwmb-legends .fwmb-classes span.fwmb-is-current {
     color: var(--fwmb-overlay-accent);
@@ -2386,7 +1802,7 @@
 }
 
 /* ===================================================================
-   --- DESIGN SYSTEM COMPONENTS: v5 ---
+   --- DESIGN SYSTEM COMPONENTS: V5 ---
    The v5 design system's new components (S0 step 0), lifted from its bundle.css: read-only fields,
    the Relief range, ticks and radios, tags, the panel lede, menus' new rows, choice cards and
    action lists, the short rail, the map controls' menus, the marks on the canvas and the crop, the
@@ -2397,74 +1813,8 @@
    bar over its body) comes with the world bar, in step 3.
 =================================================================== */
 
-/* v5: read only (a held regional world's settings): dimmed, dashed */
-.fwmb-is-readonly :is(.fwmb-input, .fwmb-select, .fwmb-range-input, .fwmb-check) {
-    opacity: 0.6;
-}
-.fwmb-is-readonly :is(.fwmb-input, .fwmb-select) {
-    border-style: dashed;
-}
-
-/* v5: a two-handle range with zone toggles above it (Relief): the zones are multi-select, the range
-   spans the lowest to the highest zone chosen, and the handles fine-tune either end */
-.fwmb-range2 {
-    position: relative;
-    height: 0.375rem;
-    border-radius: 3px;
-    background: var(--fwmb-range-track);
-    margin: 0.5rem 0.5rem 0.25rem;
-}
-.fwmb-range2::before {
-    content: "";
-    position: absolute;
-    inset-block: 0;
-    inset-inline-start: var(--from);
-    inset-inline-end: calc(100% - var(--to));
-    background: var(--fwmb-range-fill);
-    border-radius: 3px;
-}
-.fwmb-range2 i {
-    position: absolute;
-    top: -0.3125rem;
-    width: 1rem;
-    height: 1rem;
-    margin-inline-start: -0.5rem;
-    border-radius: 50%;
-    background: var(--fwmb-bg-panel);
-    border: 2px solid var(--fwmb-range-fill);
-}
-
-/* v5: a tick inside a menu row (Show's parts): on, off, or partial (some of its submenu's parts
-   on); a radio (a choice card, a version card) */
-.fwmb-tick {
-    width: 1rem;
-    height: 1rem;
-    flex: none;
-    border: 1.5px solid var(--fwmb-border-strong);
-    border-radius: 3px;
-    background: var(--fwmb-bg-base);
-    display: grid;
-    place-items: center;
-}
-.fwmb-tick--on,
-.fwmb-tick--part {
-    background: var(--fwmb-fill-accent);
-    border-color: var(--fwmb-fill-accent-edge);
-}
-.fwmb-tick--on::after {
-    content: "";
-    width: 0.5rem;
-    height: 0.25rem;
-    border-left: 2px solid var(--fwmb-text-on-accent);
-    border-bottom: 2px solid var(--fwmb-text-on-accent);
-    transform: rotate(-45deg) translate(0.03rem, -0.05rem);
-}
-.fwmb-tick--part::after {
-    content: "";
-    width: 0.5rem;
-    height: 0.125rem;
-    background: var(--fwmb-text-on-accent);
-}
+/* --- Tags, ledes and choice cards --- */
+/* v5: a radio (a choice card, a version card) */
 .fwmb-radio {
     width: 1rem;
     height: 1rem;
@@ -2534,103 +1884,6 @@
     font-size: 0.6875rem;
     color: var(--fwmb-text-muted);
 }
-.fwmb-lock {
-    color: var(--fwmb-text-muted);
-}
-
-/* v5: Worlds as a tree: a world's maps, settlement maps and regional worlds under it */
-.fwmb-tree .fwmb-list-item {
-    min-height: 1.75rem;
-}
-.fwmb-tree .fwmb-list-item .fwmb-state-mark {
-    flex: none;
-}
-.fwmb-worldrow {
-    font-weight: 700;
-}
-
-/* v5: menus: wide, the popover, icons and ends of rows, the current item, submenus, two-line rows,
-   a slider inside a menu, group heads */
-.fwmb-dropdown-menu--wide {
-    min-width: 17rem;
-}
-.fwmb-popover {
-    position: absolute;
-    z-index: 30;
-}
-.fwmb-menu-item > .fwmb-icon {
-    color: var(--fwmb-accent-main);
-}
-.fwmb-menu-item .fwmb-end {
-    margin-inline-start: auto;
-    display: inline-flex;
-    gap: 0.25rem;
-    align-items: center;
-    color: var(--fwmb-text-muted);
-    font-size: 0.75rem;
-}
-.fwmb-menu-item--strong {
-    font-weight: 700;
-}
-.fwmb-menu-item--sub {
-    padding-inline-start: 1.75rem;
-}
-.fwmb-menu-item:is([aria-checked="true"], [aria-current="true"], .fwmb-menu-item--open) {
-    background: var(--fwmb-bg-selected);
-    box-shadow: inset 3px 0 0 var(--fwmb-accent-secondary);
-}
-.fwmb-menu-item .fwmb-submenu {
-    margin-inline-start: auto;
-    color: var(--fwmb-text-muted);
-}
-.fwmb-menu-item .fwmb-submenu::after {
-    content: "›";
-    font-size: 1rem;
-}
-.fwmb-menu-item--partial::after {
-    content: "";
-    width: 0.375rem;
-    height: 0.375rem;
-    border-radius: 50%;
-    background: var(--fwmb-accent-main);
-    margin-inline-start: 0.375rem;
-    flex: none;
-}
-.fwmb-menu-item--two {
-    height: auto;
-    min-height: 2.25rem;
-    padding-block: 0.25rem;
-    align-items: flex-start;
-}
-.fwmb-menu-item--two > :is(.fwmb-icon, .fwmb-tick) {
-    margin-top: 0.125rem;
-}
-.fwmb-desc {
-    display: block;
-    color: var(--fwmb-text-muted);
-    font-size: 0.6875rem;
-    line-height: 0.875rem;
-}
-.fwmb-menu-slider {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.25rem 0.5rem 0.375rem 2.25rem;
-}
-.fwmb-menu-slider .fwmb-range-input {
-    flex: 1;
-}
-.fwmb-menu-slider .fwmb-readout {
-    min-width: 2.5rem;
-    text-align: end;
-}
-.fwmb-menu-head {
-    padding: 0.375rem 0.5rem 0.25rem;
-    color: var(--fwmb-text-muted);
-    font: 700 0.6875rem/1rem var(--fwmb-font-ui);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-}
 
 /* v5: a choice card inside a dialogue (the single Generate's guard, Generate all) */
 .fwmb-choice {
@@ -2668,24 +1921,6 @@
     color: var(--fwmb-text-primary);
 }
 
-/* Styles and icons: a kind's reserved styles under their heading, after its own (S0 step 4b) */
-.fwmb .fwmb-list-heading {
-    display: flex;
-    align-items: center;
-    gap: 0.375rem;
-    padding: 0.5rem 0.5rem 0.25rem;
-    border-top: 1px solid var(--fwmb-border-main);
-    color: var(--fwmb-text-secondary);
-    font-size: var(--fwmb-size-12);
-    font-weight: 700;
-    letter-spacing: var(--fwmb-letter-spacing-wide);
-    text-transform: uppercase;
-}
-.fwmb .fwmb-list-heading .fwmb-icon {
-    width: 0.875rem;
-    height: 0.875rem;
-}
-
 /* A culture's Dwelling and Mining affinity, drawn for the Underground track (S0 step 4b) */
 /* Generate all's and the guard's dialogues (S0 step 4b): the choice cards one above the other,
    each card's text a column; a checkbox with its label at the footer's start */
@@ -2708,16 +1943,11 @@
 .fwmb .fwmb-choice-text .fwmb-meta {
     margin: 0;
 }
-.fwmb .fwmb-checkbox-label {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    cursor: pointer;
-}
 .fwmb .fwmb-overlay:is(.fwmb-update-all-dialog, .fwmb-guard-dialog, .fwmb-newer-dialog) {
     width: min(34rem, calc(100% - 2rem));
 }
 
+/* --- Action list --- */
 /* v5: an action list: more than two or three secondary actions become one card of rows (icon, bold
    label, a short note, chevron) under one primary button; Delete apart below; renaming is the Name
    field */
@@ -2789,6 +2019,7 @@
     border-block-start: 1px solid var(--fwmb-border-subtle);
 }
 
+/* --- Dense rail --- */
 /* v5: the dense rail, its first fold (data-fwmb-short, see StudioLayout; S0 step 6, when Explore
    joined the one rail): stage labels become dividers (their names in the group's label and the
    divider's tooltip). Every later fold keeps it. The buttons are 2rem at every fold (FA5b). */
@@ -2805,6 +2036,7 @@
     margin-top: 0.125rem;
 }
 
+/* --- Map controls' menus --- */
 /* v5: the map controls' three labelled menus: Visibility, Show, Thematic views. An open one takes
    the secondary accent; the partial dot says some of its choices are off. Icon buttons in compact
    and touch */
@@ -2853,75 +2085,7 @@
     background: var(--fwmb-overlay-accent);
 }
 
-/* v5: marks on the canvas. A link's mark: the link icon in a ring; the chosen one lit in the
-   secondary accent; a link whose other end is not yet placed is dashed. The other end of a link,
-   live, in the inspector. */
-.fwmb-linkmark {
-    position: absolute;
-    width: 1.5rem;
-    height: 1.5rem;
-    margin: -0.75rem 0 0 -0.75rem;
-    border-radius: 50%;
-    display: grid;
-    place-items: center;
-    background: #f3f2ef;
-    border: 2px solid #15130e;
-    color: #15130e;
-}
-.fwmb-linkmark .fwmb-icon {
-    width: 0.875rem;
-    height: 0.875rem;
-}
-.fwmb-linkmark--on {
-    background: var(--fwmb-overlay-accent-secondary);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--fwmb-overlay-accent-secondary) 45%, transparent);
-}
-.fwmb-linkmark--ghost {
-    opacity: 0.7;
-    border-style: dashed;
-}
-.fwmb-inset {
-    position: relative;
-    height: 8rem;
-    border-radius: 6px;
-    overflow: hidden;
-    border: 1px solid var(--fwmb-border-main);
-    background: var(--fwmb-canvas-surround);
-}
-.fwmb-inset img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-}
-.fwmb-inset-label {
-    position: absolute;
-    bottom: 0.25rem;
-    inset-inline-start: 0.25rem;
-    padding: 1px 0.375rem;
-    border-radius: 3px;
-    background: var(--fwmb-overlay-bg);
-    color: var(--fwmb-overlay-text);
-    font: 500 0.6875rem/1rem var(--fwmb-font-ui);
-}
-.fwmb-ends {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 0.25rem 0.5rem;
-    align-items: center;
-    font-size: 0.75rem;
-}
-.fwmb-ends .fwmb-term {
-    color: var(--fwmb-text-muted);
-}
-.fwmb-ends .fwmb-icon {
-    width: 0.875rem;
-    height: 0.875rem;
-    color: var(--fwmb-accent-main);
-    vertical-align: -0.125rem;
-    margin-inline-end: 0.25rem;
-}
-
+/* --- Crop control --- */
 /* v5: the crop control, one control with two jobs and two names: a regional world's crop (Cut
    regional world…, and the selected world in Worlds) and an export's Area. The outline in the
    overlay secondary, the scrim outside it while cutting; corner handles; the drawn outline dashed
@@ -3021,31 +2185,7 @@
     right: -0.3125rem;
 }
 
-/* A culture's homeland on the map: its colour, dashed when the generator placed it; a house on a
-   settlement map in Explore, the one under the pointer */
-.fwmb-homeland {
-    position: absolute;
-    width: 1rem;
-    height: 1rem;
-    margin: -0.5rem 0 0 -0.5rem;
-    border-radius: 50%;
-    border: 3px solid var(--c);
-    background: color-mix(in srgb, var(--c) 35%, transparent);
-}
-.fwmb-homeland--auto {
-    background: transparent;
-    border-style: dashed;
-}
-.fwmb-house {
-    position: absolute;
-    width: 0.875rem;
-    height: 0.625rem;
-    margin: -0.3125rem 0 0 -0.4375rem;
-    border: 2px solid var(--fwmb-overlay-accent-secondary);
-    box-shadow: 0 0 0 2px #000;
-    border-radius: 2px;
-}
-
+/* --- World bar --- */
 /* v5: the studio shell's parts. The shell's layout (the studio as a column, the world bar over the
    body) is S0 step 3's, with the world bar itself; these style its parts */
 .fwmb-caret {
@@ -3077,8 +2217,7 @@
     position: relative;
     z-index: 6;
 }
-.fwmb-worldbar .fwmb-sep,
-.fwmb-subbar .fwmb-sep {
+.fwmb-worldbar .fwmb-sep {
     width: 1px;
     height: 1.75rem;
     background: var(--fwmb-border-main);
@@ -3150,15 +2289,6 @@
     padding: 0;
     width: 2.25rem;
     justify-content: center;
-}
-
-/* Settlement maps naming the open settlement map: lit as the current layer is */
-.fwmb-barbtn--current {
-    background: var(--fwmb-bg-selected);
-    box-shadow: inset 0 -3px 0 var(--fwmb-accent-secondary);
-}
-.fwmb-barbtn--current > .fwmb-icon {
-    color: var(--fwmb-accent-secondary);
 }
 
 /* Save world: just after the world name, never folds; the dot is the unsaved-changes mark and the
@@ -3360,6 +2490,7 @@
     width: 0;
 }
 
+/* --- Worlds --- */
 /* Worlds (S0 step 3b; board W9): the panel fills the studio's body beside the docked inspector,
    the map hidden, the rail with its foot only (FA5b, 1.10; a board-rail panel too) (the canvas keeps its size, a zero-sized container being ignored);
    search in a head above the scroll, the cards in it, the actions in a foot below */
@@ -3715,6 +2846,7 @@
     text-wrap: pretty;
 }
 
+/* --- World overview board --- */
 /* The world overview (S0 step 4; board W1), a board as Worlds is, beside the world's rail: its
    groups of cards in one column (the world's tools are the rail's) */
 .fwmb .fwmb-overview {
@@ -3805,6 +2937,7 @@
     border: 0;
     min-width: 0;
 }
+/* --- Panel bodies --- */
 /* One inline padding for a panel's body (FA5a, the carried row, 1.15, 2.15): the body owns it and
    its children (sections, notices, Go blocks, button rows, hints) carry no inline margins of their
    own, so everything in it starts on one edge; the Next foot runs the body's full width */
@@ -3826,6 +2959,7 @@
     margin-block: 0.25rem;
 }
 
+/* --- State marks --- */
 /* v5: state marks, one set everywhere (layer switcher, Worlds, the overview, Run, menus). Icon and
    text in menus and lists (a heading counting them, an action naming what it runs); icon only in
    the layer switcher's segments at a typical width. Warning colour only for marks that need action.
@@ -3869,12 +3003,6 @@
 .fwmb-state-mark--held {
     color: var(--fwmb-accent-main);
 }
-.fwmb-state-mark--ok {
-    color: var(--fwmb-color-success);
-}
-.fwmb-state-mark--icon {
-    padding: 0 0.125rem;
-}
 /* A map's marks as icons on its layer switcher segment (MapMarks; the words are in its tooltip) */
 .fwmb-layer-mark {
     display: inline-flex;
@@ -3888,79 +3016,8 @@
 .fwmb-menu-note {
     color: var(--fwmb-text-secondary);
 }
-.fwmb-state-mark--regional {
-    color: var(--fwmb-text-on-accent);
-    background: var(--fwmb-fill-accent);
-    border-color: var(--fwmb-fill-accent-edge);
-}
 
-/* v5: a settlement map's own bar, under the world bar: the way back to its pin, Town view and
-   Hinterland view, and Levels for a hold (up to six, gate level first). Same styles as the world
-   bar's, one step smaller. */
-.fwmb-subbar {
-    flex: none;
-    height: 2.5rem;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0 0.625rem;
-    background: var(--fwmb-bg-raised);
-    border-bottom: 1px solid var(--fwmb-border-main);
-    white-space: nowrap;
-    position: relative;
-    z-index: 5;
-}
-.fwmb-subbar .fwmb-sep {
-    height: 1.5rem;
-}
-.fwmb-sublabel {
-    color: var(--fwmb-text-secondary);
-    font: 700 0.6875rem/1rem var(--fwmb-font-ui);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-}
-.fwmb-subbar .fwmb-seg button {
-    height: 1.875rem;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.375rem;
-    padding: 0 0.75rem;
-}
-.fwmb-subbar .fwmb-seg button .fwmb-icon {
-    width: 1rem;
-    height: 1rem;
-}
-.fwmb-subbar .fwmb-layers {
-    height: 1.875rem;
-}
-.fwmb-subbar .fwmb-layer {
-    font-size: 0.75rem;
-    padding: 0 0.5rem;
-}
-.fwmb-crumb {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.375rem;
-    height: 1.875rem;
-    padding: 0 0.5rem;
-    border: 1px solid transparent;
-    border-radius: 6px;
-    background: transparent;
-    color: var(--fwmb-text-primary);
-    font: 400 0.8125rem/1 var(--fwmb-font-ui);
-    cursor: pointer;
-}
-.fwmb-crumb:hover {
-    background: var(--fwmb-bg-hover);
-    border-color: var(--fwmb-border-main);
-}
-.fwmb-crumb .fwmb-icon {
-    color: var(--fwmb-accent-main);
-}
-.fwmb-crumb b {
-    font-weight: 700;
-}
-
+/* --- Segmented choices --- */
 /* v5: segmented choices. Every segmented choice gives its options equal widths, the widest label
    setting the width; a long label wraps (fwmb-seg--equal at a fixed width). The layer switcher is
    the one exception. */
@@ -4015,12 +3072,12 @@
 .fwmb-world-menu:focus-visible,
 .fwmb-seg button:focus-visible,
 .fwmb-card:focus-visible,
-.fwmb-version:focus-visible,
-.fwmb-crumb:focus-visible {
+.fwmb-version:focus-visible {
     outline: 2px solid var(--fwmb-border-focus);
     outline-offset: 2px;
 }
 
+/* --- Go links --- */
 /* v5: Go, a link back to another tool or editor: a plain sentence ending with the destination in
    bold, then one Go button below it at the end */
 .fwmb-goto {
@@ -4045,6 +3102,7 @@
     margin-top: 0.375rem;
 }
 
+/* --- Notices --- */
 /* v5: notices in the panel. The held banner (a held regional world: its parent's settings read
    only) and the action notice (a state that needs action: Refresh from surface). The title is
    primary text for contrast; the colour is on the icon and the border only: the accent for held,
@@ -4103,6 +3161,7 @@
     justify-content: flex-start;
 }
 
+/* --- Notice block --- */
 /* v5: the notice block (decision 69; the design system's NoticeBlock card). One block reports a
    map's state wherever it shows: a Needs doing group (warning icon, counted) and a Could be done
    group (quiet, never counted). Each item: its state icon, its map, its state words as marks, its
@@ -4302,111 +3361,14 @@ label.fwmb-notice-item {
         height: 2.5rem;
     }
 }
-.fwmb-touch :is(.fwmb-notice-act, .fwmb-notice-more, .fwmb-notice-head) .fwmb-btn {
-    height: 2.5rem;
-}
 
-/* What a change reaches, beside Revert changes in a world settings editor */
-.fwmb-reach {
-    margin: 0.5rem 0.5rem 0;
-    padding: 0.5rem 0.625rem;
-    border-radius: 6px;
-    background: var(--fwmb-bg-base);
-    border: 1px solid var(--fwmb-border-subtle);
-    color: var(--fwmb-text-secondary);
-    font-size: 0.75rem;
-    line-height: 1rem;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-}
-.fwmb-reach .fwmb-btn {
-    margin-inline-start: auto;
-    flex: none;
-}
-
-/* A world settings editor's header strip: the World tag, then Close */
-.fwmb-world-head {
-    background: var(--fwmb-bg-raised);
-}
-.fwmb-world-head .fwmb-tag {
-    margin-inline-start: 0.25rem;
-}
-.fwmb-world-head .fwmb-close {
-    margin-inline-start: auto;
-}
-.fwmb-world-note {
-    display: flex;
-    align-items: center;
-    gap: 0.375rem;
-    color: var(--fwmb-text-muted);
-    font-size: 0.75rem;
-    line-height: 1rem;
-}
-.fwmb-world-note .fwmb-icon {
-    width: 0.875rem;
-    height: 0.875rem;
-    color: var(--fwmb-accent-main);
-}
-
-/* v5: Run (Peoples and realms): the world's maps in run order */
-.fwmb-runlist {
-    display: flex;
-    flex-direction: column;
-    gap: 0.125rem;
-}
-.fwmb-runrow {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    min-height: 1.75rem;
-    padding: 0 0.375rem;
-    border-radius: 6px;
-}
-.fwmb-runrow > .fwmb-icon {
-    color: var(--fwmb-text-secondary);
-}
-.fwmb-runname {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-.fwmb-runrow--this {
-    background: var(--fwmb-bg-selected);
-    box-shadow: inset 3px 0 0 var(--fwmb-accent-secondary);
-}
-
+/* --- Overview cards --- */
 /* v5: the world overview (the World menu's first item) and cards */
 .fwmb-overview {
     flex: 1;
     display: grid;
     grid-template-columns: 1fr var(--fwmb-overview-side-width, 19rem);
     min-height: 0;
-}
-.fwmb-overview-main {
-    overflow: auto;
-    padding: 1rem 1.25rem;
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-    background: var(--fwmb-bg-base);
-}
-.fwmb-overview-head {
-    display: flex;
-    align-items: flex-end;
-    gap: 1rem;
-}
-.fwmb-overview-head h1 {
-    margin: 0;
-    font: 600 1.25rem/1.5rem var(--fwmb-font-display);
-}
-.fwmb-overview-side {
-    background: var(--fwmb-bg-panel);
-    border-inline-start: 1px solid var(--fwmb-border-main);
-    display: flex;
-    flex-direction: column;
-    overflow: auto;
 }
 .fwmb-cards {
     display: grid;
@@ -4487,63 +3449,6 @@ label.fwmb-notice-item {
     background: transparent;
 }
 
-/* A tool row in the overview's side column (Generate all, the settings editors, Export world) */
-.fwmb-toolrow {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    min-height: 2rem;
-    padding: 0 0.5rem;
-    border-radius: 6px;
-    border: 0;
-    background: transparent;
-    color: var(--fwmb-text-primary);
-    font: inherit;
-    cursor: pointer;
-    width: 100%;
-    text-align: start;
-}
-.fwmb-toolrow:hover {
-    background: var(--fwmb-bg-hover);
-}
-.fwmb-toolrow > .fwmb-icon {
-    color: var(--fwmb-accent-main);
-}
-.fwmb-toolrow .fwmb-end {
-    margin-inline-start: auto;
-    color: var(--fwmb-text-muted);
-    font-size: 0.75rem;
-    display: inline-flex;
-    gap: 0.25rem;
-    align-items: center;
-}
-
-/* v5: the four-version choice (Make settlement map): four town views, one kept */
-.fwmb-versions {
-    flex: 1;
-    min-height: 0;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: 1fr 1fr;
-    gap: 0.75rem;
-    padding: 0.75rem;
-    background: var(--fwmb-canvas-surround);
-}
-.fwmb-version {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    padding: 0;
-    border: 0.125rem solid transparent;
-    border-radius: 8px;
-    background: var(--fwmb-bg-panel);
-    overflow: hidden;
-    cursor: pointer;
-    font: inherit;
-    color: var(--fwmb-text-primary);
-    text-align: start;
-    min-height: 0;
-}
 .fwmb-version img {
     flex: 1;
     min-height: 0;
@@ -4558,17 +3463,6 @@ label.fwmb-notice-item {
     border-color: var(--fwmb-accent-secondary);
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--fwmb-accent-secondary) 35%, transparent);
 }
-.fwmb-version-bar {
-    flex: none;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.375rem 0.625rem;
-    border-top: 1px solid var(--fwmb-border-main);
-}
-.fwmb-version-bar b {
-    font-weight: 700;
-}
 .fwmb-version-bar .fwmb-kind {
     margin-inline-start: auto;
 }
@@ -4581,129 +3475,17 @@ label.fwmb-notice-item {
 .fwmb-version[aria-checked="true"] .fwmb-radio {
     border: 5px solid var(--fwmb-accent-secondary);
 }
-.fwmb-version-num {
-    position: absolute;
-    top: 0.5rem;
-    inset-inline-start: 0.5rem;
-    padding: 0.125rem 0.5rem;
-    border-radius: 4px;
-    background: var(--fwmb-overlay-bg);
-    color: var(--fwmb-overlay-text);
-    font: 700 0.75rem/1rem var(--fwmb-font-ui);
-}
 
-/* v5: the households card (Explore on a settlement map). Opens on hover over a house and stays on
-   click (mouse); on touch the same card is a sheet over the bottom of the canvas, opened by tap and
-   closed by its button or a tap elsewhere. Read only. */
-.fwmb-hh {
-    position: absolute;
-    z-index: 20;
-    width: 17.5rem;
-    border-radius: 8px;
-    border: 1px solid var(--fwmb-border-strong);
-    background: var(--fwmb-bg-panel);
-    color: var(--fwmb-text-primary);
-    box-shadow: var(--fwmb-shadow-window);
-    overflow: hidden;
-    font-size: 0.75rem;
-    line-height: 1rem;
-}
-.fwmb-hh-head {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.5rem 0.625rem;
-    background: var(--fwmb-bg-raised);
-    border-bottom: 1px solid var(--fwmb-border-subtle);
-}
-.fwmb-hh-head b {
-    font: 700 0.8125rem/1rem var(--fwmb-font-ui);
-}
-.fwmb-hh-head .fwmb-kind {
-    margin-inline-start: auto;
-}
-.fwmb-hh-body {
-    padding: 0.5rem 0.625rem 0.625rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.375rem;
-}
-.fwmb-hh-body ul {
-    margin: 0;
-    padding-inline-start: 1rem;
-    color: var(--fwmb-text-secondary);
-}
-.fwmb-hh-body ul b {
-    color: var(--fwmb-text-primary);
-}
-.fwmb-hh-foot {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.375rem 0.625rem;
-    border-top: 1px solid var(--fwmb-border-subtle);
-    color: var(--fwmb-text-muted);
-    font-size: 0.6875rem;
-}
-.fwmb-hh-foot .fwmb-btn {
-    margin-inline-start: auto;
-}
-.fwmb-hh--sheet {
-    inset-inline: 0.75rem;
-    bottom: 0.75rem;
-    width: auto;
-    max-width: 30rem;
-    margin-inline: auto;
-}
-.fwmb-hh--sheet .fwmb-hh-body {
-    flex-direction: row;
-    gap: 1rem;
-}
-.fwmb-hh--sheet .fwmb-hh-body > div {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 0.375rem;
-}
-.fwmb-grab {
-    width: 2.5rem;
-    height: 0.25rem;
-    border-radius: 2px;
-    background: var(--fwmb-border-strong);
-    margin: 0.375rem auto 0;
-}
-
-/* v5: Explore panels: totals, shares, chips. A share bar: user colours keep an edge, segments
-   parted by a hairline of the panel's colour. Chosen items as chips (a culture's chosen biomes). */
-.fwmb-stats {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.375rem;
-}
-.fwmb-stat {
-    padding: 0.375rem 0.5rem;
-    border-radius: 6px;
-    border: 1px solid var(--fwmb-border-subtle);
-    background: var(--fwmb-bg-base);
-    display: flex;
-    flex-direction: column;
-}
-.fwmb-stat b {
-    font: 600 1rem/1.25rem var(--fwmb-font-readout);
-    font-variant-numeric: tabular-nums;
-}
-.fwmb-stat span {
-    color: var(--fwmb-text-muted);
-    font-size: 0.6875rem;
-    line-height: 0.875rem;
-}
+/* --- Share bar --- */
+/* v5: a share bar (the Explore panels): user colours keep an edge */
 .fwmb-share-bar {
     height: 0.625rem;
-    border-radius: 4px;
+    border-radius: 3px;
     overflow: hidden;
     display: flex;
     background: var(--fwmb-range-track);
     border: 1px solid var(--fwmb-border-strong);
+    box-shadow: 0 0 0 1px var(--fwmb-border-strong);
 }
 .fwmb-share-bar i {
     display: block;
@@ -4711,27 +3493,6 @@ label.fwmb-notice-item {
 }
 .fwmb-share-bar i + i {
     border-inline-start: 1px solid var(--fwmb-bg-panel);
-}
-.fwmb-legend-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem 0.75rem;
-    font-size: 0.6875rem;
-    color: var(--fwmb-text-secondary);
-}
-.fwmb-legend-row i {
-    display: inline-block;
-    width: 0.625rem;
-    height: 0.625rem;
-    border-radius: 2px;
-    margin-inline-end: 0.25rem;
-    vertical-align: -0.0625rem;
-    box-shadow: 0 0 0 1px var(--fwmb-border-strong);
-}
-.fwmb-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem;
 }
 .fwmb-chip {
     display: inline-flex;
@@ -4749,14 +3510,8 @@ label.fwmb-notice-item {
     height: 0.875rem;
     color: var(--fwmb-text-muted);
 }
-.fwmb-key-sym {
-    width: 1.25rem;
-    text-align: center;
-    font: 700 0.875rem/1 var(--fwmb-font-ui);
-    color: var(--fwmb-text-secondary);
-    flex: none;
-}
 
+/* --- Export dialogue --- */
 /* v5: an export's File name: the label above a full-width input with room inside it, filled in from
    the map and the choices until typed over; the extension follows the format and is not part of the
    field; a long name ends in an ellipsis rather than touching the edge */
@@ -4841,6 +3596,9 @@ label.fwmb-notice-item {
     border-radius: 6px;
     border: 1px solid var(--fwmb-border-main);
     background: var(--fwmb-canvas-surround);
+    cursor: crosshair;
+    touch-action: none;
+    user-select: none;
 }
 .fwmb-export-preview > img {
     position: absolute;
@@ -4872,9 +3630,6 @@ label.fwmb-notice-item {
     display: inline-flex;
     align-items: center;
     gap: 0.375rem;
-}
-.fwmb-aspect .fwmb-select {
-    min-width: 6rem;
 }
 .fwmb-area-foot {
     display: flex;
@@ -4955,6 +3710,8 @@ label.fwmb-notice-item {
     flex: 1;
     height: 2.5rem;
     margin-inline: 1rem;
+    cursor: pointer;
+    touch-action: none;
 }
 .fwmb-scale-track::before {
     content: "";
@@ -5173,6 +3930,7 @@ label.fwmb-notice-item {
 .fwmb-format[aria-disabled="true"] {
     opacity: 0.55;
     cursor: default;
+    pointer-events: none;
 }
 
 /* Drawing a large export in tiles: a progress group with Cancel heads the end column, the other
@@ -5210,6 +3968,7 @@ label.fwmb-notice-item {
     display: grid;
     grid-template-columns: repeat(var(--cols), 1fr);
     grid-template-rows: repeat(var(--rows), 1fr);
+    pointer-events: none;
 }
 .fwmb-export-tiles i {
     border: 1px solid rgba(255, 255, 255, 0.55);
@@ -5246,11 +4005,6 @@ label.fwmb-notice-item {
     padding: 0.625rem 0.75rem 0.75rem;
     border: 1px solid var(--fwmb-border-main);
 }
-.fwmb-export-preview {
-    cursor: crosshair;
-    touch-action: none;
-    user-select: none;
-}
 .fwmb-export-preview > canvas {
     position: absolute;
     inset: 0;
@@ -5282,13 +4036,6 @@ label.fwmb-notice-item {
 .fwmb-export-preview .fwmb-crop-label {
     pointer-events: none;
 }
-.fwmb-export-tiles {
-    pointer-events: none;
-}
-.fwmb-scale-track {
-    cursor: pointer;
-    touch-action: none;
-}
 /* The track's ring is its thumb's (5.2): as specific as the base ring, which would otherwise win */
 .fwmb .fwmb-scale-track:focus-visible {
     outline: none;
@@ -5319,12 +4066,6 @@ button.fwmb-format {
 }
 .fwmb-format:not([aria-checked="true"]):not([aria-disabled="true"]):hover {
     background: var(--fwmb-bg-hover);
-}
-.fwmb-format[aria-disabled="true"] {
-    pointer-events: none;
-}
-.fwmb-filename .fwmb-input {
-    min-width: 0;
 }
 /* S0 step 7b: Export to scene's parts (board X4): the journal and overlay choices under the Area,
    the drawn outline and the grid over the preview, the warning on exporting again */
@@ -5399,11 +4140,9 @@ button.fwmb-format {
     button.fwmb-format {
         min-height: 2.75rem;
     }
-    .fwmb-scale-track {
-        height: 2.75rem;
-    }
 }
 
+/* --- Report sheet --- */
 /* The report sheet in the end column (L-surface's): the map part follows the area and the scale;
    the parent map inset and the information block sit beside it, the column's width in proportion
    (set by the dialogue). Drawn small, as the paper it is laid out on (its colours the map's, not
@@ -5466,11 +4205,8 @@ button.fwmb-format {
     width: 70%;
     background: #8a8170;
 }
-.fwmb-report-cap {
-    color: #4a453b;
-    font: 600 0.625rem/0.75rem var(--fwmb-font-ui);
-}
 
+/* --- Export to an existing scene --- */
 /* Exporting again to a scene made with a different area or scale: a warning, with the scene's own
    choices offered rather than preselected */
 .fwmb-scene-warn {
@@ -5492,6 +4228,7 @@ button.fwmb-format {
     justify-content: flex-end;
 }
 
+/* --- Drawing on screen --- */
 /* Drawing on screen: a thin line along the canvas's top while a redraw takes longer than about half
    a second */
 .fwmb-drawline {
@@ -5505,13 +4242,14 @@ button.fwmb-format {
     border-radius: 0 2px 2px 0;
 }
 
-/* ==========================================================================
-   The Local studio (L-surface): a settlement map in the world's frame. Its bar under the world bar,
+/* ===================================================================
+   --- LOCAL STUDIO ---
+   L-surface: a settlement map in the world's frame. Its bar under the world bar,
    its stage in the map's place (the four versions' cards, or its canvas), Map setup's version line,
    the world bar's Settlement maps menu and the overview's table. The Surface map's canvas, readout
    values, unmade frame and its Visibility, Show and Thematic views menus give way while one is open
    (fwmb-is-settlement on the studio).
-   ========================================================================== */
+=================================================================== */
 .fwmb-mapbar[hidden] {
     display: none;
 }
@@ -5539,6 +4277,7 @@ button.fwmb-format {
 .fwmb-settlement-back .fwmb-icon {
     color: var(--fwmb-accent-main);
 }
+/* --- Settlement bar and levels --- */
 /* The level switcher (L-under b; board LB1): the world bar's switcher's segments, folding
    (StudioLayout, BarFold.applyRowFold): 0 icons and names, 1 one menu naming the level shown (Ken's
    tests: no icons-only step) */
@@ -5623,6 +4362,7 @@ button.fwmb-format {
 .fwmb-map-controls .fwmb-layer-group[data-layer-group="settlementShow"][hidden] {
     display: none;
 }
+/* --- Settlement map controls --- */
 /* A settlement map's own Thematic views (step 3) and Show (L-under c): in the map controls only while one is open */
 .fwmb-studio:not(.fwmb-is-settlement) .fwmb-map-controls .fwmb-layer-group[data-layer-group="settlementViews"],
 .fwmb-studio:not(.fwmb-is-settlement) .fwmb-map-controls .fwmb-layer-group[data-layer-group="settlementShow"] {
@@ -5663,6 +4403,7 @@ button.fwmb-format {
     display: none;
 }
 
+/* --- Households and supply on the map --- */
 /* Households and supply (step 3; boards L6, L6b): the outline's own canvas over the pictures, the
    line naming the house pointed at, the households card beside its house (a sheet on touch), and
    the household views' legend */
@@ -5775,6 +4516,7 @@ button.fwmb-format {
     width: 2.75rem;
     height: 2.75rem;
 }
+/* --- Settlement legends --- */
 /* A settlement map's legends (FA4d, 11.6): their own box at the canvas's top start, where the
    World studio's information bar holds its thematic legends; the map's own scale bar and north
    arrow are drawn along its foot */
@@ -5815,6 +4557,7 @@ button.fwmb-format {
     box-shadow: 0 0 0 1px var(--fwmb-border-strong);
 }
 
+/* --- Settlement panels --- */
 /* Map setup's Walls and Look (step 4, board L3): segmented choices across the panel; off on a
    held world's map */
 .fwmb-settlement-seg {
@@ -5871,13 +4614,6 @@ button.fwmb-format {
     color: var(--fwmb-text-primary);
     font: 600 1rem/1.25rem var(--fwmb-font-readout);
 }
-.fwmb-share-bar {
-    display: flex;
-    height: 0.625rem;
-    border-radius: 3px;
-    overflow: hidden;
-    box-shadow: 0 0 0 1px var(--fwmb-border-strong);
-}
 .fwmb-share-bar > span {
     flex: 0 0 var(--share);
     background: var(--swatch);
@@ -5911,18 +4647,23 @@ button.fwmb-format {
     }
 }
 
-/* The four versions (board L2): a 2 by 2 grid of cards, each its name and radio, then its picture
+/* --- Four versions --- */
+/* The four versions (board L2), one of which is kept: a 2 by 2 grid of cards, each its name and radio, then its picture
    or its progress; inset at its top and foot clear of the canvas's overlays (undo and redo, the
    map controls and the hint; FA5b, 1.25) */
 .fwmb-versions {
-    position: absolute;
-    inset: 3.25rem 0.875rem;
-    /* Above the hint however many lines it has (--fwmb-hint-h, StudioLayout) */
-    inset-block-end: max(3.25rem, calc(var(--fwmb-hint-h, 0px) + 1rem));
+    flex: 1;
+    min-height: 0;
     display: grid;
     grid-template-columns: 1fr 1fr;
     grid-template-rows: 1fr 1fr;
     gap: 0.75rem;
+    padding: 0.75rem;
+    background: var(--fwmb-canvas-surround);
+    position: absolute;
+    inset: 3.25rem 0.875rem;
+    /* Above the hint however many lines it has (--fwmb-hint-h, StudioLayout) */
+    inset-block-end: max(3.25rem, calc(var(--fwmb-hint-h, 0px) + 1rem));
 }
 @media (pointer: coarse) {
     .fwmb-versions {
@@ -5932,12 +4673,18 @@ button.fwmb-format {
 .fwmb-version {
     position: relative;
     display: flex;
-    min-width: 0;
-    min-height: 0;
-    overflow: hidden;
+    flex-direction: column;
+    padding: 0;
+    border: 0.125rem solid transparent;
     border-radius: 10px;
     background: repeating-linear-gradient(135deg, #24221b 0 0.625rem, #1f1d17 0.625rem 1.25rem);
+    overflow: hidden;
     cursor: pointer;
+    font: inherit;
+    color: var(--fwmb-text-primary);
+    text-align: start;
+    min-height: 0;
+    min-width: 0;
 }
 .fwmb-version[data-state="ready"] {
     background: #1c1b16;
@@ -6009,12 +4756,19 @@ button.fwmb-format {
     display: none;
 }
 .fwmb-version-bar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.375rem 0.625rem;
+    border-top: 1px solid var(--fwmb-border-main);
     height: 0.25rem;
     border-radius: 2px;
     background: #4a473c;
     overflow: hidden;
 }
 .fwmb-version-bar b {
+    font-weight: 700;
     display: block;
     height: 100%;
     width: 0;
@@ -6026,6 +4780,7 @@ button.fwmb-format {
     cursor: default;
 }
 
+/* --- Kept version --- */
 /* Map setup's version (its picture of the town view, seed and when it was kept) and From the pin */
 .fwmb-settlement-version {
     display: flex;
@@ -6067,6 +4822,7 @@ button.fwmb-format {
     margin: 0 0 0.5rem;
 }
 
+/* --- Settlement maps menu --- */
 /* The world bar's Settlement maps menu (board L3): a search over the world's settlement maps */
 .fwmb-worldbar-settlements .fwmb-is-current {
     background: var(--fwmb-bg-selected);
@@ -6113,6 +4869,7 @@ button.fwmb-format {
     font-size: 0.75rem;
 }
 
+/* --- Settlement maps table --- */
 /* The overview's settlement maps (board L4): a table the page scrolls, never a box inside it (call 10) */
 .fwmb-overview-settlements .fwmb-section-title {
     display: flex;
@@ -6219,6 +4976,7 @@ button.fwmb-format {
     }
 }
 
+/* --- Touch: the components --- */
 /* v5: touch (a coarse pointer). Targets grow from 1.75rem to 2.75rem where the finger needs it;
    nothing depends on hover alone: row actions show without it, the households card opens by tap. */
 @media (pointer: coarse) {
@@ -6235,9 +4993,6 @@ button.fwmb-format {
         width: 2.75rem;
         height: 2.75rem;
     }
-    .fwmb-menu-item {
-        height: 2.75rem;
-    }
     :is(.fwmb-map-btn, .fwmb-map-menu) {
         height: 2.5rem;
         min-width: 2.5rem;
@@ -6248,7 +5003,7 @@ button.fwmb-format {
     .fwmb-list-item {
         min-height: 2.75rem;
     }
-    :is(.fwmb-btn, .fwmb-mode, .fwmb-select, .fwmb-input) {
+    :is(.fwmb-btn, .fwmb-mode, .fwmb-input) {
         height: 2.5rem;
     }
     .fwmb-list-item .fwmb-actions {
@@ -6317,20 +5072,19 @@ button.fwmb-format {
     .fwmb-format {
         min-height: 2.75rem;
     }
-    .fwmb-subbar {
-        height: 3.25rem;
-    }
     .fwmb-filename .fwmb-input {
         height: 2.75rem;
         padding: 0 0.75rem;
     }
 }
 
-/* ---------- v5 4c: world pages (round 4c, Ken 2026-11-19; the design system's WorldPage) ----------
+/* ===================================================================
+   --- WORLD PAGES ---
+   Round 4c (Ken, 2026-11-19); the design system's WorldPage.
    World settings need no map, so the world's tools are pages: they fill the studio's body beside the
    world's rail, with no canvas, and the docked inspector for the chosen row. What tells the world from
-   a map is the layout (a page, not a panel and canvas), not a colour: no new tokens. */
-.fwmb-world-page,
+   a map is the layout (a page, not a panel and canvas), not a colour: no new tokens.
+=================================================================== */
 .fwmb .fwmb-context-panel.fwmb-panel--page {
     flex: 1;
     min-width: 0;
@@ -6402,6 +5156,7 @@ button.fwmb-format {
     flex: none;
     margin: 0.875rem 1.25rem 0;
 }
+/* --- Read by --- */
 /* Read by: the mirror of Peoples and realms' Read from the world, a Go a map tool that reads the page */
 .fwmb-readby {
     display: flex;
@@ -6445,6 +5200,7 @@ button.fwmb-format {
 .fwmb-readby .fwmb-hint {
     margin: 0;
 }
+/* --- World tables --- */
 /* The page's table: a row a biome, culture, age or style; the chosen row in the inspector */
 .fwmb-world-table {
     width: 100%;
@@ -6524,6 +5280,7 @@ button.fwmb-format {
     text-transform: uppercase;
     cursor: default;
 }
+/* --- Page parts --- */
 /* A page's parts: a form's width, a stack of sections, the bar above a table, and the table's cells */
 .fwmb .fwmb-page-body > .fwmb-world-editor {
     margin: 0;
@@ -6694,6 +5451,7 @@ button.fwmb-format {
 .fwmb .fwmb-page-stack > * {
     flex: none;
 }
+/* --- World overview page --- */
 /* The overview: what is in the world (solid) apart from the worlds cut from it (dashed) */
 .fwmb-world-group {
     display: flex;
@@ -6738,7 +5496,12 @@ button.fwmb-format {
     }
 }
 
-/* --- APPLICATION SCROLLBARS --- */
+/* ===================================================================
+   --- BASE CONTROLS ---
+   The browser's own controls and text, as the studio draws them where no class of ours does.
+=================================================================== */
+
+/* --- Scrollbars --- */
 .fwmb * {
     scrollbar-width: auto !important;
     scrollbar-color: auto !important;
@@ -6779,7 +5542,7 @@ button.fwmb-format {
     }
 }
 
-/* --- TOOLTIPS --- */
+/* --- The host's tooltip --- */
 #tooltip.fwmb-tooltip {
     max-width: 16rem !important;
     border: 1px solid var(--fwmb-overlay-border);
@@ -6796,7 +5559,7 @@ button.fwmb-format {
     margin-block-start: var(--fwmb-size-10);
 }
 
-/* --- BUTTONS ---
+/* --- Plain buttons ---
    A plain <button> without a class of its own (the rail, the map controls, menu items) is a filled
    control in the theme's hue. These rules, their hover state and the font included, are written
    with :where() so that they have no specificity beyond the element: any class the module gives a
@@ -6898,7 +5661,7 @@ button.fwmb-format {
     flex: 0 0 auto;
 }
 
-/* --- INPUTS AND SELECTS --- */
+/* --- Inputs --- */
 /* Numbers read left to right in every language, so a negative latitude stays "-90" in a
    right-to-left studio; the field still lines up with the studio's start (its right edge) */
 .fwmb input[type="number"]:dir(rtl) {
@@ -6979,10 +5742,9 @@ button.fwmb-format {
     padding-block: var(--fwmb-space-1);
 }
 
-/* --- SELECT AND OPTIONS --- */
+/* --- Selects and options --- */
 
-.fwmb select,
-.fwmb-roll-footer select {
+.fwmb select {
     width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -7056,7 +5818,7 @@ button.fwmb-format {
     cursor: default;
 }
 
-/* --- CHECKBOXES AND RADIO BUTTONS --- */
+/* --- Checkboxes and radio buttons --- */
 .fwmb-checkbox {
     appearance: auto;
     accent-color: var(--fwmb-fill-accent);
@@ -7080,7 +5842,7 @@ button.fwmb-format {
     width: calc(var(--fwmb-size-16) + 2 * var(--fwmb-size-4));
 }
 
-/* --- ACCESSIBILITY INTERACTIONS --- */
+/* --- Links --- */
 .fwmb a:hover {
     text-shadow: none;
 }
@@ -7091,7 +5853,7 @@ button.fwmb-format {
     box-shadow: none;
 }
 
-/* --- APPLICATION LAYOUTS --- */
+/* --- Two-column layout --- */
 /* Standard two-column wrapper */
 .fwmb .fwmb-layout {
     display: flex;
@@ -7100,29 +5862,7 @@ button.fwmb-format {
     overflow: hidden;
 }
 
-/* Standard Sidebar */
-.fwmb .fwmb-sidebar {
-    flex: 0 0 18rem; /* Default width, easily overridden */
-    display: flex;
-    flex-direction: column;
-    padding: var(--fwmb-size-10);
-    gap: var(--fwmb-size-10);
-    background-color: var(--fwmb-bg-panel);
-    border-inline-end: 1px solid var(--fwmb-border-main);
-    overflow-y: hidden;
-}
-
-/* Standard Main Content Area */
-.fwmb .fwmb-main {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    padding: var(--fwmb-size-16);
-    overflow-y: auto;
-    min-width: 0; /* Prevents flexbox text overflow issues */
-}
-
-/* --- STRUCTURED FORMS --- */
+/* --- Fieldsets and forms --- */
 .fwmb fieldset.fwmb-fieldset,
 .fwmb details.fwmb-fieldset {
     border: 1px solid var(--fwmb-border-main);
@@ -7292,48 +6032,22 @@ button.fwmb-format {
     margin-block-end: var(--fwmb-size-10);
 }
 
-.fwmb .fwmb-stacked-group {
-    border: 1px solid var(--fwmb-border-main);
-    padding: var(--fwmb-size-10);
-    margin-block-start: var(--fwmb-size-10);
-    border-radius: var(--fwmb-radius-large);
-    display: flex;
-    flex-direction: column;
-    gap: var(--fwmb-size-8);
-}
-
-/* --- SEMANTIC TEXT & STATES --- */
+/* --- Text and states --- */
 /* Helper text below inputs or headers */
-.fwmb .fwmb-hint,
-.fwmb .fwmb-notes {
+.fwmb .fwmb-hint {
     font-size: var(--fwmb-size-12);
     color: var(--fwmb-text-muted);
     margin-block-start: var(--fwmb-size-2);
     line-height: 1rem;
 }
 
-.fwmb .fwmb-hint.fwmb-long,
-.fwmb .fwmb-notes.fwmb-long {
+.fwmb .fwmb-hint.fwmb-long {
     text-align: start;
     margin-block-end: var(--fwmb-size-10);
 }
 
 .fwmb .fwmb-hint.fwmb-hint--indent {
     margin-inline-start: var(--fwmb-size-32);
-}
-
-/* Empty or missing data states */
-.fwmb .fwmb-empty {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    color: var(--fwmb-text-muted);
-    padding: var(--fwmb-size-24);
-    background-color: var(--fwmb-bg-raised);
-    border-radius: var(--fwmb-radius-large);
-    border: 1px dashed var(--fwmb-border-main);
 }
 
 .fwmb-danger {
@@ -7345,12 +6059,6 @@ button.fwmb-format {
     border-block-end: 1px solid var(--fwmb-border-main);
     width: 100%;
     margin-block: var(--fwmb-size-10);
-}
-
-.fwmb .fwmb-divider-vertical {
-    border-inline-end: 1px solid var(--fwmb-border-main);
-    height: 100%;
-    margin-inline: var(--fwmb-size-4);
 }
 
 /* ===================================================================
@@ -7369,7 +6077,7 @@ button.fwmb-format {
     min-width: 0; /* Prevents flexbox text inputs from breaking container bounds */
 }
 
-/* --- CONTEXT PANEL CONTENT --- */
+/* --- Tool content --- */
 .fwmb-tool-content {
     flex: 1;
     display: flex;
@@ -7379,88 +6087,6 @@ button.fwmb-format {
     overflow-x: hidden;
     overflow-y: auto; /* Required to trigger fwmb-scrollable mechanics */
     min-height: 0;
-}
-
-/* The lists in these panels scroll on their own, so the panel itself only scrolls when it is too
-   short for its settings plus the smallest list heights (instead of cutting them off). */
-.fwmb-fixed-lists {
-    overflow-y: auto;
-}
-
-/* Only the list sections stretch to share the panel's height. Settings fieldsets (Cartography's
-   Scale and Border) keep their natural height, so they are never squashed into each other.
-   A list section grows no taller than its own content: a short or empty list stays compact and
-   leaves the space to the others (or empty at the foot of the panel), instead of stretching to
-   an equal share, or to the whole panel when every other list is collapsed. Long lists still
-   share the height and each scrolls within its share. */
-.fwmb .fwmb-fixed-lists details.fwmb-fieldset {
-    flex: 1;
-    min-height: 5rem;
-    max-height: max-content;
-    margin: 0;
-}
-
-/* The divider above a panel's edit button keeps it at the foot of the panel. The auto margin takes
-   only the height the lists leave unused (it never competes with them for it, as a spacer would),
-   and the padding keeps the line clear of the list above when there is none left over. */
-.fwmb .fwmb-fixed-lists > .fwmb-divider {
-    margin-block-start: auto;
-    padding-block-start: var(--fwmb-size-10);
-}
-
-/* --- COLLAPSIBLE LIST SECTIONS ---
-   The tool panel lists are <details> elements so the GM can fold away a list they are not
-   using. Open lists share the panel's height and each scrolls on its own; a collapsed list
-   shrinks to its heading and hands its share to the others. */
-.fwmb .fwmb-fixed-lists details.fwmb-fieldset:not([open]) {
-    flex: 0 0 auto;
-    min-height: 0;
-}
-
-/* The hidden content box still counts as a flex item, so a collapsed section drops the gap
-   that would otherwise sit below its heading */
-.fwmb details.fwmb-list-section:not([open]) {
-    gap: 0;
-}
-
-/* A <details> element lays out its content inside its own ::details-content box, not as its
-   own children, so that box has to be the flex column that lets the list fill the section and
-   scroll inside it (without this the list grows past the section and the panel cuts it off). */
-.fwmb details.fwmb-list-section[open]::details-content {
-    display: flex;
-    flex-direction: column;
-    gap: var(--fwmb-size-8);
-    flex: 1;
-    min-height: 0;
-}
-
-/* Region layers: the layer header is the <summary>. It is already a flex row (as a list
-   item), which hides the browser's own marker, so the chevron is drawn here to match the
-   collapsible fieldsets. */
-.fwmb details.fwmb-accordion-group > summary {
-    list-style: none;
-    cursor: pointer;
-}
-
-.fwmb details.fwmb-accordion-group > summary::-webkit-details-marker {
-    display: none;
-}
-
-.fwmb details.fwmb-accordion-group > summary::before {
-    content: "▶";
-    display: inline-block;
-    font-size: var(--fwmb-size-12);
-    transition: transform 0.2s ease;
-    color: var(--fwmb-text-primary);
-}
-
-.fwmb details.fwmb-accordion-group[open] > summary::before {
-    transform: rotate(90deg);
-    color: var(--fwmb-accent-main);
-}
-
-.fwmb .fwmb-wide {
-    width: 4rem;
 }
 
 /* ===================================================================
@@ -7697,35 +6323,6 @@ button.fwmb-format {
 }
 .fwmb-studio:is([data-fwmb-width="compact"], [data-fwmb-width="narrow"]) .fwmb-rail-group:first-child .fwmb-rail-stage {
     margin-top: 0;
-}
-
-/* The edit toolbar's icon buttons (mask modes, brush tools, brush history): square, transparent
-   until hovered or on */
-.fwmb :is(.fwmb-mask-settings, .fwmb-brush-tools, .fwmb-brush-history) button {
-    width: 2.25rem;
-    height: 2.25rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: transparent;
-    border: none;
-    border-radius: var(--fwmb-radius-medium);
-    color: var(--fwmb-text-secondary);
-}
-
-.fwmb :is(.fwmb-mask-settings, .fwmb-brush-tools, .fwmb-brush-history) button:hover {
-    color: var(--fwmb-text-primary);
-    background: var(--fwmb-bg-hover);
-}
-
-.fwmb :is(.fwmb-mask-settings, .fwmb-brush-tools, .fwmb-brush-history) button:is([aria-pressed="true"], [aria-current="page"]) {
-    color: var(--fwmb-text-on-accent);
-    background: var(--fwmb-fill-accent);
-}
-
-.fwmb :is(.fwmb-mask-settings, .fwmb-brush-tools, .fwmb-brush-history) button .fwmb-icon {
-    width: var(--fwmb-size-20);
-    height: var(--fwmb-size-20);
 }
 
 /* 2. The context panel */
@@ -8110,11 +6707,7 @@ button.fwmb-format {
     margin-block-end: 0.125rem;
 }
 
-/* In the folded Layers menu a group row (Terrain, Biomes) ticks its whole group, and its layers
-   sit indented beneath it */
-.fwmb .fwmb-layer-menu button.fwmb-layer-menu-group {
-    font-weight: 700;
-}
+/* In the folded Layers menu a group's layers sit indented beneath it */
 .fwmb .fwmb-layer-menu button.fwmb-layer-menu-sub {
     padding-inline-start: 1.75rem;
 }
@@ -8238,7 +6831,7 @@ button.fwmb-format {
     background: var(--fwmb-overlay-bg);
 }
 
-/* --- RANGE SLIDERS ---
+/* --- Range sliders ---
    One look for every range slider in the tool panels, the edit toolbar and the dialogues: a thin
    track in the theme's slider colours, filled from the minimum up to the thumb, and a round thumb
    ringed in the fill colour (filled while the pointer is over it).
@@ -8250,11 +6843,6 @@ button.fwmb-format {
    percentage kept up to date by RangeDisplay (src/tools/RangeDisplay.js), since Chromium has no
    way to colour the filled portion of a native slider by itself. The input is as tall as the
    thumb, so the whole thumb can be grabbed, and the track is centred in it. */
-.fwmb {
-    --fwmb-range-track-height: 0.375rem;
-    --fwmb-range-thumb-size: 1rem;
-}
-
 .fwmb input[type="range"].fwmb-range-input,
 .fwmb .fwmb-slider-group input[type="range"] {
     appearance: none;
@@ -8350,18 +6938,17 @@ button.fwmb-format {
     margin-block-end: var(--fwmb-size-4);
     min-width: 0;
 }
-.fwmb .fwmb-range.fwmb-range--spaced {
-    margin-block-start: var(--fwmb-size-10);
-}
 
 .fwmb .fwmb-range-header {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
     gap: var(--fwmb-size-8);
     min-width: 0;
 }
 
+/* The label is a <label>, which keeps to one line everywhere else (see .fwmb label), so the name
+   could not wrap and ran under its info icon; the icon keeps its size beside the wrapped name */
 .fwmb .fwmb-range-label,
 .fwmb .fwmb-info-label {
     display: flex;
@@ -8370,6 +6957,7 @@ button.fwmb-format {
     min-width: 0;
     margin: 0;
     color: var(--fwmb-text-secondary);
+    white-space: normal;
 }
 
 /* A slider's name wraps rather than being cut short: a longer translation must still be read in
@@ -8380,20 +6968,10 @@ button.fwmb-format {
     min-width: 0;
     overflow-wrap: anywhere;
 }
-/* The label is a <label>, which keeps to one line everywhere else (see .fwmb label), so the name
-   could not wrap and ran under its info icon; the icon keeps its size beside the wrapped name */
-.fwmb .fwmb-range-label,
-.fwmb .fwmb-info-label {
-    white-space: normal;
-}
 .fwmb .fwmb-range-label > .fwmb-icon,
 .fwmb .fwmb-info-label > .fwmb-icon {
     flex: none;
 }
-.fwmb .fwmb-range-header {
-    align-items: flex-start;
-}
-
 /* The value and its unit stay together at the end of the header, apart from the name */
 .fwmb .fwmb-range-reading {
     display: inline-flex;
@@ -8471,12 +7049,7 @@ button.fwmb-format {
     color: var(--fwmb-text-primary);
 }
 
-.fwmb .fwmb-brush-setting {
-    --fwmb-range-track-height: 0.3125rem;
-    --fwmb-range-thumb-size: 0.875rem;
-}
-
-/* --- STACKED FORM GROUPS --- */
+/* --- Stacked form groups --- */
 .fwmb .fwmb-form-group--stacked {
     display: flex;
     flex-direction: column;
@@ -8543,7 +7116,7 @@ button.fwmb-format {
     }
 }
 
-/* --- MAP LAYOUT & EDIT TOOLBAR --- */
+/* --- Map area --- */
 .fwmb .fwmb-map-container {
     background-color: var(--fwmb-canvas-surround);
     display: flex;
@@ -8565,7 +7138,7 @@ button.fwmb-format {
     display: none !important;
 }
 
-/* --- THE CONTEXT BAR ---
+/* --- The context bar's layout ---
    Above the canvas, never over it, and always present (so the canvas never moves when a mode
    starts): the tool's modes, the mode's few settings, then the state readout at the end. It stays
    on one row: when it runs short it folds (data-fold, set by BarFold through StudioLayout), first
@@ -8688,6 +7261,7 @@ button.fwmb-format {
     grid-template-columns: auto 6rem auto;
     align-items: center;
     column-gap: 0.5rem;
+    margin-inline-end: 0.25rem;
 }
 
 /* A slider with a unit (px, cells) gives it a fourth column, close after the value */
@@ -8704,10 +7278,6 @@ button.fwmb-format {
     min-width: 1rem;
     text-align: start;
 }
-.fwmb .fwmb-edit-toolbar .fwmb-bar-range {
-    margin-inline-end: 0.25rem;
-}
-
 .fwmb .fwmb-bar-range .fwmb-bar-range-label {
     color: var(--fwmb-text-secondary);
     font-size: 0.8125rem;
@@ -8900,7 +7470,7 @@ button.fwmb-format {
     font-weight: 700;
 }
 
-/* --- THE TOOL PANEL ---
+/* --- Tool panel ---
    The header (title and the tool's place in the order of work), the sections, the state block
    while the tool can edit the map, and the Next footer, all in one scrolling column. */
 .fwmb .fwmb-panel-header {
@@ -8987,16 +7557,6 @@ button.fwmb-format {
     margin: 0;
 }
 
-.fwmb .fwmb-subsection-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    color: var(--fwmb-text-secondary);
-    font-weight: 700;
-    font-size: 0.8125rem;
-}
-
 /* The state block: what the pointer does now, and the one button that stops it */
 .fwmb .fwmb-section--state {
     display: flex;
@@ -9022,7 +7582,7 @@ button.fwmb-format {
     flex: 1;
 }
 
-/* --- CONTEXT PANEL LOCK STATE ---
+/* --- Tool panel paused while painting ---
    While a brush is in use the sections whose settings regenerate the map are paused: their title
    and the line saying why stay readable, their settings are dimmed and take no input. */
 .fwmb .fwmb-context-panel.fwmb-locked .fwmb-section--rebuilds .fwmb-body > :not(.fwmb-section-paused) {
@@ -9035,7 +7595,7 @@ button.fwmb-format {
     color: var(--fwmb-text-secondary);
 }
 
-/* --- BIOME LEGEND --- */
+/* --- Biome legend --- */
 /* Two columns of biome colours where the panel has room for them, one where it hasn't (the
    compact panel, or longer names in another language); a name wraps rather than pushing its
    column past the card */
@@ -9054,28 +7614,17 @@ button.fwmb-format {
     color: var(--fwmb-text-primary);
 }
 
-/* A <label>, so it would keep to one line (see .fwmb label) */
-.fwmb label.fwmb-biome-label {
-    white-space: normal;
-}
-
-.fwmb-biome-label {
-    font-size: var(--fwmb-size-13);
-    flex: 1;
-    min-width: 0;
-    overflow-wrap: anywhere;
-}
-
 .fwmb-swatch {
-    appearance: none;
-    -webkit-appearance: none;
     width: var(--fwmb-size-20);
     height: var(--fwmb-size-20);
-    padding: 0;
-    flex-shrink: 0;
     border-radius: var(--fwmb-radius-small);
     border: 1px solid var(--fwmb-border-strong);
+    background: var(--swatch, transparent);
     cursor: default;
+    flex: none;
+    appearance: none;
+    -webkit-appearance: none;
+    padding: 0;
 }
 
 input.fwmb-swatch {
@@ -9106,50 +7655,7 @@ input.fwmb-swatch {
     flex-shrink: 0;
 }
 
-/* --- Legend Actions --- */
-.fwmb-legend-with-action {
-    display: flex;
-    align-items: center;
-}
-
-.fwmb-legend-action {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    color: var(--fwmb-accent-main);
-    transition:
-        background-color 0.1s,
-        color 0.1s;
-    margin-inline: var(--fwmb-size-8);
-    border: 1px solid var(--fwmb-border-strong);
-    border-radius: var(--fwmb-radius-small);
-}
-
-.fwmb-legend-action:hover {
-    background-color: var(--fwmb-bg-hover);
-    color: var(--fwmb-accent-hover);
-}
-
-/* Marks the Mass Edit "Select" toggle as currently active, so a GM mid-selection can tell
-   at a glance which item type's checkboxes are showing. */
-.fwmb-legend-action[aria-pressed="true"] {
-    background-color: var(--fwmb-fill-accent);
-    border-color: var(--fwmb-fill-accent-edge);
-    color: var(--fwmb-text-on-accent);
-}
-
-/* Greys out and disables a Mass Edit "Select" toggle when a sibling type sharing the same
-   panel already has Select mode active (see MapStudio.MASS_EDIT_EXCLUSIVE_GROUPS) - only
-   one type in a shared panel can be mass-edited at a time, so it stays unambiguous which list
-   an eventual Mass Edit applies to. */
-.fwmb-legend-action[aria-disabled="true"] {
-    opacity: 0.45;
-    cursor: default;
-    pointer-events: none;
-}
-
-/* --- TRANSFORMATION CONTROLS (D-PAD & ZOOM) --- */
+/* --- Move and zoom controls --- */
 .fwmb-transform-controls {
     display: flex;
     justify-content: space-evenly;
@@ -9260,10 +7766,6 @@ input.fwmb-swatch {
     color: var(--fwmb-accent-main);
 }
 
-.fwmb-capitalize {
-    text-transform: capitalize;
-}
-
 /* A biome's colour in the journal's palette table: a small swatch beside its hex value. The
    flex layout sits on an inner span, so the table cell itself stays a table cell and lines up
    with the rest of its row. */
@@ -9345,28 +7847,26 @@ input.fwmb-swatch {
     color: var(--fwmb-text-primary);
 }
 
-/* ==========================================
-   Pure CSS Context Menu (No JS Required) 
-========================================== */
+/* --- Dropdown menu --- */
 .fwmb-dropdown {
     position: relative;
     outline: none; /* Prevents blue focus ring when clicking kebab */
 }
 
 .fwmb-dropdown-menu {
+    min-width: 11rem;
+    padding: var(--fwmb-space-1);
+    border-radius: var(--fwmb-radius-large);
+    border: 1px solid var(--fwmb-border-main);
+    background: var(--fwmb-bg-panel);
+    box-shadow: var(--fwmb-shadow-popout);
     display: none;
+    flex-direction: column;
     position: absolute;
     inset-inline-end: 0;
     top: 100%;
     margin-block-start: var(--fwmb-size-4);
-    padding: var(--fwmb-space-1);
-    background: var(--fwmb-bg-panel);
     color: var(--fwmb-text-primary);
-    border: 1px solid var(--fwmb-border-main);
-    border-radius: var(--fwmb-radius-large);
-    box-shadow: var(--fwmb-shadow-popout);
-    flex-direction: column;
-    min-width: 11rem;
     z-index: 100;
 }
 
@@ -9427,9 +7927,7 @@ input.fwmb-swatch {
     background: var(--fwmb-bg-hover);
 }
 
-/* ==========================================
-   Infrastructure UI Elements
-========================================== */
+/* --- Pin and route pickers --- */
 
 .fwmb-icon-grid {
     display: grid;
@@ -9456,10 +7954,6 @@ input.fwmb-swatch {
    was shrunk to the rows' least height in a short list and its second line cut (FA5b, Ken's test) */
 .fwmb-list-container > .fwmb-list-item {
     flex-shrink: 0;
-}
-
-.fwmb-list-item {
-    gap: var(--fwmb-size-4);
 }
 
 /* A pin's icon on its card and in a picker's trigger takes the module's own text colour: the
@@ -9536,9 +8030,7 @@ input.fwmb-swatch {
     color: var(--fwmb-text-muted);
 }
 
-/* ==========================================
-   Custom Dropdown Select
-========================================== */
+/* --- Custom select --- */
 .fwmb-custom-select {
     position: relative;
 }
@@ -9583,70 +8075,7 @@ input.fwmb-swatch {
     padding: var(--fwmb-size-8);
 }
 
-/* ==========================================
-   Region Panel & Accordion Layouts
-========================================== */
-.fwmb-panel-header-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-block-end: var(--fwmb-size-8);
-}
-
-.fwmb-panel-header-actions {
-    display: flex;
-    align-items: center;
-    gap: var(--fwmb-size-8);
-    justify-content: space-evenly;
-}
-
-.fwmb-layer-header {
-    padding: var(--fwmb-size-4) var(--fwmb-size-8);
-}
-
-.fwmb-list-item-content {
-    display: flex;
-    align-items: center;
-    gap: var(--fwmb-size-8);
-    flex: 1;
-    min-width: 0; /* Ensures the text truncation child doesn't break the flex boundary */
-}
-
-.fwmb-list-item-actions {
-    display: flex;
-    gap: var(--fwmb-size-4);
-}
-
-.fwmb-layer-title {
-    font-weight: bold;
-    cursor: pointer;
-}
-
-.fwmb-accordion-content {
-    margin-block-start: var(--fwmb-size-8);
-    padding-inline-start: var(--fwmb-size-16);
-    border-inline-start: 1px solid var(--fwmb-border-main);
-    display: flex;
-    flex-direction: column;
-    gap: var(--fwmb-size-4);
-}
-
-.fwmb-hint.fwmb-hint--small {
-    padding: var(--fwmb-size-4);
-    font-size: var(--fwmb-size-12);
-}
-
-.fwmb-swatch.fwmb-swatch--small {
-    width: 1rem;
-    height: 1rem;
-}
-
-/* --- REGION & TOOLBAR UTILITIES --- */
-.fwmb-color-row {
-    display: flex;
-    gap: var(--fwmb-size-4);
-    align-items: center;
-}
+/* --- Setting rows --- */
 
 .fwmb-setting-row {
     display: flex;
@@ -9664,32 +8093,8 @@ input.fwmb-swatch {
     flex: none;
 }
 
-input[type="color"].fwmb-swatch.fwmb-swatch-lg {
-    width: 1.5rem;
-    height: 1.5rem;
-    padding: 0;
-}
-
 .fwmb-input-short {
     width: 2.5rem;
-}
-
-.fwmb-centered {
-    justify-content: center;
-}
-
-/* Base style for the transparent preset button */
-.fwmb-transparent {
-    background-image:
-        linear-gradient(45deg, #ccc 25%, transparent 25%), linear-gradient(-45deg, #ccc 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #ccc 75%),
-        linear-gradient(-45deg, transparent 75%, #ccc 75%) !important;
-    background-size: 0.5rem 0.5rem !important;
-    background-position:
-        0 0,
-        0 0.25rem,
-        0.25rem -0.25rem,
-        -0.25rem 0 !important;
-    background-color: #fff !important;
 }
 
 .fwmb-dialog-content {
@@ -9698,7 +8103,7 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
     max-width: 40rem;
 }
 
-/* --- DIALOGUES (OVERLAYS) --- */
+/* --- Dialogue layout --- */
 /* Dialogues are <dialog> elements drawn inside the studio's frame (see Overlay), not windows of
    their own: "modal" ones are centred over a scrim that covers the studio, "docked" ones sit along
    its end edge with the studio still usable. Both stack above the panels and menus (z-index 100)
@@ -9735,18 +8140,15 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
 
 /* Modal: centred by auto margins (rather than a transform), so a resized dialogue stays centred
    and its corner follows the pointer */
-.fwmb .fwmb-overlay-modal {
-    inset: 0;
-    margin: auto;
-    width: 25rem;
-    height: fit-content;
-}
-
 /* Modal dialogues stand apart from the studio (v5; Ken, 2026-11-17): a strong edge, a deep two-layer
    shadow and the darker scrim above; in dark themes a faint light rim as well, since a dark shadow on
    a dark studio barely shows. light-dark() follows the colour scheme each theme block sets, so the
    rim comes with every way of choosing a dark theme (Appearance, or Automatic from the host's). */
 .fwmb .fwmb-overlay-modal {
+    inset: 0;
+    margin: auto;
+    width: 25rem;
+    height: fit-content;
     border-color: var(--fwmb-border-strong);
     box-shadow:
         0 0 0 1px light-dark(rgba(0, 0, 0, 0.25), rgba(255, 255, 255, 0.1)),
@@ -10044,7 +8446,7 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
     flex: 1;
 }
 
-/* --- INSPECTOR ---
+/* --- Inspector layout ---
    The inspector's header names what it shows: a swatch, the name, then its kind and where it is,
    cut short before the name is; its body is groups of fields (the design system's .fwmb-group),
    collapsible sections, then its actions, with Delete at the end. Its rows keep a label column
@@ -10173,7 +8575,7 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
     color: var(--fwmb-text-secondary);
 }
 
-/* --- PROCESSING OVERLAY --- */
+/* --- Processing card --- */
 .fwmb-processing-overlay {
     position: absolute;
     inset: 0;
@@ -10207,9 +8609,7 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
     }
 }
 
-/* ===================================================================
-   BIOME RULE EDITOR
-=================================================================== */
+/* --- Biome rule editor --- */
 
 .fwmb .fwmb-overlay.fwmb-rule-editor-dialog {
     width: 65rem;
@@ -10361,7 +8761,7 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
     border-color: var(--fwmb-border-subtle);
 }
 
-/* --- Rule row: label + three axis tracks, one line --- */
+/* --- Rule row --- */
 
 /* Three row-tracks per rule row, shared across every axis column: a flexible zone above the
    track that grows to fit however many chips wrap in the tallest axis, the track itself
@@ -10394,6 +8794,10 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
 .fwmb-rule-row-label {
     grid-row: 2;
     grid-column: 1;
+    display: flex;
+    align-items: center;
+    gap: var(--fwmb-size-4);
+    min-width: 0;
 }
 .fwmb-rule-remove-row {
     grid-row: 2;
@@ -10411,13 +8815,6 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
     font-size: var(--fwmb-size-12);
     color: var(--fwmb-text-muted);
     font-style: italic;
-}
-
-.fwmb-rule-row-label {
-    display: flex;
-    align-items: center;
-    gap: var(--fwmb-size-4);
-    min-width: 0;
 }
 
 .fwmb-rule-continuation {
@@ -10620,7 +9017,8 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
     }
 }
 
-/* --- Custom-row interactive controls (priority stepper, add/remove row,
+/* --- Custom rule rows ---
+   Their controls (priority stepper, add/remove row,
    add/remove range, elevation zone quick-picks). The defaults section above never
    uses any of these: it stays fully static. --- */
 
@@ -10760,17 +9158,6 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
 .fwmb-age-row {
     min-height: 2.5rem;
 }
-.fwmb-age-row-text {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-}
-.fwmb-age-row-text .fwmb-name,
-.fwmb-age-row-text .fwmb-meta {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
 /* An age in the inspector: what the chosen era, strife or event does, under its choice */
 .fwmb-age-choice-note {
     color: var(--fwmb-text-muted);
@@ -10898,13 +9285,9 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
     }
 }
 
-/* --- REGIONS PANEL (templates/tools-regions.hbs) --- */
+/* --- Regions panel --- */
 
 /* Each list's heading: its name, an info icon explaining the tier, then its actions at the end */
-/* The Regions sections' summaries space their chevron, title and info icon as every section's do */
-.fwmb .fwmb-region-panel .fwmb-legend-with-action {
-    gap: 0.5rem;
-}
 
 /* Their titles (which name the set or level shown) take the room they need, and are cut short
    only when the summary has none left; the spacer after the info icon takes what remains */
@@ -11001,7 +9384,6 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
 }
 
 /* How many regions a level holds, and its markers (free nesting, nesting problems) */
-.fwmb .fwmb-count-badge,
 .fwmb .fwmb-level-badge {
     flex: none;
     display: inline-flex;
@@ -11068,43 +9450,9 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
     border-radius: var(--fwmb-size-2, 2px);
 }
 
-.fwmb .fwmb-text-truncate {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-/* The region the Regions tool paints into, shown in its edit toolbar */
-.fwmb .fwmb-active-region {
-    display: flex;
-    align-items: center;
-    gap: var(--fwmb-size-6);
-    min-height: var(--fwmb-size-24);
-    max-width: 12rem;
-}
-
-.fwmb .fwmb-active-region-name {
-    color: var(--fwmb-text-primary);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
 /* The map canvas takes focus when pressed (so Enter and Escape reach the tools) without a focus ring */
 .fwmb .fwmb-map-preview canvas:focus {
     outline: none;
-}
-
-/* The docked region and route editors' four buttons share the footer, wrapping onto two rows if they must */
-.fwmb .fwmb-region-editor .fwmb-overlay-footer,
-.fwmb .fwmb-route-editor .fwmb-overlay-footer {
-    flex-wrap: wrap;
-}
-
-/* The Routes toolbar's outline and smoothing toggles: a checkbox and its name kept on one line */
-.fwmb .fwmb-brush-setting > .fwmb-checkbox-label {
-    white-space: nowrap;
 }
 
 /* A pin style's icon on its Style Library card, at the size of the card's buttons */
@@ -11120,32 +9468,16 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
     text-align: end;
 }
 
-/* --- SPACING AND SMALL LAYOUT HELPERS ---
+/* --- Spacing helpers ---
    Fixed spacing and alignment for single elements. The spacing helpers win over the element's own
    margin rules (a fieldset's or a form row's), which is what they are for. */
 .fwmb .fwmb-space-before {
     margin-block-start: var(--fwmb-size-10) !important;
 }
 
-.fwmb .fwmb-space-before-large {
-    margin-block-start: var(--fwmb-size-16) !important;
-}
-
-.fwmb .fwmb-space-after {
-    margin-block-end: var(--fwmb-size-10) !important;
-}
-
-.fwmb .fwmb-divider.fwmb-divider--spaced {
-    margin: var(--fwmb-size-10) 0;
-}
-
 .fwmb .fwmb-flex-row.fwmb-flex-row--centred {
     gap: var(--fwmb-size-8);
     align-items: center;
-}
-
-.fwmb .fwmb-clickable {
-    cursor: pointer;
 }
 
 .fwmb .fwmb-contents {
@@ -11157,39 +9489,9 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
     align-self: center;
 }
 
-.fwmb .fwmb-times.fwmb-times--spaced {
-    margin: 0 var(--fwmb-size-4);
-}
-
 .fwmb .fwmb-setting-row.fwmb-setting-row--readout {
     justify-content: space-between;
     font-size: 0.9em;
-}
-
-/* A text field sized to its content rather than the row (a style's name). It overrides the stacked
-   dialogue row's rule that stretches every field to the row's width. */
-.fwmb input.fwmb-input--fit {
-    width: max-content !important;
-    max-width: 60ch;
-}
-
-/* A colour field in a row of text fields, as low as the fields beside it */
-.fwmb input.fwmb-swatch.fwmb-swatch--slim {
-    height: 1.5rem;
-    padding: 0;
-}
-
-.fwmb .fwmb-swatch.fwmb-swatch--round {
-    border-radius: 50%;
-}
-
-/* A small checkbox and its name inside a field row (a fill style's "use the level's colour") */
-.fwmb .fwmb-inline-check {
-    font-size: 0.8em;
-    display: flex;
-    align-items: center;
-    gap: var(--fwmb-size-4);
-    cursor: pointer;
 }
 
 /* The line sample beside a river, a fault or a land mask in their lists */
@@ -11284,18 +9586,6 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
 }
 .fwmb .fwmb-appearance-menu:popover-open {
     padding: var(--fwmb-space-1);
-}
-
-/* A destructive item set apart from the items above it in a row's option menu */
-.fwmb .fwmb-dropdown-menu .fwmb-menu-item--separated {
-    border-block-start: 1px solid var(--fwmb-border-subtle);
-}
-
-/* A nested list of a saved map's regional maps, under the map's own card */
-.fwmb .fwmb-accordion-content.fwmb-accordion-content--nested {
-    margin-inline-start: 0.75rem;
-    padding-inline-start: var(--fwmb-size-8);
-    border-inline-start: 1px solid var(--fwmb-border-subtle);
 }
 
 /* The keyboard shortcuts sheet: a heading per map (Everywhere first), a table per tool, a caption per mode */
@@ -11426,7 +9716,7 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
     display: none;
 }
 
-/* --- UC: ENTERED FIGURES ON SETTLEMENT PINS ---
+/* --- Entered figures on settlement pins ---
    The pin inspector's Settlement card under Look (board U1): the population a reader enters, with
    the Entered mark (a pencil tag in the hue, kept apart from the held lock) in the card's title and
    the inspector's header. The field reads as a number, aligned to its end. */
@@ -11461,7 +9751,7 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
     }
 }
 
-/* --- UC: CULTURES ON POLITICAL REGIONS ---
+/* --- Cultures on political regions ---
    The region inspector's Cultures card (boards U2 and U2b; see RegionCultureCard): each culture a
    mini-card with its drag handle, swatch, name, whole share and delete icon; the top card, which
    rules, drawn in the hue with its Rules badge; Unassigned last, dashed, its share a readout; the
@@ -11597,7 +9887,7 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
     }
 }
 
-/* --- INSPECT (EX1): the map card, the held point's folds, the touch sheet ---
+/* --- Inspect: the map card, the held point and the touch sheet ---
    The design system's Map card. The card (MapReader, MapCard) sits over the canvas beside the
    resting pointer: one line a row, the first leading in the secondary accent, region sets under
    their headings, the ground last and quieter. A held point's list is the Inspect panel's folds
@@ -11849,7 +10139,7 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
     }
 }
 
-/* --- TOUCH: EVERY TARGET 2.75REM (S0 step 8c) ---
+/* --- Touch targets ---
    On a coarse pointer every button the studio draws is at least 2.75rem each way (the decision
    record's Q7), whatever size its own rules give it: the world bar's buttons and layer switcher
    (whose own rules outranked the touch block above), the map controls, the inspector's and the
@@ -11888,10 +10178,6 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
 }
 .fwmb-geology-making {
     margin: 0.5rem;
-}
-/* A note between the panel's sections, set in from its edges as a section's own text is */
-.fwmb-geology-note {
-    margin: 0 0.5rem;
 }
 .fwmb-geology-made {
     display: grid;
@@ -12095,7 +10381,8 @@ input[type="color"].fwmb-swatch.fwmb-swatch-lg {
     outline-offset: 1px;
 }
 
-/* --- THE MAP STACK (Sub B2a2b1; boards Sb9 C and Sb10; world/parts/map-stack.hbs) ---
+/* --- Map stack ---
+   Sub B2a2b1, boards Sb9 C and Sb10 (world/parts/map-stack.hbs).
    Every map from top to bottom: the Aerial map dashed, the Surface map, the datum's line, the
    Geology map, then the Underground maps to scale, 0 to 10 below the datum, each placed by --at and
    --size (percentages of the depths). The map in view (or the card chosen) in the secondary accent,

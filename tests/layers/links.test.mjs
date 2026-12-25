@@ -12,6 +12,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { installPlatform, platform } from "../../src/platform/index.js";
 import { createWebStore, MemoryRecords } from "../../src/platform/web/store.js";
+import { ICONS_SHEET, stylesheet } from "../support/stylesheets.mjs";
 import { SURFACE_SKIP, loadP0Digest, p0Studio } from "./helpers.mjs";
 
 let ids = 0;
@@ -368,7 +369,7 @@ test("links have a look of their own, not a pin style (Ken, 2026-12-06): never a
 });
 
 test("a link is marked with the way it leads from the map in view (B2b3d): down from its upper end, up from its lower", async () => {
-    const { existsSync, readFileSync } = await import("node:fs");
+    const { existsSync } = await import("node:fs");
     const { LinkStyles } = await import("../../src/studios/world/app/LinkStyles.js");
     const { LINKS_INSPECT } = await import("../../src/studios/world/inspect/LinkKinds.js");
     const mouth = { id: "m1", kind: "caveMouth", upper: "surface", lower: "u1" };
@@ -384,10 +385,10 @@ test("a link is marked with the way it leads from the map in view (B2b3d): down 
     assert.equal(LinkStyles.iconOf(shaft, "u1"), "arrow-circle-down");
     assert.equal(LinkStyles.iconOf(shaft, "u2"), "arrow-circle-up");
     assert.equal(typeof LINKS_INSPECT.iconOf, "function", "Inspect marks each link by its direction");
-    const css = readFileSync(new URL("../../styles/filrodens-world-map-builder.css", import.meta.url), "utf8");
+    const css = stylesheet(ICONS_SHEET);
     for (const { path, icon } of [FILRODENSWMB.LINKS.LOOK.DOWN, FILRODENSWMB.LINKS.LOOK.UP]) {
         assert.ok(existsSync(new URL(`../../${path}`, import.meta.url)), `${path} in the interface icons`);
-        assert.ok(css.includes(`.fwmb-icon--${icon} {`) && css.includes(`../${path}`), `fwmb-icon--${icon} in the stylesheet`);
+        assert.ok(css.includes(`.fwmb-icon--${icon} {`) && css.includes(`../${path}`), `fwmb-icon--${icon} in the icons' sheet`);
     }
 });
 

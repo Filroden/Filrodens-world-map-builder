@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Window } from "happy-dom";
+import { STUDIO_SHEET, stylesheet } from "../support/stylesheets.mjs";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const window = new Window({ url: "http://localhost/" });
@@ -79,7 +80,7 @@ test("both views hand the one legend their keys: neither builds a legend's head 
         assert.match(code, /CanvasLegend\.section\(/, file);
         assert.doesNotMatch(code, /"fwmb-legend"|fwmb-toggle|fwmb-settlement-legend/, `${file} builds no legend head of its own`);
     }
-    const css = readFileSync(join(ROOT, "styles/filrodens-world-map-builder.css"), "utf8");
+    const css = stylesheet(STUDIO_SHEET);
     assert.doesNotMatch(css, /\.fwmb-settlement-legend|\.fwmb-canvas-readout \.fwmb-(legend\b|classes|ramp|terms)/, "the legend's look is the legends' box's, wherever it is");
 });
 
@@ -98,7 +99,7 @@ test("the Local studio registers its Report's legend (11.12) on the World studio
 test("a settlement map's canvas (FA5b): the house's line is read out, not drawn (call 18); the legends fill by column, the state mark in the overlays' colours; the card sheet no wider than 30rem", () => {
     const code = readFileSync(join(ROOT, "src/studios/local/app/HouseholdsView.js"), "utf8");
     assert.match(code, /"fwmb-household-readout fwmb-visually-hidden"/);
-    const css = readFileSync(join(ROOT, "styles/filrodens-world-map-builder.css"), "utf8");
+    const css = stylesheet(STUDIO_SHEET);
     assert.doesNotMatch(css, /\.fwmb-household-readout\s*\{/, "no pill of its own");
     assert.match(css, /\.fwmb-legends \.fwmb-classes \{[^}]*columns: 2/, "by column");
     assert.match(css, /\.fwmb-legends \.fwmb-state-mark[^{]*\{[^}]*background: transparent/);

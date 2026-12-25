@@ -11,6 +11,8 @@ const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 export const FONTS_SHEET = "styles/fwmb-fonts.css";
 /** The design tokens and the four colour themes. */
 export const THEME_SHEET = "styles/fwmb-theme.css";
+/** The icons: which picture each name shows. */
+export const ICONS_SHEET = "styles/fwmb-icons.css";
 /** The studio's components and surfaces. */
 export const STUDIO_SHEET = "styles/filrodens-world-map-builder.css";
 

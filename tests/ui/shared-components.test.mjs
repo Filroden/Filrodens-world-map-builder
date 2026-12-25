@@ -11,6 +11,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import Handlebars from "handlebars";
 import { Window } from "happy-dom";
+import { STUDIO_SHEET, stylesheet } from "../support/stylesheets.mjs";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const window = new Window({ url: "http://localhost/" });
@@ -47,7 +48,7 @@ function filesIn(folder, extensions) {
 test("a row's delete is the Subtle row delete in every template, never the danger button", () => {
     const wrong = filesIn(join(ROOT, "templates"), [".hbs"]).filter((path) => readFileSync(path, "utf8").includes("fwmb-btn--square fwmb-btn--danger-quiet"));
     assert.deepEqual(wrong.map((path) => relative(ROOT, path)), [], "a square delete in a row takes fwmb-btn--row-delete (FA5a, Ken's call 1)");
-    const css = readFileSync(join(ROOT, "styles", "filrodens-world-map-builder.css"), "utf8");
+    const css = stylesheet(STUDIO_SHEET);
     assert.match(css, /\.fwmb-btn\.fwmb-btn--row-delete:is\(:hover, :focus-visible\)[^{]*\{[^}]*--fwmb-color-danger/, "the danger colour only on hover and focus");
 });
 
@@ -97,7 +98,7 @@ test("Update all's groups are headed as the notice block's, each with its icon",
 });
 
 test("a notice item's act stays at the end when the block is narrow, and a reason keeps to a reading width", () => {
-    const css = readFileSync(join(ROOT, "styles", "filrodens-world-map-builder.css"), "utf8").replace(/\r\n/g, "\n");
+    const css = stylesheet(STUDIO_SHEET).replace(/\r\n/g, "\n");
     assert.match(css, /\.fwmb-notice-act \{\n\s*grid-column: 2;\n\s*grid-row: auto;\n\s*justify-self: end;/, "Go at the end, as every act is (3.18, 6.5)");
     assert.match(css, /\.fwmb \.fwmb-notice-why \{[^}]*max-width: 70ch;/);
 });

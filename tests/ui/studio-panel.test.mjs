@@ -7,11 +7,12 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { STUDIO_SHEET, stylesheet } from "../support/stylesheets.mjs";
+import { ICONS_SHEET, STUDIO_SHEET, stylesheet } from "../support/stylesheets.mjs";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const STRINGS = JSON.parse(readFileSync(join(ROOT, "languages/en.json"), "utf8"));
 const CSS = stylesheet(STUDIO_SHEET);
+const ICONS = stylesheet(ICONS_SHEET);
 // The bar's mode groups are the tools' registrations' (MapTools, FA4c)
 const STUDIO_SOURCE = readFileSync(join(ROOT, "src/studios/world/app/MapTools.js"), "utf8");
 const PICK_TOOL_SOURCE = readFileSync(join(ROOT, "src/studios/world/app/PickTool.js"), "utf8");
@@ -159,7 +160,7 @@ test("every key a template passes to a section, the bar or a range is in en.json
 });
 
 test("every icon the templates and the bar name has a mask, and every mask's file exists", () => {
-    const masks = new Map([...CSS.matchAll(/\.fwmb-icon--([a-z0-9_-]+) \{\s*--fwmb-mask: url\("\.\.\/([^"]+)"\)/g)].map((match) => [match[1], match[2]]));
+    const masks = new Map([...ICONS.matchAll(/\.fwmb-icon--([a-z0-9_-]+) \{\s*--fwmb-mask: url\("\.\.\/([^"]+)"\)/g)].map((match) => [match[1], match[2]]));
     for (const [icon, file] of masks) assert.ok(existsSync(join(ROOT, file)), `${icon}'s ${file} exists`);
     const named = new Set();
     for (const [, text] of templates()) {

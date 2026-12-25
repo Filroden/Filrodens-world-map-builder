@@ -7,12 +7,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { STUDIO_SHEET, stylesheet } from "../support/stylesheets.mjs";
+import { ICONS_SHEET, stylesheet } from "../support/stylesheets.mjs";
 import { Window } from "happy-dom";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const STRINGS = JSON.parse(readFileSync(join(ROOT, "languages/en.json"), "utf8"));
-const CSS = stylesheet(STUDIO_SHEET);
+const ICONS = stylesheet(ICONS_SHEET);
 
 const { FILRODENSWMB } = await import("../../src/config.js");
 const { widthClass, railFold, RAIL_FOLDS, STUDIO_WIDTH } = await import("../../src/shell/StudioLayout.js");
@@ -128,25 +128,25 @@ test("every tool on the rail has an icon with a mask and a name in en.json, and 
         const tool = TOOLS[id];
         assert.ok(tool, `${id} is registered`);
         assert.ok(STRINGS[tool.label], `${tool.label} is in en.json`);
-        assert.match(CSS, new RegExp(`\\.fwmb-icon--${tool.icon} \\{`), `${tool.icon} has an icon mask`);
+        assert.match(ICONS, new RegExp(`\\.fwmb-icon--${tool.icon} \\{`), `${tool.icon} has an icon mask`);
         assert.doesNotThrow(() => readFileSync(join(ROOT, `templates/world/tools-${id}.hbs`)), `templates/world/tools-${id}.hbs exists`);
     }
     for (const stage of STAGES) assert.ok(STRINGS[stage.label], `${stage.label} is in en.json`);
     for (const entry of OCCASIONAL.filter((item) => item.action || item.menu)) {
         if (entry.action) assert.ok(MapStudio.ACTIONS[entry.action], `${entry.action} has a handler`);
         assert.ok(STRINGS[entry.label], `${entry.label} is in en.json`);
-        assert.match(CSS, new RegExp(`\\.fwmb-icon--${entry.icon} \\{`), `${entry.icon} has an icon mask`);
+        assert.match(ICONS, new RegExp(`\\.fwmb-icon--${entry.icon} \\{`), `${entry.icon} has an icon mask`);
     }
     // The Appearance menu's actions, and full screen's other face
     for (const action of ["toggleAppearance", "chooseAppearance"]) assert.ok(MapStudio.ACTIONS[action], `${action} has a handler`);
-    assert.match(CSS, /\.fwmb-icon--fullscreen_exit \{/);
+    assert.match(ICONS, /\.fwmb-icon--fullscreen_exit \{/);
     assert.ok(STRINGS["FILRODENSWMB.UI.ExitFullScreen"] && STRINGS["FILRODENSWMB.UI.AppearanceTooltip"]);
 });
 
 test("the map controls' toggles have names in en.json and icons with masks", () => {
     for (const layer of [...FILRODENSWMB.STUDIO.VIEW_LAYERS, ...FILRODENSWMB.STUDIO.OVERLAY_LAYERS]) {
         assert.ok(STRINGS[layer.label], `${layer.label} is in en.json`);
-        assert.match(CSS, new RegExp(`\\.fwmb-icon--${layer.icon} \\{`), `${layer.icon} has an icon mask`);
+        assert.match(ICONS, new RegExp(`\\.fwmb-icon--${layer.icon} \\{`), `${layer.icon} has an icon mask`);
     }
     // The three menus (S0 step 6b) and Show's own rows
     for (const key of ["Visibility", "ShowMenu", "ThematicLayers", "ShowMapAids", "ShowOtherMaps", "ShowTheSurface", "VisibilityEveryone", "VisibilityGMOnly"]) assert.ok(STRINGS[`FILRODENSWMB.UI.${key}`], `${key} is in en.json`);
