@@ -2,8 +2,8 @@ import { platform } from "../../../platform/index.js";
 
 /**
  * What the user is told when something they asked for fails with an error (RFc): a world that can't
- * be opened, a save the store refuses, any other press. Each also goes to the page's error log, so
- * it is never lost.
+ * be opened, a save the store refuses, any other press. Each cause also goes to the browser's
+ * console, so it is never lost.
  */
 export class Failures {
     /** Whether an error is the browser's storage being full. */
@@ -54,10 +54,8 @@ export class Failures {
         platform.notify.error(platform.i18n.localize("FILRODENSWMB.UI.ActionError"));
     }
 
-    /** As an error of the page's own, where the browser offers that (its console, and what watches it). */
+    /** The cause, in the browser's console: reported once here, never as an uncaught error of the page's as well. */
     static #log(error) {
-        const known = error ?? new Error("FWMB | The store refused without saying why");
-        if (typeof globalThis.reportError === "function") globalThis.reportError(known);
-        else console.error("FWMB |", known);
+        console.error("FWMB | The cause:", error ?? "the store answered that nothing was saved");
     }
 }

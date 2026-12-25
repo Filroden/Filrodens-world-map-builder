@@ -15,7 +15,7 @@ const { Failures } = await import("../../src/studios/world/app/Failures.js");
 const { WorldMaps } = await import("../../src/studios/world/data/WorldMaps.js");
 
 const logged = [];
-globalThis.reportError = (error) => logged.push(error);
+console.error = (_words, error) => logged.push(error);
 const full = () => Object.assign(new Error("full"), { name: "QuotaExceededError" });
 
 beforeEach(() => {

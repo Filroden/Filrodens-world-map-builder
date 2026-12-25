@@ -17,7 +17,8 @@
  *
  * A world setting's change reaches every client, which is how both are heard. Each client reads
  * the holders again after its own write arrives, so of two clients claiming the same world at the
- * same moment only the one whose write landed last keeps it.
+ * same moment only the one whose write landed last keeps it. A client's own writes go one at a time
+ * (see inTurn).
  */
 import { FILRODENSWMB } from "../../config.js";
 
@@ -51,6 +52,22 @@ const live = (holder) => {
 };
 const write = (holders) => game.settings.set(FILRODENSWMB.ID, LOCKS, holders);
 
+/** This client's last change to the holders, landed or not. */
+let changing = Promise.resolve();
+/**
+ * Changes the holders once this client's changes before it have landed. The setting is written
+ * whole, and reads as it was until the server answers: a claim that read it while the world left
+ * was still being let go wrote that world back, so it stayed "Open elsewhere" until a reload.
+ * @template T
+ * @param {() => Promise<T>} change - Reads the holders and writes them.
+ * @returns {Promise<T>}
+ */
+function inTurn(change) {
+    const turn = changing.then(change);
+    changing = turn.catch(() => {});
+    return turn;
+}
+
 /** Calls back those waiting for a world that is free now. */
 function wakeWaiters() {
     const holders = read();
@@ -82,11 +99,13 @@ export function registerWorldLocks() {
         wakeWaiters();
         // The active GM drops the holders of a user who left, so the setting stays tidy
         if (!game.users?.activeGM?.isSelf) return;
-        const holders = read();
-        const gone = Object.keys(holders).filter((worldId) => holders[worldId]?.user === user.id);
-        if (!gone.length) return;
-        for (const worldId of gone) delete holders[worldId];
-        write(holders).catch((error) => console.warn("FWMB | A world lock could not be dropped:", error));
+        inTurn(async () => {
+            const holders = read();
+            const gone = Object.keys(holders).filter((worldId) => holders[worldId]?.user === user.id);
+            if (!gone.length) return;
+            for (const worldId of gone) delete holders[worldId];
+            await write(holders);
+        }).catch((error) => console.warn("FWMB | A world lock could not be dropped:", error));
     });
     Hooks.once("ready", () => tidyAtStart());
 }
@@ -99,51 +118,55 @@ export function registerWorldLocks() {
  */
 export function tidyAtStart() {
     if (!game.user?.isGM) return Promise.resolve(false);
-    const holders = read();
-    const activeGM = !!game.users?.activeGM?.isSelf;
-    const stale = Object.keys(holders).filter((worldId) => {
-        const holder = holders[worldId];
-        if (!holder || holder.client === CLIENT) return false;
-        if (holder.user === game.user.id) return true;
-        return activeGM && !game.users?.get(holder.user)?.active;
+    return inTurn(async () => {
+        const holders = read();
+        const activeGM = !!game.users?.activeGM?.isSelf;
+        const stale = Object.keys(holders).filter((worldId) => {
+            const holder = holders[worldId];
+            if (!holder || holder.client === CLIENT) return false;
+            if (holder.user === game.user.id) return true;
+            return activeGM && !game.users?.get(holder.user)?.active;
+        });
+        if (!stale.length) return false;
+        for (const worldId of stale) delete holders[worldId];
+        await write(holders);
+        return true;
+    }).catch((error) => {
+        console.warn("FWMB | Old world locks could not be cleared:", error);
+        return false;
     });
-    if (!stale.length) return Promise.resolve(false);
-    for (const worldId of stale) delete holders[worldId];
-    return write(holders).then(
-        () => true,
-        (error) => {
-            console.warn("FWMB | Old world locks could not be cleared:", error);
-            return false;
-        },
-    );
 }
 
 export const foundryWorldLocks = {
     available: true,
 
-    async claim(worldId) {
-        const holders = read();
-        const holder = holders[worldId];
-        if (live(holder) && holder.client !== CLIENT) return null;
-        holders[worldId] = { user: game.user.id, client: CLIENT, at: Date.now() };
-        try {
-            await write(holders);
-        } catch (error) {
-            console.warn("FWMB | The world could not be locked; it is open for editing here regardless:", error);
-            return { release() {} };
-        }
-        // Another client's claim of the same world may have landed after this one
-        if (read()[worldId]?.client !== CLIENT) return null;
-        mine.add(worldId);
-        return {
-            release() {
-                if (!mine.delete(worldId)) return;
-                const now = read();
-                if (now[worldId]?.client !== CLIENT) return;
-                delete now[worldId];
-                write(now).catch((error) => console.warn("FWMB | A world lock could not be released:", error));
-            },
-        };
+    claim(worldId) {
+        return inTurn(async () => {
+            const holders = read();
+            const holder = holders[worldId];
+            if (live(holder) && holder.client !== CLIENT) return null;
+            holders[worldId] = { user: game.user.id, client: CLIENT, at: Date.now() };
+            try {
+                await write(holders);
+            } catch (error) {
+                console.warn("FWMB | The world could not be locked; it is open for editing here regardless:", error);
+                return { release() {} };
+            }
+            // Another client's claim of the same world may have landed after this one
+            if (read()[worldId]?.client !== CLIENT) return null;
+            mine.add(worldId);
+            return {
+                release() {
+                    if (!mine.delete(worldId)) return;
+                    inTurn(async () => {
+                        const now = read();
+                        if (now[worldId]?.client !== CLIENT) return;
+                        delete now[worldId];
+                        await write(now);
+                    }).catch((error) => console.warn("FWMB | A world lock could not be released:", error));
+                },
+            };
+        });
     },
 
     whenFree(worldId, callback) {
@@ -156,7 +179,8 @@ export const foundryWorldLocks = {
 
     async held() {
         const holders = read();
-        return Object.keys(holders).filter((worldId) => live(holders[worldId]));
+        // One this client has let go of is free, though the write saying so may not have landed
+        return Object.keys(holders).filter((worldId) => live(holders[worldId]) && (holders[worldId].client !== CLIENT || mine.has(worldId)));
     },
 
     /** Foundry runs the studio's start in each client alone; nothing to wait for. */

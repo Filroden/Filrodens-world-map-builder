@@ -91,6 +91,7 @@ test("a lock left by this GM's earlier page load (Foundry closed with a world op
     assert.equal(holdersNow().w5.user, "gm1");
     assert.notEqual(holdersNow().w5.client, "earlier-page-load", "the holder is this page load now");
     claim.release();
+    await new Promise((resolve) => setTimeout(resolve, 0));
     assert.equal(holdersNow().w5, undefined);
 });
 
@@ -134,4 +135,50 @@ test("a player's client clears nothing", async () => {
         users.get("gm2").active = true;
         await game.settings.set(ID, "worldLocks", {});
     }
+});
+
+test("one world opened after another: the first is let go, though a write takes the server a while to land", async () => {
+    const { set } = game.settings;
+    // As a server does: each write is sent as it is asked for, and lands (and is read) later
+    game.settings.set = async (...given) => {
+        const sent = structuredClone(given);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        return set.apply(game.settings, sent);
+    };
+    const landed = () => new Promise((resolve) => setTimeout(resolve, 60));
+    try {
+        const first = await locks.claim("a");
+        first.release();
+        const second = await locks.claim("b");
+        await landed();
+        assert.deepEqual(Object.keys(holdersNow()), ["b"], "only the open world is held, for every client");
+        assert.deepEqual(await locks.held(), ["b"], "so Worlds shows no Open elsewhere mark on the first");
+        // Closed and opened again at once: held, not let go by the late release
+        second.release();
+        const again = await locks.claim("b");
+        await landed();
+        assert.deepEqual(Object.keys(holdersNow()), ["b"]);
+        again.release();
+        assert.deepEqual(await locks.held(), [], "let go of here at once, before the write lands");
+        await landed();
+        assert.deepEqual(holdersNow(), {});
+    } finally {
+        game.settings.set = set;
+    }
+});
+
+test("a write of the locks that fails stops none after it", async () => {
+    const { set } = game.settings;
+    const claim = await locks.claim("a");
+    game.settings.set = async () => {
+        throw new Error("the server refused");
+    };
+    claim.release();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    game.settings.set = set;
+    const next = await locks.claim("b");
+    assert.ok(next);
+    assert.ok(holdersNow().b);
+    next.release();
+    await game.settings.set(ID, "worldLocks", {});
 });

@@ -1153,7 +1153,7 @@
     "FILRODENSWMB.UI.SaveExistingMap": "Save existing map",
     "FILRODENSWMB.UI.GridDataSizeMismatch": "The exported scene’s grid is not the size its grid data was worked out for, so the grid data will not match the scene’s grid cells. See the console for details.",
     "FILRODENSWMB.UI.SaveSuccess": "Saved “{name}”.",
-    "FILRODENSWMB.UI.SaveError": "The map couldn’t be saved. In Foundry, check that the module’s compendium is unlocked.",
+    "FILRODENSWMB.UI.SaveError": "The map couldn’t be saved. In Foundry, check that both of the module’s compendiums are unlocked.",
 
     "FILRODENSWMB.UI.SaveErrorFull": "“{name}” couldn’t be saved: this browser’s storage is full. Keep this page open, as your latest changes are only here. Back up your worlds as they were last saved, then delete any you no longer need and save again.",
     "FILRODENSWMB.UI.OpenError": "“{name}” couldn’t be opened, so it was closed again. Nothing saved in it has changed.",
