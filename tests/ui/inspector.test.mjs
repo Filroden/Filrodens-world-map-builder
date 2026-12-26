@@ -30,7 +30,7 @@ const i18n = { localize: (key) => key, format: (key, data) => `${key} ${JSON.str
 const handlebars = Handlebars.create();
 registerHelpers(handlebars, i18n);
 const templates = createWebTemplates({ handlebars, prefix: "modules/filrodens-world-map-builder/templates/", fetchText: async (path) => readFileSync(join(ROOT, "templates", path), "utf8") });
-await templates.load(["shell/parts/inspector-foot.hbs", "shell/parts/section.hbs", "shell/parts/shared-range.hbs", "world/parts/style-picker.hbs", "world/parts/font-picker.hbs", "world/parts/face-fields.hbs", "world/parts/label-fields.hbs", "world/parts/inspector-generated.hbs", "world/parts/inspector-pin.hbs", "world/parts/inspector-settlement.hbs", "world/parts/inspector-settlement-map.hbs", "world/parts/inspector-cultures.hbs", "world/parts/inspector-label.hbs", "world/parts/inspector-region.hbs", "world/parts/inspector-route.hbs", "world/parts/inspector-river.hbs", "world/parts/inspector-fault.hbs", "world/parts/inspector-decoration.hbs", "world/parts/inspector-land-mask.hbs", "world/parts/inspector-level.hbs", "world/parts/inspector-set.hbs", "world/parts/inspector-biome.hbs"]);
+await templates.load(["shell/parts/inspector-foot.hbs", "shell/parts/notice-block.hbs", "shell/parts/notice-item.hbs", "shell/parts/section.hbs", "shell/parts/shared-range.hbs", "world/parts/style-picker.hbs", "world/parts/font-picker.hbs", "world/parts/face-fields.hbs", "world/parts/label-fields.hbs", "world/parts/inspector-generated.hbs", "world/parts/inspector-pin.hbs", "world/parts/inspector-settlement.hbs", "world/parts/inspector-settlement-map.hbs", "world/parts/inspector-cultures.hbs", "world/parts/inspector-label.hbs", "world/parts/inspector-region.hbs", "world/parts/inspector-route.hbs", "world/parts/inspector-river.hbs", "world/parts/inspector-fault.hbs", "world/parts/inspector-decoration.hbs", "world/parts/inspector-land-mask.hbs", "world/parts/inspector-level.hbs", "world/parts/inspector-set.hbs", "world/parts/inspector-biome.hbs", "world/parts/inspector-world-map.hbs"]);
 
 /** What the next prompt (Save as…'s name) answers. */
 const answers = { prompt: null };
@@ -66,6 +66,7 @@ const { MaskTool } = await import("../../src/studios/world/app/MaskTool.js");
 const { DecorationEditor, FaultEditor, LandMaskEditor, RiverEditor } = await import("../../src/studios/world/app/FeatureEditors.js");
 const { LayerSetEditor, LevelEditor } = await import("../../src/studios/world/app/LayerEditors.js");
 const { BiomeEditor } = await import("../../src/studios/world/app/BiomeEditor.js");
+const { WorldMapCard } = await import("../../src/studios/world/app/WorldOverview.js");
 const { isKept } = await import("../../src/studios/world/app/Regeneration.js");
 const { RunSources } = await import("../../src/studios/world/app/RunSources.js");
 const { VectorHistory } = await import("../../src/studios/world/app/VectorHistory.js");
@@ -1421,4 +1422,23 @@ test("a tunnel reads as a tunnel, not as the road it would fall back to (FA5b, t
     await RouteEditor.open(app, route.id);
     assert.equal(form(app).querySelector(".fwmb-route-transport").textContent.trim(), "FILRODENSWMB.UI.TransportTunnel");
     assert.match(app.root.querySelector(".fwmb-inspector .fwmb-overlay-header").textContent, /TransportTunnel/, "and in its header");
+});
+
+test("the notice block's act in the inspector runs the studio's own, as on the overview", async () => {
+    const { app } = await studio();
+    const acted = [];
+    app.view.act = (_event, target) => acted.push([target.dataset.action, target.dataset.mapId]);
+    const item = { id: "deep", key: "leftOut", stateIcon: "warning-mark", icon: "underground", name: "The Deeps", chips: [], reason: "Saved by a newer version", act: { label: "Make it again…", action: "remakeUnderground", data: [{ name: "map-id", value: "deep" }] } };
+    const kind = {
+        ...WorldMapCard,
+        find: () => ({ id: "deep", icon: "underground", name: "The Deeps" }),
+        header: () => ({ title: "The Deeps", subtitle: "", swatch: null }),
+        context: (_app, map) => ({ map: { ...map, marks: [] }, notices: { needs: { maps: [item] } } }),
+        deleteLabel: undefined,
+    };
+    await Inspector.open(app, kind, { id: "deep" });
+    const button = form(app).querySelector('[data-notice-block] [data-action="remakeUnderground"]');
+    assert.ok(button, "its act is offered");
+    button.click();
+    assert.deepEqual(acted, [["remakeUnderground", "deep"]]);
 });

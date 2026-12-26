@@ -345,6 +345,17 @@ export class StudioView {
     #onClick = (event) => {
         const target = event.target.closest?.("[data-action]");
         if (!target || !this.#root.contains(target) || target.closest("dialog")) return;
+        this.act(event, target);
+    };
+
+    /**
+     * Runs the studio's own action an element names, as a click on it in the studio does. For a
+     * dialogue whose content carries the studio's actions (the notice block in the inspector), as
+     * the studio leaves clicks inside dialogues to them.
+     * @param {Event} event
+     * @param {HTMLElement} target - The [data-action] element.
+     */
+    act(event, target) {
         if (this.#hold.refuses(target.dataset.action)) return;
         const { action } = target.dataset;
         const handler = this.#actions[action];
@@ -359,7 +370,7 @@ export class StudioView {
         } catch (error) {
             this.#onError(error, action);
         }
-    };
+    }
 
     /** Keeps a slider's value display and filled track in step as it moves. */
     #onSliderInput = (event) => {

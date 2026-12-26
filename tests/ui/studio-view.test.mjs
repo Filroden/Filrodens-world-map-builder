@@ -309,3 +309,14 @@ test("an action that throws or rejects is told, with its name, and the next pres
     assert.deepEqual(told, [["refused", "pick"], ["refused", "pick"]]);
     assert.equal(presses, 3);
 });
+
+test("a click inside a dialogue is left to it; act runs the studio's action the dialogue passes on", async () => {
+    const view = makeView();
+    await view.render();
+    root.insertAdjacentHTML("beforeend", `<dialog><button type="button" data-action="pick" data-tool="b"></button></dialog>`);
+    const button = root.querySelector("dialog button");
+    button.click();
+    assert.equal(state.controller.picked, undefined);
+    view.act(new window.Event("click"), button);
+    assert.equal(state.controller.picked, "b");
+});

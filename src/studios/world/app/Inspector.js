@@ -311,6 +311,12 @@ export class Inspector {
             true,
         );
         dialog.addEventListener("click", (event) => {
+            // The notice block's acts are the studio's own, as on the overview
+            const act = event.target.closest?.("[data-notice-block] [data-action]");
+            if (act && dialog.contains(act)) {
+                app.view?.act(event, act);
+                return;
+            }
             const button = event.target.closest?.("[data-inspector-action]");
             if (!button || !dialog.contains(button)) return;
             // A checkbox that runs an action (Lock) keeps its own toggle. Cancelling it would make

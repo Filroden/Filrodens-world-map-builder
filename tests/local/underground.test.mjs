@@ -7,7 +7,8 @@
 // Checked: the level rule and its names; the same answer each time and in a worker; one frame for
 // every level, every stair and shaft landing on open floor on both levels it joins; the gate on the
 // road's bearing with the town before it; every tunnel reaching a settled level; food closing over
-// the levels; the shafts reaching the mine, and miners counted from it; an island's edge falling
+// the levels; every room walked to, the people housed and nothing built in the rock or the water
+// (added at v5's close); the shafts reaching the mine, and miners counted from it; an island's edge falling
 // into cloud with no harbour or ships, a port's sky dock; every level drawn, carved, on an open
 // floor, a mine and stacked; and the readers' specs (PlaceInput) by kind.
 import "../support/web-worker-shim.mjs";
@@ -16,6 +17,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { angleBetween, bearingOfVector, pointInPolygon } from "../../src/studios/local/engine/Geometry.js";
+import { householdsOf } from "../../src/studios/local/engine/Households.js";
 import { LEVEL_KEYS, UNDERGROUND, buildPlace, levelCount, undergroundInput } from "../../src/studios/local/engine/Underground.js";
 import { PLACE, autoStyle, placeInputFrom, placeKindOf } from "../../src/studios/local/engine/PlaceInput.js";
 import { placeSummary } from "../../src/studios/local/LocalTasks.js";
@@ -24,6 +26,7 @@ import { drawTown } from "../../src/studios/local/render/CanvasTown.js";
 import { drawMine } from "../../src/studios/local/render/CanvasMine.js";
 import { ATLAS, CAVE, floorStyle } from "../../src/studios/local/render/Styles.js";
 import { FIXTURES, inputOf } from "./helpers.mjs";
+import { levelRooms, mineRooms, reachability } from "./reach.mjs";
 
 /** The floor biomes the prototype's records name by their older keys. */
 const LEGACY_FLOORS = Object.freeze({ lakeShore: "shore", seaShore: "shore" });
@@ -162,6 +165,45 @@ test("the food closes over the levels: grown and bought make the need, bought ne
         assert.ok(f.bought / f.need <= f.aim + 0.1 + 0.15 * (spec.place.population < 3000 ? 1 : 0), `${name}: buys ${Math.round((f.bought / f.need) * 100)}% for an aim of ${Math.round(f.aim * 100)}%`);
         assert.equal(f.fromAbove + f.fromBelow, f.bought, `${name}: bought from above and below`);
         if (spec.gateBearing != null) assert.ok(f.throughGate > 0 && f.outside.grows > 0, `${name}: the fields before the gate`);
+    }
+});
+
+test("every room on every level can be walked to: chambers, halls, side caverns, galleries, tunnels, the mine's workings, and the stairs and shafts between them", () => {
+    for (const { name, place } of HOLDS) {
+        for (const [k, level] of place.levels.entries()) {
+            // An open floor and its Entrance have no carved rooms: their ways are the streets' checks
+            if (!level.mine && !level.town.shore?.cave) continue;
+            const found = level.mine ? mineRooms(level.mine) : levelRooms(level.town);
+            const landings = place.links.filter((link) => link.joins.includes(k)).map((link) => ({ name: `${link.kind} landing`, p: link.p }));
+            const reach = reachability(place.frame, found.passable, found.start, [...found.rooms, ...landings], level.mine ? 2 : 5);
+            assert.ok(reach.rooms > 1, `${name}: ${level.name} has rooms to reach`);
+            assert.deepEqual([reach.unreached, reach.unsampled], [[], []], `${name}: rooms of ${level.name} that can't be reached, or have no open floor`);
+        }
+    }
+});
+
+test("the place's people live on its settled levels and before its gate, in households that add up", () => {
+    for (const { name, spec, place } of HOLDS) {
+        let people = 0;
+        const towns = place.levels.flatMap((level) => [level.town, level.outside]).filter(Boolean);
+        if (place.outside && !towns.includes(place.outside)) towns.push(place.outside);
+        for (const town of towns) {
+            // The country's farmhouses are counted apart, as on the surface
+            assert.equal(householdsOf(town).totals.people, town.input.population, `${name}: a level's people`);
+            people += town.input.population;
+        }
+        assert.equal(people, spec.place.population, `${name}: the place's people`);
+    }
+});
+
+test("nothing is built or farmed in the rock or the water of an open floor", () => {
+    // A floor wide enough shows neither its cavern's walls nor water, so it has no shore
+    const floors = HOLDS.map(({ name, place }) => ({ name, floor: place.levels.find((level) => level.role === "floor")?.town })).filter(({ floor }) => floor?.shore);
+    assert.ok(floors.length > 0, "a floor with its walls or water in view");
+    for (const { name, floor } of floors) {
+        assert.ok(floor.buildings.length > 20, `${name}: a built floor`);
+        for (const building of floor.buildings) assert.ok(building.poly.every((p) => !floor.shore.wetAt(p)), `${name}: a ${building.kind} in the rock or the water`);
+        for (const field of floor.fields.filter((each) => each.use === "arable" || each.use === "pasture")) assert.ok(!floor.shore.wetAt(field.centre ?? field.poly[0]), `${name}: a farm in the rock or the water`);
     }
 });
 
