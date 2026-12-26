@@ -134,6 +134,18 @@ test("a change to the drawn features marks a run out of date by its fingerprint 
     assert.equal(studio.uiState.generatorStale, true, "a run without the features' fingerprint");
 });
 
+test("a world with no Surface map works nothing out: its settings can change before its first map", async () => {
+    const studio = new MapStudio();
+    studio.renderTimer = { begin: () => assert.fail("a refresh ran"), end: () => null, record: () => {} };
+    // Its frame is another size than the studio's buffers, which are made with the map
+    studio.mapWidth += 400;
+    assert.equal(studio.surfaceMade, false);
+    await studio.generateClimate();
+    await studio.generateFeatures();
+    await studio.generateTerrain();
+    assert.equal(studio.refreshing, false);
+});
+
 test("where the browser can't draw maps (no WebGL), opening a world or making its Surface map says so, once, and does nothing else", async () => {
     const titles = [];
     installPlatform({

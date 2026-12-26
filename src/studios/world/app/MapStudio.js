@@ -3705,8 +3705,12 @@ export class MapStudio {
         return platform.i18n.format("FILRODENSWMB.UI.PixelScale", { distance: Measure.distance(mapUnitOf(this.uiState), kmPerPxOf(this.uiState, this.mapHeight)) });
     }
 
-    /** Writes the scale beside the area factor in place (the panel is not drawn again while typing). */
+    /**
+     * Writes the scale beside the area factor in place (the panel is not drawn again while typing),
+     * and the unmade frame's size, which is read with the same scale.
+     */
     #syncPixelScale() {
+        if (!this.surfaceMade) this.#showUnmade();
         const element = this.root?.querySelector("[data-pixel-scale]");
         if (element) element.textContent = this.#pixelScaleText();
     }
@@ -5496,9 +5500,13 @@ export class MapStudio {
      * Regenerates the map from its settings, or refreshes only what changed when nothing the base
      * terrain depends on has changed, after any refresh already running (see RefreshQueue).
      *
+     * With no Surface map made there is nothing to work out, here or in the two below: a world's
+     * settings can change before its first map, whose buffers are only made with it.
+     *
      * @returns {Promise<void>} Settles once the generation has run.
      */
     generateTerrain() {
+        if (!this.surfaceMade) return Promise.resolve();
         return this.#refreshes.request(REFRESH.TERRAIN);
     }
 
@@ -5519,6 +5527,7 @@ export class MapStudio {
      * @returns {Promise<void>}
      */
     generateClimate(bounds = null) {
+        if (!this.surfaceMade) return Promise.resolve();
         return this.#refreshes.request(REFRESH.CLIMATE, { bounds });
     }
 
@@ -5530,6 +5539,7 @@ export class MapStudio {
      * @returns {Promise<void>}
      */
     generateFeatures(bounds = null) {
+        if (!this.surfaceMade) return Promise.resolve();
         return this.#refreshes.request(REFRESH.FEATURES, { bounds });
     }
 
