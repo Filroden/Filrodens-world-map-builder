@@ -6865,7 +6865,7 @@ export class MapStudio {
         const choice = this.#terrainChoice ?? now;
         const made = this.surfaceMade !== false;
         const changed = choice.engine !== now.engine || (choice.engine !== "flat" && choice.seed.trim() !== now.seed) || (choice.engine === "flat" && choice.flatTexture !== now.flatTexture);
-        return { ...choice, made, changed, held: !!this.world?.held, badge: made ? "FILRODENSWMB.UI.BadgeMakesMapAgain" : null };
+        return { ...choice, made, changed, keepsMasks: this.#keepsLandMasks(choice.engine), held: !!this.world?.held, badge: made ? "FILRODENSWMB.UI.BadgeMakesMapAgain" : null };
     }
 
     /**
@@ -6877,20 +6877,28 @@ export class MapStudio {
         if (await this.#refuseWithoutDrawing()) return false;
         const choice = this.#terrainChoice ?? this.#currentTerrainChoice();
         const again = this.surfaceMade !== false;
-        if (again && !(await this.#confirmMakeAgain())) return false;
+        if (again && !(await this.#confirmMakeAgain(choice.engine))) return false;
         const made = await this.#makeSurfaceMap({ ...choice, again });
         // The world is saved with its new map, so it is in Worlds whatever happens next
         if (made && !again && this.world) await this.saveCurrentMap();
         return made;
     }
 
-    /** Asks before Make the Surface map again…: what is drawn on the map is lost; the world's settings are kept. */
-    async #confirmMakeAgain() {
+    /** Whether making the map again with an engine keeps its land masks: a Guided map that stays Guided. */
+    #keepsLandMasks(engine) {
+        return engine === "guided" && this.uiState.generationEngine === "guided";
+    }
+
+    /** Asks before Make the Surface map again…: what is drawn on the map is lost; the world's settings, and a Guided map's land masks if it stays Guided, are kept. */
+    async #confirmMakeAgain(engine) {
         const { i18n } = platform;
+        const keepsMasks = this.#keepsLandMasks(engine);
+        const lost = i18n.localize(keepsMasks ? "FILRODENSWMB.UI.MakeMapAgainLostGuided" : "FILRODENSWMB.UI.MakeMapAgainLost");
+        const kept = i18n.localize(keepsMasks ? "FILRODENSWMB.UI.MakeMapAgainKeptGuided" : "FILRODENSWMB.UI.MakeMapAgainKept");
         const choice = await platform.dialogs.choose({
             title: i18n.localize("FILRODENSWMB.UI.MakeMapAgainTitle"),
             icon: "fwmb-icon fwmb-icon--sync",
-            content: `<p>${Sanitize.escapeHtml(i18n.localize("FILRODENSWMB.UI.MakeMapAgainLost"))}</p><p>${Sanitize.escapeHtml(i18n.localize("FILRODENSWMB.UI.MakeMapAgainKept"))}</p>`,
+            content: `<p>${Sanitize.escapeHtml(lost)}</p><p>${Sanitize.escapeHtml(kept)}</p>`,
             buttons: [
                 { action: "cancel", label: i18n.localize("FILRODENSWMB.UI.Cancel"), default: true },
                 { action: "again", label: i18n.localize("FILRODENSWMB.UI.MakeMapAgainButton"), tone: "negative" },
@@ -6960,7 +6968,7 @@ export class MapStudio {
         const newEngine = engine || FILRODENSWMB.DEFAULTS.ENGINE;
         const newSeed = String(seed ?? "").trim() || Seed.random();
         // Made in the world's frame (mapWidth, mapHeight): a world with no maps yet sets it in World setup
-        const keptMasks = again && newEngine === "guided" && this.uiState.generationEngine === "guided" ? this.landMasks : [];
+        const keptMasks = again && this.#keepsLandMasks(newEngine) ? this.landMasks : [];
         // The world's settings, and the climate shown on the map, are kept as they are
         const world = WorldEditors.captureWorld(this);
 

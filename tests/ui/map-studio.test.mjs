@@ -146,6 +146,28 @@ test("a world with no Surface map works nothing out: its settings can change bef
     assert.equal(studio.refreshing, false);
 });
 
+test("Make the Surface map again… says a Guided map's land masks are kept when it stays Guided, and any other map's lost", async () => {
+    const asked = [];
+    installPlatform({
+        i18n: { localize: (key) => key, format: (key) => key, lang: "en" },
+        dialogs: {
+            ...foundryServices.dialogs,
+            choose: async ({ content }) => {
+                asked.push(content.match(/MakeMapAgain\w+/g));
+                return "cancel";
+            },
+        },
+    });
+    const studio = new MapStudio();
+    studio.drawingUnavailable = false;
+    studio.surfaceMade = true;
+    for (const engine of ["guided", "advanced"]) {
+        studio.uiState.generationEngine = engine;
+        assert.equal(await studio._onMakeSurfaceMap(null, null), false, "Cancel makes nothing");
+    }
+    assert.deepEqual(asked, [["MakeMapAgainLostGuided", "MakeMapAgainKeptGuided"], ["MakeMapAgainLost", "MakeMapAgainKept"]]);
+});
+
 test("where the browser can't draw maps (no WebGL), opening a world or making its Surface map says so, once, and does nothing else", async () => {
     const titles = [];
     installPlatform({
