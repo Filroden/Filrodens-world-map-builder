@@ -97,6 +97,15 @@ test("Draw: Escape or Ctrl+click on empty map abandons a draft; too few points m
     assert.equal(MaskTool.hasDraft(app), false);
 });
 
+test("a mask finished as its map is left is made on it, but not opened in the inspector over the next map", () => {
+    const { app, tool } = studio({ mode: "draw" });
+    for (const [x, y] of [[10, 10], [300, 10], [300, 300]]) click(tool, x, y);
+    const before = app.landMasks.length;
+    opened.length = 0;
+    assert.equal(MaskTool.finishDraft(app, { open: false }), true);
+    assert.deepEqual([app.landMasks.length, opened.length, MaskTool.hasDraft(app)], [before + 1, 0, false]);
+});
+
 test("Select with editing off chooses and lets go, Ctrl+click too, never removing (Ken's FA4c tests, A); Escape never lets go", () => {
     const { app, tool } = studio({ edit: false });
     assert.equal(MapTools.pointer(app), tool, "Select takes the map's clicks with editing off");

@@ -1,7 +1,11 @@
 // The Home page: the whole studio on the finished tutorial map, the maps of one world
-// side by side (put together from its maps' exports), and the tutorial's world map and
+// side by side (put together from a picture of each), and the tutorial's world map and
 // regional map exported as PNGs (which the README shows too).
-import { exportPng, MAP, regionRow } from "./_common.mjs";
+import { exportPng, MAP, openSettlement, regionRow, showMap } from "./_common.mjs";
+
+/** Land with caverns below it and islands above, the same on every map of the world. */
+const PLACE = [480, 215, 980, 685];
+const place = (map) => ({ action: [...showMap(map), { do: "frame", rect: PLACE }, { do: "settle" }], map: PLACE });
 
 export default [
     {
@@ -18,10 +22,15 @@ export default [
     },
     {
         slug: "home-world-maps",
-        start: MAP.finished,
-        caption: "One place on a world's maps: the surface, the rock, the caverns below, the islands above, and a town.",
-        action: exportPng("fwmb-home-world-maps.png"),
-        exported: "fwmb-home-world-maps.png",
+        start: MAP.layered,
+        caption: "The same place on a world's maps: the surface, the rock, the caverns below and the islands above. The last is one of its towns.",
+        sideBySide: [
+            { name: "Surface", ...place("Surface map") },
+            { name: "Geology", ...place("Geology map") },
+            { name: "Underground", ...place("Underground") },
+            { name: "Aerial", ...place("Aerial map") },
+            { name: "Settlement", action: openSettlement("Cleomerling"), wide: true },
+        ],
     },
     {
         slug: "home-world-map",

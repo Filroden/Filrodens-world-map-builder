@@ -49,7 +49,9 @@ export class MapCartography {
      */
     static settings(saved, uiState) {
         const settings = Object.create(uiState);
-        for (const [field, key] of Object.entries(CARTOGRAPHY_FIELDS)) settings[key] = saved && saved[field] !== undefined ? saved[field] : uiState[key];
+        // Defined, not assigned: the UI state may be a settings view (the Aerial map's, see
+        // MapSettings.view), which takes a plain assignment for itself and writes it to the world's
+        for (const [field, key] of Object.entries(CARTOGRAPHY_FIELDS)) Object.defineProperty(settings, key, { value: saved && saved[field] !== undefined ? saved[field] : uiState[key], writable: true, enumerable: true, configurable: true });
         return settings;
     }
 

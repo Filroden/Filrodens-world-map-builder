@@ -1,6 +1,6 @@
 // The Peoples and realms page: the panel after a run, Name all's dialogue, and Fill in on a
 // regional world.
-import { MAP } from "./_common.mjs";
+import { DIALOG, MAP } from "./_common.mjs";
 
 export default [
     {
@@ -29,7 +29,7 @@ export default [
         slug: "peoples-and-realms-fill-in",
         start: MAP.regional,
         caption: "A regional world after Fill in, with villages, market towns and lanes between the towns it inherited.",
-        action: [{ do: "tool", tool: "generate" }, { do: "openSection", section: "generateInfill" }],
+        action: [{ do: "tool", tool: "generate" }, { do: "openSection", section: "generateInfill" }, { do: "click", target: '[data-region="context"] [data-action="fillIn"]' }, { do: "click", target: `${DIALOG} button:has-text("Fill in again")` }, { do: "settle" }],
         screenshot: { region: "studio" },
     },
 ];

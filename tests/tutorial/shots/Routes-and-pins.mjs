@@ -12,7 +12,7 @@ export default [
         action: [
             { do: "tool", tool: "infrastructure" },
             { do: "click", target: '[data-action="setInfraMode"][data-mode="route"]' },
-            { do: "set", field: 'input[name="listSearch-route"]', value: "King" },
+            { do: "set", field: 'input[name="listSearch-route"]', value: "The King's Road" },
             { do: "click", target: listRow("route", "The King's Road") },
             { do: "frame", rect: HILLS },
         ],

@@ -12,7 +12,7 @@ const rows = (ys, from, to) =>
         return (row % 2 ? xs.toReversed() : xs).map((x) => [x, y]);
     });
 
-/** Bandit country in the hills south-west of Helmenker, and a quiet heartland round Viknesmar. */
+/** Bandit country in the hills south-west of Helmenker, and a quiet heartland round Witham. */
 const BANDITS = rows([640, 670, 700, 730], 230, 400);
 const HEARTLAND = rows([545, 575, 605], 640, 760);
 
@@ -20,7 +20,7 @@ export default [
     {
         slug: "influences-overview",
         start: MAP.generated,
-        caption: "Security painted after a run: bandit country in the western hills, in red, and a safer heartland round Viknesmar, in blue.",
+        caption: "Security painted after a run: bandit country in the western hills, in red, and a safer heartland round Witham, in blue.",
         action: [
             { do: "tool", tool: "influences" },
             { do: "click", target: '[data-action="chooseInfluenceKind"][data-kind="security"]' },

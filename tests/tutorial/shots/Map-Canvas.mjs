@@ -1,6 +1,6 @@
-// The Map Canvas page: the overlays, the map controls, the Detail and Thematic views menus, and
+// The Map Canvas page: the overlays, the Show and Thematic views menus, and
 // the 3D view.
-import { ESCAPE, MAP, menuButton } from "./_common.mjs";
+import { hideFills, MAP, menuButton, showPart } from "./_common.mjs";
 
 export default [
     {
@@ -21,36 +21,31 @@ export default [
     {
         slug: "map-canvas-controls",
         start: MAP.terrain,
-        caption: "The map controls, with a menu of the terrain's layers open and Relief shading off.",
-        action: [
-            { do: "click", target: menuButton("Terrain layers") },
-            { do: "click", target: '[role="menuitemcheckbox"]:has-text("Relief shading")' },
-        ],
+        caption: "The map controls, with Show open, Terrain's menu beside it and Relief shading off.",
+        action: [...showPart("terrain"), { do: "click", target: '[data-show-panel="terrain"] [data-terrain-layer="relief"]' }],
         settle: false,
-        screenshot: { region: { selector: ".fwmb-map-controls" }, pad: 260 },
+        screenshot: { region: "map", keepFocus: true, pointer: "keep" },
     },
     {
         slug: "map-canvas-detail",
         start: MAP.generated,
-        caption: "The Detail menu over a world map at Province: the five levels, Avoid overlaps and Symbol size.",
-        action: [{ do: "click", target: menuButton("Detail") }],
+        caption: "Show's Detail menu over a world map at Province: the five levels, Avoid overlaps and Symbol size.",
+        action: showPart("detail"),
         settle: false,
-        screenshot: { region: "map" },
-        after: [ESCAPE],
+        screenshot: { region: "map", keepFocus: true, pointer: "keep" },
+        after: [{ do: "click", target: menuButton("Show") }],
     },
     {
         slug: "map-canvas-thematic",
         start: MAP.generated,
         caption: "Population, with the regions' fills off: the information bar reads the value under the pointer, and the legend marks it.",
         action: [
-            { do: "click", target: menuButton("Regions") },
-            { do: "click", target: '[data-action="toggleContentRow"][data-content-kind="fills"]' },
-            ESCAPE,
+            ...hideFills,
             { do: "click", target: menuButton("Thematic views") },
             { do: "click", target: '[data-action="setThematicFill"][data-thematic-layer="population"]' },
             { do: "hover", at: [1250, 625] },
         ],
-        screenshot: { region: "map", pointer: [1250, 625] },
+        screenshot: { region: "map", pointer: [1250, 625], keepFocus: true },
     },
     {
         slug: "map-canvas-3d-view",
@@ -58,8 +53,7 @@ export default [
         fresh: true,
         caption: "The 3D view of the tutorial's world, with Relief emphasis at the top and the hint at the bottom.",
         action: [
-            { do: "click", target: ".fwmb-rail-more > .fwmb-rail-btn" },
-            { do: "click", target: '[role="menuitemcheckbox"][data-action="threeDView"]' },
+            { do: "tool", tool: "threeD" },
             { do: "settle" },
         ],
         screenshot: { region: "studio", pointer: "keep" },

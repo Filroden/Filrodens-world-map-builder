@@ -27,7 +27,7 @@ const WHEEL_FACTOR = 1.1;
 const FRAME_FILL = 0.9;
 
 /** How long to wait for a control or a dialogue before the step fails. */
-const FIND_MS = 60000;
+const FIND_MS = 180000;
 
 /** The first visible element a target names: a CSS selector, { role, name }, or { text }. */
 function locate(page, target) {
@@ -111,7 +111,9 @@ export const ACTIONS = Object.freeze({
     /** Chooses a tool on the rail (or in More, when the rail has folded it). */
     tool: {
         async run(page, { tool }) {
-            const onRail = page.locator(`.fwmb-rail-btn[data-action="changeTool"][data-tool="${tool}"]`).filter({ visible: true });
+            const onRail = page.locator(`.fwmb-rail-btn[data-tool="${tool}"]`).filter({ visible: true });
+            // The rail is drawn again as a world opens: whichever of the two comes first
+            await onRail.or(page.locator(".fwmb-rail-more > .fwmb-rail-btn").filter({ visible: true })).first().waitFor({ timeout: FIND_MS });
             if (await onRail.count()) return onRail.first().click({ timeout: FIND_MS });
             await clickControl(page, ".fwmb-rail-more > .fwmb-rail-btn");
             await clickControl(page, `[role="menuitem"][data-action="changeTool"][data-tool="${tool}"]`);
@@ -472,16 +474,27 @@ export const ACTIONS = Object.freeze({
         describe: ({ file, label }) => `Click ${label ?? "the file button"} and choose ${basename(file)}.`,
     },
 
-    /** Imports a map file through the Maps tool's Import JSON, as a reader does with a checkpoint. */
+    /** Imports a world's file through Worlds' Import world…, as a reader does with a checkpoint. Worlds must be open. */
     importMap: {
         async run(page, { file }) {
-            await ACTIONS.tool.run(page, { tool: "manage" });
             const chooser = page.waitForEvent("filechooser", { timeout: FIND_MS });
             await clickControl(page, '[data-action="importMapJson"]');
             await (await chooser).setFiles(file);
-            await page.locator(".fwmb-map-card").first().waitFor({ state: "visible", timeout: 60000 });
+            await page.locator('.fwmb-worlds [data-action="selectWorld"]').first().waitFor({ state: "visible", timeout: 180000 });
         },
-        describe: ({ label }) => label ?? "Import the map file in Maps.",
+        describe: ({ label }) => label ?? "Import the world’s file in Worlds.",
+    },
+
+    /** Opens a world from its card in Worlds (the first, or the one `name`d), and waits for its map. */
+    openWorld: {
+        async run(page, { name = null }) {
+            await noWorkShowing(page);
+            const card = name ? `.fwmb-worlds [data-action="selectWorld"][aria-label="${name}"]` : '.fwmb-worlds [data-action="selectWorld"]';
+            await locate(page, card).dblclick({ timeout: FIND_MS });
+            await page.waitForFunction(() => globalThis.fwmbStudio.worldOpen && globalThis.fwmbStudio.meshSession, null, { timeout: 180000 });
+            await settle(page);
+        },
+        describe: ({ name, label }) => label ?? `Double-click ${name ?? "the world"} in Worlds to open it.`,
     },
 
     /** Waits for the map to settle (the runner also does this after every step). */

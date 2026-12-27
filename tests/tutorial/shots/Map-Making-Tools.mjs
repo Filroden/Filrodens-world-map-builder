@@ -44,7 +44,7 @@ export default [
         caption: "A route in the inspector: its header, then its Path, Line and Label groups.",
         action: [
             { do: "mode", action: "setRouteMode", mode: "select" },
-            { do: "set", field: 'input[name="listSearch-route"]', value: "King" },
+            { do: "set", field: 'input[name="listSearch-route"]', value: "The King's Road" },
             { do: "click", target: listRow("route", "The King's Road") },
         ],
         screenshot: { region: "inspector" },

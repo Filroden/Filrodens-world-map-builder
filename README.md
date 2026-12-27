@@ -12,83 +12,67 @@
 
 ## Welcome to Filroden's World Map Builder
 
-Filroden's World Map Builder is a system-agnostic cartography tool. It runs as a module in Foundry VTT, and in any browser at [fwmb.filroden.com](https://fwmb.filroden.com), with the same tools in both.
+Filroden's World Map Builder makes fantasy worlds: the land and its climate, the people who live on it, and the towns they build. It works with any game system. It runs as a module in Foundry VTT, and in any browser at [fwmb.filroden.com](https://fwmb.filroden.com), with the same tools in both.
 
-It builds a world from a seed: the land, its climate, rivers and biomes, and then the people who live on it, with their towns, roads, realms, cultures and history. You can edit all of it by hand, and cut regional maps from the world at finer and finer detail.
+You start from a seed or a shape you draw, and the module works out the mountains, rivers and biomes. It can then settle the land with realms, towns, roads and names, or you can place them yourself. Everything can be changed by hand.
 
-In Foundry, maps are saved as journals in a compendium. On the web, they are saved in your browser, and a map can be exported as a JSON file and imported into either version. Because the terrain is procedural and your edits are kept as a history of strokes, a saved map stays very small.
+In Foundry, worlds are saved as journals in two compendiums. On the web, they are saved in your browser. A world can be exported as a file and imported into either.
 
 Please see the [Wiki](https://filroden.com/modules/filroden-s-world-map-builder/wiki/) for more details on how to use the module.
 
 ![The studio on a finished map](https://raw.githubusercontent.com/wiki/Filroden/Filrodens-world-map-builder/images/home/home-studio.png)
 
-### Main features
+### What it can do
 
-The map builder makes a world in two parts: the land, worked out from a procedural model of terrain and climate, and the people who live on it, worked out by a generator that reads that land. You can edit both by hand, and both carry on into the regional maps you cut from the world, closer and closer in.
+#### Worlds
+
+- **One world, many maps.** A world has a Surface map and a Geology map, and you can add maps of the underground, floating islands in the sky, and settlements. They share the same peoples, history and styles. See [Maps and layers](https://filroden.com/modules/filroden-s-world-map-builder/wiki/maps-and-layers/).
+- **Regional worlds.** Cut any part of a world into a new one at finer detail, with its places, roads and names already there. Do it again to go from a continent down to a valley. See [Regional worlds](https://filroden.com/modules/filroden-s-world-map-builder/wiki/regional-worlds/).
+- **Your own measures.** Kilometres, miles, leagues or a unit you invent, for every distance and height. See [World setup](https://filroden.com/modules/filroden-s-world-map-builder/wiki/world-setup/).
+- **Your files are yours.** On the web, worlds are kept in your own browser. Export one to share it, or back them all up in one file. See [Saving and backups](https://filroden.com/modules/filroden-s-world-map-builder/wiki/saving-and-backups/).
 
 #### The land
 
-- **Procedural terrain:** layered noise and geological stretch parameters shape the land from a seed, so the same seed always gives the same world. Relief shading brings out the hills, valleys and seabed, and the sea and lakes are drawn as water you can see into, with their own biomes on the bed.
-- **Four terrain engines:** Advanced (tectonics), Guided, Flat and Legacy generation. Advanced (tectonics) lets tectonic plates decide where the continents lie, raising mountain ranges, trenches and mid-ocean ridges where they meet or part, while Guided builds the land inside shapes you draw (or random shapes it draws for you). Both give natural coastlines, continental shelves and deep oceans, and look the same at any map size.
-- **Climate and biomes:** temperature follows the latitude and the height of the land, and moisture is carried by the wind, with rain shadows behind the mountains. Together they decide the biomes. Define biomes of your own with rules (ranges of height, moisture and temperature) and they appear wherever the climate matches, with the built-in biomes as a fallback and a preview of where your rules leave gaps.
-- **Rivers and lakes:** rivers run downhill from sources placed by the climate, widening as tributaries join them, meandering across the plains and splitting into deltas at the sea. They pool into lakes until they overflow, and freeze with altitude and climate. Add sources of your own, move or remove the ones placed for you, and draw rivers of your own that follow the land along your line.
-- **Tectonic features:** draw mountain ranges in three styles, subduction zones with their trenches and volcanic arcs, rift valleys, and hotspot chains of volcanic islands, shaped like the map's own land, that age from active volcanoes to eroded islands, atolls and seamounts. Each is shaped by the terrain it crosses, so it blends into the map.
-- **Non-destructive brushes:** raise, lower, level, slope, smooth and roughen the terrain, or paint biomes, with a freehand brush. Strokes are saved as a history rather than as pixels, so they follow the map when it is rescaled or cut into regional maps, and a saved map stays very small.
+- **Three ways to begin.** Let moving plates decide where the continents and mountains lie, draw the outlines yourself and let the module fill them in, or sculpt a flat world by hand. See [Map setup](https://filroden.com/modules/filroden-s-world-map-builder/wiki/map-setup/).
+- **A climate that makes sense.** Temperature follows latitude and height, winds carry the rain, and mountains cast rain shadows. The biomes follow, and you can add your own. See [Climate](https://filroden.com/modules/filroden-s-world-map-builder/wiki/climate/) and [Biomes](https://filroden.com/modules/filroden-s-world-map-builder/wiki/biomes/).
+- **Rivers and mountains.** Rivers run downhill, join, pool into lakes and split into deltas. Draw mountain ranges, rifts, volcanoes and rivers of your own. See [Rivers and faults](https://filroden.com/modules/filroden-s-world-map-builder/wiki/rivers-and-faults/).
+- **Brushes** to raise, lower, smooth and paint the land. See [Terrain](https://filroden.com/modules/filroden-s-world-map-builder/wiki/terrain/).
+- **What lies beneath.** Rock, ore and gems on the [Geology](https://filroden.com/modules/filroden-s-world-map-builder/wiki/geology/) map, and caverns, tunnels and dark lakes on an [Underground map](https://filroden.com/modules/filroden-s-world-map-builder/wiki/underground-map/), joined to the surface by [Links](https://filroden.com/modules/filroden-s-world-map-builder/wiki/links/).
 
 #### The people
 
-- **A generator for the world's people:** **Generate** reads the land (how many people it can feed, how hard it is to cross, how easy it is to defend) and in one run places capitals, cities, large towns, towns, castles, fortified towns and ports, traces the trade between them as roads, river trade routes and sea lanes, and divides the land into realms, duchies and counties. Everything is named, in 43 name styles, and each name stays put when other places come and go.
-- **Built round your own map:** place a capital, city, port or castle pin and the run builds that settlement there; paint a realm, duchy or county and it keeps exactly that land, filled in round and inside; draw a road, sea route or river and the trade follows it.
-- **Influences:** paint where the land should feed more or fewer people, or be safer or more dangerous (bandit country, a quiet heartland), and the next run follows the painting.
-- **Cultures:** give the map peoples of its own, each with a habitat, homelands and a language. A culture's habitat comes from the biomes it is at home in, or from climate zones you set, so a forest people settles the forests wherever they grow. Cultures spread over the land that suits them, mix where they meet, name their own places and rule their own realms. A culture can invade, arrive, migrate or colonise in a later age.
-- **Ages and history:** a generate run can pass through up to eight ages, from a dark age to an age of advancement, each with its own level of strife and with events (plagues, famines and disasters, civil wars, collapses and dynastic unions, trade booms and trade wars, some at a place you choose). Each age starts from the one before, and leaves ruins, abandoned castles, old roads and former capitals behind. The **History** tool shows the map as it was in each age, what changed between them, and exports any age as an image.
-- **Villages and market towns:** on a regional map, **Fill in** adds the villages and market towns between the places it inherited and the settlement pins you place, joined to the roads by lanes. They share out the people of the world's run, so a fill-in never adds people the world did not have, and each closer regional map can be filled in again, more finely. A regional map carries its world's settings, influences and history with it.
-- **Thematic layers:** colour the map by population, the land's capacity, cleared land, danger or culture, and draw the trade along its roads, rivers and sea lanes, to see why the run put things where it did.
-- **Travel times:** the **Travel** tool shows how long journeys take from any place, on foot, by wagon or by fast mount, with boats and ships on the rivers and sea routes, as bands of days across the map, the time there and back, and the quickest way to the pointer. Climbs are slower than descents, ships sail faster with the wind, and winter closes the high passes and frozen seas.
-- **Yours to change:** everything the generator makes is ordinary map content. Anything you edit or lock is kept when you generate again, and the inspector shows each place's population, cultures and history.
+- **Peoples and realms.** One button places cities, towns, castles and ports where people would settle, joins them by road, river and sea, divides the land into realms, duchies and counties, and names everything. It builds round whatever you have placed yourself, and keeps what you edit. See [Peoples and realms](https://filroden.com/modules/filroden-s-world-map-builder/wiki/peoples-and-realms/).
+- **Cultures.** Give each people the land it suits, its own way of naming, and a home on the surface, underground or in the sky. See [Cultures](https://filroden.com/modules/filroden-s-world-map-builder/wiki/cultures/).
+- **History.** Grow the world through up to eight ages of plague, war and plenty, which leave ruins and old roads behind. See [Ages and events](https://filroden.com/modules/filroden-s-world-map-builder/wiki/ages-and-events/) and [History](https://filroden.com/modules/filroden-s-world-map-builder/wiki/history/).
+- **Towns, street by street.** Make a map of any settlement from the place's own land, people and history, down to who lives in each house. See [Settlement maps](https://filroden.com/modules/filroden-s-world-map-builder/wiki/settlement-maps/).
+- **Journeys.** See how far you can travel in a day, on foot, by wagon or by ship, in any season. See [Travel](https://filroden.com/modules/filroden-s-world-map-builder/wiki/travel/).
 
-#### Making the map
+#### The finished map
 
-- **Regions painted on the map:** paint regions onto the map's cells with a brush, fill and eraser, in layers (a kingdom's duchies inside the kingdom, and their counties inside them) grouped into layer sets. Each region claims the sea along its own coast, and each layer has its own borders, opacity and territorial waters.
-- **Routes that find their way:** a route is a chain of waypoints, and the module finds the way between them over the terrain, so a road winds round the mountains and joins the roads already there, and a sea lane keeps to the water.
-- **Pins, labels and styles:** pins, routes, labels and region fills each have named styles that set the look of everything using them, and **Save as…** makes a style from anything you have tuned. 29 fonts come with the module, and names are placed so they don't cover each other, the pins, the decorations or the map's border.
-- **Names for everything:**
-  - **Name natural features** finds the map's oceans, seas, bays, lakes, mountains, hills, forests, deserts, plains and largest rivers from its terrain and names them in the language of the people living there, with each river's name following its course, as the rivers you draw have their names along them too.
-  - A **Random name** button beside every name so you can change any name quickly.
-  - **Name all** for the whole map, which names your own regions, places, routes and rivers the same way.
-- **Detail level:** a world map can hold thousands of places, so the **Detail** menu shows as much as the map's scale suits, from capitals, cities and realms alone to every village and county, with a symbol size that grows on closer maps.
-- **Regional maps:** cut any part of a map into a new map at a higher resolution, with finer coastlines, terrain and biome borders, and the parent's rivers, features, regions, places and routes carried in. Because the land is procedural, you can keep cutting closer, from a world towards a single valley.
-- **The inspector and mass edit:** choose anything on the map, or its row in a list, and it opens beside the map. Changes apply at once, each is one step of undo, and mass edit changes many pins, routes, labels or regions together.
-- **Cartography:** a scale bar true to the world's scale, a border, the grid, a compass rose and a cartouche drawn by the module (in three designs each, with colour schemes), and decorations of your own.
+- **Names and symbols.** 29 fonts, and names that keep out of each other's way. See [Labels](https://filroden.com/modules/filroden-s-world-map-builder/wiki/labels/) and [Styles and icons](https://filroden.com/modules/filroden-s-world-map-builder/wiki/styles-and-icons/).
+- **A scale bar, compass rose, cartouche, border and grid.** See [Cartography](https://filroden.com/modules/filroden-s-world-map-builder/wiki/cartography/).
+- **A 3D view** of the land, its water and its light. See [Map Canvas](https://filroden.com/modules/filroden-s-world-map-builder/wiki/map-canvas/).
+- **Images** of the whole map or any part of it. In Foundry, also a ready-made scene, with a journal and a separate layer for the GM. See [Export](https://filroden.com/modules/filroden-s-world-map-builder/wiki/export/).
 
-#### Sharing the map
-
-- **Export to a Foundry scene (Foundry module version only):** every object and layer can be shown to everyone, to the GM only or to no one. The players' map becomes the scene's background, a tile over it holds what only the GM sees, and a journal with a page for each named place, route and region (with the generator's figures) is made so you can add your own detail about key locations. Each grid cell's biome, terrain, regions, places and routes are written onto the scene for other modules and game systems to read.
-- **Export image:** export the map as you see it, as a PNG or a much smaller WebP, at a scale chosen so its smallest names can be read.
-- **The 3D view:** see the map draped over its own terrain, with its water, rivers and light.
-
-#### In Foundry and on the web
-
-- **One map builder, two homes:** it runs as a module in Foundry VTT, and in any browser at [fwmb.filroden.com](https://fwmb.filroden.com), with the same tools in both. In Foundry, maps are saved as journals in a compendium; on the web, they are saved in your browser, with a backup of every map in one file. A map's JSON file moves it between the two, in either direction.
-- **Made to be read:** four colour themes (light and dark, gold and teal) that meet the WCAG AA contrast levels, supports right-to-left languages, keyboard throughout the studio with a **Help** tool showing every shortcut, the version and links to the wiki.
+The studio has light and dark themes, works with mouse, keyboard or touch, and supports right-to-left languages.
 
 ---
 
 ### Example maps
 
-The map the [tutorial](https://filroden.com/modules/filroden-s-world-map-builder/wiki/tutorial-01-a-new-world/) builds, P0JBVA, and a regional map cut from it, each exported as a PNG at its own size. Their map files can be imported into the module.
+The world the [tutorial](https://filroden.com/modules/filroden-s-world-map-builder/wiki/tutorial-01-a-new-world/) builds, P0JBVA, and a regional world cut from it, each exported as an image at its own size. Import either file with **Import world…**.
 
 #### The tutorial's world map (2,000 × 1,600 pixels)
 
 ![The tutorial's world map](https://raw.githubusercontent.com/wiki/Filroden/Filrodens-world-map-builder/images/home/home-world-map.png)
 
-Map file: [10-finishing-and-sharing.json](https://github.com/Filroden/Filrodens-world-map-builder/blob/main/samples/tutorial/10-finishing-and-sharing.json)
+File: [10-finishing-and-sharing.json](https://github.com/Filroden/Filrodens-world-map-builder/blob/main/samples/tutorial/10-finishing-and-sharing.json)
 
 #### A regional map of its Red Hills (1,600 × 1,760 pixels), filled in with villages and market towns
 
 ![A regional map of the Red Hills](https://raw.githubusercontent.com/wiki/Filroden/Filrodens-world-map-builder/images/home/home-regional-map.png)
 
-Map file: [11-a-regional-map.json](https://github.com/Filroden/Filrodens-world-map-builder/blob/main/samples/tutorial/11-a-regional-map.json)
+File: [11-a-regional-map.json](https://github.com/Filroden/Filrodens-world-map-builder/blob/main/samples/tutorial/11-a-regional-map.json)
 
 ---
 

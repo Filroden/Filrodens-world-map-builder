@@ -40,6 +40,7 @@ const { LayerRefresh } = await import("../../src/studios/world/layers/LayerRefre
 const { PaintSession } = await import("../../src/studios/world/tools/PaintSession.js");
 const { PaintPointer } = await import("../../src/studios/world/tools/PaintPointer.js");
 const { MapReadout } = await import("../../src/studios/world/app/MapReadout.js");
+const { MapSettings } = await import("../../src/studios/world/app/MapSettings.js");
 const { MapCartography, LayerCartography } = await import("../../src/studios/world/app/MapCartography.js");
 
 const TEST_VERSION = 1;
@@ -351,6 +352,16 @@ test("given its own Cartography (FA4d): the Surface map's scale bar to start, it
     assert.equal(again.mapUnit, "league");
     // A map never given settings writes none; one without decorations writes none
     assert.deepEqual(new LayerCartography({ uiState }, null).fileFields([]), {});
+});
+
+test("a map whose settings are a view over the world's (the Aerial map's) keeps its own Cartography, made or read back, the Surface map's untouched", () => {
+    const world = { mapUnit: "league", cartographyScaleInterval: 80, cartographyBorderEnable: false };
+    const app = { uiState: MapSettings.view({ seaLevel: 0.4 }, () => world) };
+    const cartography = new LayerCartography(app, null);
+    cartography.settings.cartographyScaleInterval = 250;
+    assert.deepEqual([cartography.settings.cartographyScaleInterval, world.cartographyScaleInterval], [250, 80]);
+    const again = new LayerCartography(app, cartography.fileFields([]).cartography);
+    assert.deepEqual([again.settings.cartographyScaleInterval, world.cartographyScaleInterval, again.settings.mapUnit], [250, 80, "league"]);
 });
 
 test("its export's What is its own setting, and a kind without one, or with another's, is refused (FA4d)", () => {

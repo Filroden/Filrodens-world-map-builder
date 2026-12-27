@@ -45,12 +45,12 @@ What a build writes:
 
 The wiki pages and scripts are written for every page, not only those played, since a page's text depends on its neighbours (its Start from and Next links, and the page count).
 
-The wiki's other screenshots come from the same harness. Each wiki page marks where a picture goes with a comment, `<!-- screenshot: <slug> | <what it shows> -->`, and has a shots file (`tutorial/shots/<Wiki-page>.mjs`) saying, for each comment, which tutorial checkpoint it starts from, what to do in the studio and what to capture (`tutorial/shots/_common.mjs` holds what they share).
+The wiki's other screenshots come from the same harness. Each wiki page marks where a picture goes with a comment, `<!-- screenshot: <slug> | <what it shows> -->`, and has a shots file (`tutorial/shots/<Wiki-page>.mjs`) saying, for each comment, which world it starts from, what to do in the studio and what to capture (`tutorial/shots/_common.mjs` holds what they share). The worlds are the tutorial's checkpoints, opened in this version and saved as worlds, and one more with every kind of map (`tutorial/lib/worlds.mjs`). None is stored: each is made once a run, the last in about ten minutes.
 
     npm run tutorial:shots             # every wiki page's screenshots
     npm run tutorial:shots -- Biomes   # only the Biomes page's
 
-A run writes `wiki/images/<page>/<slug>.png` and puts the image and its caption under the comment in the wiki page (the comment stays, so a rerun replaces them). A shot marked `provided` is a picture from Foundry, which the harness cannot open, saved by hand at its path. `tutorial/shots.test.mjs` (part of `npm test`) checks that the comments and the shots files match, where the wiki is checked out.
+A run writes `wiki/images/<page>/<slug>.png` and puts the image and its caption under the comment in the wiki page (the comment stays, so a rerun replaces them). A shot marked `provided` is a picture from Foundry, which the harness cannot open, saved by hand at its path; the page shows it from the next run after that. Run no more than two of these at once, since the browser draws the maps on the processor. `tutorial/shots.test.mjs` (part of `npm test`) checks that the comments and the shots files match, where the wiki is checked out.
 
 Random numbers in the page are seeded (`lib/studio.mjs`), so a rebuild writes the same ids, the same checkpoint and, on the same Chromium, the same screenshots, byte for byte.
 

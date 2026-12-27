@@ -1,5 +1,6 @@
 // Screenshots of the studio for the tutorial: the whole studio or a part of it, with the pointer
 // parked and no stray focus ring, so a rerun takes the same picture.
+import { readFileSync, rmSync } from "node:fs";
 import { mapToScreen, REGIONS, STUDIO_SIZE } from "./studio.mjs";
 
 /** How long to wait for a region to hold still before it is scrolled to and pictured. */
@@ -79,7 +80,7 @@ export async function takeScreenshot(page, shot, path) {
         const at = await mapToScreen(page, shot.pointer[0], shot.pointer[1]);
         await page.mouse.move(at.x, at.y);
     } else {
-        const header = await elementBox(page, `${REGIONS.panel} .fwmb-panel-header`);
+        const header = await elementBox(page, `${REGIONS.panel} :is(.fwmb-panel-header, .fwmb-page-head)`);
         await page.mouse.move(header.x + header.width - 8, header.y + header.height / 2);
     }
     if (!shot.keepFocus) await page.evaluate(() => document.activeElement?.blur?.());
@@ -87,6 +88,39 @@ export async function takeScreenshot(page, shot, path) {
     const box = await regionBox(page, shot.region);
     // A picture of the map alone leaves out the map's overlays (the information bar, hints and
     // controls), which would otherwise cover its corners
-    const style = shot.mapOnly ? ".fwmb-map-overlay { visibility: hidden !important; }" : undefined;
+    const overlays = shot.mapOnly ? ".fwmb-map-overlay { visibility: hidden !important; }" : "";
+    // A notification that happens to be showing (Saved, a backup's reminder) is no part of a picture
+    const style = `.fwmb-notifications { visibility: hidden !important; } ${overlays}`;
     await page.screenshot({ path, clip: box ? clipOf(box, shot.pad ?? 0) : undefined, animations: "disabled", caret: "hide", style });
+}
+
+/**
+ * Several pictures of the map side by side in one the size of the studio, three to a row, each with its name.
+ *
+ * @param {object} page - Playwright's page.
+ * @param {{name: string, map?: number[], wide?: boolean}[]} parts - Each part's name, and the rectangle of the map it
+ *     shows (the whole view without one); `wide` takes two places.
+ * @param {(part: object) => Promise<void>} show - Brings a part into view.
+ * @param {string} path - Where the PNG is written.
+ */
+export async function takeSideBySide(page, parts, show, path) {
+    const cells = [];
+    for (const part of parts) {
+        await show(part);
+        const shot = `${path}.part.png`;
+        await takeScreenshot(page, { region: part.map ? { map: part.map } : "map", mapOnly: true }, shot);
+        cells.push(`<figure${part.wide ? ' class="wide"' : ""}><img src="data:image/png;base64,${readFileSync(shot).toString("base64")}"><figcaption>${part.name}</figcaption></figure>`);
+        rmSync(shot);
+    }
+    const sheet = await page.context().newPage();
+    await sheet.setViewportSize(STUDIO_SIZE);
+    await sheet.setContent(`<style>
+        body { margin: 0; padding: 8px; box-sizing: border-box; height: 100vh; display: grid; grid-template: 1fr 1fr / repeat(3, 1fr); gap: 8px; background: #1b2328; }
+        figure { margin: 0; position: relative; overflow: hidden; border-radius: 6px; min-height: 0; }
+        .wide { grid-column: span 2; }
+        img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        figcaption { position: absolute; left: 10px; bottom: 10px; padding: 5px 12px; border-radius: 4px; background: #1b2328e0; color: #fff; font: 600 18px sans-serif; }
+    </style>${cells.join("")}`);
+    await sheet.screenshot({ path });
+    await sheet.close();
 }

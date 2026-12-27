@@ -7216,7 +7216,10 @@ export class MapStudio {
         // To or from the Aerial map (Layers 4), whose terrain is its own: the refresh under way
         // finishes on the map it began on first
         if (map.type === MAP_TYPES.AERIAL || this.mapType === MAP_TYPES.AERIAL) await this.#terrainSettled();
-        if (map.document && map.document !== this.document) this.document = map.document;
+        if (map.document && map.document !== this.document) {
+            this.#leaveMap();
+            this.#putInView(map.document);
+        }
         if (map.type === MAP_TYPES.UNDERGROUND) {
             const other = this.mapType === MAP_TYPES.UNDERGROUND && this.#undergroundId !== map.id;
             this.#undergroundId = map.id;
@@ -7233,7 +7236,10 @@ export class MapStudio {
     /** The Surface map in the layer switcher: its rail, on the tool last open there (or kept from the Geology map). */
     async showMap() {
         if (this.mapType === MAP_TYPES.AERIAL) await this.#terrainSettled();
-        this.document = this.#surface;
+        if (this.document !== this.#surface) {
+            this.#leaveMap();
+            this.#putInView(this.#surface);
+        }
         return this.#showMapOfType(MAP_TYPES.SURFACE);
     }
 
@@ -7271,16 +7277,42 @@ export class MapStudio {
     /** The document whose vectors the canvas last drew on a change of map (see #setMapType). */
     #vectorsDrawnFor = null;
 
+    /**
+     * The document of the map in view (decision 60): an Underground map's own (its tunnels, its
+     * band's mesh, its undo; Sub B2b1) or the Aerial map's, else the Surface map's, which the
+     * Geology map is drawn over.
+     */
+    #documentInView() {
+        return (this.mapType === MAP_TYPES.UNDERGROUND ? this.undergroundShown?.document : this.mapType === MAP_TYPES.AERIAL ? this.aerialShown?.document : null) ?? this.#surface;
+    }
+
+    /** Puts a document in view, with the map region's own slider (drawn once, outside the panel) set to its value, so it is never read into another map. */
+    #putInView(document) {
+        this.document = document;
+        this.#syncReliefEmphasisSlider();
+    }
+
+    /**
+     * Before the map in view changes, while its document still is: a change just made in the panel
+     * is taken into its settings, and a land mask being drawn is finished on it, as on a change of
+     * tool. Where that map is gone, or its world is closing, nothing is read and the draft is dropped.
+     */
+    #leaveMap() {
+        if (!this.worldOpen || !this.panelOf) {
+            if (MaskTool.hasDraft(this)) MaskTool.cancel(this);
+            return;
+        }
+        MapStateManager.getMapParameters(this);
+        if (MaskTool.hasDraft(this)) MaskTool.finishDraft(this, { open: false });
+    }
+
     /** Sets the map type in view, and shows it on the canvas (the Geology map over the faded surface, or the Surface map). */
     #setMapType(type) {
+        if (type !== this.mapType) this.#leaveMap();
         this.mapType = type;
-        // The map document in view (decision 60): an Underground map's own (its tunnels, its band's
-        // mesh, its undo; Sub B2b1), else the Surface map's, which the Geology map is drawn over
-        const document = (type === MAP_TYPES.UNDERGROUND ? this.undergroundShown?.document : type === MAP_TYPES.AERIAL ? this.aerialShown?.document : null) ?? this.#surface;
-        if (document !== this.document) {
-            RouteTool.cancel(this);
-            this.document = document;
-        }
+        const document = this.#documentInView();
+        if (document !== this.document) RouteTool.cancel(this);
+        this.#putInView(document);
         // Its pins, routes, regions and labels drawn, whenever the document drawn last was another
         // (showLayer swaps the document before it gets here; B3b: a band's own run is drawn)
         if (document !== this.#vectorsDrawnFor) {
@@ -7406,8 +7438,11 @@ export class MapStudio {
         if (!this.#isOpen) return;
         // Its island towns' settlement maps read it again (L-under b)
         SettlementMaps.invalidate(this);
-        if (this.mapType === MAP_TYPES.AERIAL && !this.aerialShown) this.#setMapType(MAP_TYPES.SURFACE);
-        else {
+        if (this.mapType === MAP_TYPES.AERIAL && !this.aerialShown) {
+            // Its panel too, which is read only for the map it shows (see panelOf)
+            this.#setMapType(MAP_TYPES.SURFACE);
+            this.view?.render(["context"]);
+        } else {
             void this.#drawSky();
             if (terrain && this.aerialShown?.terrainMade) void this.landMasksChanged(true);
             // Made again when next shown (4b: refreshed by Update all while another map is in view)
@@ -7486,8 +7521,11 @@ export class MapStudio {
         SettlementMaps.invalidate(this);
         // A world holding an Underground map holds the Tunnel styles its tunnels are drawn with (Sub B2a2b2b2)
         this.#ensureTunnelStyles();
-        if (this.mapType === MAP_TYPES.UNDERGROUND && !this.undergroundShown?.exists) this.#setMapType(MAP_TYPES.SURFACE);
-        else this.#drawUnderground();
+        if (this.mapType === MAP_TYPES.UNDERGROUND && !this.undergroundShown?.exists) {
+            // Its panel too, which is read only for the map it shows (see panelOf)
+            this.#setMapType(MAP_TYPES.SURFACE);
+            this.view?.render(["context"]);
+        } else this.#drawUnderground();
         this.#syncMapControls();
         this.#updateHistoryButtons();
         this.view?.render(["worldbar"]);
@@ -7549,8 +7587,11 @@ export class MapStudio {
     geologyChanged() {
         // A digest that finishes after the studio closed has nothing left to draw on
         if (!this.#isOpen) return;
-        if (this.mapType === MAP_TYPES.GEOLOGY && !this.geology.exists) this.#setMapType(MAP_TYPES.SURFACE);
-        else this.#drawGeology();
+        if (this.mapType === MAP_TYPES.GEOLOGY && !this.geology.exists) {
+            // Its panel too, which is read only for the map it shows (see panelOf)
+            this.#setMapType(MAP_TYPES.SURFACE);
+            this.view?.render(["context"]);
+        } else this.#drawGeology();
         this.#syncReadout();
         this.#updateHistoryButtons();
         this.view?.render(["worldbar"]);
@@ -8510,7 +8551,7 @@ export class MapStudio {
         await this.#terrainSettled();
         this.#undergroundId = undergroundId;
         this.mapType = type;
-        this.document = document;
+        this.#putInView(document);
         if (document !== this.#vectorsDrawnFor) {
             this.#vectorsDrawnFor = document;
             this._repaintVectors();
@@ -9918,22 +9959,32 @@ export class MapStudio {
      * world being left that lands later changes nothing (RFc, W6).
      */
     #forgetPanel() {
-        this.panelOf = null;
+        this.#panelWorld = null;
         this.root?.querySelector(".fwmb-context-panel")?.replaceChildren();
     }
 
     /**
-     * Which opening of which world the tool panel must show for its fields to be read: the open
-     * world's id and a count of the openings (the same world opened again must not take what an
-     * earlier panel held), written on the panel as it is drawn (context.hbs, data-panel-of). Null
-     * while a world is being opened or closed: nothing is read from any panel then.
+     * Which map of which opening of which world the tool panel must show for its fields to be read:
+     * the open world's id, a count of the openings (the same world opened again must not take what
+     * an earlier panel held) and the type of the map in view, written on the panel as it is drawn
+     * (context.hbs, data-panel-of). The type is enough: only the Surface and Aerial maps have
+     * settings read from the panel, and a world has one of each. Null, so nothing is read from any
+     * panel, while a world is being opened or closed, and while the document read is not the map in
+     * view's (the map is changing, or the Surface map is read with another in view; see onSurface).
      */
-    panelOf = null;
+    get panelOf() {
+        if (!this.#panelWorld || this.document !== this.#documentInView()) return null;
+        if (this.#readingSurface && this.mapType !== MAP_TYPES.SURFACE) return null;
+        return `${this.#panelWorld}:${this.mapType}`;
+    }
+
+    /** The world and opening part of the panel's stamp (see panelOf), or null while a world is being opened. */
+    #panelWorld = null;
     #openings = 0;
 
     /** The state holds the settings of the world opened or being made: panels drawn from now on show it. */
     #panelReady() {
-        this.panelOf = `${this.world?.id ?? "new"}:${++this.#openings}`;
+        this.#panelWorld = `${this.world?.id ?? "new"}:${++this.#openings}`;
     }
 
     /**
@@ -10580,8 +10631,8 @@ export class MapStudio {
     }
 
     /**
-     * The 3D view's Relief Emphasis slider shows the map's value (when a map opens, and when the
-     * view does): the map region is drawn once, so the slider is set in place rather than by a
+     * The 3D view's Relief Emphasis slider shows the map's value (when a map opens or comes into
+     * view, and when the view does): the map region is drawn once, so the slider is set in place rather than by a
      * redraw, and a save reads the value back from it (see MapStateManager.getMapParameters).
      */
     #syncReliefEmphasisSlider() {

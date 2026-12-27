@@ -36,10 +36,10 @@ export default [
     {
         slug: "labels-overview",
         start: MAP.places,
-        caption: "Labels, searched for \"bu\", with Bunrithes Ocean in the inspector.",
+        caption: "Labels, searched for \"bun\", with Bunrithes Ocean in the inspector.",
         action: [
             { do: "set", field: KIND_FILTER, value: "all" },
-            { do: "set", field: 'input[name="listSearch-label"]', value: "bu" },
+            { do: "set", field: 'input[name="listSearch-label"]', value: "bun" },
             { do: "click", target: '.fwmb-list-item:has(.fwmb-name:text-is("Bunrithes Ocean"))' },
         ],
         screenshot: { region: "studio" },

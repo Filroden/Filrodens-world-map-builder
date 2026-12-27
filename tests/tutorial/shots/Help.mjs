@@ -12,10 +12,10 @@ export default [
     {
         slug: "help-shortcuts",
         start: MAP.finished,
-        caption: "Help's Shortcuts, with the Regions tool's actions unfolded.",
+        caption: "Help's Shortcuts, with the Surface map's unfolded.",
         action: [
             { do: "click", target: '[data-region="inspector"] summary:has-text("Shortcuts"), dialog[open] summary:has-text("Shortcuts")' },
-            { do: "click", target: 'dialog[open] summary:has-text("Regions")' },
+            { do: "click", target: 'dialog[open] summary:has-text("Surface map")' },
         ],
         screenshot: { region: "inspector" },
     },

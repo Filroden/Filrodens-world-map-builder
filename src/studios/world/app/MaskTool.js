@@ -203,9 +203,10 @@ export class MaskTool {
 
     /**
      * Finishes the mask being drawn: with enough points it becomes a mask of Draw's kind, one undo
-     * step, chosen and opened; with too few it is dropped. Whether a mask was made.
+     * step, chosen and opened (not where the map is being left: `open` false); with too few it is
+     * dropped. Whether a mask was made.
      */
-    static finishDraft(app) {
+    static finishDraft(app, { open = true } = {}) {
         const state = MaskTool.#state(app);
         const draft = state.draft;
         state.draft = null;
@@ -220,7 +221,7 @@ export class MaskTool {
         app.landMasks.push(mask);
         app.activeLandMaskId = mask.id;
         app.landMasksChanged(true);
-        void LandMaskEditor.open(app, mask.id, { created: true });
+        if (open) void LandMaskEditor.open(app, mask.id, { created: true });
         return true;
     }
 

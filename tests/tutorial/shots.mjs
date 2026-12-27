@@ -13,14 +13,15 @@
 // one before (so a shot can carry on from the last); a shot with another start, or `fresh: true`,
 // opens a new studio. The comment stays in the page, so a rerun replaces the image block under it.
 // A shot marked `provided` is a picture from Foundry (which the runner cannot open), saved by hand
-// at its path; only its image block is written.
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+// at its path; only its image block is written, once the picture is there.
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { runActions } from "./lib/actions.mjs";
-import { takeScreenshot } from "./lib/capture.mjs";
+import { takeScreenshot, takeSideBySide } from "./lib/capture.mjs";
 import { findChromium, settle, startStudioHost } from "./lib/studio.mjs";
+import { worldFile } from "./lib/worlds.mjs";
 import { openMap, PATHS } from "./run.mjs";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
@@ -78,7 +79,7 @@ async function playPage(host, { page, shots }, log) {
             const start = shot.start ?? null;
             if (!open || shot.fresh || open.start !== start) {
                 await open?.context.close();
-                const { context, browserPage } = await openMap(host, { start, seed: 9000 + index });
+                const { context, browserPage } = await openMap(host, { file: start && (await worldFile(host, start, openMap, log)), seed: 9000 + index });
                 open = { context, page: browserPage, start };
             }
             const started = performance.now();
@@ -95,6 +96,7 @@ async function playPage(host, { page, shots }, log) {
             // A map exported through the studio's own Export to PNG (downloaded by the shot's
             // actions) is the picture itself, at the map's size, rather than a screenshot
             if (shot.exported) copyFileSync(join(tmpdir(), shot.exported), join(dir, `${shot.slug}.png`));
+            else if (shot.sideBySide) await takeSideBySide(open.page, shot.sideBySide, (part) => runActions(open.page, { id: `${shot.slug} ${part.name}`, action: part.action }), join(dir, `${shot.slug}.png`));
             else await takeScreenshot(open.page, { name: shot.slug, ...shot.screenshot }, join(dir, `${shot.slug}.png`));
             if (shot.after) await runActions(open.page, { id: `${shot.slug}-after`, action: shot.after });
             log(`  ${shot.slug} (${((performance.now() - started) / 1000).toFixed(1)} s)`);
@@ -103,7 +105,8 @@ async function playPage(host, { page, shots }, log) {
         await open?.context.close();
     }
     const file = join(PATHS.wiki, `${page}.md`);
-    writeFileSync(file, placeImages(readFileSync(file, "utf8"), page, shots));
+    const ready = shots.filter((shot) => !shot.provided || existsSync(join(PATHS.wiki, "images", imageDir(page), `${shot.slug}.png`)));
+    writeFileSync(file, placeImages(readFileSync(file, "utf8"), page, ready));
 }
 
 async function main(args) {

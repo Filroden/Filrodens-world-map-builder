@@ -1,6 +1,6 @@
 // The wiki's screenshot list (tests/tutorial/shots): every `<!-- screenshot: <slug> | ... -->`
-// comment in a wiki page has a shot in that page's shots file and every shot a comment, a picture
-// supplied from Foundry is there, and putting the images in a page is the same however often it
+// comment in a wiki page has a shot in that page's shots file and every shot a comment, a page
+// shows a picture supplied from Foundry once it is there, and putting the images in a page is the same however often it
 // runs. Playing the shots needs Chromium and is done by hand (npm run tutorial:shots); this needs
 // neither, and checks the list against the wiki only where the wiki's repository is checked out.
 import assert from "node:assert/strict";
@@ -20,7 +20,7 @@ test("every shot has a slug and a caption, and every slug is used once", () => {
         for (const shot of shots) {
             assert.match(shot.slug, /^[a-z0-9-]+$/, `${page}: ${shot.slug}`);
             assert.ok(shot.caption?.trim(), `${page}: ${shot.slug} has no caption`);
-            assert.ok(shot.provided || shot.screenshot || shot.exported, `${page}: ${shot.slug} says neither what to capture nor that it is supplied`);
+            assert.ok(shot.provided || shot.screenshot || shot.exported || shot.sideBySide, `${page}: ${shot.slug} says neither what to capture nor that it is supplied`);
         }
     }
 });
@@ -29,9 +29,12 @@ test("the wiki's screenshot comments and the shots files match, page by page", {
     for (const { page, shots } of pages) {
         const file = join(PATHS.wiki, `${page}.md`);
         assert.ok(existsSync(file), `no wiki page ${page}.md for its shots file`);
-        assert.deepEqual(commentSlugs(readFileSync(file, "utf8")).toSorted(), shots.map((shot) => shot.slug).toSorted(), page);
+        const markdown = readFileSync(file, "utf8");
+        assert.deepEqual(commentSlugs(markdown).toSorted(), shots.map((shot) => shot.slug).toSorted(), page);
+        // One still to be supplied has only its comment, which the wiki viewer lists as a picture to take
         for (const shot of shots.filter((each) => each.provided)) {
-            assert.ok(existsSync(join(PATHS.wiki, "images", imageDir(page), `${shot.slug}.png`)), `${page}: the supplied picture ${shot.slug}.png is missing`);
+            const path = `images/${imageDir(page)}/${shot.slug}.png`;
+            assert.equal(markdown.includes(`](${path})`), existsSync(join(PATHS.wiki, path)), `${page}: the supplied picture ${shot.slug}.png and its place in the page don't match`);
         }
     }
 });

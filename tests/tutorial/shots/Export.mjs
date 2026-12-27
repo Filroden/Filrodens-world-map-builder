@@ -1,4 +1,5 @@
-// The Export page: the panel, the Export image dialogue, and from Foundry (supplied) the scene dialogue.
+// The Export page: the panel, the Export image dialogue, and from Foundry (supplied) the scene
+// dialogue, the scenes it makes and the Geology map's page in their journal.
 import { MAP } from "./_common.mjs";
 
 export default [
@@ -30,5 +31,7 @@ export default [
         screenshot: { region: "dialog", pad: 8 },
         after: [{ do: "dialog", button: "cancel" }],
     },
-    { slug: "export-scene-dialogue", provided: true, caption: "Export to scene in Foundry, with its default choices." },
+    { slug: "export-scene-dialogue", provided: true, caption: "Export to scene in Foundry, with four of a world's maps ticked." },
+    { slug: "export-scenes-sidebar", provided: true, caption: "The scenes one export made, in Foundry's Scenes sidebar." },
+    { slug: "export-geology-journal", provided: true, caption: "The Geology map's picture in the scene's journal, with Show Players at the top." },
 ];

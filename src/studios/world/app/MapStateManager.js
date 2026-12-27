@@ -318,8 +318,9 @@ export class MapStateManager {
 
     /**
      * Syncs the active UI state from the DOM, then gets derived map parameters. The tool panel is
-     * read only while it shows the world open now (see MapStudio's panelOf): one drawn from the
-     * world before, however late its draw landed, holds that world's values.
+     * read only while it shows the map read, of the world open now (see MapStudio's panelOf): one
+     * drawn from another map, or the world before, however late its draw landed, holds that
+     * one's values.
      */
     static getMapParameters(app) {
         // After the studio has closed (a save still under way, say) there are no inputs to read,
@@ -329,12 +330,12 @@ export class MapStateManager {
         // The Cartography tool's fields show the map in view's settings (FA4d), which are the UI
         // state's only on the Surface map
         const panel = app.panelOf === undefined ? null : element?.querySelector(".fwmb-context-panel");
-        const otherWorlds = !!panel && !(app.panelOf && panel.dataset.panelOf === app.panelOf);
+        const anothers = !!panel && !(app.panelOf && panel.dataset.panelOf === app.panelOf);
         const ownCartography = !!app.cartographySettings && app.cartographySettings !== app.uiState;
         for (const key of element ? Object.keys(app.uiState) : []) {
             if (ownCartography && key.startsWith("cartography")) continue;
             const input = element.querySelector(`[name="${key}"]`);
-            if (!input || (otherWorlds && panel.contains(input))) continue;
+            if (!input || (anothers && panel.contains(input))) continue;
 
             if (key === "mapSeed" || key === "gridType" || key === "generationEngine") {
                 app.uiState[key] = input.value;

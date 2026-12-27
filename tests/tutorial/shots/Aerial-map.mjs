@@ -1,12 +1,12 @@
-// The Aerial map page: an Aerial map added to the tutorial's world and settled.
-import { MAP, addMap, generateMap, livesIn } from "./_common.mjs";
+// The Aerial map page: the layered world's Aerial map in Map setup.
+import { MAP, showMap } from "./_common.mjs";
 
 export default [
     {
         slug: "aerial-map-overview",
-        start: MAP.finished,
+        start: MAP.layered,
         caption: "An Aerial map, with its islands, their towns and the air lanes between them.",
-        action: [...livesIn("Hillfolk", "sky"), ...addMap("aerial"), ...generateMap, { do: "tool", tool: "scene" }, { do: "camera", view: "fit" }],
+        action: [...showMap("Aerial map"), { do: "tool", tool: "scene" }, { do: "camera", view: "fit" }],
         screenshot: { region: "studio" },
     },
 ];

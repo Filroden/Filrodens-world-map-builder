@@ -94,7 +94,8 @@ export async function startStudioHost({ chromium, executablePath }) {
 
 /**
  * A fresh page on the studio (its own storage, so no map saved by another page is listed), in
- * the tutorial's theme, with seeded random numbers, and waits until the starting map is ready.
+ * the tutorial's theme, with seeded random numbers, and waits until Worlds, which the studio opens
+ * on, is ready.
  *
  * @param {{url: string, browser: object}} host
  * @param {{seed?: number, timeout?: number, initScript?: string}} [options] - initScript runs
@@ -113,14 +114,14 @@ export async function openStudio(host, { seed = 1, timeout = 180000, initScript 
     page.on("pageerror", (error) => errors.push(error.message));
     page.fwmbErrors = errors;
     await page.goto(host.url);
-    await page.waitForFunction(() => globalThis.fwmbStudio?.currentElevationData && globalThis.fwmbStudio?.meshSession, null, { timeout });
-    await settle(page, { timeout });
+    await page.waitForFunction(() => globalThis.fwmbStudio?.root && document.querySelector(".fwmb-worlds"), null, { timeout });
+    await settle(page, { timeout, settleMs: QUICK_SETTLE_MS });
     return { context, page };
 }
 
 /**
  * Waits until the map has settled: no terrain, climate or feature refresh running or waiting, no
- * work overlay showing, for SETTLE_MS together (or a shorter time, for a check that takes no
+ * work overlay or a settlement map's drawing line showing, for SETTLE_MS together (or a shorter time, for a check that takes no
  * screenshots and only needs each step to be done before the next).
  */
 export async function settle(page, { timeout = 180000, settleMs = SETTLE_MS } = {}) {
@@ -130,7 +131,9 @@ export async function settle(page, { timeout = 180000, settleMs = SETTLE_MS } = 
                 let quietSince = performance.now();
                 const tick = () => {
                     const studio = globalThis.fwmbStudio;
-                    const working = !studio || studio.refreshing || !!document.querySelector(".fwmb-processing-overlay:not(.fwmb-hidden)");
+                    // The Aerial map's islands, drawn a while after it is shown
+                    const skyDue = studio?.mapType === "aerial" && !studio.inWorld && !studio.inSettlement && studio.activeTool !== "manage" && !studio.canvasEngine?.skyShown;
+                    const working = !studio || skyDue || studio.refreshing || studio.processingTasks > 0 || !!document.querySelector(".fwmb-processing-overlay:not(.fwmb-hidden), .fwmb-drawline:not(.fwmb-hidden)");
                     if (working) quietSince = performance.now();
                     if (performance.now() - quietSince >= settleMs) resolve(true);
                     else setTimeout(tick, pollMs);
