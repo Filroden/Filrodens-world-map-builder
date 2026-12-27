@@ -15,7 +15,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { runActions } from "../tutorial/lib/actions.mjs";
-import { findChromium, startStudioHost } from "../tutorial/lib/studio.mjs";
+import { closeOpeningNotices, findChromium, startStudioHost } from "../tutorial/lib/studio.mjs";
 import { openMap } from "../tutorial/run.mjs";
 
 const found = process.env.FWMB_BROWSER === "0" ? { reason: "FWMB_BROWSER=0" } : await findChromium();
@@ -32,6 +32,7 @@ before(async () => {
     if (skip) return;
     host = await startStudioHost(found);
     ({ browserPage: page } = await openMap(host, { start: "11-a-regional-map", seed: 8001 }));
+    await closeOpeningNotices(page);
     ids = await page.evaluate(() => {
         const app = globalThis.fwmbStudio;
         let region = null;
@@ -118,7 +119,9 @@ let tool = null;
 async function openInspector(kind) {
     const spec = KINDS[kind];
     if (tool !== spec.tool) {
-        await runActions(page, { id: "tool", action: { do: "tool", tool: spec.tool } });
+        // Styles and icons are the world's (World, first in the layer switcher), not on a map's rail
+        if (spec.tool === "library") await page.evaluate(() => globalThis.fwmbStudio.openWorldTool("library"));
+        else await runActions(page, { id: "tool", action: { do: "tool", tool: spec.tool } });
         tool = spec.tool;
     }
     await page.evaluate(`(async () => { const app = globalThis.fwmbStudio; const ids = ${JSON.stringify(ids)}; await ${spec.open}; })()`);

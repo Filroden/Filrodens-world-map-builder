@@ -7275,6 +7275,17 @@ export class MapStudio {
         while (this.#refreshes?.busy && !this.#shutDown) await new Promise((resolve) => setTimeout(resolve, TERRAIN_SETTLE_MS));
     }
 
+    /**
+     * Waits until the map in view is drawn whole, for an export: the Aerial map's terrain made (its
+     * mesh is opened before any refresh is asked for, so the refreshes alone would not say so), and
+     * the refreshes under way done.
+     */
+    async #mapDrawn() {
+        const making = this.aerialShown?.making;
+        if (making) await making;
+        await this.#terrainSettled();
+    }
+
     /** The Geology map in the layer switcher, once made: its rail, keeping the tool where that map offers it (see toolForMapType). */
     showGeology() {
         if (!this.geology.exists) return;
@@ -7414,12 +7425,25 @@ export class MapStudio {
 
     async #aerialTerrain(aerial) {
         const document = aerial.document;
+        // Its buffers at once, before anything drawn for the change of map reads them; then the
+        // Processing overlay for the whole of it: its mesh is opened before its terrain is
+        // generated, and for those seconds nothing else would say the map in view is not drawn yet
         this.onMap(document, () => {
             MapStateManager.allocateBuffers(this);
             this.brushEngine = this.#createBrushEngine();
             this.brushEngine.history = aerial.strokesSaved ?? [];
             this.brushEngine.redoStack = [];
         });
+        await this.#startProcessing(platform.i18n.localize("FILRODENSWMB.UI.GeneratingTopography"));
+        try {
+            await this.#generateAerialTerrain(aerial, document);
+        } finally {
+            this.#endProcessing();
+        }
+    }
+
+    /** The Aerial map's mesh opened, then its terrain generated and its content drawn (see #aerialTerrain). */
+    async #generateAerialTerrain(aerial, document) {
         // Its mesh (4b): its run, regions, routes and influences are kept on it, its per-cell
         // summaries read from its terrain once made (MeshIntegration.prepareRender)
         await aerial.openMesh();
@@ -8381,6 +8405,9 @@ export class MapStudio {
         this.#exporting = true;
         try {
             await this.#labelFacesReady();
+            // Every export is of a map drawn whole: the Aerial map may still be being made
+            await this.#mapDrawn();
+            if (!this.#isOpen || !this.canvasEngine) return;
             const { i18n } = platform;
             const saved = this.currentSaveName || i18n.localize("FILRODENSWMB.UI.UnsavedMapName");
             // The map exported: the Surface map, or the Geology, Underground or Aerial map in view
@@ -8577,8 +8604,8 @@ export class MapStudio {
      * made the first time, the terrain refreshed), then a moment for the new sprites to reach the GPU.
      */
     async #drawForExport(type, document, undergroundId, { again = false } = {}) {
+        await this.#mapDrawn();
         if (!again && type === this.mapType && document === this.document && undergroundId === this.#undergroundId) return;
-        await this.#terrainSettled();
         this.#undergroundId = undergroundId;
         this.mapType = type;
         this.#putInView(document);
@@ -8626,6 +8653,9 @@ export class MapStudio {
         this.#exporting = true;
         try {
             await this.#labelFacesReady();
+            // Every export is of a map drawn whole: the Aerial map may still be being made
+            await this.#mapDrawn();
+            if (!this.#isOpen || !this.canvasEngine) return;
             const { i18n } = platform;
             const engine = this.canvasEngine;
             // The world's maps (Layers 25a): a scene for each ticked, the Geology map's picture a page in the Surface map's

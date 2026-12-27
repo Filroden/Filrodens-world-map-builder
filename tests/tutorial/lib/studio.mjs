@@ -120,6 +120,22 @@ export async function openStudio(host, { seed = 1, timeout = 180000, initScript 
 }
 
 /**
+ * Closes what a map from an earlier version opens with, one dialogue after another, for a page that
+ * works on the map as it was saved: the notice that it is now a world, and the offer to update its
+ * terrain. Escape is each one's way out, and changes nothing on the map.
+ */
+export async function closeOpeningNotices(page) {
+    const notice = page.locator("dialog.fwmb-overlay-modal[open]");
+    for (let i = 0; i < 5; i++) {
+        const shown = await notice.first().waitFor({ timeout: 5000 }).then(() => true, () => false);
+        if (!shown) return;
+        const which = await notice.first().elementHandle();
+        await page.keyboard.press("Escape");
+        await page.waitForFunction((dialog) => !dialog.isConnected || !dialog.open, which, { timeout: 30000 });
+    }
+}
+
+/**
  * Waits until the map has settled: no terrain, climate or feature refresh running or waiting, no
  * work overlay or a settlement map's drawing line showing, for SETTLE_MS together (or a shorter time, for a check that takes no
  * screenshots and only needs each step to be done before the next).
