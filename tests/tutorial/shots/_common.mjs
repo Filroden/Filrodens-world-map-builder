@@ -29,6 +29,26 @@ export const listRow = (type, name) => `.fwmb-list-item[data-type="${type}"]:has
 /** A row of the Regions tool's lists, by its name. */
 export const regionRow = (kind, name) => `.fwmb-${kind}-row:has(:text-is("${name}"))`;
 
+/** Opens one of the world's pages (World in the layer switcher, then its tool on the rail). */
+export const worldTool = (tool) => [
+    { do: "click", target: '.fwmb-layers [data-action="showWorld"]' },
+    { do: "click", target: `.fwmb-rail-btn[data-tool="${tool}"]` },
+    { do: "settle" },
+];
+
+/** A row of a world page's table, by a name in it. */
+export const tableRow = (name) => `[data-region="context"] tr:has(:text-is("${name}"))`;
+
+/** Cuts a regional world from a crop of the Surface map, and names it. */
+export const cutRegional = (from, to, name) => [
+    ...worldTool("worldCut"),
+    { do: "set", field: 'input[name="regionalTargetWidth"]', value: 1600 },
+    { do: "drag", from, to },
+    { do: "click", target: '[data-region="context"] [data-action="cutRegionalWorld"]' },
+    { do: "dialog", button: "ok", input: name },
+    { do: "settle" },
+];
+
 /** Closes an open menu. */
 export const ESCAPE = { do: "key", key: "Escape" };
 

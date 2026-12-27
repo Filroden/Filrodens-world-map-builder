@@ -1,4 +1,5 @@
-// The Home page: the whole studio on the finished tutorial map, and the tutorial's world map and
+// The Home page: the whole studio on the finished tutorial map, the maps of one world
+// side by side (put together from its maps' exports), and the tutorial's world map and
 // regional map exported as PNGs (which the README shows too).
 import { exportPng, MAP, regionRow } from "./_common.mjs";
 
@@ -14,6 +15,13 @@ export default [
             { do: "camera", view: "fit" },
         ],
         screenshot: { region: "studio" },
+    },
+    {
+        slug: "home-world-maps",
+        start: MAP.finished,
+        caption: "One place on a world's maps: the surface, the rock, the caverns below, the islands above, and a town.",
+        action: exportPng("fwmb-home-world-maps.png"),
+        exported: "fwmb-home-world-maps.png",
     },
     {
         slug: "home-world-map",

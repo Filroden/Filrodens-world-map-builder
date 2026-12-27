@@ -1,11 +1,11 @@
-// The Map Making Tools page: the studio's frame, a panel, a bar, the inspector and mass edit.
+// The Map Making Tools page: the studio's frame, the world bar, a panel, a bar, the inspector and mass edit.
 import { DIALOG, INSPECTOR, MAP, listRow } from "./_common.mjs";
 
 export default [
     {
         slug: "map-making-tools-studio",
         start: MAP.places,
-        caption: "The studio: the rail (left), the Regions panel, the bar (top), the map, and the Red Hills in the inspector (right).",
+        caption: "The studio: the rail, the Regions panel, the bar, the map, and the Red Hills in the inspector.",
         action: [
             { do: "tool", tool: "regions" },
             { do: "click", target: '.fwmb-set-row:has(:text-is("Lands"))' },
@@ -13,6 +13,12 @@ export default [
             { do: "camera", view: "fit" },
         ],
         screenshot: { region: "studio" },
+    },
+    {
+        slug: "map-making-tools-world-bar",
+        start: MAP.finished,
+        caption: "The world bar: the world's name, Save world, the layer switcher and Settlement maps.",
+        screenshot: { region: { selector: ".fwmb-worldbar" } },
     },
     {
         slug: "map-making-tools-panel",

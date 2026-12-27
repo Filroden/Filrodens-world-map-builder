@@ -1,5 +1,5 @@
 // The New map page: the panel on a new map (Advanced (tectonics), the default), drawing land masks
-// on a Guided map, a land mask's own coast settings, and the regional map crop.
+// on a Guided map, and a land mask's own coast settings.
 import { MAP } from "./_common.mjs";
 
 export default [
@@ -35,18 +35,5 @@ export default [
             { do: "settle" },
         ],
         screenshot: { region: "inspector" },
-    },
-    {
-        slug: "new-map-regional-crop",
-        start: MAP.finished,
-        caption: "Crop mode: the crop round the Red Hills, and the Regional map section with its size, zoom and latitudes.",
-        action: [
-            { do: "tool", tool: "scene" },
-            { do: "openSection", section: "regionalMap" },
-            { do: "set", field: 'input[name="regionalTargetWidth"]', value: 1600 },
-            { do: "mode", action: "setSceneMode", mode: "crop" },
-            { do: "drag", from: [1040, 300], to: [1440, 740] },
-        ],
-        screenshot: { region: "studio" },
     },
 ];

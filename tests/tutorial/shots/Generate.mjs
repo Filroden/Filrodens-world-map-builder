@@ -1,4 +1,4 @@
-// The Generate page: the panel after a run, the Ages section, Name all's dialogue, and Fill in on a
+// The Generate page: the panel after a run, Name all's dialogue, and Fill in on a
 // regional map.
 import { MAP } from "./_common.mjs";
 
@@ -9,17 +9,6 @@ export default [
         caption: "Generate after a run on the tutorial's world map, with its realms, roads and towns on the map.",
         action: [{ do: "tool", tool: "generate" }],
         screenshot: { region: "studio" },
-    },
-    {
-        slug: "generate-ages",
-        start: MAP.generated,
-        caption: "The Ages list: an early medieval age of peace, then the present, troubled, open in the inspector with the Hillfolk invading.",
-        action: [
-            { do: "openSection", section: "generateAges" },
-            { do: "click", target: '.fwmb-age-row:has-text("the present")' },
-        ],
-        screenshot: { region: "studio" },
-        after: [{ do: "click", target: "dialog.fwmb-inspector[open] .fwmb-overlay-close" }],
     },
     {
         slug: "generate-name-all",
