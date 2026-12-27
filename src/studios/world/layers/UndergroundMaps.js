@@ -198,6 +198,11 @@ export class UndergroundMaps {
         return { reason: "overlap", map: this.find(other.id) ?? { names: UndergroundFile.names(this.leftOutMap(other.id), (key, values) => platform.i18n.format(key, values)) } };
     }
 
+    /** The world's seed (the Surface map's), whichever map is in view: the Aerial map has its own (MapSettings). */
+    get #worldSeed() {
+        return (this.#app.worldState ?? this.#app.uiState).mapSeed;
+    }
+
     /**
      * Adds an Underground map (Add a map…): numbered, named if given, with its band, its network
      * made from the digest the Surface map gives now. Marks nothing saved: the next save writes it.
@@ -210,7 +215,7 @@ export class UndergroundMaps {
         await this.#app.geology?.ready?.();
         const surface = this.#app.geology?.surface;
         if (!surface) return null;
-        const file = UndergroundFile.create({ number, name, seed: UndergroundFile.seedFor(this.#app.uiState.mapSeed, number), band });
+        const file = UndergroundFile.create({ number, name, seed: UndergroundFile.seedFor(this.#worldSeed, number), band });
         if (!file) return null;
         const map = new UndergroundMap(this.#app, { file });
         if (!map.makeable || !(await map.make(surface))) return null;
@@ -231,7 +236,7 @@ export class UndergroundMaps {
         await this.#app.geology?.ready?.();
         const surface = this.#app.geology?.surface;
         if (!surface) return null;
-        const file = UndergroundFile.create({ number: held.number, name: held.name, seed: UndergroundFile.seedFor(this.#app.uiState.mapSeed, held.number), band: held.band });
+        const file = UndergroundFile.create({ number: held.number, name: held.name, seed: UndergroundFile.seedFor(this.#worldSeed, held.number), band: held.band });
         if (!file) return null;
         const map = new UndergroundMap(this.#app, { file, mapId });
         if (!map.makeable || !(await map.make(surface))) return null;

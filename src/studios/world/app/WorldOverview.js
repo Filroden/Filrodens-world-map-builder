@@ -200,7 +200,8 @@ export class WorldOverview {
     /** The header's line (W1): engine, seed, frame, area factor, latitudes, then when saved and what is unsaved. */
     static line(app, dirtyGroups = []) {
         const { i18n } = platform;
-        const state = app.uiState ?? {};
+        // The world's settings, never the map in view's: the Aerial map has an engine and a seed of its own (MapSettings)
+        const state = app.worldState ?? app.uiState ?? {};
         const latitude = (value) => `${Math.abs(Math.round(value))}° ${value >= 0 ? i18n.localize("FILRODENSWMB.UI.North") : i18n.localize("FILRODENSWMB.UI.South")}`;
         // The engine and seed are its Surface map's, once made
         const made = app.surfaceMade !== false;

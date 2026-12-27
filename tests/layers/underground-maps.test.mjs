@@ -28,6 +28,7 @@ const { LayerHistory } = await import("../../src/studios/world/layers/LayerHisto
 const { UndergroundFile } = await import("../../src/studios/world/layers/UndergroundFile.js");
 const { Worlds } = await import("../../src/kernel/worlds/Worlds.js");
 const { MapKinds } = await import("../../src/studios/world/app/MapKinds.js");
+const { MapSettings } = await import("../../src/studios/world/app/MapSettings.js");
 
 /** P0JBVA's digest as the Geology map takes it ({record, hash}). */
 const surface = loadP0Digest;
@@ -57,6 +58,19 @@ test("added with the lowest free number and the next band, refused where a band 
     assert.equal(second.number, 3);
     assert.equal(deep.names.short, "the Deeps");
     assert.equal(maps.find("underground-2"), deep);
+});
+
+test("a map added or made again with the Aerial map in view takes the world's seed", { skip: SURFACE_SKIP }, async () => {
+    const app = await studio();
+    app.worldState = app.uiState;
+    app.uiState = MapSettings.view({ mapSeed: "P0JBVA-sky" }, () => app.worldState);
+    const seed = UndergroundFile.seedFor(app.worldState.mapSeed, 1);
+    const map = await app.underground.add({ band: { top: 0.5, bottom: 2 } });
+    assert.equal(map.file.seed, seed);
+    // Left out, as a file that can't be read is, then made again
+    app.underground.maps = [];
+    app.underground.leftOut = [{ mapId: "u1", number: 1, name: "", band: { top: 0.5, bottom: 2 } }];
+    assert.equal((await app.underground.remake("u1")).file.seed, seed);
 });
 
 test("out of date once the surface moves on; Refresh and Remake caverns each one undo step; a name remakes nothing", { skip: SURFACE_SKIP }, async () => {

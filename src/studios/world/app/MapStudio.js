@@ -1914,7 +1914,7 @@ export class MapStudio {
             // shows (each run's `shows`; see MapNotices), then how many other maps need doing. Peoples
             // and realms draws its own in its Run section
             // Export's own act is its primary, the block's a secondary one (call 21)
-            notices: !this.drawingUnavailable && this.#isMapTool(tool) && this.surfaceMade && tool !== "generate" ? ((block) => (tool === "export" ? MapNotices.secondary(block) : block))(MapNotices.items(this, { scope: "map", mapId: this.mapId, tool, at: "panel" })) : null,
+            notices: this.#noticesInPanel(tool),
             // Explore's tools read the map and change nothing on it
             tag: entry?.mode === "explore" ? i18n.localize("FILRODENSWMB.UI.ExploreReadOnly") : null,
             // A world settings editor's: what it edits is the world's, not this map's (board W2);
@@ -1965,6 +1965,33 @@ export class MapStudio {
     terrainOffer() {
         // The Surface map's, whichever map is in view (an Underground map has its own, always none)
         return !!this.onSurface(() => this.terrainUpgrade);
+    }
+
+    /** The notice block at a map tool's panel head, or null where the panel has none (see the header's `notices`). */
+    #panelNotices(tool) {
+        if (this.drawingUnavailable || !this.#isMapTool(tool) || !this.surfaceMade || tool === "generate") return null;
+        const block = MapNotices.items(this, { scope: "map", mapId: this.mapId, tool, at: "panel" });
+        return tool === "export" ? MapNotices.secondary(block) : block;
+    }
+
+    /** The notice block the panel was last drawn with, as text, to tell when it has changed. */
+    #noticesDrawn = "null";
+
+    /** The panel's notice block as it is drawn now, kept for #refreshNotices. */
+    #noticesInPanel(tool) {
+        const notices = this.#panelNotices(tool);
+        this.#noticesDrawn = JSON.stringify(notices);
+        return notices;
+    }
+
+    /**
+     * Draws the panel again when its notice block no longer says what the world's maps need: a
+     * layer map found out of date, or brought up to date, while another tool's panel is open. Not
+     * while a world is opening, whose panel is drawn at its end.
+     */
+    #refreshNotices() {
+        if (!this.panelOf || JSON.stringify(this.#panelNotices(this.activeTool)) === this.#noticesDrawn) return;
+        this.view?.render(["context"]);
     }
 
     /** The notice of a browser that can't draw maps (no WebGL; see #initCanvasAndEngines). */
@@ -7452,6 +7479,7 @@ export class MapStudio {
         this.#updateHistoryButtons();
         this.view?.render(["worldbar"]);
         if (this.activeTool === AerialStudio.TOOL || this.activeTool === "worldOverview" || this.activeTool === "manage") this.view?.render(["context"]);
+        else this.#refreshNotices();
         this.#drawLayerThumbnails();
     }
 
@@ -7530,6 +7558,7 @@ export class MapStudio {
         this.#updateHistoryButtons();
         this.view?.render(["worldbar"]);
         if (this.activeTool === UndergroundPanel.TOOL || this.activeTool === CavernTool.ID || this.activeTool === UndergroundBiomeTool.ID || this.activeTool === "worldOverview" || this.activeTool === "manage") this.view?.render(["context"]);
+        else this.#refreshNotices();
         CavernTool.refresh(this);
         this.#drawLayerThumbnails();
     }
@@ -7598,6 +7627,7 @@ export class MapStudio {
         // Peoples and realms' Run says when the Geology map it reads is out of date (U-surface); an
         // Underground map is out of date by the same digest (Sub B2a2)
         if (this.activeTool === "geologySetup" || this.activeTool === GeologyRockTool.ID || this.activeTool === UndergroundPanel.TOOL || this.activeTool === "worldOverview" || this.activeTool === "generate") this.view?.render(["context"]);
+        else this.#refreshNotices();
         this.#drawLayerThumbnails();
     }
 

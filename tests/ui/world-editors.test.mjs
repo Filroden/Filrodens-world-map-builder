@@ -34,6 +34,7 @@ const { WORLD_EDITORS, WorldEditors } = await import("../../src/studios/world/ap
 const { WorldMapCard, WorldOverview } = await import("../../src/studios/world/app/WorldOverview.js");
 const { WORLD_DEFINITION } = await import("../../src/studios/world/definition.js");
 const { BiomeEditor } = await import("../../src/studios/world/app/BiomeEditor.js");
+const { MapSettings } = await import("../../src/studios/world/app/MapSettings.js");
 const { FILRODENSWMB } = await import("../../src/config.js");
 
 const render = async (path, context) => {
@@ -255,6 +256,15 @@ test("the overview's line", () => {
     assert.equal(WorldOverview.line(app), "EngineShortAdvanced · OverviewSeed P0JBVA · 1400 × 1120 · OverviewAreaFactor 15 · OverviewLatitudes 60° North,20° North · OverviewNotSaved");
     app.isDirty = true;
     assert.match(WorldOverview.line(app, ["ToolClimate"]), /OverviewUnsavedGroups ToolClimate$/);
+});
+
+test("the overview's line reads the world's engine and seed with the Aerial map in view", () => {
+    const app = studio();
+    const line = WorldOverview.line(app);
+    app.worldState = app.uiState;
+    app.uiState = MapSettings.view({ mapSeed: "P0JBVA-sky", generationEngine: "guided" }, () => app.worldState);
+    assert.equal(app.uiState.mapSeed, "P0JBVA-sky");
+    assert.equal(WorldOverview.line(app), line);
 });
 
 test("the overview's two groups: what is in the world, and the regional worlds cut from it; cards chosen as Worlds' are", async () => {
