@@ -1,7 +1,7 @@
 {
     "id": "filrodens-world-map-builder",
     "title": "Filroden's World Map Builder",
-    "description": "Filroden's World Map Builder is a system-agnostic cartography tool. It generates terrain, moisture and temperatures using a procedural, deterministic model so using the same `seed` will generate the same model. It then calculates appropriate biomes taking into account the latitude and underlying models including wind patterns. You can scale and offset the result to frame a map that is close to your idea so that you can apply the final edits to the world using non-destructive brushes.",
+    "description": "Make fantasy worlds for any game system. Shape the land from a seed or your own outlines, with its climate, rivers and biomes; settle it with peoples, realms, towns and roads that fit the land; and add maps of its rock, its caverns, islands in the sky, and any town street by street. Edit everything by hand, then export maps as images or ready-made scenes with journals.",
     "version": "5.0.0",
     "compatibility": {
         "minimum": "14",

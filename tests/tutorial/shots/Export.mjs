@@ -31,7 +31,7 @@ export default [
         screenshot: { region: "dialog", pad: 8 },
         after: [{ do: "dialog", button: "cancel" }],
     },
-    { slug: "export-scene-dialogue", provided: true, caption: "Export to scene in Foundry, with four of a world's maps ticked." },
+    { slug: "export-scene-dialogue", provided: true, caption: "Export to scene in Foundry, with all four of a world's maps ticked." },
     { slug: "export-scenes-sidebar", provided: true, caption: "The scenes one export made, in Foundry's Scenes sidebar." },
-    { slug: "export-geology-journal", provided: true, caption: "The Geology map's picture in the scene's journal, with Show Players at the top." },
+    { slug: "export-geology-journal", provided: true, caption: "The Geology map's picture in the scene's journal, with Show Players in the page's menu." },
 ];
