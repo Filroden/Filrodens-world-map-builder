@@ -7693,15 +7693,18 @@ input.fwmb-swatch {
 }
 
 /* Map Studio Log Presentation Table Layers */
+/* A readable page in Foundry's journal (journal-page.hbs, world-summary.hbs). It lies on the
+   journal's sheet, light or dark as Foundry or the game system draws it, never the studio's own
+   ground: its text takes the sheet's colour, and its lines and fills are mixed from it. */
 .fwmb-journal-summary {
     padding: var(--fwmb-size-10);
 }
 
 .fwmb-summary-title {
     margin-block-start: 1.5rem;
-    border-block-end: 1px solid var(--fwmb-border-main);
+    border-block-end: 1px solid color-mix(in srgb, currentColor 50%, transparent);
     padding-block-end: var(--fwmb-size-4);
-    color: var(--fwmb-text-primary);
+    color: inherit;
 }
 
 .fwmb-summary-table {
@@ -7711,26 +7714,29 @@ input.fwmb-swatch {
 }
 
 .fwmb-summary-table th {
-    color: var(--fwmb-text-primary);
-    background-color: var(--fwmb-bg-raised);
-    border-block-end: 1px solid var(--fwmb-border-strong);
+    color: inherit;
+    background-color: color-mix(in srgb, currentColor 10%, transparent);
+    border-block-end: 1px solid currentColor;
     padding: var(--fwmb-size-8);
     text-align: start;
 }
 
 .fwmb-summary-table td {
     padding: var(--fwmb-size-8);
-    border-block-end: 1px solid var(--fwmb-border-subtle);
+    border-block-end: 1px solid color-mix(in srgb, currentColor 25%, transparent);
 }
 
 .fwmb-summary-table tr:hover {
-    background-color: var(--fwmb-bg-hover);
+    background-color: color-mix(in srgb, currentColor 8%, transparent);
 }
 
 .fwmb-mono {
     font-family: var(--fwmb-font-readout);
     font-variant-numeric: tabular-nums;
     color: var(--fwmb-accent-main);
+}
+.fwmb-journal-summary .fwmb-mono {
+    color: inherit;
 }
 
 /* A biome's colour in the journal's palette table: a small swatch beside its hex value. The
@@ -7746,7 +7752,7 @@ input.fwmb-swatch {
     display: inline-block;
     inline-size: 1rem;
     block-size: 1rem;
-    border: 1px solid var(--fwmb-border-main);
+    border: 1px solid currentColor;
 }
 
 .fwmb-summary-empty {
