@@ -8,7 +8,7 @@ export default [
     {
         slug: "routes-and-pins-overview",
         start: MAP.places,
-        caption: "Routes and pins in Route mode: the Pins and Routes lists, the roads of the Red Hills, and the King's Road in the inspector.",
+        caption: "Routes and pins in Route mode: the lists, the roads of the Red Hills, and the King's Road in the inspector.",
         action: [
             { do: "tool", tool: "infrastructure" },
             { do: "click", target: '[data-action="setInfraMode"][data-mode="route"]' },
@@ -21,14 +21,14 @@ export default [
     {
         slug: "routes-and-pins-route-inspector",
         start: MAP.places,
-        caption: "The King's Road in Waypoints mode, its waypoints as handles, and its inspector with the Path, Line and Label groups.",
+        caption: "The King's Road in Waypoints mode, with its waypoints as handles and its details in the inspector.",
         action: [{ do: "mode", action: "setRouteMode", mode: "edit" }, { do: "frame", rect: HILLS }],
         screenshot: { region: "studio" },
     },
     {
         slug: "routes-and-pins-pin-place",
         start: MAP.places,
-        caption: "Pin mode with Place chosen, the Pin style and Select icon on the bar, and a new Landmark open in the inspector.",
+        caption: "Pin mode with Place chosen, and a new Landmark open in the inspector.",
         action: [
             { do: "mode", action: "setRouteMode", mode: "select" },
             { do: "click", target: `${INSPECTOR} .fwmb-overlay-close` },

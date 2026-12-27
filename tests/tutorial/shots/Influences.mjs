@@ -20,7 +20,7 @@ export default [
     {
         slug: "influences-overview",
         start: MAP.generated,
-        caption: "Security painted after a run: bandit country in the western hills, lowered in red, and a safer heartland round Viknesmar, raised in blue, over the run's Danger.",
+        caption: "Security painted after a run: bandit country in the western hills, in red, and a safer heartland round Viknesmar, in blue.",
         action: [
             { do: "tool", tool: "influences" },
             { do: "click", target: '[data-action="chooseInfluenceKind"][data-kind="security"]' },

@@ -16,7 +16,7 @@ export default [
     {
         slug: "labels-natural-features",
         start: MAP.places,
-        caption: "The Natural features section after a run, the list showing the names it gave, and some of them on the map east of the continent.",
+        caption: "The names given to the sea and land east of the continent.",
         action: [
             { do: "tool", tool: "labels" },
             { do: "openSection", section: "featureNames" },
@@ -36,7 +36,7 @@ export default [
     {
         slug: "labels-overview",
         start: MAP.places,
-        caption: "Labels, searched for \"bu\": standalone and owned labels, each owned one with what it belongs to, and Bunrithes Ocean in the inspector.",
+        caption: "Labels, searched for \"bu\", with Bunrithes Ocean in the inspector.",
         action: [
             { do: "set", field: KIND_FILTER, value: "all" },
             { do: "set", field: 'input[name="listSearch-label"]', value: "bu" },
@@ -47,7 +47,7 @@ export default [
     {
         slug: "labels-place-rotate",
         start: MAP.places,
-        caption: "In Place mode, Bunrithes Ocean held and turned with the mouse wheel; the hint lists what a held label can do.",
+        caption: "Bunrithes Ocean held and turned with the mouse wheel.",
         action: [
             { do: "click", target: "dialog.fwmb-inspector[open] .fwmb-overlay-close" },
             { do: "mode", action: "setPickMode", mode: "place" },

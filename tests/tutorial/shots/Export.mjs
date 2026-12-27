@@ -10,9 +10,9 @@ export default [
         screenshot: { region: "panel" },
     },
     {
-        slug: "export-png-dialogue",
+        slug: "export-image-dialogue",
         start: MAP.regional,
-        caption: "Export image on a regional map: the Area over the map as it shows now, the recommended scale and the reason for it, the image's size, and each format's estimated size.",
+        caption: "Export image, with its area, the recommended scale and the reason for it, and each format's size.",
         action: [
             { do: "click", target: '[data-region="context"] [data-action="exportPng"]' },
             { do: "waitForDialog" },

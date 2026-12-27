@@ -22,14 +22,14 @@ export default [
     {
         slug: "regions-bar-fill",
         start: MAP.places,
-        caption: "Fill mode: the bar without a brush size, and the area a click would fill outlined on the map.",
+        caption: "Fill mode: the area a click would fill is outlined on the map.",
         action: [{ do: "mode", action: "setRegionMode", mode: "fill" }, { do: "hover", at: [1060, 600] }],
         screenshot: { region: { union: ["bar", { map: HILLS }] }, pointer: [1060, 600] },
     },
     {
         slug: "regions-layer-inspector",
         start: MAP.places,
-        caption: "The inspector for the Political set's Duchies layer, a layer below Realms: its parent, nesting, territorial waters and borders.",
+        caption: "The inspector for the Political set's Duchies: the tier's parent, nesting, territorial waters and borders.",
         action: [
             { do: "mode", action: "setRegionMode", mode: "select" },
             { do: "click", target: regionRow("set", "Political") },

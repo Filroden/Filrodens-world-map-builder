@@ -1,14 +1,5 @@
 // The Maps and layers page: the World overview of a world with every kind of map, and Update all.
-import { MAP, worldTool } from "./_common.mjs";
-
-/** Adds a map of a kind with the Add a map dialogue's own band. */
-const addMap = (kind) => [
-    { do: "click", target: ".fwmb-layers > .fwmb-layer--add" },
-    { do: "waitForDialog" },
-    { do: "set", field: `dialog[open].fwmb-add-map-dialog input[value="${kind}"]`, value: true },
-    { do: "click", target: 'dialog[open].fwmb-add-map-dialog [data-overlay-action="add"]' },
-    { do: "settle" },
-];
+import { MAP, addMap, worldTool } from "./_common.mjs";
 
 export default [
     {

@@ -9,7 +9,7 @@ export default [
     {
         slug: "travel-overview",
         start: MAP.regional,
-        caption: "Travel on the regional map, by fast mount from Kineley in 1-day bands with the region fills off, and the way to Pickermouth drawn to the pointer.",
+        caption: "Travel by fast mount from Kineley in 1-day bands, with the way to Pickermouth drawn to the pointer.",
         action: [
             { do: "tool", tool: "travel" },
             // Region fills tint the day bands, so they are switched off, as the Travel page advises

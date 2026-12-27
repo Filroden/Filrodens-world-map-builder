@@ -1,17 +1,17 @@
-// The Generate page: the panel after a run, Name all's dialogue, and Fill in on a
-// regional map.
+// The Peoples and realms page: the panel after a run, Name all's dialogue, and Fill in on a
+// regional world.
 import { MAP } from "./_common.mjs";
 
 export default [
     {
-        slug: "generate-overview",
+        slug: "peoples-and-realms-overview",
         start: MAP.generated,
-        caption: "Generate after a run on the tutorial's world map, with its realms, roads and towns on the map.",
+        caption: "The tutorial's world map after a run, with its realms, roads and towns.",
         action: [{ do: "tool", tool: "generate" }],
         screenshot: { region: "studio" },
     },
     {
-        slug: "generate-name-all",
+        slug: "peoples-and-realms-name-all",
         start: MAP.generated,
         caption: "The Name all dialogue, with the number of items it will name.",
         action: [
@@ -26,9 +26,9 @@ export default [
         after: [{ do: "dialog", button: "cancel" }],
     },
     {
-        slug: "generate-fill-in",
+        slug: "peoples-and-realms-fill-in",
         start: MAP.regional,
-        caption: "Fill in on a regional map at the Local detail level: the villages, market towns and lanes between the towns it inherited.",
+        caption: "A regional world after Fill in, with villages, market towns and lanes between the towns it inherited.",
         action: [{ do: "tool", tool: "generate" }, { do: "openSection", section: "generateInfill" }],
         screenshot: { region: "studio" },
     },

@@ -44,7 +44,7 @@ export default [
     {
         slug: "rivers-and-faults-features",
         start: MAP.sketch,
-        caption: "The four tectonic features: a mountain range, a subduction zone, a rift and a hotspot chain, with the hotspot chain in the inspector.",
+        caption: "The four kinds of fault: a mountain range, a subduction zone, a rift and a hotspot chain, with the hotspot chain in the inspector.",
         action: [
             { do: "tool", tool: "features" },
             { do: "mode", action: "setFeatureMode", mode: "fault" },

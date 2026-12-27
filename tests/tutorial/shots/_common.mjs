@@ -36,6 +36,25 @@ export const worldTool = (tool) => [
     { do: "settle" },
 ];
 
+/** Adds a map to the world ("underground" or "aerial") with the Add a map dialogue's own band. */
+export const addMap = (kind) => [
+    { do: "click", target: ".fwmb-layers > .fwmb-layer--add" },
+    { do: "waitForDialog" },
+    { do: "set", field: `dialog[open].fwmb-add-map-dialog input[value="${kind}"]`, value: true },
+    { do: "click", target: 'dialog[open].fwmb-add-map-dialog [data-overlay-action="add"]' },
+    { do: "settle" },
+];
+
+/** Ticks where a culture lives besides the surface ("below" or "sky"), in World › Cultures. */
+export const livesIn = (culture, place) => [
+    ...worldTool("worldCultures"),
+    { do: "click", target: tableRow(culture) },
+    { do: "set", field: `${INSPECTOR} input[name="cultureLives"][value="${place}"]`, value: true },
+];
+
+/** Runs Peoples and realms on the map in view. */
+export const generateMap = [{ do: "tool", tool: "generate" }, { do: "click", target: '[data-region="context"] [data-action="generateWorld"]' }, { do: "settle" }];
+
 /** A row of a world page's table, by a name in it. */
 export const tableRow = (name) => `[data-region="context"] tr:has(:text-is("${name}"))`;
 
