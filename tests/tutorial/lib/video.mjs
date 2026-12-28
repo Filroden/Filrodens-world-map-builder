@@ -6,7 +6,9 @@
  * The videos, by chapter: `url`, and `starts`, where each of the chapter's pages starts, in
  * seconds, then where the closing does. A chapter not uploaded yet has none, and its pages say nothing.
  */
-const VIDEOS = Object.freeze({});
+const VIDEOS = Object.freeze({
+    1: { url: "https://www.youtube.com/watch?v=SxIoaUGaZ00", starts: [67, 180, 265, 390, 477, 575, 654, 726, 790] },
+});
 
 /**
  * Where a page is in its chapter's video.
