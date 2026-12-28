@@ -1,7 +1,7 @@
 {
   "format": "fwmb-world",
   "formatVersion": 5,
-  "exportedAt": "2026-12-28T09:31:11.223Z",
+  "exportedAt": "2026-12-28T11:21:29.300Z",
   "module": {
     "version": "5.0.0"
   },
@@ -861,7 +861,7 @@
         "params": {
           "seaLevel": 0.35,
           "tectonicPlates": 10,
-          "coastlineFracture": 0.1,
+          "coastlineFracture": 0.102,
           "continentalGrouping": 0.4,
           "shelfRange": 0.2,
           "coastalPlain": 0.2,

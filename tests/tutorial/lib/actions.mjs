@@ -185,12 +185,14 @@ export const ACTIONS = Object.freeze({
                 // A slider is dragged to its value: one input as the handle lands, then the
                 // change a release sends
                 await element.evaluate((input, next) => {
-                    // A slider on a power curve is dragged to the position of its value, which it
-                    // keeps exactly (see RangeCurve)
+                    // A slider on a power curve is dragged to the step nearest its value (see
+                    // RangeCurve), and must show that value there: a reader can set no other
                     const curve = Number.parseFloat(input.dataset.curve);
                     if (curve > 0) {
-                        input.dataset.value = next;
                         input.value = String(Number(next) ** (1 / curve));
+                        const reached = Number((Number(input.value) ** curve).toFixed(3));
+                        if (reached !== Number(next)) throw new Error(`slider ${input.name} cannot take ${next}: its nearest step is ${reached}`);
+                        input.dataset.value = next;
                     } else {
                         input.value = next;
                         if (Number(input.value) !== Number(next)) throw new Error(`slider ${input.name} cannot take ${next} (from ${input.min} to ${input.max} in steps of ${input.step})`);

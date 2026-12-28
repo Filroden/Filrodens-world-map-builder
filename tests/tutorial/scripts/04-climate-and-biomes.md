@@ -51,7 +51,7 @@
 
 ## 4. Add a biome of your own
 
-**Narration:** Click Add a biome, at the top of the table. It opens in the inspector: call it Moorland and give it a heather colour. It has no rules yet, so it only appears where we paint it.
+**Narration:** Click Add a biome, at the top of the Surface biomes table. It opens in the inspector: call it Moorland and give it a heather colour. It has no rules yet, so it only appears where we paint it.
 
 **On screen:**
 

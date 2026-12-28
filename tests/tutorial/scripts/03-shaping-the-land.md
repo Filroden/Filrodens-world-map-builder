@@ -22,11 +22,11 @@
 
 ## 2. A smoother coast
 
-**Narration:** Lower Coastal fracture to nought point one, for a smoother coast with fewer small islands.
+**Narration:** Lower Coastal fracture to about nought point one, for a smoother coast with fewer small islands.
 
 **On screen:**
 
-- Set Coastal fracture to 0.1.
+- Set Coastal fracture to 0.102.
 
 **Camera:** the whole studio
 
@@ -77,7 +77,7 @@
 
 ## 6. Start terraforming
 
-**Narration:** Click Start terraforming. Terrain brushes come into use on the bar, with Raise chosen. Make the brush wide, gentle and soft: size forty, strength nought point zero one, feather nought point eight.
+**Narration:** Click Start terraforming. Terrain brushes come into use on the bar, with Raise chosen. If your window is too narrow to show every brush, the rest are under the More button. Make the brush wide, gentle and soft: size forty, strength nought point zero one, feather nought point eight.
 
 **On screen:**
 
@@ -110,13 +110,13 @@
 
 ## 8. Wear down the mountains
 
-**Narration:** The northern island has a sharp range of mountains. Choose Smooth from the bar. It could be inside the More button if your screen is not wide enough. Once you have it selected, drag along the range a few times. You'll see the peaks reduce in height, but the ground is left far too smooth.
+**Narration:** The northern island has a sharp range of mountains. Choose Smooth on the bar, and drag along the range a few times. You'll see the peaks reduce in height, but the ground is left far too smooth.
 
 **On screen:**
 
 - Reset view.
 - Scroll over the northern island to zoom in on it.
-- Choose Smooth (in More) on the bar.
+- Choose Smooth on the bar.
 - Set Size to 40.
 - Set Strength to 0.05.
 - Drag along the mountains from west to east.
@@ -135,7 +135,7 @@
 
 **On screen:**
 
-- Choose Roughen (in More) on the bar.
+- Choose Roughen on the bar.
 - Drag along the island with Roughen.
 
 **Camera:** zoom 2 on 1850, 630

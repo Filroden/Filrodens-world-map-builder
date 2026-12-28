@@ -53,9 +53,9 @@ Each **Landforms** setting rebuilds the whole map, which takes a few seconds at 
         {
             id: "coast",
             title: "A smoother coast",
-            instruction: "Set **Coastal fracture** to `0.1`. It bends the edges of the land: higher values break the coast into bays, inlets and small islands; lower values keep it rounder. It is the only setting here that moves the coastline itself.",
-            action: slider("coastlineFracture", 0.1, "Coastal fracture"),
-            narration: "Lower Coastal fracture to nought point one, for a smoother coast with fewer small islands.",
+            instruction: "Set **Coastal fracture** to `0.102`. It bends the edges of the land: higher values break the coast into bays, inlets and small islands; lower values keep it rounder. It is the only setting here that moves the coastline itself.",
+            action: slider("coastlineFracture", 0.102, "Coastal fracture"),
+            narration: "Lower Coastal fracture to about nought point one, for a smoother coast with fewer small islands.",
         },
         {
             id: "land",
@@ -86,7 +86,7 @@ Each **Landforms** setting rebuilds the whole map, which takes a few seconds at 
                     check: (studio) => {
                         const state = studio.uiState;
                         const values = [state.coastlineFracture, state.coastalPlain, state.continentScale, state.shelfRange, state.oceanScale, state["noise.elevation.octaves"]].map(Number);
-                        return JSON.stringify(values) === JSON.stringify([0.1, 0.2, 400, 0.2, 200, 8]) || `the terrain settings are ${values.join(", ")}`;
+                        return JSON.stringify(values) === JSON.stringify([0.102, 0.2, 400, 0.2, 200, 8]) || `the terrain settings are ${values.join(", ")}`;
                     },
                 },
             ],
@@ -99,7 +99,7 @@ Each **Landforms** setting rebuilds the whole map, which takes a few seconds at 
         {
             id: "terraform",
             title: "Start terraforming",
-            instruction: "Now sculpt the ground by hand. Click **Start terraforming** in the panel: the bar's brushes come into use, with **Raise** chosen, and the **Landforms** section pauses until you stop. On the bar, set **Size** to `40` px, **Strength** to `0.01` and **Feather** to `0.8`: a wide, gentle, soft-edged brush, for a rise that blends into the land around it.",
+            instruction: "Now sculpt the ground by hand. Click **Start terraforming** in the panel: the bar's brushes come into use, with **Raise** chosen, and the **Landforms** section pauses until you stop. On the bar, set **Size** to `40` px, **Strength** to `0.01` and **Feather** to `0.8`: a wide, gentle, soft-edged brush, for a rise that blends into the land around it.\n\nThe bar shows as many brushes as your window has room for. If you can't see one that this page names, click **More** at the end of the brushes: the rest are in there.",
             action: [
                 { do: "click", target: { role: "button", name: "Start terraforming" }, label: "Start terraforming" },
                 { do: "mode", action: "setBrushTool", attr: "tool", mode: "raise", label: "Raise" },
@@ -110,7 +110,7 @@ Each **Landforms** setting rebuilds the whole map, which takes a few seconds at 
             ],
             screenshot: { name: "brushes", region: { union: ["bar", "panel"] } },
             caption: "Terraforming: the brushes and their settings on the bar, and the paused Landforms section.",
-            narration: "Click Start terraforming. Terrain brushes come into use on the bar, with Raise chosen. Make the brush wide, gentle and soft: size forty, strength nought point zero one, feather nought point eight.",
+            narration: "Click Start terraforming. Terrain brushes come into use on the bar, with Raise chosen. If your window is too narrow to show every brush, the rest are under the More button. Make the brush wide, gentle and soft: size forty, strength nought point zero one, feather nought point eight.",
             pause: 3,
         },
         {
@@ -131,11 +131,11 @@ Each **Landforms** setting rebuilds the whole map, which takes a few seconds at 
         {
             id: "smooth",
             title: "Wear down the mountains",
-            instruction: "The northernmost of the three eastern islands has a sharp range of mountains along it. To wear them down into hills, click **Reset view**, zoom in on that island, open **More** on the bar and choose **Smooth**. Set **Size** to `40` px and **Strength** to `0.05`, then drag along the mountains from west to east, back again, and along once more. Smooth pulls the ground towards the average of the ground around it: the peaks come down, but the ground is left smooth.",
+            instruction: "The northernmost of the three eastern islands has a sharp range of mountains along it. To wear them down into hills, click **Reset view**, zoom in on that island and choose **Smooth** on the bar. Set **Size** to `40` px and **Strength** to `0.05`, then drag along the mountains from west to east, back again, and along once more. Smooth pulls the ground towards the average of the ground around it: the peaks come down, but the ground is left smooth.",
             action: [
                 { do: "camera", view: "fit" },
                 { do: "zoom", at: [1850, 630], notches: 5, label: "Scroll over the northern island to zoom in on it." },
-                { do: "mode", action: "setBrushTool", attr: "tool", mode: "smooth", label: "Smooth (in More)" },
+                { do: "mode", action: "setBrushTool", attr: "tool", mode: "smooth", label: "Smooth" },
                 { do: "set", field: 'input[name="brushSize"]', value: 40, label: "Size" },
                 { do: "set", field: 'input[name="brushStrength"]', value: 0.05, label: "Strength" },
                 { do: "brush", path: NORTH_RANGE, label: "Drag along the mountains from west to east." },
@@ -145,16 +145,16 @@ Each **Landforms** setting rebuilds the whole map, which takes a few seconds at 
             screenshot: { name: "smoothed", region: { map: NORTH_ISLAND }, mapOnly: true },
             caption: "The island's mountains after Smooth: lower, but too smooth.",
             note: "Smooth never moves the coastline, so you can smooth right up to and across a coast.",
-            narration: "The northern island has a sharp range of mountains. Choose Smooth from the bar. It could be inside the More button if your screen is not wide enough. Once you have it selected, drag along the range a few times. You'll see the peaks reduce in height, but the ground is left far too smooth.",
+            narration: "The northern island has a sharp range of mountains. Choose Smooth on the bar, and drag along the range a few times. You'll see the peaks reduce in height, but the ground is left far too smooth.",
             camera: { zoom: 2, centre: [1850, 630] },
             pause: 4,
         },
         {
             id: "roughen",
             title: "Bring back the texture",
-            instruction: "Choose **Roughen** (also in **More**) and drag along the island once, west to east. Roughen gives the ground the same fine, natural texture as the land around it without raising it, so the worn-down range becomes rolling hills. It only adds the texture once, however often you go over the same ground.",
+            instruction: "Choose **Roughen** on the bar and drag along the island once, west to east. Roughen gives the ground the same fine, natural texture as the land around it without raising it, so the worn-down range becomes rolling hills. It only adds the texture once, however often you go over the same ground.",
             action: [
-                { do: "mode", action: "setBrushTool", attr: "tool", mode: "roughen", label: "Roughen (in More)" },
+                { do: "mode", action: "setBrushTool", attr: "tool", mode: "roughen", label: "Roughen" },
                 { do: "brush", path: NORTH_RANGE, label: "Drag along the island with Roughen." },
             ],
             screenshot: { name: "roughened", region: { map: NORTH_ISLAND }, mapOnly: true },
@@ -188,6 +188,6 @@ Each **Landforms** setting rebuilds the whole map, which takes a few seconds at 
 
     whatYouSee: "The continent's coast is smoother, with broad lowlands along it and the highest ground well inland; wide, shallow seas run along every coast before the sea floor falls away. The large island to the east has a low ridge down its length, and the northernmost island has rolling hills where its sharp mountains were.",
     foundry: "Everything on this page is the same in Foundry.",
-    onYourOwn: `Try each **Landforms** setting on your own map before you sculpt: they apply to the whole map at once, and brush strokes stay where they are when you change them. The brushes on the bar (and in **More**) each have their own job: **Lower** digs, **Smooth** flattens fine detail without moving the coast, **Roughen** adds a natural texture, **Level** flattens to one height, and **Slope up** and **Slope down** build ramps. See [[Terrain]] for every setting and brush. These settings shape every coast on the map; on a Guided map, a land mask can also give its own stretch of coast a different **Coastal fracture**, **Coastal plains** or **Continental shelf**, in the mask's inspector in **Map setup** (see [A coast of its own](Map-setup#a-coast-of-its-own)).`,
+    onYourOwn: `Try each **Landforms** setting on your own map before you sculpt: they apply to the whole map at once, and brush strokes stay where they are when you change them. The brushes on the bar each have their own job: **Lower** digs, **Smooth** flattens fine detail without moving the coast, **Roughen** adds a natural texture, **Level** flattens to one height, and **Slope up** and **Slope down** build ramps. See [[Terrain]] for every setting and brush. These settings shape every coast on the map; on a Guided map, a land mask can also give its own stretch of coast a different **Coastal fracture**, **Coastal plains** or **Continental shelf**, in the mask's inspector in **Map setup** (see [A coast of its own](Map-setup#a-coast-of-its-own)).`,
     related: ["Terrain", "Map setup", "Map Canvas"],
 };

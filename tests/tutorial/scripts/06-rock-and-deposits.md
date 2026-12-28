@@ -8,7 +8,7 @@
 
 ## 1. Bring it up to date
 
-**Narration:** Choose the Geology map in the layer switcher. It still has its orange mark, because we've changed the land since it was made. Click Refresh from surface, and confirm. Now the rock matches the land we've made.
+**Narration:** Choose the Geology map in the layer switcher. There's no rock on it yet, because it was made on page one, when our world was all ocean. That's what its orange mark is telling us. Click Refresh from surface, and confirm. Now it has rock to match the land we've made.
 
 **On screen:**
 

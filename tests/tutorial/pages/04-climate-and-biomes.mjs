@@ -78,7 +78,7 @@ export default {
         {
             id: "add-biome",
             title: "Add a biome of your own",
-            instruction: "Click **Add a biome** at the top of the table. The new biome opens in the inspector on the right: change its **Name** to `Moorland` and press Enter, and set its **Colour** to `#8c7a8a` (a heather mauve). Leave **Placement** at **Land only** and **Behaves like** at **The biome beneath**. It has no rules yet, so it only appears where you paint it.",
+            instruction: "Click **Add a biome** at the top of the **Surface biomes** table. The new biome opens in the inspector on the right: change its **Name** to `Moorland` and press Enter, and set its **Colour** to `#8c7a8a` (a heather mauve). Leave **Placement** at **Land only** and **Behaves like** at **The biome beneath**. It has no rules yet, so it only appears where you paint it.",
             action: [
                 { do: "click", target: '[data-region="context"] [data-action="addCustomBiome"]', label: "Add a biome" },
                 { do: "set", field: 'dialog.fwmb-inspector[open] input[name="biomeName"]', value: "Moorland", commit: "Enter", label: "Name" },
@@ -88,7 +88,7 @@ export default {
             screenshot: { name: "custom-biome", region: "inspector" },
             caption: "Moorland in the inspector.",
             note: "**Behaves like** says how towns and travellers treat the land. **The biome beneath** treats moorland as whatever the climate would give there. **Own numbers** gives it numbers of its own instead.",
-            narration: "Click Add a biome, at the top of the table. It opens in the inspector: call it Moorland and give it a heather colour. It has no rules yet, so it only appears where we paint it.",
+            narration: "Click Add a biome, at the top of the Surface biomes table. It opens in the inspector: call it Moorland and give it a heather colour. It has no rules yet, so it only appears where we paint it.",
         },
         {
             id: "rule",

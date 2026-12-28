@@ -38,7 +38,7 @@ export default {
         {
             id: "refresh",
             title: "Bring it up to date",
-            instruction: "Choose **Geology map** in the layer switcher. It has been marked **Out of date** since you first drew the land. In **Map setup**, click **Refresh from surface…**, then **Refresh from surface** in the dialogue. Its rock and deposits are made again from the land as it is now.",
+            instruction: "Choose **Geology map** in the layer switcher. It has no rock yet, only a faint view of the Surface map: it was made on page 1, when the world was all ocean, and it stays as it was made until you refresh it. That is why it is marked **Out of date**. In **Map setup**, click **Refresh from surface…**, then **Refresh from surface** in the dialogue. Its rock and deposits are made from the land as it is now.",
             action: [
                 { do: "click", target: '.fwmb-layers .fwmb-layer[aria-label^="Geology map"]', label: "Geology map in the layer switcher" },
                 { do: "tool", tool: "geologySetup", label: "Map setup" },
@@ -50,7 +50,7 @@ export default {
             screenshot: { name: "map", region: "studio" },
             caption: "The Geology map, up to date with the land.",
             note: "Only the Geology map needed this. Rivers, climate and biomes follow the land by themselves.",
-            narration: "Choose the Geology map in the layer switcher. It still has its orange mark, because we've changed the land since it was made. Click Refresh from surface, and confirm. Now the rock matches the land we've made.",
+            narration: "Choose the Geology map in the layer switcher. There's no rock on it yet, because it was made on page one, when our world was all ocean. That's what its orange mark is telling us. Click Refresh from surface, and confirm. Now it has rock to match the land we've made.",
             pause: 4,
         },
         {
