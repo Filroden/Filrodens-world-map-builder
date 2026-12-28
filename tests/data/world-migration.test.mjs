@@ -55,6 +55,25 @@ test("a map becomes a world of one Surface map, at revision 1, with the host's i
     assert.deepEqual(metas, [{ mapId: "m1", meta: { worldId: "m1", mapType: "surface", revision: 1, savedAt: null } }]);
 });
 
+test("a map given its world keeps its homelands and its events' places, before its first save and after", () => {
+    const mapData = data({
+        cultures: [{ id: "c1", homelands: [{ x: 4, y: 5 }] }, { id: "c2", homelands: [] }],
+        generatorSettings: { nameBase: "english", ages: [{ id: "a1", events: [{ kind: "disaster", place: { x: 7, y: 8 } }] }] },
+    });
+    const { settings } = plan([entry("m1", "Aethoria", mapData)]).worlds[0];
+    const opened = WorldSettings.merge(settings, mapData);
+    assert.deepEqual(opened.cultures[0].homelands, [{ x: 4, y: 5 }]);
+    assert.deepEqual(opened.generatorSettings.ages[0].events[0].place, { x: 7, y: 8 });
+    // Its first save keeps them with the map
+    const saved = WorldSettings.split(opened);
+    assert.deepEqual(WorldSettings.merge(saved.settings, saved.mapData).cultures[0].homelands, [{ x: 4, y: 5 }]);
+    // A culture's other settings are still the world's, and points the map keeps apart come first
+    settings.cultures.list[0].name = "Hillfolk";
+    const later = WorldSettings.merge(settings, { ...mapData, homelands: { c1: [{ x: 1, y: 1 }] } });
+    assert.equal(later.cultures[0].name, "Hillfolk");
+    assert.deepEqual(later.cultures[0].homelands, [{ x: 1, y: 1 }]);
+});
+
 test("a regional map holding its parent's run becomes a held regional world, its setup its own", () => {
     const child = data({ seed: "child", parentId: "m1", parentRun: { run: "run1" } });
     const { worlds } = plan([entry("m2", "Region", child), entry("m1", "Aethoria", data())]);

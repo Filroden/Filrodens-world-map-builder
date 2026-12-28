@@ -17,9 +17,9 @@ export function pageStem(page) {
     return `${String(page.number).padStart(2, "0")}-${page.slug}`;
 }
 
-/** The wiki page's name ("Tutorial 01 A new world", two digits so the pages sort in order) and its file ("Tutorial-01-A-new-world.md"). */
+/** The wiki page's name ("Tutorial 01 A new world", two digits so the pages sort in order, no commas) and its file ("Tutorial-01-A-new-world.md"). */
 export function wikiName(page) {
-    return `Tutorial ${String(page.number).padStart(2, "0")} ${page.title}`;
+    return `Tutorial ${String(page.number).padStart(2, "0")} ${page.title.replaceAll(",", "")}`;
 }
 
 export function wikiFile(page) {

@@ -169,6 +169,22 @@ function takePoints(settings, mapData) {
 }
 
 /**
+ * The homelands and event places a map's own copy of the cultures and ages holds, kept as the
+ * map's before that copy is replaced by its world's. A map given its world as it arrives (see
+ * WorldMigration) has them only there until its next save. Those kept apart already come first.
+ */
+function keepPoints(mapData) {
+    const own = {};
+    const list = read(mapData, FIELDS.cultures.list);
+    const ages = read(mapData, FIELDS.ages.list);
+    if (Array.isArray(list)) own.cultures = { list: copy(list) };
+    if (Array.isArray(ages)) own.ages = { list: copy(ages) };
+    const points = {};
+    takePoints(own, points);
+    for (const [key, value] of Object.entries(points)) if (!isPlainObject(mapData[key])) mapData[key] = value;
+}
+
+/**
  * The map's homelands and event places put back on the merged cultures and ages: the map's own
  * where its data has them, else (a world saved before step 4c-2) the inline ones, unless `inline`
  * is false (a held regional world).
@@ -232,7 +248,8 @@ export class WorldSettings {
     /**
      * A map's data with its world's settings merged in: the payload the studio loads. Every field a
      * group owns is taken from `settings`, and removed where the group has none, so a copy left in
-     * the map's data (a map migrated from 4.3) is never read.
+     * the map's data (a map imported, or migrated from 4.3, and not saved since) is never read, but
+     * for the homelands and event places its cultures and ages hold: those are the map's own.
      * @param {object} settings - The world's settings (see split).
      * @param {object} mapData - The map's own data.
      * @param {object} [options]
@@ -243,6 +260,7 @@ export class WorldSettings {
      */
     static merge(settings, mapData, { inline = true } = {}) {
         const payload = structuredClone(mapData ?? {});
+        keepPoints(payload);
         for (const group of MAP_GROUPS) {
             for (const [field, path] of Object.entries(FIELDS[group])) {
                 const removed = remove(payload, path);
