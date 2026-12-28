@@ -50,7 +50,7 @@ export default {
             screenshot: { name: "map", region: "studio" },
             caption: "The Geology map, up to date with the land.",
             note: "Only the Geology map needed this. Rivers, climate and biomes follow the land by themselves.",
-            narration: "Choose the Geology map in the layer switcher. There's no rock on it yet, because it was made on page one, when our world was all ocean. That's what its orange mark is telling us. Click Refresh from surface, and confirm. Now it has rock to match the land we've made.",
+            narration: "Choose the Geology map in the layer switcher. There's no rock on it yet, because it was made back at the start, when our world was all ocean. That's what its orange mark is telling us. Click Refresh from surface, and confirm. Now it has rock to match the land we've made.",
             pause: 4,
         },
         {
