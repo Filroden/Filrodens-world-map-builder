@@ -40,7 +40,7 @@
 
 ## 3. Generate
 
-**Narration:** Now click Generate. It grows the first age, then the present on top of it. And there we have it. Realms, towns, castles, roads and sea lanes, all with names.
+**Narration:** Now click Generate. It grows the first age, then the present on top of it. And there we have it. Realms, towns, castles, roads and sea lanes, all with names. Don't worry if yours look very different. Moving a homeland by even a few pixels can change every realm.
 
 **On screen:**
 
@@ -73,7 +73,7 @@
 
 ## 5. Read the results
 
-**Narration:** Scroll down to Results, to see what was made. The invasion went well for the Hillfolk. Two in every three people are now theirs. Your numbers may be a little different, depending on where you clicked.
+**Narration:** Scroll down to Results, to see what was made. The invasion went well for the Hillfolk. Two in every three people are now theirs. If your realms are different, your numbers will be too.
 
 **On screen:**
 

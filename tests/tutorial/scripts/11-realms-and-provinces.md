@@ -8,7 +8,7 @@
 
 ## 1. Open Regions
 
-**Narration:** Click Regions on the rail. Here's the Political set, with its realms. Each realm has its duchies, and each duchy has its counties.
+**Narration:** Click Regions on the rail. Here's the Political set, with its realms. Each realm has its duchies, and each duchy has its counties. If yours have different names, just choose any two neighbours as we go.
 
 **On screen:**
 

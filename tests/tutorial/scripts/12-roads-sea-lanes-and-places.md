@@ -58,7 +58,7 @@
 
 ## 4. Draw a sea lane
 
-**Narration:** Next, a sea lane. Zoom out until you can see Islemark. Choose Draw, set Transport to Sea, and Style to Sea lane. Click the water beside Lautarme, then the water beside Skrogenney, over on Islemark, and press Enter. Name it The Islemark Crossing.
+**Narration:** Now let's draw a sea lane. Zoom out until you can see Islemark. Choose Draw, set Transport to Sea, and Style to Sea lane. Click the water beside Lautarme, then the water beside Skrogenney, over on Islemark, and press Enter. Name it The Islemark Crossing.
 
 **On screen:**
 
@@ -99,7 +99,7 @@
 
 ## 6. Find a city and keep it
 
-**Narration:** Every place from the run has a story. Choose Select, and search the pins for Skroga. In the inspector, open Generated, to read about its people, and its history. If you like a place, tick Lock, and it stays as it is if you generate again.
+**Narration:** Every place from the run has a story. Choose Select, and search the pins for Skroga. In the inspector, open Generated, to read about its people, and its history. If you like a place, tick Lock, and generating again won't change it.
 
 **On screen:**
 
