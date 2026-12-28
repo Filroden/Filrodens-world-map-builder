@@ -2,27 +2,28 @@
 
 # Video script: tutorial 1, A new world
 
-**Goal:** Create the map the whole tutorial builds on: a Guided map with the seed P0JBVA, 2,000 by 1,600 pixels, from 60° north to 60° south, with one large continent, three islands and an inland sea.
+**Goal:** Set up the world the whole tutorial builds on, 2,000 by 1,600 pixels from 60° north to 60° south, and make its Surface map, ready for you to draw the land.
 
-**Opening narration:** First, we'll create the map the whole tutorial builds on: a Guided map, where we draw where the land goes and let the engine do the rest.
+**Opening narration:** First, we'll set up the world that the whole tutorial builds on. A world holds several maps: the surface, the rock beneath it, and any caverns below or islands above that you choose to add.
 
 ## 1. Open the studio
 
-**Narration:** Open the map builder. You'll find it on the web at fwmb.filroden.com, or in Foundry from the Map builder button at the top of the Scenes sidebar. Both versions are identical so both will open on New map, the first tool on the rail.
+**Narration:** Open the map builder. You'll find it on the web at fwmb.filroden.com, or in Foundry from the Map builder button at the top of the Scenes sidebar. Both work in the same way, and both open on Worlds, the list of your saved worlds.
 
 **Camera:** the whole studio
 
 **Hold:** 3 s after the action
 
-**Matches the wiki's image:** `01-new-world-studio.png`
+**Matches the wiki's image:** `01-new-world-worlds.png`
 
-## 2. The seed
+## 2. Start a new world
 
-**Narration:** Type the seed, P zero J B V A. The same seed and settings always give the same map, which is how you can follow along exactly.
+**Narration:** Click New world. World setup opens, with the settings that every map in the world shares. Call it Tutorial world.
 
 **On screen:**
 
-- Set Map seed to P0JBVA.
+- Click New world….
+- Set Name to Tutorial world.
 
 **Camera:** the whole studio
 
@@ -30,12 +31,12 @@
 
 ## 3. The size
 
-**Narration:** Set the size to two thousand by one thousand six hundred pixels.
+**Narration:** Set the size to two thousand by one thousand six hundred pixels. The size is the one thing you can't change later, once the world has a map.
 
 **On screen:**
 
-- Set the map's width to 2000.
-- Set the map's height to 1600.
+- Set the world's width to 2000.
+- Set the world's height to 1600.
 
 **Camera:** the whole studio
 
@@ -50,114 +51,63 @@
 - Set the top latitude to 60.
 - Set the bottom latitude to -60.
 
-**Camera:** the panel's Generation section
+**Camera:** the World setup page
 
 **Hold:** 3 s after the action
 
-**Matches the wiki's image:** `01-new-world-generation.png`
+**Matches the wiki's image:** `01-new-world-world-setup.png`
 
-## 5. Choose Guided
+## 5. Create the world
 
-**Narration:** Now choose Guided in the generation engine list. A new map is made straight away, so the studio asks what it should do with the open one. We don't need it.
-
-**On screen:**
-
-- Set Generation engine to Guided v3.
-- The dialogue opens.
-
-**Camera:** the whole studio
-
-**Hold:** 2 s after the action
-
-**Matches the wiki's image:** `01-new-world-discard.png`
-
-## 6. Discard the open map
-
-**Narration:** Discard it. The new guided map is all ocean, and the bar is ready to draw land.
+**Narration:** Click Create world. It's saved, and opens on its overview, where you'll see all of its maps. At the top is the layer switcher. That's how you'll move between the world's settings and each of its maps, and the tools on the left change with it.
 
 **On screen:**
 
-- Click Discard in the dialogue.
-
-**Camera:** the whole studio
-
-**Hold:** 2 s after the action
-
-**Matches the wiki's image:** `01-new-world-empty.png`
-
-## 7. Draw the continent
-
-**Narration:** Now draw the continent. Click around its outline; you can go a little past the edge of the map. Right-click to finish, and the engine fills the shape with land.
-
-**On screen:**
-
-- Choose Land on the bar.
-- Click round the outline of Landmass 1 (38 points), then right-click to finish it.
+- Click Create world.
 
 **Camera:** the whole studio
 
 **Hold:** 4 s after the action
 
-**Matches the wiki's image:** `01-new-world-continent.png`
+**Matches the wiki's image:** `01-new-world-overview.png`
 
-## 8. Draw the islands
+## 6. Choose how the land is made
 
-**Narration:** Add the three islands to the east of the continent in the same way, finishing each one with a right-click.
+**Narration:** Click Make the Surface map, and Map setup opens. Choose the Guided engine, where we draw where the land goes and the engine does the rest. Then type the seed: P, zero, J, B, V, A. The same seed and settings always give the same land, which is how you can follow along exactly.
 
 **On screen:**
 
-- Choose Land on the bar.
-- Click round the outline of Landmass 2 (12 points), then right-click to finish it.
-- Choose Land on the bar.
-- Click round the outline of Landmass 3 (8 points), then right-click to finish it.
-- Choose Land on the bar.
-- Click round the outline of Landmass 4 (9 points), then right-click to finish it.
+- Click Make the Surface map.
+- Set Terrain engine to Guided.
+- Set Map seed to P0JBVA.
+
+**Camera:** the panel
+
+**Hold:** 3 s after the action
+
+**Matches the wiki's image:** `01-new-world-map-setup.png`
+
+## 7. Make the Surface map
+
+**Narration:** Click Make Surface map. The new map is all ocean, and it's ready for us to draw the land.
+
+**On screen:**
+
+- Click Make Surface map.
 
 **Camera:** the whole studio
 
 **Hold:** 3 s after the action
 
-**Matches the wiki's image:** `01-new-world-islands.png`
+**Matches the wiki's image:** `01-new-world-ocean.png`
 
-## 9. Cut the inland sea
+## 8. Save the world
 
-**Narration:** Next choose Ocean on the bar and draw the inland sea. An ocean mask cuts water out of the land.
-
-**On screen:**
-
-- Choose Ocean on the bar.
-- Click round the outline of Ocean Hole 5 (7 points), then right-click to finish it.
-
-**Camera:** the whole studio
-
-**Hold:** 3 s after the action
-
-**Matches the wiki's image:** `01-new-world-inland-sea.png`
-
-## 10. Stop drawing
-
-**Narration:** Stop drawing, and after a short pause while it works you'll see our world.
+**Narration:** There's no autosave, so remember to click Save world, the disk icon beside the world's name. It saves every map in one go. Next, we're going to draw the land.
 
 **On screen:**
 
-- Click Stop drawing.
-- Click Close on the inspector.
-- Reset view.
-
-**Camera:** the map from 0, 0 to 2000, 1600
-
-**Hold:** 4 s after the action
-
-**Matches the wiki's image:** `01-new-world-map.png`
-
-## 11. Save the map
-
-**Narration:** Finally, save the map, and call it Tutorial world. Next, we're going to shape the land.
-
-**On screen:**
-
-- Click Save map.
-- Type "Tutorial world" in the dialogue and click Confirm.
+- Click Save world.
 
 **Camera:** the whole studio
 
@@ -165,4 +115,4 @@
 
 ---
 
-11 steps; at least 30 s of holds, plus the actions themselves.
+8 steps; at least 22 s of holds, plus the actions themselves.

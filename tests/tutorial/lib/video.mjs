@@ -1,21 +1,23 @@
-// The tutorial video on YouTube: one video of all twelve pages, with a chapter per page. The wiki
-// pages link to their own chapter. The chapter times are the video's (design/video, compose.py
-// writes them to tutorial-full.chapters.txt); a new render with different timings means new times here.
-
-/** The video's address. */
-export const VIDEO_URL = "https://www.youtube.com/watch?v=8b0JylzSSD0";
-
-/** Where each page's chapter starts, in seconds, by page number; the last entry is where the closing starts. */
-const STARTS = [90, 205, 328, 401, 497, 587, 665, 724, 817, 909, 980, 1033, 1183];
+// The tutorial's videos on YouTube, one a chapter, with a section per page. The wiki pages link to
+// their own section. A video can't be replaced at its address: one made again has a new address and
+// new times here. The times are design/video's (compose.py writes them).
 
 /**
- * A page's chapter: the link that starts the video there, and its length in whole minutes (at least one).
- * @param {number} number - The page's number, from 1.
+ * The videos, by chapter: `url`, and `starts`, where each of the chapter's pages starts, in
+ * seconds, then where the closing does. A chapter not uploaded yet has none, and its pages say nothing.
+ */
+const VIDEOS = Object.freeze({});
+
+/**
+ * Where a page is in its chapter's video.
+ * @param {object} page - The step file's page.
+ * @param {object[]} pages - Every page, in order.
  * @returns {{url: string, minutes: number} | null}
  */
-export function videoChapter(number) {
-    const start = STARTS[number - 1];
-    const end = STARTS[number];
+export function videoSection(page, pages) {
+    const video = VIDEOS[page.chapter];
+    const index = pages.filter((each) => each.chapter === page.chapter).indexOf(page);
+    const [start, end] = [video?.starts[index], video?.starts[index + 1]];
     if (start === undefined || end === undefined) return null;
-    return { url: `${VIDEO_URL}&t=${start}s`, minutes: Math.max(1, Math.round((end - start) / 60)) };
+    return { url: `${video.url}&t=${start}s`, minutes: Math.max(1, Math.round((end - start) / 60)) };
 }

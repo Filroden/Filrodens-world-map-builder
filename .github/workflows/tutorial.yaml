@@ -1,7 +1,7 @@
 name: Tutorial
 
 # Plays every tutorial page in the web studio (headless Chromium), so a change to the interface
-# that breaks a tutorial step fails here, naming the step. The twelve pages take well over an hour
+# that breaks a tutorial step fails here, naming the step. The pages take well over an hour
 # of runner time, so this does not run on every push: start it by hand (Actions › Tutorial › Run
 # workflow) before a release, or after a change to the interface. Pages can be named to play only
 # those.

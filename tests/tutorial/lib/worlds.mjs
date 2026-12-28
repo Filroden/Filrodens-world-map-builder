@@ -1,7 +1,7 @@
 // The worlds the wiki's pictures start from, each made once a run and kept as a file in the
 // temporary folder, which every shot that starts from it then imports.
 //
-// A checkpoint of the tutorial opens as version 5 opens it: its notice is closed, its Geology map
+// A checkpoint of the version 4 tutorial opens as version 5 opens it: its notice is closed, its Geology map
 // made, and a run made by older rules is made again (Peoples and realms › Generate), so no
 // picture shows a map marked Out of date. LAYERED is the finished world with every kind of map: a
 // people below and one above, an Underground and an Aerial map with their own towns, and three
@@ -9,12 +9,16 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { runActions } from "./actions.mjs";
 import { settle } from "./studio.mjs";
 
 /** Where the made worlds are kept. FWMB_KEEP_WORLDS=1 uses those an earlier run made (while a shot is being written). */
 const FOLDER = join(tmpdir(), "fwmb-picture-worlds");
 const KEEP = process.env.FWMB_KEEP_WORLDS === "1";
+
+/** The version 4 tutorial's maps, which the pictures start from until the version 5 tutorial's worlds take their place. */
+const V4 = fileURLToPath(new URL("../../fixtures/tutorial-v4", import.meta.url));
 
 /** The layered world's name among the starts. */
 export const LAYERED = "layered";
@@ -124,7 +128,7 @@ export async function worldFile(host, start, openMap, log = () => {}) {
     if (!(KEEP && existsSync(path))) {
         mkdirSync(FOLDER, { recursive: true });
         const started = performance.now();
-        const from = start === LAYERED ? { file: await worldFile(host, "10-finishing-and-sharing", openMap, log) } : { start };
+        const from = start === LAYERED ? { file: await worldFile(host, "10-finishing-and-sharing", openMap, log) } : { file: join(V4, `${start}.json`) };
         const { context, browserPage: page } = await openMap(host, { ...from, seed: seedOf(start) });
         try {
             if (start === LAYERED) await addLayers(page);

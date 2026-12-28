@@ -61,7 +61,7 @@ async function runBand(app, map) {
 
 before(async () => {
     if (SURFACE_SKIP) return;
-    const checkpoint = readJson(new URL("../../samples/tutorial/08-places-and-labels.json", import.meta.url));
+    const checkpoint = readJson(new URL("../../tests/fixtures/tutorial-v4/08-places-and-labels.json", import.meta.url));
     const settings = structuredClone(checkpoint.generatorSettings);
     const cultures = checkpoint.cultures.map((culture) => (culture.name === "Hillfolk" ? { ...culture, dwelling: "both", miningAffinity: 0.3 } : { ...culture }));
     // Events of each rule: a people living only below arriving, a plague, a famine, a placed disaster and a held civil war

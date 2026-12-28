@@ -97,7 +97,7 @@ test("a complete v4 map, and the older sample maps, pass the importer with nothi
 });
 
 test("maps the studio exported itself (the tutorial's checkpoints) import with nothing corrected", () => {
-    const folder = new URL("../../samples/tutorial/", import.meta.url);
+    const folder = new URL("../../tests/fixtures/tutorial-v4/", import.meta.url);
     const names = readdirSync(folder).filter((name) => name.endsWith(".json"));
     assert.ok(names.length > 0, "no tutorial checkpoints");
     for (const name of names) {

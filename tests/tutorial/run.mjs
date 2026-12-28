@@ -3,8 +3,7 @@
 // also writes what the page produces:
 //
 //   wiki/images/tutorial/<nn>-<slug>-<shot>.png   the step screenshots
-//   samples/tutorial/<nn>-<slug>.json             the map at the end of the page (the next page's start)
-//   tests/mesh/fixtures/p0jbva.json               page 4's map again, as the tests' P0JBVA
+//   samples/tutorial/<nn>-<slug>.json             the world at the end of the page (the next page's start)
 //   wiki/Tutorial-<nn>-<Title>.md                 every page's wiki page
 //   tests/tutorial/scripts/<nn>-<slug>.md         every page's video shooting script
 //
@@ -13,8 +12,9 @@
 //   node tests/tutorial/run.mjs --build 01 03      # only these pages
 //
 // The wiki folder is the wiki's own repository inside the working copy (git-ignored here); the
-// checkpoints are tracked, since each page's check starts from the one before.
-import { copyFileSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+// checkpoints are tracked, since each page's check starts from the one before. The version 4
+// tutorial's step files not yet rewritten are in pages/v4, for their words; nothing plays them.
+import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -29,6 +29,8 @@ export const PATHS = Object.freeze({
     pages: join(HERE, "pages"),
     scripts: join(HERE, "scripts"),
     checkpoints: join(ROOT, "samples", "tutorial"),
+    /** The version 4 tutorial's maps, kept for the tests and checks that open maps from before worlds. */
+    v4: join(ROOT, "tests", "fixtures", "tutorial-v4"),
     wiki: join(ROOT, "wiki"),
     images: join(ROOT, "wiki", "images", "tutorial"),
 });
@@ -66,16 +68,14 @@ export async function openMap(host, { start = null, file = start && join(PATHS.c
     return { context, browserPage };
 }
 
-/** Exports the saved map through Maps › Export and writes the file as the page's checkpoint. */
+/** Exports the saved world from its name's menu, and writes the file as the page's checkpoint. */
 async function writeCheckpoint(browserPage, page) {
     const id = await browserPage.evaluate(() => globalThis.fwmbStudio.currentSaveId);
-    if (!id) throw new Error(`page ${pageStem(page)} ends with the map unsaved; its last step should save it`);
+    if (!id) throw new Error(`page ${pageStem(page)} ends with the world unsaved; its last step should save it`);
     if (await browserPage.evaluate(() => globalThis.fwmbStudio.isDirty)) throw new Error(`page ${pageStem(page)} ends with unsaved changes; save after the last edit`);
-    await runActions(browserPage, { id: "checkpoint", action: { do: "tool", tool: "manage" } });
-    const card = browserPage.locator(`.fwmb-map-card[data-id="${id}"]`);
-    await card.locator(".fwmb-dropdown > button").click();
-    const download = browserPage.waitForEvent("download", { timeout: 60000 });
-    await card.locator('[data-action-type="export"]').click();
+    await runActions(browserPage, { id: "checkpoint", action: { do: "click", target: ".fwmb-world-menu" } });
+    const download = browserPage.waitForEvent("download", { timeout: 180000 });
+    await browserPage.locator('[data-action="exportOpenWorld"]').filter({ visible: true }).click();
     const path = join(PATHS.checkpoints, `${pageStem(page)}.json`);
     mkdirSync(PATHS.checkpoints, { recursive: true });
     await (await download).saveAs(path);
@@ -113,12 +113,6 @@ export async function runPage(host, page, { build = false, log = () => {} } = {}
         if (build && page.checkpoint !== false) {
             const checkpoint = await writeCheckpoint(browserPage, page);
             log(`  checkpoint ${relative(ROOT, checkpoint)}`);
-            // The page whose map is a test fixture (P0JBVA, at the end of the terrain pages) copies
-            // it there too, so the tests always run on the map the tutorial makes
-            if (page.fixture) {
-                copyFileSync(checkpoint, join(ROOT, page.fixture));
-                log(`  fixture ${page.fixture} (run npm run fixtures to rebuild its rasters)`);
-            }
         }
     } finally {
         await context.close();

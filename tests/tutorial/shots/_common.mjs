@@ -2,7 +2,7 @@
 // they use most.
 import { LAYERED } from "../lib/worlds.mjs";
 
-/** The tutorial's checkpoints (samples/tutorial), by what the map is at that point. */
+/** The version 4 tutorial's checkpoints (tests/fixtures/tutorial-v4), by what the map is at that point. */
 export const MAP = Object.freeze({
     masks: "01-new-world",
     terrain: "04-rivers-and-faults",

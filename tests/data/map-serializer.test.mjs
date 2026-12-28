@@ -19,7 +19,7 @@ const { MapStateManager } = await import("../../src/studios/world/app/MapStateMa
 const { TerrainBuffers } = await import("../../src/studios/world/app/TerrainBuffers.js");
 
 // The round-trip check's fixtures (claude/v5-rf2-plan.md §3)
-const FIXTURES = ["tests/mesh/fixtures/p0jbva.json", "samples/tutorial/11-a-regional-map.json", "samples/tutorial/08-places-and-labels.json", "tests/data/fixtures/fwmb_eldoria.json", "tests/data/fixtures/fwmb_aethoria.json"];
+const FIXTURES = ["tests/mesh/fixtures/p0jbva.json", "tests/fixtures/tutorial-v4/11-a-regional-map.json", "tests/fixtures/tutorial-v4/08-places-and-labels.json", "tests/data/fixtures/fwmb_eldoria.json", "tests/data/fixtures/fwmb_aethoria.json"];
 const fixture = (path) => JSON.parse(readFileSync(join(ROOT, path), "utf8"));
 
 /** A studio stand-in at the default frame, as the studio is before a map is loaded into it. */

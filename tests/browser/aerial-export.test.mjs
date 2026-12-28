@@ -5,16 +5,17 @@
 // This needs a real browser: the fault was in what the canvas had drawn when the export read it.
 // The first time in a session the Aerial map is shown, its mesh is opened and then its terrain
 // generated, a few seconds in which the canvas still draws the Surface map's. The world is the
-// tutorial's with its land finished (samples/tutorial/04-rivers-and-faults.json), with an Aerial
+// tutorial's with its land finished (tests/fixtures/tutorial-v4/04-rivers-and-faults.json), with an Aerial
 // map added.
 //
 // Needs Chromium for Playwright (npx playwright install chromium, or FWMB_CHROMIUM); skipped,
 // saying so, without it. FWMB_BROWSER=0 skips it for a quick run.
+import { join } from "node:path";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
 import { closeOpeningNotices, findChromium, settle, startStudioHost } from "../tutorial/lib/studio.mjs";
-import { openMap } from "../tutorial/run.mjs";
+import { openMap, PATHS } from "../tutorial/run.mjs";
 
 const found = process.env.FWMB_BROWSER === "0" ? { reason: "FWMB_BROWSER=0" } : await findChromium();
 const skip = found.reason ?? false;
@@ -28,7 +29,7 @@ let page;
 before(async () => {
     if (skip) return;
     host = await startStudioHost(found);
-    ({ browserPage: page } = await openMap(host, { start: "04-rivers-and-faults", seed: 8002 }));
+    ({ browserPage: page } = await openMap(host, { file: join(PATHS.v4, "04-rivers-and-faults.json"), seed: 8002 }));
     await settle(page, { timeout: WAIT_MS });
     await closeOpeningNotices(page);
 });

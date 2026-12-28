@@ -1,6 +1,5 @@
-// Tutorial page 2: shaping the land. Sets the Guided engine's terrain settings to P0JBVA's (a new
-// map starts from the defaults, so six of them differ), which makes the terrain the P0JBVA test
-// fixture's exactly, then raises a ridge on the largest eastern island with Raise, and wears the mountains of the northernmost one down into hills with Smooth and Roughen.
+// Tutorial page 3: shaping the land. Sets the Guided engine's terrain settings to P0JBVA's (a new
+// map starts from the defaults, so six of them differ), then raises a ridge on the largest eastern island with Raise, and wears the mountains of the northernmost one down into hills with Smooth and Roughen.
 
 /** The stroke along the island's spine: one stamp per point. */
 const RIDGE = [
@@ -29,25 +28,26 @@ function slider(name, value, label) {
 }
 
 export default {
-    number: 2,
+    number: 3,
+    chapter: 1,
     slug: "shaping-the-land",
     title: "Shaping the land",
-    start: "01-new-world",
+    start: "02-the-surface-map",
     goal: "Use the Terrain tool to set how the engine shapes the coast, the land and the sea, then sculpt the ground by hand with the terrain brushes.",
-    intro: `On a Guided map your land masks decide where the land is; the **Terrain** tool decides what it looks like. Its **Generation** settings shape the coast and the rise of the land and sea floor across the whole map, and its brushes let you sculpt the ground in one place.
+    intro: `On a Guided map your land masks decide where the land is; the **Terrain** tool decides what it looks like. Its **Landforms** settings shape the coast and the rise of the land and sea floor across the whole map, and its brushes let you sculpt the ground in one place.
 
-Each **Generation** setting rebuilds the whole map, which takes a few seconds at this size: wait for the map to update before changing the next one.`,
+Each **Landforms** setting rebuilds the whole map, which takes a few seconds at this size: wait for the map to update before changing the next one.`,
     narration: "Now we'll use the Terrain tool to give our world its final shape: a gentler coastline, broad lowlands and wide shallow seas. Then we'll sculpt a ridge by hand.",
 
     steps: [
         {
             id: "open-terrain",
             title: "Open Terrain",
-            instruction: "Click **Terrain** on the rail, the second tool in the **Shape** group. (If you have carried on from page 1, **Terrain ▸** under **Next** at the foot of the panel does the same: every panel ends with the tool that usually comes next.) The **Generation** section holds the Guided engine's settings: **Coastal fracture**, then the **Land**, **Sea** and **Land & sea** groups.",
+            instruction: "On the Surface map, click **Terrain** on the rail, the second tool in the **Shape** group, if it isn't open already. The **Landforms** section holds the Guided engine's settings: **Coastal fracture**, then the **Land**, **Sea** and **Land and sea** groups.",
             action: { do: "tool", tool: "terrain", label: "Terrain" },
             screenshot: { name: "terrain", region: "studio" },
-            caption: "The Terrain tool on the tutorial map, with the Guided engine's Generation settings.",
-            narration: "Open the Terrain tool, the second on the rail. Its Generation section shapes the coast, the land and the sea.",
+            caption: "The Terrain tool on the tutorial map, with the Guided engine's Landforms settings.",
+            narration: "Open the Terrain tool, the second on the rail. Its Landforms section shapes the coast, the land and the sea.",
             pause: 3,
         },
         {
@@ -77,7 +77,7 @@ Each **Generation** setting rebuilds the whole map, which takes a few seconds at
         {
             id: "detail",
             title: "More detail",
-            instruction: "In **Land & sea**, set **Detail** to `8`. Detail adds fine texture: low values give rolling hills, high values jagged, rocky ground. Leave **Erosion** at 500.",
+            instruction: "In **Land and sea**, set **Detail** to `8`. Detail adds fine texture: low values give rolling hills, high values jagged, rocky ground. Leave **Erosion** at 500.",
             action: [
                 slider("noise.elevation.octaves", 8, "Detail"),
                 { do: "settle" },
@@ -99,7 +99,7 @@ Each **Generation** setting rebuilds the whole map, which takes a few seconds at
         {
             id: "terraform",
             title: "Start terraforming",
-            instruction: "Now sculpt the ground by hand. Click **Start terraforming** in the panel: the bar's brushes come into use, with **Raise** chosen, and the **Generation** section pauses until you stop. On the bar, set **Size** to `40` px, **Strength** to `0.01` and **Feather** to `0.8`: a wide, gentle, soft-edged brush, for a rise that blends into the land around it.",
+            instruction: "Now sculpt the ground by hand. Click **Start terraforming** in the panel: the bar's brushes come into use, with **Raise** chosen, and the **Landforms** section pauses until you stop. On the bar, set **Size** to `40` px, **Strength** to `0.01` and **Feather** to `0.8`: a wide, gentle, soft-edged brush, for a rise that blends into the land around it.",
             action: [
                 { do: "click", target: { role: "button", name: "Start terraforming" }, label: "Start terraforming" },
                 { do: "mode", action: "setBrushTool", attr: "tool", mode: "raise", label: "Raise" },
@@ -109,7 +109,7 @@ Each **Generation** setting rebuilds the whole map, which takes a few seconds at
                 { do: "expect", check: (studio) => studio.uiState.isEditMode || "terraforming did not start" },
             ],
             screenshot: { name: "brushes", region: { union: ["bar", "panel"] } },
-            caption: "Terraforming: the brushes and their settings on the bar, and the paused Generation section.",
+            caption: "Terraforming: the brushes and their settings on the bar, and the paused Landforms section.",
             narration: "Click Start terraforming. Terrain brushes come into use on the bar, with Raise chosen. Make the brush wide, gentle and soft: size forty, strength nought point zero one, feather nought point eight.",
             pause: 3,
         },
@@ -123,7 +123,7 @@ Each **Generation** setting rebuilds the whole map, which takes a few seconds at
             ],
             screenshot: { name: "ridge", region: { map: ISLAND }, mapOnly: true },
             caption: "The island with its new ridge.",
-            note: "Brush strokes are kept as strokes, laid over the generated terrain, so you can still change the **Generation** settings afterwards and the ridge stays.",
+            note: "Brush strokes are kept as strokes, laid over the generated terrain, so you can still change the **Landforms** settings afterwards and the ridge stays.",
             narration: "Zoom in on the island to the east, and drag along its spine. One gentle stroke raises a low ridge that blends into the hills. Brush strokes are kept separately from the generated terrain, so you can undo them if you make a mistake.",
             camera: { zoom: 3, centre: [1560, 1100] },
             pause: 4,
@@ -167,7 +167,7 @@ Each **Generation** setting rebuilds the whole map, which takes a few seconds at
         {
             id: "stop",
             title: "Stop terraforming",
-            instruction: "Click **Stop terraforming** in the panel. The **Generation** section is available again.",
+            instruction: "Click **Stop terraforming** in the panel. The **Landforms** section is available again.",
             action: [
                 { do: "click", target: { role: "button", name: "Stop terraforming" }, label: "Stop terraforming" },
                 { do: "expect", check: (studio) => studio.brushEngine.history.length === 5 || `${studio.brushEngine.history.length} strokes on the map` },
@@ -177,17 +177,17 @@ Each **Generation** setting rebuilds the whole map, which takes a few seconds at
         {
             id: "save",
             title: "Save",
-            instruction: "Click **Save map** on the rail. The map already has a name, so it is saved straight away.",
+            instruction: "Click **Save world**.",
             action: [
-                { do: "click", target: '.fwmb-rail-btn[data-action="saveMap"]', label: "Save map" },
-                { do: "expect", check: (studio) => !studio.isDirty || "the map was not saved", within: 30000 },
+                { do: "click", target: '[data-action="saveMap"]', label: "Save world" },
+                { do: "expect", check: (studio) => !studio.isDirty || "the world was not saved", within: 60000 },
             ],
-            narration: "And save the map. Next, we're going to look at the climate and the biomes.",
+            narration: "And save the world. Next, we're going to look at the climate and the biomes.",
         },
     ],
 
     whatYouSee: "The continent's coast is smoother, with broad lowlands along it and the highest ground well inland; wide, shallow seas run along every coast before the sea floor falls away. The large island to the east has a low ridge down its length, and the northernmost island has rolling hills where its sharp mountains were.",
     foundry: "Everything on this page is the same in Foundry.",
-    onYourOwn: `Try each **Generation** setting on your own map before you sculpt: they apply to the whole map at once, and brush strokes stay where they are when you change them. The brushes on the bar (and in **More**) each have their own job: **Lower** digs, **Smooth** flattens fine detail without moving the coast, **Roughen** adds a natural texture, **Level** flattens to one height, and **Slope up** and **Slope down** build ramps. See [[Terrain]] for every setting and brush. These settings shape every coast on the map; on a Guided map, a land mask can also give its own stretch of coast a different **Coastal fracture**, **Coastal plains** or **Continental shelf**, in the mask's inspector in **New map** (see [Coast settings](New-map#coast-settings)). On a **Legacy generation** map you also have **Sea level** and the **Noise window**, to explore the endless terrain for a landmass you like.`,
-    related: ["Terrain", "New map", "Map Canvas"],
+    onYourOwn: `Try each **Landforms** setting on your own map before you sculpt: they apply to the whole map at once, and brush strokes stay where they are when you change them. The brushes on the bar (and in **More**) each have their own job: **Lower** digs, **Smooth** flattens fine detail without moving the coast, **Roughen** adds a natural texture, **Level** flattens to one height, and **Slope up** and **Slope down** build ramps. See [[Terrain]] for every setting and brush. These settings shape every coast on the map; on a Guided map, a land mask can also give its own stretch of coast a different **Coastal fracture**, **Coastal plains** or **Continental shelf**, in the mask's inspector in **Map setup** (see [A coast of its own](Map-setup#a-coast-of-its-own)).`,
+    related: ["Terrain", "Map setup", "Map Canvas"],
 };

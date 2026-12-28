@@ -5,18 +5,19 @@
 // the click is over, and in a browser that comes after any work the click's handlers started that
 // waits only on promises (the inspector's redraw, from a cached template); a scripted click in
 // happy-dom puts it back first, so happy-dom cannot tell a box that keeps its tick from one that
-// loses it. The page is the tutorial's regional map (samples/tutorial/11-a-regional-map.json),
+// loses it. The page is the tutorial's regional map (tests/fixtures/tutorial-v4/11-a-regional-map.json),
 // which has generated pins, routes and regions; a fault, a custom river, a region style and a
 // label style are added to it.
 //
 // Needs Chromium for Playwright (npx playwright install chromium, or FWMB_CHROMIUM); skipped,
 // saying so, without it. It takes about fifteen minutes (every click waits for the regional map to
 // redraw in SwiftShader); FWMB_BROWSER=0 skips it for a quick run.
+import { join } from "node:path";
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { runActions } from "../tutorial/lib/actions.mjs";
 import { closeOpeningNotices, findChromium, startStudioHost } from "../tutorial/lib/studio.mjs";
-import { openMap } from "../tutorial/run.mjs";
+import { openMap, PATHS } from "../tutorial/run.mjs";
 
 const found = process.env.FWMB_BROWSER === "0" ? { reason: "FWMB_BROWSER=0" } : await findChromium();
 const skip = found.reason ?? false;
@@ -31,7 +32,7 @@ let ids;
 before(async () => {
     if (skip) return;
     host = await startStudioHost(found);
-    ({ browserPage: page } = await openMap(host, { start: "11-a-regional-map", seed: 8001 }));
+    ({ browserPage: page } = await openMap(host, { file: join(PATHS.v4, "11-a-regional-map.json"), seed: 8001 }));
     await closeOpeningNotices(page);
     ids = await page.evaluate(() => {
         const app = globalThis.fwmbStudio;

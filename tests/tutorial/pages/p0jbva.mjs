@@ -1,6 +1,6 @@
-// The tutorial map, P0JBVA, as page 1 makes it: its seed and its five land masks, the outline
-// points a reader clicks. The tutorial is where P0JBVA comes from: the test fixture
-// (tests/mesh/fixtures/p0jbva.json) is the map at the end of page 4, copied there by the build.
+// The tutorial's Surface map, P0JBVA, as pages 1 and 2 make it: its seed and its five land masks,
+// the outline points a reader clicks. The test fixture (tests/mesh/fixtures/p0jbva.json) is the
+// same map as version 4's tutorial made it. It is frozen: the tutorial no longer writes it.
 
 export const SEED = "P0JBVA";
 
