@@ -13,11 +13,12 @@ let nextId = 0;
 installPlatform({
     i18n: { localize: (key) => ({ "FILRODENSWMB.UI.NameFormOcean": "{name} Ocean", "FILRODENSWMB.UI.NameFormLake": "Lake {name}", "FILRODENSWMB.UI.NameFormRiver": "River {name}", "FILRODENSWMB.UI.NameFormMountains": "{name} Mountains", "FILRODENSWMB.UI.NameFormForest": "{name} Forest", "FILRODENSWMB.UI.NameFormWeald": "{name} Weald" })[key] ?? key, format: (key) => key, lang: "en" },
     notify: { info: () => {}, warn: () => {}, error: () => {} },
-    utils: { ...platform.utils, randomID: () => `label${String(++nextId).padStart(11, "0")}`, deepClone: (value) => structuredClone(value) },
+    utils: { ...platform.utils, randomID: () => `label${String(++nextId).padStart(11, "0")}`, deepClone: (value) => structuredClone(value), mergeObject: Object.assign },
 });
 const { FILRODENSWMB } = await import("../../src/config.js");
 const { findFeatures, footprintCell, footprintOf, matchFeatures, overlap, footprintHas, riverStretches, SETTINGS } = await import("../../src/kernel/names/FeatureDetection.js");
 const { FeatureNames } = await import("../../src/studios/world/app/FeatureNames.js");
+const { MapDialogManager } = await import("../../src/studios/world/app/MapDialogManager.js");
 const { VectorHistory } = await import("../../src/studios/world/app/VectorHistory.js");
 const { ListQuery } = await import("../../src/studios/world/app/ListQuery.js");
 
@@ -169,6 +170,23 @@ test("running again places untouched labels again, keeps edited ones, counts a g
     const own = FeatureNames.apply(fresh, syntheticMap());
     assert.equal(own.skipped, 1);
     assert.ok(!fresh.mapLabels.some((label) => label.feature?.kind === "lake"));
+});
+
+test("a style's new size reaches its features' names without counting as the reader's edit", () => {
+    const app = { ...studio(), mapPins: [], mapRoutes: [], regionLevels: [] };
+    FeatureNames.apply(app, syntheticMap());
+    const ocean = app.mapLabels.find((label) => label.feature?.kind === "ocean" || label.feature?.kind === "sea");
+    const style = app.uiState.customLabelStyles.find((each) => each.id === ocean.quickStyle);
+    const cascade = (fontSize) => MapDialogManager.QUICK_STYLE_CONFIG.Label.onCascade(app, style.id, Object.assign(style, { fontSize }));
+
+    cascade(6);
+    assert.equal(ocean.fontSize, 6);
+    assert.equal(FeatureNames.edited(ocean), false, "still placed with the others");
+    assert.equal(FeatureNames.apply(app, syntheticMap()).kept, 0, "and placed again by the next run");
+
+    ocean.x += 40;
+    cascade(5);
+    assert.equal(FeatureNames.edited(ocean), true, "a name the reader moved stays the reader's");
 });
 
 test("the last run's report belongs to its map: another map opening forgets it", async () => {

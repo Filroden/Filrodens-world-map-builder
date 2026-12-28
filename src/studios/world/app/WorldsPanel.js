@@ -310,6 +310,7 @@ const MAP_ROWS = Object.freeze({
     geology: Object.freeze({ icon: "strata", label: "FILRODENSWMB.UI.LayerGeologyFull" }),
     // Named by its card (its name, or its number; see UndergroundFile.names)
     underground: Object.freeze({ icon: "underground", label: "FILRODENSWMB.UI.LayerUndergroundFull" }),
+    aerial: Object.freeze({ icon: "cloud", label: "FILRODENSWMB.UI.LayerAerialFull" }),
 });
 
 /** An Underground map's name on its card: its own, or "Underground map <number>" (see UndergroundFile.names). */

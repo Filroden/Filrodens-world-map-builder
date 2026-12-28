@@ -351,3 +351,7 @@ test("a held world copied by a save keeps the card its map had (WorldRecord.crea
     assert.deepEqual(record.maps, [{ thumbnail: THUMB, run: true, id: "m", type: "surface" }]);
 });
 
+test("a world's side panel lists every kind of map it has", () => {
+    const maps = ["surface", "geology", "underground", "aerial"].map((type) => ({ id: type, type }));
+    assert.deepEqual(WorldEditor.maps({ maps }).map((row) => row.id), ["surface", "geology", "underground", "aerial"]);
+});

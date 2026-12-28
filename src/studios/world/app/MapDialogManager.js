@@ -525,7 +525,11 @@ export class MapDialogManager {
                 onCascade: (app, id, result) => {
                     const aestheticProperties = labelStyleFields(result);
                     for (const lbl of app.mapLabels) {
-                        if (lbl.quickStyle === id) platform.utils.mergeObject(lbl, aestheticProperties);
+                        if (lbl.quickStyle !== id) continue;
+                        platform.utils.mergeObject(lbl, aestheticProperties);
+                        // A natural feature's name stays as it was given: its new size is the
+                        // style's, not a change of the reader's own (see isEditedFeatureLabel)
+                        if (lbl.feature) lbl.feature.fontSize = lbl.fontSize;
                     }
                     const updateAttached = (ent) => {
                         if (ent.label && ent.label.quickStyle === id) platform.utils.mergeObject(ent.label, aestheticProperties);
