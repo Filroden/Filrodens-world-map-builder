@@ -3940,6 +3940,7 @@
     "FILRODENSWMB.UI.HouseholdRole.lodger": "lodger",
     "FILRODENSWMB.UI.HouseholdTradeLine": "{group}: {trade}, {where}.",
     "FILRODENSWMB.UI.HouseholdTradeBare": "{group}: {trade}.",
+    "FILRODENSWMB.UI.HouseholdTradeDealer": "{trade}, at the market.",
     "FILRODENSWMB.UI.HouseholdTradeFarm": "{group}: {trade}, grain for the market of “{place}”.",
     "FILRODENSWMB.UI.HouseholdTradeLabour": "{group}: {trade}, wherever work is wanted.",
     "FILRODENSWMB.UI.HouseholdWhere.market": "sold at the market",

@@ -25,6 +25,10 @@ export class WebTooltips {
     #element;
     #target = null;
     #timer = null;
+    /** Watches for the target leaving the page while its tooltip is due or shown: an element removed under the pointer sends no pointerout. */
+    #watch = new MutationObserver(() => {
+        if (this.#target && !this.#target.isConnected) this.#hide();
+    });
 
     /**
      * @param {HTMLElement} root - The element whose descendants' data-tooltip attributes are shown.
@@ -53,6 +57,7 @@ export class WebTooltips {
         if (!target || target === this.#target || !this.#root.contains(target)) return;
         this.#hide();
         this.#target = target;
+        this.#watch.observe(this.#root, { childList: true, subtree: true });
         this.#timer = setTimeout(() => this.#show(target), SHOW_DELAY_MS);
     };
 
@@ -85,6 +90,7 @@ export class WebTooltips {
 
     #hide = () => {
         clearTimeout(this.#timer);
+        this.#watch.disconnect();
         this.#timer = null;
         this.#target = null;
         this.#element.hidden = true;

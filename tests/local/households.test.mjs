@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { inputOf } from "./helpers.mjs";
 import { TASKS, footprintsOf, wallMaterialOf } from "../../src/studios/local/LocalTasks.js";
 import { HouseIndex } from "../../src/studios/local/app/HouseIndex.js";
-import { allTrades, cardOf, cultureRoofs, figuresOf, houseName, legendOf, panelOf, placeOfHouse, supplyOf, tradeLine, wordKey } from "../../src/studios/local/app/Households.js";
+import { allTrades, cardOf, cultureRoofs, figuresOf, houseName, legendOf, panelOf, placeOfHouse, placeOfTrade, supplyOf, tradeLine, wordKey } from "../../src/studios/local/app/Households.js";
 import { drawTown } from "../../src/studios/local/render/CanvasTown.js";
 import { ATLAS, HOUSEHOLD_VIEWS, VIEW_COLOURS, mutedRoof, viewColour } from "../../src/studios/local/render/Styles.js";
 
@@ -62,6 +62,9 @@ test("the card's kinds: a farmhouse, a widowed head, a woman heading her househo
     const farm = households.farms[0];
     assert.equal(cardOf(t, farm, place).title, "A farmhouse, in its country");
     assert.match(tradeLine(t, farm, place), /grain for the market of “Grironcairn”/);
+    const merchant = tradeLine(t, { trade: "merchant", group: "trade" }, { ...place, kind: "city" });
+    assert.equal(merchant, "merchant, at the market.", "the line is already called Trade");
+    for (const [trade, group] of allTrades()) if (group === "trade") for (const kind of ["town", "city"]) assert.equal(placeOfTrade(trade, { kind }), "market", trade);
     const widow = households.houses.find((h) => h.trade === "widow" || h.trade === "widower");
     if (widow) {
         const card = cardOf(t, widow, place);

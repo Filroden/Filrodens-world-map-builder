@@ -207,6 +207,8 @@ export function tradeLine(t, h, { name = "", kind = "town", cave = false } = {})
     const trade = t.localize(`FILRODENSWMB.UI.HouseholdTrade.${wordKey(h.trade)}`);
     if (h.group === "labour") return t.format("FILRODENSWMB.UI.HouseholdTradeLabour", { group, trade });
     if (h.group === "land") return t.format("FILRODENSWMB.UI.HouseholdTradeFarm", { group, trade, place: name });
+    // The group is called Trade, as the line is ("Trade: merchant, at the market."), and all its trades are drawn to the market
+    if (h.group === "trade") return t.format("FILRODENSWMB.UI.HouseholdTradeDealer", { trade });
     const where = placeOfTrade(h.trade, { kind, cave, farm: h.farm });
     const phrase = where && where !== "any" ? t.localize(`FILRODENSWMB.UI.HouseholdWhere.${where}`) : null;
     return phrase ? t.format("FILRODENSWMB.UI.HouseholdTradeLine", { group, trade, where: phrase }) : t.format("FILRODENSWMB.UI.HouseholdTradeBare", { group, trade });

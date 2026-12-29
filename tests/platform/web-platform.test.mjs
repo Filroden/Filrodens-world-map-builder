@@ -21,6 +21,7 @@ const { createWebTemplates, registerHelpers } = await import("../../src/platform
 const { createWebAssets } = await import("../../src/platform/web/assets.js");
 const { FilePickerElement } = await import("../../src/platform/web/FilePickerElement.js");
 const { createNotifications } = await import("../../src/platform/web/notifications.js");
+const { WebTooltips } = await import("../../src/platform/web/tooltips.js");
 const { createWebPlatform } = await import("../../src/platform/web/index.js");
 
 // --- utils
@@ -287,6 +288,35 @@ test("a message's buttons run what they are for and close it (WSb)", () => {
     buttons[0].click();
     assert.deepEqual(done, ["back up"]);
     assert.equal(frame.querySelector(".fwmb-notification"), null);
+});
+
+// --- tooltips
+
+test("a tooltip goes when the pointer leaves its element, and when its element leaves the page", async () => {
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    document.body.innerHTML = `<div id="frame"><dialog><button data-tooltip="Closes the dialogue">Close</button></dialog></div>`;
+    const frame = document.getElementById("frame");
+    const button = frame.querySelector("button");
+    const tooltips = new WebTooltips(frame);
+    const tip = document.getElementById("tooltip");
+    const point = () => button.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
+    point();
+    await wait(600);
+    assert.equal(tip.hidden, false);
+    assert.equal(tip.textContent, "Closes the dialogue");
+    button.dispatchEvent(new PointerEvent("pointerout", { bubbles: true }));
+    assert.equal(tip.hidden, true, "the pointer left");
+    point();
+    await wait(600);
+    assert.equal(tip.hidden, false);
+    frame.append(document.createElement("p"));
+    await wait(20);
+    assert.equal(tip.hidden, false, "another change to the page leaves it");
+    // The export's dialogue closes by itself, under the pointer: no pointerout comes
+    frame.querySelector("dialog").remove();
+    await wait(20);
+    assert.equal(tip.hidden, true, "its element is gone");
+    tooltips.destroy();
 });
 
 test("the web platform has every service, without the scene export", () => {
