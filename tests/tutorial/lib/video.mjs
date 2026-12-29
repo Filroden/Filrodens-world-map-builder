@@ -9,6 +9,7 @@
 const VIDEOS = Object.freeze({
     1: { url: "https://www.youtube.com/watch?v=SxIoaUGaZ00", starts: [67, 180, 265, 390, 477, 575, 654, 726, 790] },
     2: { url: "https://www.youtube.com/watch?v=xqaGnlhDFDQ", starts: [68, 168, 271, 368, 486] },
+    3: { url: "https://www.youtube.com/watch?v=2Y7CwXXVF-0", starts: [67, 168, 275] },
 });
 
 /**

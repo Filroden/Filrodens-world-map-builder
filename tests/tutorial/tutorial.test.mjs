@@ -30,11 +30,12 @@ after(async () => {
     await host?.close();
 });
 
-test("the tutorial's pages are numbered from 1 with no gaps, each starting from the page before", () => {
+test("the tutorial's pages are numbered from 1 with no gaps, each starting from the last saved world before it", () => {
     pages.forEach((page, index) => {
         assert.equal(page.number, index + 1, `${page.source} is page ${page.number}`);
         if (index === 0) assert.equal(page.start ?? null, null, "page 1 makes its map");
-        else assert.equal(page.start, pageStem(pages[index - 1]), `${page.source} starts from the page before`);
+        // A page that changes nothing writes no checkpoint, so the page after starts where it did
+        else assert.equal(page.start, pageStem(pages.slice(0, index).findLast((each) => each.checkpoint !== false)), `${page.source} starts from the last checkpoint before it`);
         assert.ok(page.steps.length > 0 && page.steps.every((step) => step.id), `${page.source}: every step has an id`);
     });
 });

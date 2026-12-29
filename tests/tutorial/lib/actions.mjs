@@ -263,6 +263,47 @@ export const ACTIONS = Object.freeze({
         describe: ({ points, label }) => label ?? `Click ${points.length} points on the map, then right-click to finish the shape.`,
     },
 
+    /**
+     * Points at a place on a settlement map, zooms in on it and clicks it. `at` is in metres from
+     * the middle of the view, read against the view's size on the bar, so it is the same place
+     * whatever the window's size; `notches` zooms round it first, and `click` clicks it.
+     */
+    town: {
+        async run(page, { at, notches = 0, click = false }) {
+            const point = await page.evaluate(([x, y]) => {
+                const box = document.querySelector(".fwmb-settlement-canvas").getBoundingClientRect();
+                const width = [...document.querySelectorAll('[data-region="editToolbar"] *')].map((each) => /([\d,.]+)\s*(?:m\s*)?×\s*[\d,.]+\s*m/.exec(each.textContent)?.[1]).find(Boolean);
+                if (!width) return null;
+                const metres = Number(width.replaceAll(",", "")) / box.width;
+                return { x: box.left + box.width / 2 + x / metres, y: box.top + box.height / 2 + y / metres };
+            }, at);
+            if (!point) throw new Error("the settlement map's size is not on the bar");
+            await page.mouse.move(point.x, point.y);
+            for (let notch = 0; notch < Math.abs(notches); notch++) {
+                await page.mouse.wheel(0, notches > 0 ? -100 : 100);
+                await page.waitForTimeout(50);
+            }
+            await settle(page, { settleMs: 1000 });
+            // A nudge, so the house under the pointer is read where the zoom left it
+            await page.mouse.move(point.x + 1, point.y);
+            if (click) await page.mouse.click(point.x + 1, point.y);
+        },
+        describe: ({ label, click }) => label ?? (click ? "Click a house." : "Zoom in on the settlement map."),
+    },
+
+    /** Turns the 3D view: drags across it by a share of its width and height, a little at a time. */
+    orbit: {
+        async run(page, { by: [dx, dy], steps = 12 }) {
+            const box = await page.locator('[data-region="map"]').first().boundingBox();
+            const from = { x: box.x + box.width * (0.5 - dx / 2), y: box.y + box.height * (0.55 - dy / 2) };
+            await page.mouse.move(from.x, from.y);
+            await page.mouse.down();
+            for (let step = 1; step <= steps; step++) await page.mouse.move(from.x + (box.width * dx * step) / steps, from.y + (box.height * dy * step) / steps);
+            await page.mouse.up();
+        },
+        describe: ({ label }) => label ?? "Drag to turn the view.",
+    },
+
     /** Moves the map's camera with its own buttons: "fit" (Reset view), "zoomIn", "zoomOut", or a list of them. */
     camera: {
         async run(page, { view }) {
