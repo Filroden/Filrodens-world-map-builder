@@ -62,7 +62,7 @@ How a label looks comes from its **style**. Change a style, and everything that 
             ],
             screenshot: { name: "rename", region: "inspector" },
             caption: "The Sunset Sea in the inspector.",
-            note: "For a name of your own anywhere else, choose **Place** on the bar and click the map.",
+            note: "You don't need to now, but you can add a name of your own anywhere: choose **Place** on the bar, click the map, then edit the label's text and look in the inspector.",
             narration: "Yours will be different from mine, because they're made up as you click. If you don't like one, change it. Click the name of the ocean to the east, and in the inspector, change its text to The Sunset Sea.",
             pause: 3,
         },

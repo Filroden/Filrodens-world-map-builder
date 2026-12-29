@@ -164,7 +164,7 @@ Zoom in on the bottom left corner to see them both. The scale bar matches the si
             screenshot: { name: "back-up", region: "studio" },
             caption: "Worlds, with the backup buttons at its foot.",
             note: "In Chrome or Edge on a computer, **Keep a copy in a folder…** does this for you every time you save. To bring worlds back from a backup, use **Restore…**.",
-            narration: "On the web, your worlds are kept in this browser, and clearing its data would delete them. So click Open world, and then, at the bottom, Back up all. Every world goes into one file, in your downloads. In Chrome or Edge, you can also choose Keep a copy in a folder, and it happens every time you save.",
+            narration: "On the web, your worlds are kept in this browser, and clearing its data would delete them. So click Open world, and then, at the bottom, Back up all. Every world goes into one file, in your downloads. In Chrome or Edge, you can also choose Keep a copy in a folder, and it happens every time you save. So that's our world, finished and safe. In the next chapter, we'll explore it, build a map of one of its towns, and export the maps to share.",
             pause: 4,
         },
     ],

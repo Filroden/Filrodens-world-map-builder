@@ -116,7 +116,7 @@
 
 ## 7. Back it up
 
-**Narration:** On the web, your worlds are kept in this browser, and clearing its data would delete them. So click Open world, and then, at the bottom, Back up all. Every world goes into one file, in your downloads. In Chrome or Edge, you can also choose Keep a copy in a folder, and it happens every time you save.
+**Narration:** On the web, your worlds are kept in this browser, and clearing its data would delete them. So click Open world, and then, at the bottom, Back up all. Every world goes into one file, in your downloads. In Chrome or Edge, you can also choose Keep a copy in a folder, and it happens every time you save. So that's our world, finished and safe. In the next chapter, we'll explore it, build a map of one of its towns, and export the maps to share.
 
 **On screen:**
 
