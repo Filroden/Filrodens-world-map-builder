@@ -5,7 +5,7 @@
 // made, and a run made by older rules is made again (Peoples and realms › Generate), so no
 // picture shows a map marked Out of date. LAYERED is the finished world with every kind of map: a
 // people below and one above, an Underground and an Aerial map with their own towns, and three
-// settlement maps.
+// settlement maps. A checkpoint of the tutorial as it is now is named by its path, and opened as it is.
 import { existsSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,8 +17,9 @@ import { settle } from "./studio.mjs";
 const FOLDER = join(tmpdir(), "fwmb-picture-worlds");
 const KEEP = process.env.FWMB_KEEP_WORLDS === "1";
 
-/** The version 4 tutorial's maps, which the pictures start from until the version 5 tutorial's worlds take their place. */
+/** The version 4 tutorial's maps, which most of the pictures start from. */
 const V4 = fileURLToPath(new URL("../../fixtures/tutorial-v4", import.meta.url));
+const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
 /** The layered world's name among the starts. */
 export const LAYERED = "layered";
@@ -123,6 +124,7 @@ export const keepVersion = [
 
 /** Makes the world a start names, unless this run has already, and returns its file. */
 export async function worldFile(host, start, openMap, log = () => {}) {
+    if (start.endsWith(".json")) return join(ROOT, start);
     if (made.has(start)) return made.get(start);
     const path = join(FOLDER, `${start}.json`);
     if (!(KEEP && existsSync(path))) {

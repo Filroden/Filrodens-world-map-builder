@@ -12,8 +12,7 @@
 //   node tests/tutorial/run.mjs --build 01 03      # only these pages
 //
 // The wiki folder is the wiki's own repository inside the working copy (git-ignored here); the
-// checkpoints are tracked, since each page's check starts from the one before. The version 4
-// tutorial's step files not yet rewritten are in pages/v4, for their words; nothing plays them.
+// checkpoints are tracked, since each page's check starts from the one before.
 import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";

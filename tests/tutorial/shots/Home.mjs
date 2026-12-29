@@ -1,6 +1,6 @@
 // The Home page: the whole studio on the finished tutorial map, the maps of one world
-// side by side (put together from a picture of each), and the tutorial's world map and
-// regional map exported as PNGs (which the README shows too).
+// side by side (put together from a picture of each), and the tutorial's world and its
+// regional world exported as PNGs (which the README shows too).
 import { exportPng, MAP, openSettlement, regionRow, showMap } from "./_common.mjs";
 
 /** Land with caverns below it and islands above, the same on every map of the world. */
@@ -34,15 +34,15 @@ export default [
     },
     {
         slug: "home-world-map",
-        start: MAP.finished,
-        caption: "The tutorial's world map, P0JBVA.",
+        start: MAP.tutorialWorld,
+        caption: "The tutorial's world, P0JBVA.",
         action: exportPng("fwmb-home-world.png"),
         exported: "fwmb-home-world.png",
     },
     {
         slug: "home-regional-map",
-        start: MAP.regional,
-        caption: "The tutorial's regional map of the Red Hills.",
+        start: MAP.tutorialRegion,
+        caption: "The Red Hills, a regional world cut from the tutorial's world.",
         action: exportPng("fwmb-home-regional.png"),
         exported: "fwmb-home-regional.png",
     },

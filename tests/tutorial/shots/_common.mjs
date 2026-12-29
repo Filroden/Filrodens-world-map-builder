@@ -16,6 +16,9 @@ export const MAP = Object.freeze({
     sketch: "12-further-tips",
     /** The finished world with every kind of map, and three settlement maps (lib/worlds.mjs). */
     layered: LAYERED,
+    /** The tutorial's own files, which readers download: its finished world, and the regional world cut from it. */
+    tutorialWorld: "samples/tutorial/17-exporting-and-sharing.json",
+    tutorialRegion: "samples/tutorial/18-a-regional-world.json",
 });
 
 /** The open inspector, and the open modal dialogue. */

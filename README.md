@@ -62,17 +62,17 @@ The studio has light and dark themes, works with mouse, keyboard or touch, and s
 
 The world the [tutorial](https://filroden.com/modules/filroden-s-world-map-builder/wiki/tutorial-01-a-new-world/) builds, P0JBVA, and a regional world cut from it, each exported as an image at its own size. Import either file with **Import world…**.
 
-#### The tutorial's world map (2,000 × 1,600 pixels)
+#### The tutorial's world (2,000 × 1,600 pixels)
 
-![The tutorial's world map](https://raw.githubusercontent.com/wiki/Filroden/Filrodens-world-map-builder/images/home/home-world-map.png)
+![The tutorial's world](https://raw.githubusercontent.com/wiki/Filroden/Filrodens-world-map-builder/images/home/home-world-map.png)
 
-File: [10-finishing-and-sharing.json](https://github.com/Filroden/Filrodens-world-map-builder/blob/main/samples/tutorial/10-finishing-and-sharing.json)
+File: [17-exporting-and-sharing.json](https://github.com/Filroden/Filrodens-world-map-builder/blob/main/samples/tutorial/17-exporting-and-sharing.json)
 
-#### A regional map of its Red Hills (1,600 × 1,760 pixels), filled in with villages and market towns
+#### A regional world of its Red Hills (1,600 × 1,760 pixels), filled in with villages and market towns
 
-![A regional map of the Red Hills](https://raw.githubusercontent.com/wiki/Filroden/Filrodens-world-map-builder/images/home/home-regional-map.png)
+![A regional world of the Red Hills](https://raw.githubusercontent.com/wiki/Filroden/Filrodens-world-map-builder/images/home/home-regional-map.png)
 
-File: [11-a-regional-map.json](https://github.com/Filroden/Filrodens-world-map-builder/blob/main/samples/tutorial/11-a-regional-map.json)
+File: [18-a-regional-world.json](https://github.com/Filroden/Filrodens-world-map-builder/blob/main/samples/tutorial/18-a-regional-world.json)
 
 ---
 

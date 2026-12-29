@@ -27,7 +27,7 @@ const i18n = { localize: (key) => key.replace("FILRODENSWMB.UI.", ""), format: (
 const handlebars = Handlebars.create();
 registerHelpers(handlebars, i18n);
 const templates = createWebTemplates({ handlebars, prefix: "modules/filrodens-world-map-builder/templates/", fetchText: async (path) => readFileSync(join(ROOT, "templates", path), "utf8") });
-await templates.load(["shell/parts/notice-block.hbs", "shell/parts/notice-item.hbs", "shell/parts/section.hbs", "world/dialogs/update-all.hbs", "world/dialogs/generate-guard.hbs", "world/parts/world-editor-head.hbs", "world/parts/world-table.hbs", "world/parts/style-preview.hbs", "world/tools-library.hbs"]);
+await templates.load(["shell/parts/notice-block.hbs", "shell/parts/notice-item.hbs", "shell/parts/section.hbs", "world/dialogs/update-all.hbs", "world/dialogs/generate-guard.hbs", "world/tools-worldCut.hbs", "world/parts/world-editor-head.hbs", "world/parts/world-table.hbs", "world/parts/style-preview.hbs", "world/tools-library.hbs"]);
 const settings = new Map();
 const chosen = [];
 let answer = null;
@@ -224,4 +224,55 @@ test("settlement maps come last in their own list under their count, each by its
     assert.equal(settlement.querySelector(".fwmb-notice-step").textContent, "2", "numbered on from the world's maps");
     assert.equal(settlement.querySelector(".fwmb-notice-name").textContent.trim(), "Castford");
     assert.equal(settlement.querySelector(".fwmb-notice-why").textContent.trim(), "UpdateAllFromPin");
+});
+
+/** Runs with a stand-in for each of the map types given: their maps by `state`, each run recorded, `after` changing the states. */
+async function runWith(types, state, maps, options, after) {
+    const ran = [];
+    const entries = () => Object.entries(state).map(([id, value]) => map(id, value.type, value.state));
+    const runs = MAP_ORDER.filter((type) => types.includes(type)).map((type) => ({
+        type,
+        run: {
+            followsRuns: type === "settlement",
+            run: async (_app, chosen) => {
+                for (const each of chosen) {
+                    ran.push(each.id);
+                    state[each.id].state = "current";
+                }
+                after?.(chosen.map((each) => each.id), state);
+                return { ran: chosen.length > 0, stop: false };
+            },
+        },
+    }));
+    const kept = UpdateAll.mapsOf;
+    UpdateAll.mapsOf = entries;
+    try {
+        const result = await UpdateAll.runMaps({}, maps, { ...options, runs });
+        return { ran, result };
+    } finally {
+        UpdateAll.mapsOf = kept;
+    }
+}
+
+test("a map up to date until an earlier run changed what it reads is updated in the same go, down through the bands; one left unticked, and a guard's chain, are not", async () => {
+    const world = () => ({ land: { type: "surface", state: "stale" }, upper: { type: "underground", state: "current" }, lower: { type: "underground", state: "current" }, sky: { type: "aerial", state: "older" } });
+    // The surface puts the upper band out of date (and the sky's older run), the upper band the lower
+    const after = (ids, state) => {
+        if (ids.includes("land")) Object.assign(state, { upper: { type: "underground", state: "stale" }, sky: { type: "aerial", state: "stale" } });
+        if (ids.includes("upper")) state.lower.state = "stale";
+    };
+    const types = ["surface", "underground", "aerial"];
+    const all = await runWith(types, world(), [map("land", "surface", "stale")], {}, after);
+    assert.deepEqual(all.ran, ["land", "upper", "lower"], "the sky was left unticked");
+    assert.deepEqual(all.result, { ran: true, stopped: false });
+    const guard = await runWith(types, world(), [map("land", "surface", "stale")], { follow: false }, after);
+    assert.deepEqual(guard.ran, ["land"]);
+    // A map whose run can't bring it up to date is tried once
+    const stuck = await runWith(types, world(), [map("land", "surface", "stale")], {}, (ids, state) => { state.upper.state = "stale"; });
+    assert.deepEqual(stuck.ran, ["land", "upper"]);
+});
+
+test("What is cut names every map of the world, each with what the cut takes of it", async () => {
+    const box = await render("world/tools-worldCut.hbs", { uiState: {}, cut: { maps: [{ icon: "landscape", name: "Surface map", what: "FILRODENSWMB.UI.CutWhatSurface" }, { icon: "cloud", name: "Aerial map", what: "FILRODENSWMB.UI.CutWhatAerial" }] } });
+    assert.deepEqual([...box.querySelectorAll(".fwmb-cut-row")].map((row) => [row.querySelector("b").textContent, row.querySelector("b + span").textContent]), [["Surface map", "CutWhatSurface"], ["Aerial map", "CutWhatAerial"]]);
 });
