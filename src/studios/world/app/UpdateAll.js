@@ -114,7 +114,8 @@ export class UpdateAll {
             // Older rules: unticked at first (Ken, FA3 §8), each line saying what updating changes
             older: plan.older.map((map) => tickOf(map)).filter(Boolean),
             could: plan.could.map((map) => tickOf(map, "noRun")).filter(Boolean),
-            current: plan.current.length ? i18n.format("FILRODENSWMB.UI.UpdateAllUpToDate", { names: plan.current.map((map) => map.name).join(", ") }) : null,
+            // One a run above puts out of date is updated too (runMaps)
+            current: plan.current.length ? i18n.format(plan.run.length || plan.older.length || plan.could.length ? "FILRODENSWMB.UI.UpdateAllUpToDate" : "FILRODENSWMB.UI.UpdateAllUpToDateAll", { names: plan.current.map((map) => map.name).join(", ") }) : null,
             apart: [...plan.apart.map(rowOf).filter(Boolean), ...terrain],
             held: plan.held,
             heldLine: plan.held.length ? i18n.format("FILRODENSWMB.UI.UpdateAllHeld", { names: plan.held.join(", ") }) : null,
@@ -185,7 +186,7 @@ export class UpdateAll {
     /**
      * Runs the chosen maps in MAP_ORDER, each map type's by its run (MapRuns): the Geology map
      * refreshed, the Surface map's run, the Underground maps refreshed, then the settlement maps
-     * (with those the earlier runs left Out of date). A map the open world no longer holds is passed
+     * (each with those the earlier runs left Out of date). A map the open world no longer holds is passed
      * over; a run that stops (the Surface map's, cancelled) ends Update all there.
      */
     static async #runChosen(app, answer) {
@@ -203,21 +204,39 @@ export class UpdateAll {
      * run stopped part way (the rest not run).
      * @param {object} app
      * @param {{id: string, type: string}[]} maps
-     * @param {{follow?: boolean}} [options] - `follow`: runs that follow any that ran (settlement
-     *     maps Out of date after the Surface map's run) run too; not for a guard's chain, which
-     *     brings up to date only what the one map reads.
+     * @param {{follow?: boolean, runs?: {type: string, run: object}[]}} [options] - `runs`: the runs by
+     *     map type, in order (a test's own). `follow`: runs that follow any that ran (settlement
+     *     maps Out of date after the Surface map's run) run too, and so does a map that was up to
+     *     date until one of these runs changed what its own run reads (an Underground map's, after
+     *     the Surface map's); not for a guard's chain, which brings up to date only what the one
+     *     map reads.
      * @returns {Promise<{ran: boolean, stopped: boolean}>}
      */
-    static async runMaps(app, maps, { follow = true } = {}) {
+    static async runMaps(app, maps, { follow = true, runs = MapRuns.all() } = {}) {
         let ran = false;
         // Each of the world's maps by its id (Sub B2a1); settlement maps are the world's records, not its layers
         const held = (map) => map.type === "settlement" || !app.worldMap || !!app.worldMap(map.id);
-        for (const { type, run } of MapRuns.all()) {
+        // Only a map up to date before is followed: one left unticked stays as the user chose
+        const current = new Set(follow ? this.mapsOf(app).filter((map) => map.state === "current").map((map) => map.id) : []);
+        const followed = (type, done) => (ran ? this.mapsOf(app).filter((map) => map.type === type && map.state === "stale" && current.has(map.id) && !done.has(map.id)) : []);
+        for (const { type, run } of runs) {
             const chosen = maps.filter((map) => map.type === type && held(map));
-            if (!chosen.length && !(follow && run.followsRuns && ran)) continue;
-            const result = await run.run(app, chosen, { ran });
-            if (result?.ran) ran = true;
-            if (result?.stop) return { ran, stopped: true };
+            // A run that follows any that ran finds its own maps Out of date
+            if (run.followsRuns) {
+                if (!chosen.length && !(follow && ran)) continue;
+                const result = await run.run(app, chosen, { ran });
+                if (result?.ran) ran = true;
+                if (result?.stop) return { ran, stopped: true };
+                continue;
+            }
+            // Again while a run here leaves another of the same type Out of date (the bands below one)
+            const done = new Set(chosen.map((map) => map.id));
+            for (let next = [...chosen, ...followed(type, done)]; next.length; next = followed(type, done)) {
+                for (const map of next) done.add(map.id);
+                const result = await run.run(app, next, { ran });
+                if (result?.ran) ran = true;
+                if (result?.stop) return { ran, stopped: true };
+            }
         }
         return { ran, stopped: false };
     }

@@ -6074,8 +6074,10 @@ export class MapStudio {
                 this.currentSaveId = saved.mapId;
                 this.isDirty = false; // Successfully saved, map is no longer dirty
                 await Keeping.saved(this, saved.name, { counts: !!this.world?.maps?.length });
-                // A new saved map also belongs in the saved maps list, if it is showing
-                this.view?.render(createsNewMap && this.activeTool === "manage" ? ["toolbar", "context"] : ["toolbar"]);
+                // A new saved map also belongs in the saved maps list, if it is showing; the World
+                // overview's line says when the world was saved and what is unsaved
+                const shows = this.activeTool === "worldOverview" || (createsNewMap && this.activeTool === "manage");
+                this.view?.render(shows ? ["toolbar", "context"] : ["toolbar"]);
                 return true;
             }
             // The open world keeps its own name, not the one a copy was to have
@@ -9016,6 +9018,14 @@ export class MapStudio {
         return platform.i18n.format("FILRODENSWMB.UI.PixelScale", { distance: Measure.distance(mapUnitOf(this.uiState), km) });
     }
 
+    /** What the cut takes of each kind of map, in What is cut. */
+    static #CUT_WHAT = Object.freeze({
+        [MAP_TYPES.SURFACE]: "FILRODENSWMB.UI.CutWhatSurface",
+        [MAP_TYPES.GEOLOGY]: "FILRODENSWMB.UI.CutWhatGeology",
+        [MAP_TYPES.UNDERGROUND]: "FILRODENSWMB.UI.CutWhatUnderground",
+        [MAP_TYPES.AERIAL]: "FILRODENSWMB.UI.CutWhatAerial",
+    });
+
     /** What Cut regional world…'s panel, foot and bar read (board W7). */
     #cutContext() {
         const { i18n } = platform;
@@ -9038,6 +9048,8 @@ export class MapStudio {
             limit: this.#cropLimitText(),
             tooFine,
             infillOffered: this.#regionalInfillOffered(box, plan),
+            // Every map of the world is cut, each a row of What is cut
+            maps: this.worldMaps().map((map) => ({ icon: MapKinds.of(map.type).icon, name: this.#mapNames(map).full, what: MapStudio.#CUT_WHAT[map.type] })),
             held: i18n.format("FILRODENSWMB.UI.CutHeldLine", { name }),
             off: !plan ? i18n.localize("FILRODENSWMB.UI.WarnInvalidCrop") : tooFine ? this.#cropLimitText() : null,
         };
