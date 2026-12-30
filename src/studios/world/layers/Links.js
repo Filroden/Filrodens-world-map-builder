@@ -26,6 +26,33 @@ export function insidePolygon(points, x, y) {
     return inside;
 }
 
+/** The turns tried from the way to a cavern's heart, nearest first, in degrees. */
+const INSET_TURNS = Object.freeze([0, 45, -45, 90, -90, 135, -135, 180]);
+/** How many times the step in is halved where no turn lies inside. */
+const INSET_HALVINGS = 4;
+
+/**
+ * A point of a polygon's outline moved in by a step: the step itself wherever that lies inside,
+ * else turned aside, else a shorter one, so a wall that bends back never leaves the point in rock.
+ * @param {number[]} points - The polygon, flat.
+ * @param {{x: number, y: number}} from - The point on its outline.
+ * @param {number} dx - The step in.
+ * @param {number} dy
+ * @returns {{x: number, y: number}}
+ */
+export function insetPoint(points, from, dx, dy) {
+    for (let k = 0, share = 1; k <= INSET_HALVINGS; k++, share /= 2) {
+        for (const turn of INSET_TURNS) {
+            const a = (turn * Math.PI) / HALF_TURN_DEG;
+            // No turn: the step as given, to the last digit
+            const [ux, uy] = turn ? [dx * Math.cos(a) - dy * Math.sin(a), dx * Math.sin(a) + dy * Math.cos(a)] : [dx, dy];
+            const point = { x: from.x + ux * share, y: from.y + uy * share };
+            if (insidePolygon(points, point.x, point.y)) return point;
+        }
+    }
+    return { x: from.x + dx, y: from.y + dy };
+}
+
 /** A polygon's bounds `[x0, y0, x1, y1]`. */
 function boundsOf(points) {
     let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
@@ -51,7 +78,8 @@ export function bearingOf(fromX, fromY, toX, toY) {
  *
  * - **Cave mouths** (Y2's entrances): where a top-band cavern comes up under steep dry land. For
  *   each generated cavern of the top band, the point of its wall under the steepest dry ground,
- *   moved a little in towards its heart so the mouth lies in the cavern; kept where that ground
+ *   moved a little in towards its heart so the mouth lies in the cavern (turned aside where a bay
+ *   of the wall lies that way; see insetPoint); kept where that ground
  *   is at least STEEP_DEG and CLEAR_OF_SURFACE_KM clear of every settlement on the Surface map; the
  *   steepest ENTRANCE_SHARE of the top band's caverns get one. Id `m<cavern id>`.
  * - **Shafts:** where a cavern of one band lies over a cavern of the band right below, at a point
@@ -87,8 +115,7 @@ export const Links = Object.freeze({
             }
             if (!best || best.slope < STEEP_DEG) continue;
             const [hx, hy] = cavern.heart ?? [best.x, best.y];
-            const x = best.x + (hx - best.x) * INSET;
-            const y = best.y + (hy - best.y) * INSET;
+            const { x, y } = insetPoint(cavern.points, best, (hx - best.x) * INSET, (hy - best.y) * INSET);
             if (settlements.some((place) => Math.hypot(place.x - x, place.y - y) < clearPx)) continue;
             found.push({ cavern: cavern.id, x, y, slope: best.slope });
         }

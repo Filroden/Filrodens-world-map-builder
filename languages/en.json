@@ -1440,7 +1440,7 @@
     "FILRODENSWMB.UI.UndergroundSpacing": "Cavern spacing",
     "FILRODENSWMB.UI.UndergroundSpacingHint": "How far apart caverns can be. Wider spacing gives fewer caverns, further apart, with longer tunnels between them.",
     "FILRODENSWMB.UI.UndergroundSize": "Cavern size",
-    "FILRODENSWMB.UI.UndergroundSizeHint": "How large a typical cavern is. Every cavern grows or shrinks with it, and a larger cavern is taller too.",
+    "FILRODENSWMB.UI.UndergroundSizeHint": "The radius of a typical cavern. Every cavern grows or shrinks with it, and a larger cavern is taller too, up to 40% of the band’s height.",
     "FILRODENSWMB.UI.UndergroundLoops": "Loops",
     "FILRODENSWMB.UI.UndergroundLoopsHint": "How many of the short ways between caverns also become side tunnels. More gives more loops, so more than one way between caverns.",
     "FILRODENSWMB.UI.UndergroundFracture": "Cavern fracture",

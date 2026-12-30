@@ -4,6 +4,7 @@ import { MapImport } from "../data/MapImport.js";
 import { createRoute } from "../mesh/Schema.js";
 import { LayerFile } from "./LayerFile.js";
 import { FRACTURE } from "./Caverns.js";
+import { Frame } from "./Frame.js";
 import { REALM_DEFAULTS, REALM_VERSION } from "./Realm.js";
 import { WATER_CHOICES, WATER_DEFAULTS, Water } from "./Water.js";
 
@@ -72,15 +73,22 @@ export const UNDERGROUND_FILE_VERSION = 1;
  * control moves by.
  */
 export const SETTING_LIMITS = Object.freeze({
-    spacingKm: Object.freeze({ min: 20, max: 400, step: 5 }),
-    sizeKm: Object.freeze({ min: 0.5, max: 12, step: 0.1 }),
+    spacingKm: Object.freeze({ min: 20, max: 1000, step: 5 }),
+    sizeKm: Object.freeze({ min: 0.5, max: 40, step: 0.1 }),
     loops: Object.freeze({ min: 0, max: 1, step: 0.01 }),
     fracture: Object.freeze({ min: 0, max: 1, step: 0.01 }),
     waterLevel: Object.freeze({ min: 0, max: 1, step: 0.01 }),
     lakes: Object.freeze({ min: 0, max: 1, step: 0.01 }),
 });
 
-/** Every setting's default: the network's, Medium fracture, and the water's (Ken, 2026-12-05). */
+/**
+ * A new Underground map's Cavern spacing and Cavern size as shares of the world's longer side (Ken,
+ * 2026-12-30: 150 km and 8.2 km on P0JBVA, about 4,300 km across), so its caverns read at any
+ * world size (see UndergroundFile.defaultsFor).
+ */
+const DEFAULT_SHARES = Object.freeze({ spacingKm: 0.035, sizeKm: 0.0019 });
+
+/** Every setting's default: the network's, Medium fracture, and the water's (Ken, 2026-12-05). What a saved setting that can't be read takes; a new map's spacing and size are its world's (defaultsFor). */
 export const SETTING_DEFAULTS = Object.freeze({ ...REALM_DEFAULTS, fracture: FRACTURE.DEFAULT, ...WATER_DEFAULTS });
 
 /** The Terrain card's settings (Sub B2b1b): how the caverns are drawn and their water, applied at once, never remaking them. */
@@ -110,6 +118,16 @@ const MESH_POSITIVE = Object.freeze(["spacing", "modelSpacingKm", "modelSpacingP
 const MESH_WHOLE = Object.freeze(["seed", "cells", "version"]);
 
 export class UndergroundFile {
+    /**
+     * A new Underground map's settings for a world: Cavern spacing and Cavern size from its longer
+     * side (DEFAULT_SHARES), within their limits and on their steps; the rest SETTING_DEFAULTS.
+     * @param {{width: number, height: number, kmPerPx: number}|null} frame
+     * @returns {object}
+     */
+    static defaultsFor(frame) {
+        return { ...SETTING_DEFAULTS, ...Frame.sharesOf(frame, DEFAULT_SHARES, SETTING_LIMITS) };
+    }
+
     /**
      * A new Underground map's file, not made yet.
      * @param {object} fields

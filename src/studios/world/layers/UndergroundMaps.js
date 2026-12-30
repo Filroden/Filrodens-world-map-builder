@@ -1,5 +1,6 @@
 import { BAND_LIMITS, MAP_TYPES, MAX_UNDERGROUND, WorldRecord } from "../../../kernel/worlds/WorldRecord.js";
 import { platform } from "../../../platform/index.js";
+import { Frame } from "./Frame.js";
 import { UndergroundFile } from "./UndergroundFile.js";
 import { UndergroundMap } from "./UndergroundMap.js";
 import { LayerLoad } from "./LayerLoad.js";
@@ -203,19 +204,28 @@ export class UndergroundMaps {
         return (this.#app.worldState ?? this.#app.uiState).mapSeed;
     }
 
+    /** A new Underground map's settings in this world (UndergroundFile.defaultsFor), which a double-click returns Map setup's sliders to. */
+    defaults() {
+        const app = this.#app;
+        const { latTop, latBottom, world } = app.uiState ?? {};
+        return UndergroundFile.defaultsFor(Frame.of({ mapWidth: app.mapWidth, mapHeight: app.mapHeight, world: world ?? null, params: { latTop, latBottom } }));
+    }
+
     /**
      * Adds an Underground map (Add a map…): numbered, named if given, with its band, its network
-     * made from the digest the Surface map gives now. Marks nothing saved: the next save writes it.
-     * @param {{name?: string, band: {top: number, bottom: number}}} options
+     * made from the digest the Surface map gives now, its caverns sized to the world
+     * (UndergroundFile.defaultsFor) but for any settings given. Marks nothing saved: the next save
+     * writes it.
+     * @param {{name?: string, band: {top: number, bottom: number}, settings?: object}} options
      * @returns {Promise<UndergroundMap|null>} The map, or null when it can't be made.
      */
-    async add({ name = "", band }) {
+    async add({ name = "", band, settings = {} }) {
         const number = this.nextNumber();
         if (!number || this.bandRefusal(band)) return null;
         await this.#app.geology?.ready?.();
         const surface = this.#app.geology?.surface;
         if (!surface) return null;
-        const file = UndergroundFile.create({ number, name, seed: UndergroundFile.seedFor(this.#worldSeed, number), band });
+        const file = UndergroundFile.create({ number, name, seed: UndergroundFile.seedFor(this.#worldSeed, number), band, settings: { ...this.defaults(), ...settings } });
         if (!file) return null;
         const map = new UndergroundMap(this.#app, { file });
         if (!map.makeable || !(await map.make(surface))) return null;
@@ -236,7 +246,7 @@ export class UndergroundMaps {
         await this.#app.geology?.ready?.();
         const surface = this.#app.geology?.surface;
         if (!surface) return null;
-        const file = UndergroundFile.create({ number: held.number, name: held.name, seed: UndergroundFile.seedFor(this.#worldSeed, held.number), band: held.band });
+        const file = UndergroundFile.create({ number: held.number, name: held.name, seed: UndergroundFile.seedFor(this.#worldSeed, held.number), band: held.band, settings: this.defaults() });
         if (!file) return null;
         const map = new UndergroundMap(this.#app, { file, mapId });
         if (!map.makeable || !(await map.make(surface))) return null;

@@ -29,7 +29,7 @@ installPlatform({
 const { FILRODENSWMB } = await import("../../src/config.js");
 const { LINK_KINDS, MAP_TYPES, WorldRecord } = await import("../../src/kernel/worlds/WorldRecord.js");
 const { Worlds } = await import("../../src/kernel/worlds/Worlds.js");
-const { Links, insidePolygon, bearingOf } = await import("../../src/studios/world/layers/Links.js");
+const { Links, insetPoint, insidePolygon, bearingOf } = await import("../../src/studios/world/layers/Links.js");
 const { WorldLinks } = await import("../../src/studios/world/app/WorldLinks.js");
 const { Digest } = await import("../../src/studios/world/layers/Digest.js");
 
@@ -118,6 +118,16 @@ test("bearings run clockwise from north; a point inside a polygon", () => {
     const square = [0, 0, 10, 0, 10, 10, 0, 10];
     assert.ok(insidePolygon(square, 5, 5));
     assert.ok(!insidePolygon(square, 15, 5));
+});
+
+test("a cave mouth moved in from its wall lies in its cavern, also where the wall bends back; the plain step is kept wherever it does", () => {
+    const square = [0, 0, 10, 0, 10, 10, 0, 10];
+    assert.deepEqual(insetPoint(square, { x: 0, y: 0 }, 1, 2), { x: 1, y: 2 });
+    // A U: from the top of its left arm, the way to a heart in the right arm crosses the bay
+    const bay = [0, 0, 3, 0, 3, 8, 7, 8, 7, 0, 10, 0, 10, 10, 0, 10];
+    assert.ok(!insidePolygon(bay, 3 + 1, 0 + 0.5));
+    const moved = insetPoint(bay, { x: 3, y: 0 }, 1, 0.5);
+    assert.ok(insidePolygon(bay, moved.x, moved.y));
 });
 
 test("cave mouths on dry ground at least STEEP_DEG steep, clear of the surface's settlements, each reading the digest at its point", { skip: SURFACE_SKIP }, async () => {

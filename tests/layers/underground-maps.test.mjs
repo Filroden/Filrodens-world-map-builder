@@ -17,7 +17,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { installPlatform, platform } from "../../src/platform/index.js";
 import { createWebStore, MemoryRecords } from "../../src/platform/web/store.js";
-import { SURFACE_SKIP, loadP0Digest, loadP0Surface, p0Studio } from "./helpers.mjs";
+import { BASELINE_CAVERNS, SURFACE_SKIP, loadP0Digest, loadP0Surface, p0Studio } from "./helpers.mjs";
 
 const records = new MemoryRecords();
 const notices = [];
@@ -39,7 +39,7 @@ test("added with the lowest free number and the next band, refused where a band 
     const app = await studio();
     const maps = app.underground;
     assert.deepEqual(maps.nextBand(), { top: 0.5, bottom: 2 }, "the first: the prototype's band");
-    const first = await maps.add({ band: maps.nextBand() });
+    const first = await maps.add({ band: maps.nextBand(), settings: BASELINE_CAVERNS });
     assert.equal(first.number, 1);
     assert.equal(first.id, "underground-1", "an id from its number before its first save");
     assert.equal(first.file.seed, "P0JBVA-1");
@@ -58,6 +58,18 @@ test("added with the lowest free number and the next band, refused where a band 
     assert.equal(second.number, 3);
     assert.equal(deep.names.short, "the Deeps");
     assert.equal(maps.find("underground-2"), deep);
+});
+
+test("a new map's caverns are sized to its world, also one made again; a given setting is kept (Ken, 2026-12-30)", { skip: SURFACE_SKIP }, async () => {
+    const app = await studio();
+    const map = await app.underground.add({ band: { top: 0.5, bottom: 2 } });
+    assert.deepEqual([map.file.settings.spacingKm, map.file.settings.sizeKm], [150, 8.2]);
+    app.underground.maps = [];
+    app.underground.leftOut = [{ mapId: "u1", number: 1, name: "", band: { top: 0.5, bottom: 2 } }];
+    const again = await app.underground.remake("u1");
+    assert.deepEqual([again.file.settings.spacingKm, again.file.settings.sizeKm], [150, 8.2]);
+    const given = await app.underground.add({ band: { top: 2, bottom: 3 }, settings: { sizeKm: 12 } });
+    assert.deepEqual([given.file.settings.spacingKm, given.file.settings.sizeKm], [150, 12]);
 });
 
 test("a map added or made again with the Aerial map in view takes the world's seed", { skip: SURFACE_SKIP }, async () => {
@@ -254,7 +266,7 @@ test("a regional world's Underground maps are carried: never out of date, never 
 
 test("records (Sub B2b1): the caverns polygons, the tunnels routes on the band's mesh, as the network made them", { skip: SURFACE_SKIP }, async () => {
     const app = await studio();
-    const map = await app.underground.add({ band: { top: 0.5, bottom: 2 } });
+    const map = await app.underground.add({ band: { top: 0.5, bottom: 2 }, settings: BASELINE_CAVERNS });
     assert.equal(map.caverns.length, 509);
     assert.ok(map.caverns.every((cavern) => cavern.points.length >= 6 && cavern.generated?.kind === "cavern"));
     assert.equal(map.routes.length, 671);
@@ -326,7 +338,7 @@ test("Water level and Lakes (Sub B2b1b): applied at once, nothing remade, never 
     const { FILRODENSWMB } = await import("../../src/config.js");
     const FLOODED = FILRODENSWMB.ROUTES.FLOODED_TUNNEL_STYLE;
     const app = await studio();
-    const map = await app.underground.add({ band: { top: 0.5, bottom: 2 } });
+    const map = await app.underground.add({ band: { top: 0.5, bottom: 2 }, settings: BASELINE_CAVERNS });
     assert.deepEqual([map.file.settings.waterLevel, map.file.settings.lakes], [0.2, 0.5], "Ken's defaults");
     const { caverns, mask } = map;
     const kinds = { ...map.summary.kinds };

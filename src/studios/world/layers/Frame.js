@@ -58,6 +58,28 @@ export class Frame {
         return { x: (rx - frame.originX) * frame.zoom, y: (ry - frame.originY) * frame.zoom };
     }
 
+    /**
+     * A new layer map's settings sized to its world: each share of the frame's longer side in km,
+     * on its setting's step and within its limits (the Aerial map's islands, an Underground map's
+     * caverns).
+     * @param {{width: number, height: number, kmPerPx: number}|null} frame
+     * @param {Object<string, number>} shares - Each setting's share of the longer side.
+     * @param {Object<string, {min: number, max: number, step: number}>} limits - Each setting's limits, in km.
+     * @returns {Object<string, number>|null} The settings in km, or null for a frame with no size.
+     */
+    static sharesOf(frame, shares, limits) {
+        const sideKm = Math.max(frame?.width ?? 0, frame?.height ?? 0) * (frame?.kmPerPx ?? 0);
+        if (!(sideKm > 0)) return null;
+        return Object.fromEntries(
+            Object.entries(shares).map(([key, share]) => {
+                const { min, max, step } = limits[key];
+                // To twelve figures, so a step of a tenth leaves no binary tail
+                const stepped = Number((Math.round((sideKm * share) / step) * step).toPrecision(12));
+                return [key, Math.min(max, Math.max(min, stepped))];
+            }),
+        );
+    }
+
     /** A positive number, or the fallback. */
     static #positive(value, fallback) {
         const number = Number(value);

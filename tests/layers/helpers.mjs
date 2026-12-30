@@ -91,12 +91,15 @@ export async function p0Studio({ world = null } = {}) {
     return app;
 }
 
+/** The Cavern spacing and Cavern size the P0JBVA baselines were made with (a new map's until 2026-12-30; now sized to the world). */
+export const BASELINE_CAVERNS = Object.freeze({ spacingKm: 110, sizeKm: 2.6 });
+
 let p0Map = null;
-/** P0JBVA's first Underground map (band 0.5 to 2 km), made once per test file: {app, map}. */
+/** P0JBVA's first Underground map (band 0.5 to 2 km, BASELINE_CAVERNS), made once per test file: {app, map}. */
 export async function loadP0Underground() {
     if (p0Map) return p0Map;
     const app = await p0Studio();
-    const map = await app.underground.add({ band: { top: 0.5, bottom: 2 } });
+    const map = await app.underground.add({ band: { top: 0.5, bottom: 2 }, settings: BASELINE_CAVERNS });
     p0Map = { app, map };
     return p0Map;
 }

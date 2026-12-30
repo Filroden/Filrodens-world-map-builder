@@ -50,11 +50,13 @@ export class UndergroundPanel {
         // Shown as drafted: Map setup's changes wait for Remake caverns… (Ken, 2026-12-02)
         const drafted = map.drafted;
         const refusal = map.draft.band ? app.underground.bandRefusal(map.draft.band, map.id) : null;
+        // A double-click returns a slider to the world's own default (UndergroundMaps.defaults), in km as it is stored
+        const defaults = app.underground.defaults();
         // A distance steps in the world's unit, its km kept (see RangeMeasure)
         const field = (key, label, hint, measured = false) => {
             const limits = SETTING_LIMITS[key];
             const control = measured ? RangeMeasure.control({ ...limits, value: drafted.settings[key], scale: 1 / unit.km }) : { value: drafted.settings[key], ...limits };
-            return { key, name: `${FIELD_PREFIX}${key}`, value: control.value, min: control.min, max: control.max, step: control.step, measure: control.measure ?? null, display: control.display ?? null, unit: measured ? unit.name : null, label, hint, resetTo: String(SETTING_DEFAULTS[key]) };
+            return { key, name: `${FIELD_PREFIX}${key}`, value: control.value, min: control.min, max: control.max, step: control.step, measure: control.measure ?? null, display: control.display ?? null, unit: measured ? unit.name : null, label, hint, resetTo: String(defaults[key]) };
         };
         return {
             id: map.id,

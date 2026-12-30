@@ -54,7 +54,9 @@ export const REALM = Object.freeze({
     /** Spread of the log-normal cavern sizes. */
     SIZE_SPREAD: 0.85,
     MIN_RADIUS_KM: 0.6,
+    /** The largest cavern's radius, up to a Cavern size of CAP_SIZE_KM; past it the cap grows in step with Cavern size (see Realm.maxRadiusKm). */
     MAX_RADIUS_KM: 45,
+    CAP_SIZE_KM: 12,
     /** A side tunnel joins caverns at most this many spacings apart. */
     LOOP_REACH: 2.2,
     /** When choosing the main ways, a tunnel's cost rises by this much times the share of its course through a breach. */
@@ -135,6 +137,16 @@ export class Realm {
         return { nodes, sites, breached };
     }
 
+    /**
+     * The largest radius a cavern takes at a Cavern size: MAX_RADIUS_KM up to CAP_SIZE_KM, so every
+     * map made at those sizes stays as it was, then the same multiple of the size.
+     * @param {number} sizeKm
+     * @returns {number} In km.
+     */
+    static maxRadiusKm(sizeKm) {
+        return REALM.MAX_RADIUS_KM * Math.max(1, sizeKm / REALM.CAP_SIZE_KM);
+    }
+
     /** The cavern at one site under the rock above it, or null where the site holds none. */
     static #cavernAt({ i, j, x, y, above, topM, seed, sizeKm }) {
         const rockM = above.lowM + topM;
@@ -144,7 +156,7 @@ export class Realm {
         const u1 = Math.max(REALM.MIN_UNIFORM, Noise.hash01(i, j, seed, DRAW.SIZE_A));
         const u2 = Noise.hash01(i, j, seed, DRAW.SIZE_B);
         const normal = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
-        const radiusKm = Math.min(REALM.MAX_RADIUS_KM, Math.max(REALM.MIN_RADIUS_KM, sizeKm * Math.exp(REALM.SIZE_SPREAD * normal) * (0.5 + cover)));
+        const radiusKm = Math.min(Realm.maxRadiusKm(sizeKm), Math.max(REALM.MIN_RADIUS_KM, sizeKm * Math.exp(REALM.SIZE_SPREAD * normal) * (0.5 + cover)));
         // The seepage above it (the digest's moisture), kept so its floor's biome and its pool stay
         // as made until the caverns are (see UndergroundFloor and Water)
         return { id: `c${i}_${j}`, i, j, x, y, radiusKm: +radiusKm.toFixed(3), rockM: Math.round(rockM), moisture: Math.round(above.moisture * MOISTURE_STEPS) / MOISTURE_STEPS };

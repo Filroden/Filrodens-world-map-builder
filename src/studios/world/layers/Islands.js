@@ -1,4 +1,5 @@
 import { Caverns } from "./Caverns.js";
+import { Frame } from "./Frame.js";
 import { Noise } from "./Noise.js";
 
 /**
@@ -79,13 +80,7 @@ export class Islands {
      * @returns {object}
      */
     static defaultsFor(frame) {
-        const sideKm = Math.max(frame?.width ?? 0, frame?.height ?? 0) * (frame?.kmPerPx ?? 0);
-        if (!(sideKm > 0)) return { ...ISLAND_DEFAULTS };
-        const of = (key) => {
-            const { min, max, step } = ISLAND_LIMITS[key];
-            return Math.min(max, Math.max(min, Math.round((sideKm * DEFAULT_SHARES[key]) / step) * step));
-        };
-        return { ...ISLAND_DEFAULTS, spacingKm: of("spacingKm"), sizeKm: of("sizeKm") };
+        return { ...ISLAND_DEFAULTS, ...Frame.sharesOf(frame, DEFAULT_SHARES, ISLAND_LIMITS) };
     }
 
     /**

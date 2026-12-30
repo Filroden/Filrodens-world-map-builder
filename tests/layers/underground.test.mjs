@@ -82,6 +82,31 @@ test("caverns are kept by the rock over the band: none where it is breached, mor
     for (const node of network.nodes) assert.ok(node.radiusKm >= REALM.MIN_RADIUS_KM && node.radiusKm <= REALM.MAX_RADIUS_KM);
 });
 
+test("the largest cavern grows with Cavern size past 12 km, and is 45 km up to it, so maps made at those sizes stay as they were", { skip: SURFACE_SKIP }, () => {
+    for (const sizeKm of [0.5, 2.6, 8, 12]) assert.equal(Realm.maxRadiusKm(sizeKm), 45);
+    assert.equal(Realm.maxRadiusKm(24), 90);
+    const { digest, frame } = p0Made();
+    const build = (spacingKm, sizeKm) => Realm.build({ digest, frame, band: BAND, seed: Noise.seedOf("P0JBVA-1"), settings: { spacingKm, sizeKm } });
+    const largest = (network) => Math.max(...network.nodes.map((node) => node.radiusKm));
+    // The tutorial's settings: the network as it was before the cap grew
+    const tutorial = build(200, 12);
+    assert.equal(Realm.fingerprint(tutorial), "4287c5f9");
+    assert.equal(largest(tutorial), 45);
+    assert.ok(largest(build(200, 24)) > 45 && largest(build(200, 24)) <= 90);
+});
+
+test("a new Underground map's Cavern spacing and Cavern size follow the world's size, within their limits (Ken, 2026-12-30)", () => {
+    const of = (width, height, kmPerPx) => UndergroundFile.defaultsFor({ width, height, kmPerPx });
+    const pair = (settings) => [settings.spacingKm, settings.sizeKm];
+    assert.deepEqual(of(2000, 1600, 2.153378740491324), { ...SETTING_DEFAULTS, spacingKm: 150, sizeKm: 8.2 }, "P0JBVA");
+    assert.deepEqual(pair(of(1000, 1000, 3.4454)), [120, 6.5], "a new 1000 x 1000 world");
+    assert.deepEqual(pair(of(100, 1000, 0.01)), [20, 0.5], "a very small one");
+    assert.deepEqual(pair(of(10000, 1000, 10)), [1000, 40], "a very large one");
+    assert.deepEqual(UndergroundFile.defaultsFor(null), { ...SETTING_DEFAULTS });
+    // A file whose settings can't be read keeps the plain defaults
+    assert.deepEqual(UndergroundFile.settings({}), { ...SETTING_DEFAULTS });
+});
+
 test("the surface floods nothing (Sub B2b1b): every cavern keeps its seepage and no kind, sized by the rock alone; a tunnel's cost counts breaches only", { skip: SURFACE_SKIP }, () => {
     const { digest, network, caverns, frame } = p0Made();
     const topM = BAND.top * 1000;
