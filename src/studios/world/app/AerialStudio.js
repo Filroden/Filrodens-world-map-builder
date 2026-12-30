@@ -240,13 +240,12 @@ export const AerialStudio = Object.freeze({
         const unit = mapUnitOf(app.uiState);
         const readOnly = app.viewOnly || !map.makeable;
         const drafted = map.drafted;
-        // A double-click returns a slider to the world's own default (Islands.defaultsFor), in the slider's unit
+        // A double-click returns a slider to the world's own default (Islands.defaultsFor), in km as it is stored
         const defaults = Islands.defaultsFor(Frame.of({ mapWidth: app.mapWidth, mapHeight: app.mapHeight, world: app.worldState?.world ?? null }));
         const row = (field) => {
             const limits = ISLAND_LIMITS[field.key];
             const control = field.measured ? RangeMeasure.control({ ...limits, value: drafted.settings[field.key], scale: 1 / unit.km }) : { value: drafted.settings[field.key], ...limits };
-            const resetTo = field.measured ? RangeMeasure.control({ ...limits, value: defaults[field.key], scale: 1 / unit.km }).value : defaults[field.key];
-            return { key: field.key, name: `${FIELD_PREFIX}${field.key}`, value: control.value, min: control.min, max: control.max, step: control.step, measure: control.measure ?? null, display: control.display ?? null, unit: field.measured ? unit.name : null, label: field.label, hint: field.hint, resetTo: String(resetTo) };
+            return { key: field.key, name: `${FIELD_PREFIX}${field.key}`, value: control.value, min: control.min, max: control.max, step: control.step, measure: control.measure ?? null, display: control.display ?? null, unit: field.measured ? unit.name : null, label: field.label, hint: field.hint, resetTo: String(defaults[field.key]) };
         };
         return {
             id: map.id,

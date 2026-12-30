@@ -82,6 +82,17 @@ test("a new Aerial map's Island spacing and Island size follow the world's size:
     assert.deepEqual(Islands.defaultsFor(null), { ...ISLAND_DEFAULTS });
 });
 
+test("Map setup's sliders return to the world's own defaults in km, as they are stored, whatever the world's unit", { skip: SURFACE_SKIP }, async () => {
+    const { AerialStudio } = await import("../../src/studios/world/app/AerialStudio.js");
+    for (const unit of [{}, { mapUnit: "leagues", mapUnitKm: 4.8 }]) {
+        const app = await studio();
+        Object.assign(app.uiState, unit);
+        app.aerialShown = await app.aerial.add();
+        const resets = Object.fromEntries(AerialStudio.context(app).settings.map((row) => [row.key, row.resetTo]));
+        assert.deepEqual(resets, { spacingKm: "450", sizeKm: "60" }, unit.mapUnit ?? "km");
+    }
+});
+
 test("islands are placed over land and sea alike", { skip: SURFACE_SKIP }, async () => {
     const frame = p0Frame();
     const digest = Digest.unpack((await loadP0Digest()).record);
