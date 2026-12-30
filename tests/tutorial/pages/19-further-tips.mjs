@@ -25,7 +25,7 @@ const TOWNS = [
 ];
 
 /** Above the new map's top edge, in its margin: a right-click there finishes a shape. */
-const FINISH_AT = [600, -60];
+const FINISH_AT = [600, -25];
 
 const INSPECTOR = "dialog.fwmb-inspector[open]";
 const DIALOG = "dialog.fwmb-overlay-modal[open]";
@@ -253,7 +253,7 @@ The first part uses The Red Hills, but any world with ruined towns will do. The 
         {
             id: "finished",
             title: "See the finished island",
-            instruction: "Click **Update 2 maps**, and wait for it to finish. Then choose **Surface map** in the layer switcher. The island has realms, roads and names, and your four towns are among them if you zoom in. From here you can do everything in this tutorial with it: choose its cultures, write its history, or cut a regional world of its own.",
+            instruction: "Click **Update 2 maps**, and wait for it to finish. Then choose **Surface map** in the layer switcher. The island has realms, roads and names, but only its larger places show at first. On the map controls, click **Show**, then **Detail**, and choose **Local**: your four towns are there among the rest. Click **Save world**. From here you can do everything in this tutorial with it: choose its cultures, write its history, or cut a regional world of its own.",
             action: [
                 { do: "click", target: `${DIALOG} [data-overlay-action="run"]`, label: "Update 2 maps" },
                 { do: "settle" },
@@ -261,10 +261,17 @@ The first part uses The Red Hills, but any world with ruined towns will do. The 
                 { do: "click", target: '.fwmb-layers .fwmb-layer[aria-label^="Surface map"]', label: "Surface map" },
                 { do: "settle" },
                 { do: "camera", view: "fit" },
+                { do: "click", target: MENU("Show"), label: "Show on the map controls" },
+                { do: "click", target: '[data-action="openShowPart"][data-show-part="detail"]', label: "Detail" },
+                { do: "click", target: '[data-action="setDetailLevel"][data-detail-level="3"]', label: "Local" },
+                { do: "key", key: "Escape", label: "Close the menu." },
+                { do: "settle" },
+                { do: "click", target: '[data-action="saveMap"]', label: "Save world" },
+                { do: "expect", check: (studio) => (studio.uiState.detailLevel === 3 && !studio.isDirty) || "the island was not saved at the Local detail level", within: 60000 },
             ],
             screenshot: { name: "ashgrove", region: { map: WHOLE }, mapOnly: true },
             caption: "The Isle of Ashgrove, from a sketch to a world with realms and roads.",
-            narration: "Click Update, and wait for it to finish. Then go back to the Surface map. What began as a sketch is now a world, with realms and roads, and with your own four towns among them. And everything you've learned in this tutorial works here too. Now it's time to make a world of your own.",
+            narration: "Click Update, and wait for it to finish. Then go back to the Surface map. What began as a sketch is now a world, with realms and roads. Click Show, then Detail, and pick Local, and there are your own four towns among the rest. Save it one last time. Everything you've learned in this tutorial works here too. Now it's time to make a world of your own.",
             pause: 5,
         },
     ],

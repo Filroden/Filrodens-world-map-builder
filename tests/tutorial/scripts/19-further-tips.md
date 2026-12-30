@@ -224,7 +224,7 @@
 
 ## 12. See the finished island
 
-**Narration:** Click Update, and wait for it to finish. Then go back to the Surface map. What began as a sketch is now a world, with realms and roads, and with your own four towns among them. And everything you've learned in this tutorial works here too. Now it's time to make a world of your own.
+**Narration:** Click Update, and wait for it to finish. Then go back to the Surface map. What began as a sketch is now a world, with realms and roads. Click Show, then Detail, and pick Local, and there are your own four towns among the rest. Save it one last time. Everything you've learned in this tutorial works here too. Now it's time to make a world of your own.
 
 **On screen:**
 
@@ -233,6 +233,12 @@
 - Click Surface map.
 - Wait for the map to update.
 - Reset view.
+- Click Show on the map controls.
+- Click Detail.
+- Click Local.
+- Close the menu.
+- Wait for the map to update.
+- Click Save world.
 
 **Camera:** the map from 0, 0 to 1200, 900
 

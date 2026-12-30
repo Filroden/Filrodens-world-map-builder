@@ -1,7 +1,7 @@
 {
   "format": "fwmb-world",
   "formatVersion": 5,
-  "exportedAt": "2026-12-29T16:41:11.732Z",
+  "exportedAt": "2026-12-30T10:14:13.648Z",
   "module": {
     "version": "5.0.0"
   },
@@ -805,7 +805,7 @@
         "gridType": "square",
         "gridSize": 50,
         "gridVisible": false,
-        "detailLevel": 1,
+        "detailLevel": 3,
         "avoidLabelOverlaps": true,
         "symbolSize": null,
         "hiddenLabelStyles": [],
@@ -28933,7 +28933,7 @@
         "version": 1,
         "rules": 1,
         "madeFrom": "b75577c6fb988743e748dc96ca0816c1",
-        "madeAt": "2026-12-29T16:40:20.648Z",
+        "madeAt": "2026-12-30T10:12:25.624Z",
         "seed": "51745D",
         "strokes": [],
         "deposits": {
