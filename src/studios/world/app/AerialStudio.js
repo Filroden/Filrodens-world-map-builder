@@ -241,7 +241,7 @@ export const AerialStudio = Object.freeze({
         const readOnly = app.viewOnly || !map.makeable;
         const drafted = map.drafted;
         // A double-click returns a slider to the world's own default (Islands.defaultsFor), in km as it is stored
-        const defaults = Islands.defaultsFor(Frame.of({ mapWidth: app.mapWidth, mapHeight: app.mapHeight, world: app.worldState?.world ?? null }));
+        const defaults = Islands.defaultsFor(Frame.ofStudio(app));
         const row = (field) => {
             const limits = ISLAND_LIMITS[field.key];
             const control = field.measured ? RangeMeasure.control({ ...limits, value: drafted.settings[field.key], scale: 1 / unit.km }) : { value: drafted.settings[field.key], ...limits };

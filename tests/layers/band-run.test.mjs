@@ -200,6 +200,48 @@ test("its fingerprint moves with what the band reads: its homelands, its setting
     assert.deepEqual(changed(), []);
 });
 
+test("a population entered on a band's pin is its run's to build to, and marks the run out of date", { skip: SURFACE_SKIP }, () => {
+    const { app, deep } = world;
+    const changed = () => BandGeneration.onBand(app, deep, () => RunInputs.changed(app, UNDERGROUND_INPUTS));
+    const seats = () => BandGeneration.seats(app, deep, BandGeneration.cells(app, deep));
+    const before = seats();
+    const pin = made(deep, "town").find((each) => !each.generated.edited && !each.generated.locked);
+    assert.ok(!before.some((seat) => seat.pin === pin.id), "a generated pin is no seat");
+    pin.userFigures = { population: 25000 };
+    try {
+        const own = seats().find((seat) => seat.pin === pin.id);
+        assert.equal(own?.target, 25000);
+        assert.deepEqual(changed(), ["seats"]);
+        // On a style of no tier it is a seat of its own kind, from a town's population up
+        const style = pin.pinStyle;
+        pin.pinStyle = "none";
+        assert.equal(seats().find((seat) => seat.pin === pin.id)?.kind, "entered");
+        pin.userFigures.population = 40;
+        assert.ok(!seats().some((seat) => seat.pin === pin.id), "a village's figure builds no town");
+        pin.pinStyle = style;
+    } finally {
+        delete pin.userFigures;
+    }
+    assert.deepEqual([seats(), changed()], [before, []]);
+});
+
+test("a run held to an entered population makes that town of it", { skip: SURFACE_SKIP }, async () => {
+    const { app, deep } = world;
+    const pin = made(deep, "town").sort((a, b) => a.generated.population - b.generated.population).at(-3);
+    const settings = BandGeneration.settings(app, deep);
+    pin.userFigures = { population: Math.round(pin.generated.population / 2) };
+    try {
+        const built = BandGeneration.cells(app, deep, settings.world?.density ?? 1);
+        const seat = BandGeneration.seats(app, deep, built).find((each) => each.pin === pin.id);
+        const result = await runGenerator(BandGeneration.payload(app, deep, settings, built), quick);
+        const place = result.places.find((each) => each.seat?.includes(pin.id));
+        assert.ok(place, "its town is the pin's");
+        assert.ok(Math.abs(place.population / seat.target - 1) < 0.05, `${place.population} for ${seat.target}`);
+    } finally {
+        delete pin.userFigures;
+    }
+});
+
 test("a band run again with the same settings gives the same places, named alike", { skip: SURFACE_SKIP }, async () => {
     const { app, deep } = world;
     const places = () => made(deep, "town").map((pin) => [pin.name, Math.round(pin.x), Math.round(pin.y), pin.generated.tier]).sort((a, b) => (a[0] < b[0] ? -1 : 1));

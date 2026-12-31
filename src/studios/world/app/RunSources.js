@@ -19,8 +19,6 @@ const SEAT_KINDS = new Set(["capital", "city", "largeTown", "town", "fortifiedTo
 const SEAT_SHORE_PX = 4;
 
 export class RunSources {
-    /** The settlement tiers the world model makes (an Underground map's run's too). */
-    static SEAT_KINDS = SEAT_KINDS;
     /** How far from a seat's point the ground it needs may lie (map pixels; an Underground map's run's too). */
     static SEAT_SHORE_PX = SEAT_SHORE_PX;
 
@@ -175,10 +173,11 @@ export class RunSources {
         for (const pin of app.mapPins ?? []) {
             if (pin.generated && !isKept(pin)) continue;
             const tier = styles.get(pin.pinStyle)?.tier;
-            const target = UserFigures.takes(tier) ? UserFigures.population(pin) : null;
+            const own = this.seatOf(pin, tier);
             // An underground tier's pin is a seat of the underground run (U-surface), by its tier
             const underground = below.indexOf(tier);
-            const kind = underground >= 0 ? "underground" : SEAT_KINDS.has(tier) ? tier : target !== null && target >= UserFigures.TOWN_MIN ? "entered" : null;
+            const kind = underground >= 0 ? "underground" : own.kind;
+            const { target } = own;
             if (!kind || !Number.isFinite(pin.x) || !Number.isFinite(pin.y)) continue;
             const display = session.cellAt(pin.x, pin.y);
             if (!(display >= 0)) continue;
@@ -188,6 +187,18 @@ export class RunSources {
             seats.push(seat);
         }
         return seats;
+    }
+
+    /**
+     * What a pin asks of the run of the map it stands on: its seat's kind (null for a pin that is
+     * no seat) and its entered population (null without one, or on a style with no people).
+     * @param {object} pin
+     * @param {string|null|undefined} tier - Its style's tier.
+     * @returns {{kind: string|null, target: number|null}}
+     */
+    static seatOf(pin, tier) {
+        const target = UserFigures.takes(tier) ? UserFigures.population(pin) : null;
+        return { kind: SEAT_KINDS.has(tier) ? tier : target !== null && target >= UserFigures.TOWN_MIN ? "entered" : null, target };
     }
 
     /**

@@ -132,7 +132,7 @@ export const AerialIslands = Object.freeze({
 
 /** The world's frame for the islands: the map's size and scale. */
 function frameOf(app) {
-    const frame = Frame.of({ mapWidth: app.mapWidth, mapHeight: app.mapHeight, world: app.worldState?.world ?? null });
+    const frame = Frame.ofStudio(app);
     return { width: frame.width, height: frame.height, kmPerPx: frame.kmPerPx };
 }
 

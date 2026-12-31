@@ -6,7 +6,7 @@ import { INFLUENCE_KINDS, NO_INFLUENCE } from "../mesh/Influences.js";
 import { culturesBelow, culturesInSky, panelSettings, resolveUnderground } from "../generator/GeneratorSettings.js";
 import { BandReads } from "./BandReads.js";
 import { LinkSeats } from "./LinkSeats.js";
-import { Regeneration } from "./Regeneration.js";
+import { Regeneration, isKept } from "./Regeneration.js";
 import { RunSources } from "./RunSources.js";
 
 /**
@@ -168,13 +168,13 @@ const bandHash = (app, read) => {
     return map ? hashText(JSON.stringify(read(map))) : new Hash().add(NO_REGION).hex;
 };
 
-/** The pins of a band's own the run builds on (see BandGeneration.seats), by point and tier. */
+/** The pins of a band's own the run builds on (see BandGeneration.seats), by point and tier, and any population entered. */
 function bandSeats(app, map) {
-    const tiers = RunSources.SEAT_KINDS;
     const styles = new Map((app.uiState?.customPinStyles ?? []).map((style) => [style.id, style]));
-    return (map.document?.mapPins ?? [])
-        .filter((pin) => (!pin.generated || pin.generated.edited || pin.generated.locked) && tiers.has(styles.get(pin.pinStyle)?.tier))
-        .map((pin) => [pin.id, pin.x, pin.y, styles.get(pin.pinStyle).tier]);
+    return (map.document?.mapPins ?? []).filter(isKept).flatMap((pin) => {
+        const { kind, target } = RunSources.seatOf(pin, styles.get(pin.pinStyle)?.tier);
+        return kind ? [[pin.id, pin.x, pin.y, kind, ...(target === null ? [] : [target])]] : [];
+    });
 }
 
 export class RunInputs {

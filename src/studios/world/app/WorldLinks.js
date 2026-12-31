@@ -266,7 +266,7 @@ export const WorldLinks = Object.freeze({
 
     /** The open world's frame (the Surface map's, which every Underground map is made at). */
     frame(app) {
-        return Frame.of({ mapWidth: app.mapWidth, mapHeight: app.mapHeight, world: app.uiState?.world ?? null });
+        return Frame.ofStudio(app);
     },
 
     /** A link's point on the map in view, in map pixels. */
@@ -318,7 +318,7 @@ export const WorldLinks = Object.freeze({
         } catch {
             return null;
         }
-        const frame = Frame.of({ mapWidth: app.mapWidth, mapHeight: app.mapHeight, world: app.uiState.world ?? null });
+        const frame = Frame.ofStudio(app);
         const toMap = (x, y) => Frame.fromRoot(frame, x, y);
         const toRoot = (x, y) => Frame.toRoot(frame, x, y);
         const digestAt = (x, y) => {
@@ -374,7 +374,7 @@ export const WorldLinks = Object.freeze({
      */
     settlementsNow(app) {
         if (!app.geology?.surface?.record) return null;
-        const frame = Frame.of({ mapWidth: app.mapWidth, mapHeight: app.mapHeight, world: app.uiState.world ?? null });
+        const frame = Frame.ofStudio(app);
         const settlements = app.onSurface(() => (app.mapPins ?? []).filter((pin) => pin.icon && pin.name && WorldLinks.isSettlementPin(app, pin)).map((pin) => Frame.toRoot(frame, pin.x, pin.y)));
         return { settlements, kmPerRootPx: frame.kmPerPx * frame.zoom };
     },

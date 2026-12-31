@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { installPlatform, platform } from "../../src/platform/index.js";
 
-installPlatform({ ...platform, i18n: { localize: (key) => key, format: (key) => key, lang: "en" } });
+installPlatform({ ...platform, i18n: { localize: (key) => key, format: (key) => key, lang: "en" }, utils: { ...platform.utils, deepClone: (value) => structuredClone(value) } });
 const { FILRODENSWMB } = await import("../../src/config.js");
 const { MapStateManager } = await import("../../src/studios/world/app/MapStateManager.js");
 const { ProceduralEngine } = await import("../../src/studios/world/generation/ProceduralEngine.js");
@@ -204,6 +204,26 @@ test("a regional map's custom river carries over the way it runs and the flow it
     const [plain] = RegionalExtractor.guideRivers({ ...app, uiState: { terrainVersion: REVISION_2 } }, [structuredClone(app.manualRivers[0])], cropBox);
     assert.equal(plain.reversed, undefined);
     assert.equal(plain.inflow, undefined);
+});
+
+test("a regional map carries a custom river that crosses it with no point of its own inside", () => {
+    const sparse = drawn({ points: [{ x: 150, y: 30 }, { x: 170, y: 390 }], label: { x: 160, y: 200 } });
+    const parent = run(REVISION_3, [sparse]);
+    const app = { uiState: { terrainVersion: REVISION_3 }, manualRivers: [sparse], currentRiverData: { vectors: parent.data.vectors, network: parent.network } };
+    const cropBox = { x: 100, y: 150, width: 100, height: 100 };
+    const [carried, ...rest] = RegionalExtractor.carryRivers(app, cropBox, 4);
+    assert.ok(carried && !rest.length);
+    assert.deepEqual(carried.points, [{ x: 200, y: -480 }, { x: 280, y: 960 }]);
+    assert.deepEqual(carried.label, { x: 240, y: 200 });
+    assert.equal(carried.widthScale, 4);
+    assert.ok(carried.inflow > 0, "with the flow it has gathered by the crop's edge");
+    // It runs across the regional map from edge to edge
+    const { river } = course(run(REVISION_3, [carried], { frame: { ...cropBox, zoom: 4 } }));
+    const ys = river.path.map((p) => p.y);
+    assert.ok(Math.min(...ys) < 5 && Math.max(...ys) > SIZE - 6, `from ${Math.min(...ys)} to ${Math.max(...ys)}`);
+    // One whose line and channel both pass by is left behind, though its box overlaps the crop
+    const past = drawn({ points: [{ x: 20, y: 200 }, { x: 260, y: 30 }] });
+    assert.deepEqual(RegionalExtractor.carryRivers({ ...app, manualRivers: [past], currentRiverData: { vectors: [] } }, { x: 180, y: 180, width: 100, height: 100 }, 4), []);
 });
 
 test("a corridor's line passes through every point drawn and never loops, however unevenly they are spaced", () => {

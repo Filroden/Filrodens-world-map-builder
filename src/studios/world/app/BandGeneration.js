@@ -11,6 +11,7 @@ import { RenderTimer } from "../../../kernel/util/RenderTimer.js";
 import { BandReads } from "./BandReads.js";
 import { Generation, RunProgress } from "./Generation.js";
 import { LinkSeats } from "./LinkSeats.js";
+import { isKept } from "./Regeneration.js";
 import { UNDERGROUND_INPUTS } from "./RunInputs.js";
 import { RunSources } from "./RunSources.js";
 import { WorldLinks } from "./WorldLinks.js";
@@ -116,20 +117,21 @@ export class BandGeneration {
     /**
      * The settlement pins on a band the run builds on, as seats (see RunSources.seats): each pin
      * of a settlement tier the world model makes (the Surface map's), hand-placed or kept, by the
-     * run's cell under its point.
+     * run's cell under its point, with the population entered on it.
      */
     static seats(app, map, built) {
         const styles = new Map((app.uiState?.customPinStyles ?? []).map((style) => [style.id, style]));
         const width = map.frame().width;
         const seats = [];
         for (const pin of map.document.mapPins ?? []) {
-            if (pin.generated && !(pin.generated.edited || pin.generated.locked)) continue;
-            const tier = styles.get(pin.pinStyle)?.tier;
-            const kind = RunSources.SEAT_KINDS.has(tier) ? tier : null;
+            if (!isKept(pin)) continue;
+            const { kind, target } = RunSources.seatOf(pin, styles.get(pin.pinStyle)?.tier);
             if (!kind || !Number.isFinite(pin.x) || !Number.isFinite(pin.y)) continue;
             const node = built.pixelNode[Math.floor(pin.y) * width + Math.floor(pin.x)];
             if (!(node >= 0)) continue;
-            seats.push({ cell: node, kind, pin: pin.id, x: pin.x, y: pin.y, land: true });
+            const seat = { cell: node, kind, pin: pin.id, x: pin.x, y: pin.y, land: true };
+            if (target !== null && kind !== "castle") seat.target = target;
+            seats.push(seat);
         }
         return seats;
     }

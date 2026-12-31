@@ -9,7 +9,7 @@
 // Land use by budget: the arable the people need (more where the climate grows less), nearest the
 // place first on gentle ground; meadow along the water; common pasture next; wood or waste beyond.
 import { BUILDING, PLOT, RESERVED } from "./Occupancy.js";
-import { bearingOfVector, centroid, chaikin, clipLinePolygon, compass, dist, lerp, poisson, pointInPolygon, polygonArea, segmentCross, segmentDistance, segmentIndex, shrink, splitByPolyline } from "../Geometry.js";
+import { bearingOfVector, centroid, chaikin, clipLinePolygon, compass, dist, exitPoint, lerp, poisson, pointInPolygon, polygonArea, segmentCross, segmentDistance, segmentIndex, shrink, splitByPolyline } from "../Geometry.js";
 
 /** Field seed spacing: a share of the plan's spacing, from FIELD_NEAR times it by the place to
  * (FIELD_NEAR + FIELD_GROWTH) times it FIELD_GROWTH_M out and beyond, varied by noise. */
@@ -241,7 +241,15 @@ export function buildFields(T) {
         for (let k = 1; k <= 8; k++) if (T.sdAt(lerp(from, to, k / 8)) < 6) return false;
         return true;
     };
-    const roadLines = roads.map((road) => road.points);
+    // (a small island's roads stop at its shores: their lines run on over the water, so the land
+    // is cut into sectors as anywhere)
+    const overWater = T.shore?.island && !T.shore.rock;
+    const roadLines = roads.map(({ points }) => {
+        if (!overWater) return points;
+        const [end, before] = points;
+        const L = dist(end, before) || 1;
+        return [exitPoint(end, [(end[0] - before[0]) / L, (end[1] - before[1]) / L], T.half), ...points];
+    });
     // (each taken from its end at the place outwards)
     const outward = roadLines.map((pts) => (dist(pts[0], C) <= dist(pts[pts.length - 1], C) ? pts : pts.slice().reverse()));
     // Each way's ends pushed a few metres on, so a way ending on the frame's edge, on another way
@@ -610,7 +618,10 @@ function edgeTrees(T, fields, random) {
     const inWood = (p, self) => woods.some((f, k) => f !== self && p[0] >= woodBoxes[k][0] && p[0] <= woodBoxes[k][2] && p[1] >= woodBoxes[k][1] && p[1] <= woodBoxes[k][3] && pointInPolygon(p, f.poly));
     const along = (f, step, visit) => {
         const poly = f.poly;
-        const sign = polygonArea(poly) >= 0 ? 1 : -1;
+        // Which way round the ring runs (polygonArea is never negative, so it can't say)
+        let turn = 0;
+        for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) turn += poly[j][0] * poly[i][1] - poly[i][0] * poly[j][1];
+        const sign = turn >= 0 ? 1 : -1;
         for (let e = 0; e < poly.length; e++) {
             const a = poly[e], b = poly[(e + 1) % poly.length];
             const L = dist(a, b);

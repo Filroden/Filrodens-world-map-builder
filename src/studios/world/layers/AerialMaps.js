@@ -141,7 +141,7 @@ export class AerialMaps {
     #made(mapId, { name, band }, surface) {
         const world = this.#app.worldState ?? this.#app.uiState;
         const seed = AerialFile.seedFor(world.mapSeed);
-        const frame = Frame.of({ mapWidth: this.#app.mapWidth, mapHeight: this.#app.mapHeight, world: world.world ?? null });
+        const frame = Frame.ofStudio(this.#app);
         const file = AerialFile.create({ name, seed, band, own: AerialMap.ownFor(world, seed), settings: Islands.defaultsFor(frame) });
         if (!file) return null;
         const map = new AerialMap(this.#app, { file, mapId });

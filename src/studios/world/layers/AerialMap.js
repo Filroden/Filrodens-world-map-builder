@@ -209,7 +209,7 @@ export class AerialMap {
 
     /** Its islands made again from its settings and seed, the reader's kept. */
     #remakeIslands() {
-        const frame = Frame.of({ mapWidth: this.#app.mapWidth, mapHeight: this.#app.mapHeight, world: this.#app.worldState?.world ?? null });
+        const frame = Frame.ofStudio(this.#app);
         const made = Islands.build({ frame, seed: this.file.seed, settings: this.file.settings });
         let number = 0;
         const toMask = (record) => {

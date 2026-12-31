@@ -626,7 +626,8 @@ export function buildTunnelForts(T) {
     const outside = shore.cave.outside;
     const gateRoad = outside && roads.find((road) => road.bearing === outside.bearing);
     if (gateRoad) {
-        const into = (p) => p[0] * outside.u[0] + p[1] * outside.u[1] - outside.reach;
+        // (at the face itself, which wanders in and out of its mean line)
+        const { into } = outside;
         const at = gateRoad.points.findIndex((p, k) => k > 0 && into(p) <= 0);
         if (at > 0) {
             const a = gateRoad.points[at - 1];

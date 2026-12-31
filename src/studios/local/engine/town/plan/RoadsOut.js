@@ -17,6 +17,9 @@ const WALL_FOOT_M = 70;
 const WALL_FOOT_COST = 3;
 const BACK_COST = 2;
 
+/** On a small island a lesser road runs to the shore where it is at least this far (m) from the gate. */
+const ISLAND_ROAD_FROM_M = 200;
+
 export function lesserRoad(T, gate, angle, ring) {
     const { NX, NY, g, W, H, terrain, river, P } = T;
     const out = [Math.cos(angle), Math.sin(angle)];
@@ -29,7 +32,11 @@ export function lesserRoad(T, gate, angle, ring) {
     for (let s = 0; s < W + H; s += g) {
         const q = [start[0] + out[0] * s, start[1] + out[1] * s];
         if (!T.inFrame(q)) break;
-        if (T.seaAt(q)) return null;
+        if (T.seaAt(q)) {
+            // On a small island every way ends at the shore, if there is land enough to need one
+            if (!T.shore.island || T.shore.rock || s < ISLAND_ROAD_FROM_M) return null;
+            break;
+        }
         edgeP = q;
     }
     const edgeTrue = edgeP;

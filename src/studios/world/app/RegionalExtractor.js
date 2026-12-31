@@ -115,7 +115,7 @@ export class RegionalExtractor {
             generatorSettings: this.carrySettings(state.generatorSettings, cropBox, zoomScale, targetWidth, targetHeight),
             history: StrokeHistory.translate(app.brushEngine.history, cropBox, zoomScale, targetWidth, targetHeight, this.#resolveAnchors(app, newParams.seaLevel)),
             tectonicFaults: this.#translateFaults(app.tectonicFaults ?? [], cropBox, zoomScale, targetWidth, targetHeight),
-            manualRivers: this.guideRivers(app, this.#scaleRiverWidths(translate(app.manualRivers), zoomScale), cropBox),
+            manualRivers: this.carryRivers(app, cropBox, zoomScale),
             mapPins: [...translate(app.mapPins), ...this.#riverInflows(app, cropBox, zoomScale, targetWidth, targetHeight)],
             mapRoutes: translate(app.mapRoutes),
             // A natural feature's name comes as the reader's own label: its feature record is in
@@ -178,7 +178,7 @@ export class RegionalExtractor {
             own: state,
             history: StrokeHistory.translate(app.brushEngine?.history ?? strokes, cropBox, zoomScale, targetWidth, targetHeight, this.#resolveAnchors(app, params.seaLevel)),
             faults: this.#translateFaults(app.tectonicFaults ?? [], cropBox, zoomScale, targetWidth, targetHeight),
-            rivers: this.guideRivers(app, this.#scaleRiverWidths(translate(app.manualRivers), zoomScale), cropBox),
+            rivers: this.carryRivers(app, cropBox, zoomScale),
             masks: this.#translateLandMasks(app.landMasks ?? [], cropBox, zoomScale),
             pins: fields.mapPins,
             roads: fields.mapRoutes,
@@ -495,6 +495,55 @@ export class RegionalExtractor {
             }));
             return translated;
         });
+    }
+
+    /**
+     * The custom rivers a regional map gets, in its pixels: each whose line crosses the crop, even
+     * with no point of its own inside it, or whose channel does (it winds along its line, so it can
+     * enter where the line passes just outside; #riverInflows gives such a river no spring).
+     */
+    static carryRivers(app, cropBox, zoomScale) {
+        const inside = (point) => point.x >= cropBox.x && point.x <= cropBox.x + cropBox.width && point.y >= cropBox.y && point.y <= cropBox.y + cropBox.height;
+        const channels = new Map((app.currentRiverData?.vectors ?? []).filter((vector) => vector.customId).map((vector) => [vector.customId, vector]));
+        const crosses = (river) => {
+            const { points } = river;
+            if (points.some(inside) || points.some((point, i) => i > 0 && this.#segmentCrosses(points[i - 1], point, cropBox))) return true;
+            const channel = channels.get(river.id);
+            return !!channel && channel.path.slice(0, (channel.guided ?? 0) + 1).some(inside);
+        };
+        const rivers = (app.manualRivers ?? [])
+            .filter((river) => river.points && crosses(river))
+            .map((river) => {
+                const carried = platform.utils.deepClone(river);
+                const move = (point) => {
+                    point.x = (point.x - cropBox.x) * zoomScale;
+                    point.y = (point.y - cropBox.y) * zoomScale;
+                };
+                if (carried.label?.x !== undefined) move(carried.label);
+                carried.points.forEach(move);
+                return carried;
+            });
+        return this.guideRivers(app, this.#scaleRiverWidths(rivers, zoomScale), cropBox);
+    }
+
+    /** Whether the line from `a` to `b` passes through a box (Liang and Barsky's test). */
+    static #segmentCrosses(a, b, box) {
+        let from = 0;
+        let to = 1;
+        for (const [start, step, low, high] of [
+            [a.x, b.x - a.x, box.x, box.x + box.width],
+            [a.y, b.y - a.y, box.y, box.y + box.height],
+        ]) {
+            if (step === 0) {
+                if (start < low || start > high) return false;
+                continue;
+            }
+            const one = (low - start) / step;
+            const two = (high - start) / step;
+            from = Math.max(from, Math.min(one, two));
+            to = Math.min(to, Math.max(one, two));
+        }
+        return from <= to;
     }
 
     /**

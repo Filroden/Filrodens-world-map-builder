@@ -168,7 +168,9 @@ export function buildMine(input) {
     // Where the parent says how many stopes are worked, those nearest the shafts are (the rest of
     // the seam stays to be won); a seam with fewer room for them is worked as far as it allows
     if (input.stopes != null && stopes.length > input.stopes) {
-        const near = (st) => Math.min(dist(st.c, [0, 0]), ...input.landings.map((l) => dist(st.c, l)));
+        // (a mine of its own has only the shafts sunk above; one below a town, its middle too)
+        const from = input.landings.length || !landings.length ? [[0, 0], ...landings] : landings;
+        const near = (st) => Math.min(...from.map((l) => dist(st.c, l)));
         stopes.sort((a, b) => near(a) - near(b));
         stopes.length = Math.max(1, input.stopes);
     }

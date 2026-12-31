@@ -96,10 +96,10 @@ export function settlementInputFrom(source, pin, options = {}) {
     return spec.kind === "town" ? spec.town : spec;
 }
 
-/** A town's input with its sea read as open sky (the Aerial map's). */
-function skyInput(input) {
-    if (!input.shore) return input;
-    return { ...input, shore: { ...input.shore, body: "sky" }, water: input.water ? { ...input.water, body: "sky" } : null };
+/** A town's input with its sea read as open sky (the Aerial map's); a lake on an island stays a lake. */
+export function skyInput(input) {
+    const sky = (water) => (water?.body === "sea" ? { ...water, body: "sky" } : water);
+    return { ...input, shore: sky(input.shore), water: sky(input.water) };
 }
 
 /** The settled levels a user set, or null for Automatic. */

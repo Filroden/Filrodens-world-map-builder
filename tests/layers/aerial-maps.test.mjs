@@ -105,6 +105,22 @@ test("a new Aerial map's Island spacing and Island size follow the world's size:
     assert.deepEqual(Islands.defaultsFor(null), { ...ISLAND_DEFAULTS });
 });
 
+test("a world's own latitudes give its scale to its islands, their settings and its links", { skip: SURFACE_SKIP }, async () => {
+    const app = await studio();
+    Object.assign(app.uiState, { latTop: 50, latBottom: 35 });
+    const { WorldLinks } = await import("../../src/studios/world/app/WorldLinks.js");
+    // An eighth of P0JBVA's 120° from top to bottom
+    const kmPerPx = p0Frame().kmPerPx / 8;
+    assert.ok(Math.abs(Frame.ofStudio(app).kmPerPx - kmPerPx) < 1e-9);
+    assert.ok(Math.abs(WorldLinks.frame(app).kmPerPx - kmPerPx) < 1e-9);
+    const map = await app.aerial.add();
+    const { spacingKm, sizeKm } = Islands.defaultsFor({ ...p0Frame(), kmPerPx });
+    assert.deepEqual([map.file.settings.spacingKm, map.file.settings.sizeKm], [spacingKm, sizeKm]);
+    const made = map.document.landMasks.filter((mask) => !/satellite/.test(mask.id)).length;
+    const wanted = Islands.build({ frame: Frame.ofStudio(app), seed: map.file.seed, settings: map.file.settings });
+    assert.equal(map.document.landMasks.length, wanted.length, `${made} islands at the world's own scale`);
+});
+
 test("Map setup's sliders return to the world's own defaults in km, as they are stored, whatever the world's unit", { skip: SURFACE_SKIP }, async () => {
     const { AerialStudio } = await import("../../src/studios/world/app/AerialStudio.js");
     for (const unit of [{}, { mapUnit: "leagues", mapUnitKm: 4.8 }]) {

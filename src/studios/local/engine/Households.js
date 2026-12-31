@@ -532,7 +532,7 @@ export function householdsOf(town, { cultures = town.input.cultures ?? [{ name: 
         countryPeople: farms.reduce((a, h) => a + h.members.length, 0),
         houses: houses.length,
         farmhouses: farms.length,
-        ageBands: bands.map(([a, b, want]) => ({ band: `${a} to ${b}`, want, got: +(people.filter((p) => p.age >= a && p.age <= b).length / Math.max(1, people.length)).toFixed(3) })),
+        ageBands: bands.map(([a, b, want], k) => ({ band: `${a} to ${b}`, want, got: +(people.filter((p) => p.age >= a && (p.age <= b || k === bands.length - 1)).length / Math.max(1, people.length)).toFixed(3) })),
         cultures: count(houses, (h) => h.culture),
         groups: count(houses, (h) => h.group),
         trades: count(houses, (h) => h.trade),
@@ -614,7 +614,8 @@ function towardsTable(homes, bands, random) {
     const all = homes.flatMap((h) => h.members);
     const bandOf = (age) => bands.findIndex(([a, b]) => age >= a && age <= b);
     const counts = bands.map(() => 0);
-    for (const m of all) counts[bandOf(m.age)]++;
+    // (a parent past the last band's end is no one's to move, so is left out here; the totals count them)
+    for (const m of all) if (bandOf(m.age) >= 0) counts[bandOf(m.age)]++;
     const want = bands.map(([, , w]) => w * all.length);
     const byBand = bands.map(() => []);
     for (const m of flexible) byBand[bandOf(m.age)].push(m);

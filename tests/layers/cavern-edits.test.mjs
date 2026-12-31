@@ -50,6 +50,19 @@ test("drawn by hand: its heights in the band, never the generator's, in the mask
     assert.equal(map.cavern(record.id), null);
 });
 
+test("drawn on a regional world: the seepage above it is read at its own place on the map", { skip: SURFACE_SKIP }, async () => {
+    const world = { zoom: 2, originX: 500, originY: 400, rootW: 5000, rootH: 5000 };
+    const app = await p0Studio({ world });
+    const map = await app.underground.add({ band: { top: 0.5, bottom: 2 } });
+    const { Digest } = await import("../../src/studios/world/layers/Digest.js");
+    const digest = Digest.unpack(app.geology.surface.record);
+    for (const [x, y] of [[300, 700], [900, 500]]) {
+        const done = await map.addCavern([x, y, x + 40, y, x + 40, y + 40, x, y + 40]);
+        const want = Digest.sample(digest, x + 20, y + 20).moisture;
+        assert.ok(Math.abs(map.cavern(done.id).moisture - want) < 0.02, `${map.cavern(done.id).moisture} for ${want} at ${x}, ${y}`);
+    }
+});
+
 test("moved: marked edited, its heart with it, unlocked generated tunnels at it follow by their end; a locked one stays", { skip: SURFACE_SKIP }, async () => {
     const { map, tunnel, cavern } = await made();
     const others = map.routes.filter((route) => route !== tunnel && route.generated && (route.generated.from === cavern.id || route.generated.to === cavern.id));

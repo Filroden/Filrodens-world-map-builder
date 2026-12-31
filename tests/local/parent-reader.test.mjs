@@ -101,6 +101,16 @@ test("a pin's entered figure is read before the run's", () => {
     }
 });
 
+test("a settlement placed by hand on a map with a run has the stand-in supply, and the run's country round it", () => {
+    const spec = PLACES[0];
+    const pin = SettlementSource.pin(app, spec.id);
+    const byHand = { ...source, places: source.places.map((place) => (place.id === spec.id ? { ...place, kind: "hand" } : place)) };
+    const [hand, run] = [inputFrom(byHand, pin), inputFrom(source, pin)];
+    assert.ok(hand.supply?.withoutRun && hand.ownShare > 0 && hand.ownFood > 0, "a supply, and a figure for its own food");
+    // (the run's people in towns are counted without it, so the country differs by a hair)
+    assert.ok(Math.abs(hand.countryDensity / run.countryDensity - 1) < 0.01);
+});
+
 test("a map with no run gives its settlements a stand-in supply and the country at its stand-in density", () => {
     const spec = PLACES[0];
     const input = inputFrom({ ...source, run: null }, SettlementSource.pin(app, spec.id));

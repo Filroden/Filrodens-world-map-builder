@@ -37,6 +37,17 @@ export class Frame {
     }
 
     /**
+     * The frame of the world open in the studio, which each of its maps is at. The latitudes are
+     * the world's, as its scale follows from them.
+     * @param {object} app
+     * @returns {ReturnType<typeof Frame.of>}
+     */
+    static ofStudio(app) {
+        const state = app.worldState ?? app.uiState;
+        return Frame.of({ mapWidth: app.mapWidth, mapHeight: app.mapHeight, world: state?.world ?? null, params: { latTop: state?.latTop, latBottom: state?.latBottom } });
+    }
+
+    /**
      * A map pixel position in root-world coordinates.
      * @param {ReturnType<typeof Frame.of>} frame
      * @param {number} x

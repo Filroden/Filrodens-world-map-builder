@@ -22,6 +22,13 @@ const ROAD_GRADE = 0.04;
 /** A way meeting a cavern's wall ends this far (m) short of it, at the tunnel's mouth. */
 const WALL_FOOT = 4;
 
+/**
+ * A small island's own roads: none leaves the frame, so each runs from the place to a landing on
+ * another side, spread over this arc (degrees) opposite the waterfront, a little uneven, and stops
+ * this far (m) short of the shore.
+ */
+const ISLAND_ROADS = Object.freeze({ ARC: 200, UNEVEN: 9, SHORT_OF_SHORE: 45 });
+
 /** On a shore the centre stands this far (m) inland of the waterline: a port's market by its quays. */
 const CENTRE_INLAND = { port: 70, other: 120 };
 
@@ -62,11 +69,28 @@ export function placeCentre(T) {
     ];
 }
 
+/** A small island's roads in place of the ways out a place on the mainland has. */
+function islandRoads(T) {
+    const { shore, P, kind } = T;
+    const random = T.R("island-roads");
+    const away = (shore.main.bearing + 180) % 360;
+    return Array.from({ length: P.approach }, (_, k) => {
+        const turn = (k / (P.approach - 1) - 0.5) * ISLAND_ROADS.ARC + random.range(-ISLAND_ROADS.UNEVEN, ISLAND_ROADS.UNEVEN);
+        const bearing = Math.round((away + turn + 360) % 360);
+        const v = compass(bearing);
+        const d = shore.island.radiusAt(Math.atan2(v[1], v[0])) - ISLAND_ROADS.SHORT_OF_SHORE;
+        // The road over the island is a town's main one
+        const across = kind !== "village" && k === Math.floor(P.approach / 2);
+        return { bearing, exitBearing: bearing, cls: across ? "main" : "minor", fixed: false, to: null, end: [v[0] * d, v[1] * d] };
+    });
+}
+
 export function buildRoads(T) {
     const { input, P, W, H, NX, NY, g, terrain, river, centre: C } = T;
+    const onIsland = !!T.shore?.island && !T.shore.rock;
     // A road may end at a point in the frame rather than its edge (a hold's great gate)
-    const approaches = input.roads.map((road) => ({ bearing: road.bearing, cls: road.class ?? "minor", fixed: true, to: road.to ?? null }));
-    for (const neighbour of input.neighbours) {
+    const approaches = onIsland ? islandRoads(T) : input.roads.map((road) => ({ bearing: road.bearing, cls: road.class ?? "minor", fixed: true, to: road.to ?? null }));
+    for (const neighbour of onIsland ? [] : input.neighbours) {
         if (approaches.length >= P.approach) break;
         if (approaches.some((road) => angleBetween(road.bearing, neighbour.bearing) < SAME_ROAD)) continue;
         approaches.push({ bearing: neighbour.bearing, cls: ["city", "capital", "largeTown"].includes(neighbour.tier) ? "main" : "minor", fixed: false, toward: neighbour.name });
@@ -77,7 +101,7 @@ export function buildRoads(T) {
     // the widest gaps between those it has (over land)
     const wanted = P.approach + Math.min(GREAT_EXTRA_ROADS, Math.floor(input.population / GREAT_PEOPLE_PER_ROAD));
     const overLand = (bearing) => !T.shore || !T.seaAt(exitPoint([0, 0], compass(bearing), T.half, g * 1.5));
-    for (let guard = 0; guard < 12 && approaches.length < wanted; guard++) {
+    for (let guard = 0; guard < 12 && !onIsland && approaches.length < wanted; guard++) {
         const bearings = approaches.map((road) => road.bearing).sort((a, b) => a - b);
         let best = null;
         for (let k = 0; k < bearings.length; k++) {
@@ -95,7 +119,7 @@ export function buildRoads(T) {
     }
     // By the sea a road must leave over land: a lane towards the water is dropped, and a parent's
     // road whose bearing meets the frame's edge in the water leaves at the nearest dry bearing
-    if (T.shore) {
+    if (T.shore && !onIsland) {
         const dryExit = (bearing) => !T.seaAt(exitPoint([0, 0], compass(bearing), T.half, g * 1.5));
         for (const approach of approaches) {
             approach.exitBearing = approach.bearing;
@@ -156,7 +180,7 @@ export function buildRoads(T) {
     const LEN = [1, 1, 1, 1, Math.SQRT2, Math.SQRT2, Math.SQRT2, Math.SQRT2];
     const { height } = terrain;
     // The search stops once every road's end is settled: a settled cell's way back never changes
-    const ends = new Set(approaches.map((approach) => T.cellOf(approach.to ?? exitPoint([0, 0], compass(approach.exitBearing ?? approach.bearing), T.half, g * 1.5))));
+    const ends = new Set(approaches.map((approach) => T.cellOf(approach.to ?? approach.end ?? exitPoint([0, 0], compass(approach.exitBearing ?? approach.bearing), T.half, g * 1.5))));
     let open = ends.size;
     while (heap.size && open > 0) {
         const k = heap.pop();
@@ -185,7 +209,7 @@ export function buildRoads(T) {
     T.roads = approaches.map((approach) => {
         // The road leaves the frame where the parent's bearing from the place meets the edge
         const leaves = approach.exitBearing ?? approach.bearing;
-        const edge = approach.to ?? exitPoint([0, 0], compass(leaves), T.half, g * 1.5);
+        const edge = approach.to ?? approach.end ?? exitPoint([0, 0], compass(leaves), T.half, g * 1.5);
         let k = T.cellOf(edge);
         const path = [];
         while (k >= 0) {
@@ -193,7 +217,7 @@ export function buildRoads(T) {
             k = previous[k];
         }
         const points = path.map((c) => [cellX(c % NX), cellY((c / NX) | 0)]);
-        points[0] = approach.to ?? exitPoint([0, 0], compass(leaves), T.half, 0);
+        points[0] = approach.to ?? approach.end ?? exitPoint([0, 0], compass(leaves), T.half, 0);
         points[points.length - 1] = C;
         return { points: chaikin(simplify(points, g * 0.9), 3), cls: approach.cls, fixed: approach.fixed, bearing: approach.bearing, leaves, toward: approach.toward ?? null, to: approach.to, tunnel: !!approach.tunnel, landing: !!approach.landing, width: approach.cls === "minor" ? P.streetW + 1 : P.mainW };
     });

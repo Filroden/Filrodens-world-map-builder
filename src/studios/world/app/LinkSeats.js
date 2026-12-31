@@ -56,7 +56,7 @@ export const LinkSeats = Object.freeze({
 
     /** A link's point in map pixels (every map of a world is at the one frame). */
     pointOf(app, link) {
-        const frame = Frame.of({ mapWidth: app.mapWidth, mapHeight: app.mapHeight, world: app.uiState?.world ?? null });
+        const frame = Frame.ofStudio(app);
         return Frame.fromRoot(frame, link.x, link.y);
     },
 

@@ -265,7 +265,8 @@ export function inputFrom(source, pin, options = {}) {
     } else {
         const { run } = source;
         const index = plan.places.findIndex((p) => p.id === place.id);
-        supply = index >= 0 ? supplyOf(plan.prepared, plan.plan, index) : null;
+        // (a place set by hand is not in the run's trade: it is supplied as on a map with no run)
+        supply = index >= 0 ? supplyOf(plan.prepared, plan.plan, index) : supplyWithoutRun(place);
         let nearest = 0;
         let best = Infinity;
         for (let cell = 0; cell < run.people.length; cell++) {

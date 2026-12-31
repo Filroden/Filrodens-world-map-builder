@@ -533,8 +533,7 @@ export class UndergroundMap {
             } catch {
                 return null;
             }
-            const zoom = this.frame().zoom;
-            return Digest.sample(digest, node.x * zoom, node.y * zoom).moisture;
+            return Digest.byRoot(digest, this.frame())(node.x, node.y).moisture;
         };
     }
 

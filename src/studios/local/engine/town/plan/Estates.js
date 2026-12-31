@@ -139,7 +139,7 @@ export function layOutEstate(T, ground, where, random, R = null, frontHint = nul
     const wingL = Math.min(deep * 0.3, random.range(10, 16));
     for (const side of wings) {
         const wc = at(offset + side * (houseW / 2 - 3.5), setback + houseD + wingL / 2 + 0.4);
-        buildings.push({ poly: rect(wc, facing, 7, wingL), kind: "range", house: 0, estate: true });
+        buildings.push({ poly: rect(wc, facing, 7, wingL), kind: "range", house: 0, estate: true, ...(worked ? { workedEstate: true } : {}) });
     }
     const paths = [];
     const gate = at(offset, 0);

@@ -24,6 +24,8 @@ const LAKE_SHARE = 0.3;
 const ISLAND_SHARE = 0.42;
 /** Points along each shore (m apart). */
 const SHORE_STEP = 10;
+/** An island's shore is found to within this distance (m) across its waterfront. */
+const ISLAND_WALK_M = 6;
 
 /**
  * @param {object} T - The town under construction (input, W, H, noise).
@@ -48,13 +50,8 @@ export function buildShore(T) {
             const r = radiusAt(a);
             outline.push([Math.cos(a) * r, Math.sin(a) * r]);
         }
-        return {
-            body: shore.body,
-            lines: [],
-            island: { outline, radiusAt },
-            wetAt: (p) => Math.hypot(p[0], p[1]) > radiusAt(Math.atan2(p[1], p[0])),
-            main: null,
-        };
+        const wetAt = (p) => Math.hypot(p[0], p[1]) > radiusAt(Math.atan2(p[1], p[0]));
+        return { body: shore.body, lines: [], island: { outline, radiusAt }, wetAt, main: islandFront(input, outline, wetAt, reach) };
     }
     let stretches = shore.stretches?.length ? shore.stretches : null;
     if (!stretches) {
@@ -94,6 +91,38 @@ export function buildShore(T) {
         if (run.length > 1) line.coast.push(run);
     }
     return { body: shore.body, lines, island: null, wetAt, main: lines.find((line) => line.main) };
+}
+
+/**
+ * A small island's waterfront, as a stretch of coast is given: the side its boats leave from (its
+ * first route over the water, else the side the sea lies on), which the place stands on as a
+ * coastal place stands on its widest stretch. Past the island's ends the line lies in the water.
+ */
+function islandFront(input, outline, wetAt, reach) {
+    const lane = (input.waterRoutes ?? []).find((route) => route.transport !== "river");
+    const bearing = lane?.bearing ?? input.shore.side ?? 180;
+    const u = compass(bearing);
+    const v = [-u[1], u[0]];
+    const furthest = Math.max(...outline.map((p) => Math.hypot(p[0], p[1])));
+    const at = (t) => {
+        const on = (d) => [u[0] * d + v[0] * t, u[1] * d + v[1] * t];
+        let d = furthest;
+        while (d > 0 && wetAt(on(d))) d -= ISLAND_WALK_M;
+        if (d <= 0) return 0;
+        let [dry, wet] = [d, d + ISLAND_WALK_M];
+        for (let k = 0; k < 6; k++) {
+            const mid = (dry + wet) / 2;
+            if (wetAt(on(mid))) wet = mid;
+            else dry = mid;
+        }
+        return dry;
+    };
+    const points = [];
+    for (let t = -reach; t <= reach; t += SHORE_STEP) {
+        const d = at(t);
+        if (d > 0) points.push([u[0] * d + v[0] * t, u[1] * d + v[1] * t]);
+    }
+    return { bearing, u, v, at, points, main: true, share: 1, coast: [points] };
 }
 
 /**

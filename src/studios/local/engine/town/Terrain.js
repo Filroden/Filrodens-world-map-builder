@@ -17,6 +17,8 @@ const BROOK_MEANDER_M = 380;
 const BROOK_MEANDER_AMP = 50;
 /** River widths are kept within these bounds (m). */
 const WIDTH_RANGE_M = [6, 170];
+/** A small island's stream rises this far along its course over the island. */
+const ISLAND_SPRING = 0.25;
 /** Steepest plane slope the frame keeps (rise over run). */
 const MAX_GRADE = 0.04;
 
@@ -88,6 +90,16 @@ export function buildTerrain(T) {
         river.line = river.line.slice(Math.max(0, k - 1));
         river.spring = river.line[Math.min(1, river.line.length - 1)];
     } else if (shore) {
+        // On a small island it rises on the land, not out in the water beyond it
+        if (shore.island && !shore.rock) {
+            const land = river.line.findIndex((p) => !shore.wetAt(p));
+            const out = river.line.findIndex((p, k) => k > land && shore.wetAt(p));
+            if (land > 0) {
+                const rises = land + Math.floor(((out < 0 ? river.line.length : out) - land) * ISLAND_SPRING);
+                river.line = river.line.slice(Math.min(rises, river.line.length - 2));
+                river.spring = river.line[0];
+            }
+        }
         const wet = river.line.findIndex((p) => shore.wetAt(p));
         if (wet > 0) {
             river.line = river.line.slice(0, Math.min(river.line.length, wet + 2));

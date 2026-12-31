@@ -108,14 +108,17 @@ const percent = (share) => `${Math.round(Math.max(0, Math.min(1, Number(share) |
 /** A town's rows: on the Surface map, or an island's in the sky. */
 function townRows(input, tools) {
     const { localize, format, height } = tools;
-    const sky = input.shore?.body === "sky";
+    // An island's town, even one with no edge near it: only the Aerial map's have ways down
+    const edge = input.shore?.body === "sky";
+    const sky = edge || !!input.waysDown;
     const rows = [];
     const lie = input.relief?.lie ? localize(`FILRODENSWMB.UI.FromPinLie.${input.relief.lie}`) : null;
     if (!sky && input.biome) rows.push(row("FILRODENSWMB.UI.Setting.land", [localize(`FILRODENSWMB.BIOMES.${input.biome}`), lie].filter(Boolean).join(", "), tools));
     if (Number.isFinite(input.relief?.heightM)) rows.push(row("FILRODENSWMB.UI.Setting.height", format(sky ? "FILRODENSWMB.UI.SettingHeightSky" : "FILRODENSWMB.UI.SettingHeight", { height: height(input.relief.heightM) }), tools));
     if (input.climate) rows.push(row("FILRODENSWMB.UI.Setting.climate", format("FILRODENSWMB.UI.SettingClimate", { temperature: percent(input.climate.temperature), moisture: percent(input.climate.moisture) }), tools));
     if (sky) {
-        rows.push(row("FILRODENSWMB.UI.Setting.openSky", input.shore ? format("FILRODENSWMB.UI.SettingOpenSky", { side: pointOf(input.shore.side) }) : localize("FILRODENSWMB.UI.FromPinNoWater"), tools));
+        rows.push(row("FILRODENSWMB.UI.Setting.openSky", edge ? format("FILRODENSWMB.UI.SettingOpenSky", { side: pointOf(input.shore.side) }) : localize("FILRODENSWMB.UI.FromPinNoWater"), tools));
+        if (input.shore?.body === "lake") rows.push(row("FILRODENSWMB.UI.Setting.water", format("FILRODENSWMB.UI.FromPinLake", { side: pointOf(input.shore.side) }), tools));
         // None on a settlement map kept before they were read (Layers 2.5c)
         if (input.waysDown) rows.push(row("FILRODENSWMB.UI.Setting.waysDown", waysDown(input.waysDown, tools), tools));
         const lanes = (input.waterRoutes ?? []).map((route) => pointOf(route.bearing));
