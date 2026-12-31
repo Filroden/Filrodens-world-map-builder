@@ -115,7 +115,8 @@ export class RuleEditorDialog {
             onRender: (element) => RuleEditorDialog.#renderContent(element, customBiomes, defaultBiomes, seaLevel),
         });
 
-        if (action !== "accept") return; // Cancel (or the window's X) - discard the working copy, touch nothing.
+        // Cancel (or the window's X), or a world whose biomes are only read here: discard the working copy, touch nothing.
+        if (action !== "accept" || WorldEditors.readOnly(app)) return;
 
         // Deliberately NOT MapStateManager.pushVectorState(app) here (an earlier version of
         // this method did push one, so Ctrl+Z would undo a rule edit like a manual map edit).

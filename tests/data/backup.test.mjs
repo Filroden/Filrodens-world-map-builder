@@ -412,3 +412,46 @@ test("a backup carries a layer map's own Cartography (FA4d) in its file, read ba
     assert.deepEqual(checked.cartography, { scaleEnable: true, borderEnable: false });
     assert.deepEqual(checked.decorations.map((decoration) => decoration.id), [compass.id]);
 });
+
+test("restored whole, a held regional world is Out of date just as it was, for its parent's settings and for its crop, and a held world hides its parent's pin icons", async () => {
+    const { platform, installPlatform } = await import("../../src/platform/index.js");
+    const { createWebStore, MemoryRecords } = await import("../../src/platform/web/store.js");
+    const { MapTransfer } = await import("../../src/studios/world/app/MapTransfer.js");
+    const { Worlds } = await import("../../src/kernel/worlds/Worlds.js");
+    const all = ["mapTopAAAAAAAAAA", "mapRegionAAAAAAA"];
+    let ids = 0;
+    installPlatform({
+        store: createWebStore(new MemoryRecords(), { newId: () => `saved${String(++ids).padStart(11, "0")}` }),
+        utils: { ...platform.utils, randomID: () => `made${String(++ids).padStart(12, "0")}`, deepClone: (value) => structuredClone(value) },
+        worldLocks: undefined,
+        i18n: { localize: (key) => key, format: (key, data) => `${key} ${JSON.stringify(data)}`, lang: "en" },
+        notify: { info() {}, warn() {}, error() {} },
+        templates: { render: async () => "" },
+        settings: { get: () => null, set: async () => {}, register() {} },
+        dialogs: { ...platform.dialogs, choose: async ({ classes }) => (classes.includes("fwmb-restore-dialog") ? all : null) },
+    });
+    const overlay = { start: async () => {}, text() {}, end() {} };
+    /** The two worlds restored from a backup in which the parent has these settings and fingerprint. */
+    const restored = async ({ settingsRevision, print }) => {
+        const cut = { mapId: "mapRegionAAAAAAA", sourceMapId: "mapTopAAAAAAAAAA", size: { width: 1000, height: 1000 }, zoom: 4, crop: { parent: { x: 10, y: 10, width: 250, height: 250 }, root: null }, cropFingerprint: "aaaaaaaa" };
+        const { bytes } = worldsBackup({
+            worlds: (list) => [
+                { ...list[0], settings: { ...list[0].settings, icons: { custom: [], disabled: ["castle"] } }, settingsRevision, settingsSavedAt: "2026-11-19T09:00:00.000Z", childFingerprints: { worldRegionAAAAA: { mapRegionAAAAAAA: print } } },
+                { ...list[1], regional: RegionalRecord.create({ parentSettingsRevision: 5, maps: [cut] }) },
+            ],
+        });
+        assert.equal(await MapTransfer.restore({ size: bytes.length, arrayBuffer: async () => bytes }, overlay), true);
+        const worlds = await Worlds.all();
+        const region = [...worlds.values()].filter((world) => world.held).at(-1);
+        const parent = worlds.get(region.parentWorldId);
+        return { region, parent, stale: RegionalRecord.staleness(region, (id) => worlds.get(id) ?? null) };
+    };
+    const same = await restored({ settingsRevision: 5, print: "aaaaaaaa" });
+    assert.deepEqual(same.stale, []);
+    assert.deepEqual(same.parent.childFingerprints, { [same.region.id]: { [same.region.maps[0].id]: "aaaaaaaa" } }, "under the restored ids");
+    assert.deepEqual(same.parent.settings.icons.disabled, ["castle"]);
+    const settings = await restored({ settingsRevision: 6, print: "aaaaaaaa" });
+    assert.deepEqual(settings.stale.map((reason) => [reason.rule, reason.at]), [["settings", "2026-11-19T09:00:00.000Z"]]);
+    const crop = await restored({ settingsRevision: 5, print: "bbbbbbbb" });
+    assert.deepEqual(crop.stale.map((reason) => reason.rule), ["crop"]);
+});

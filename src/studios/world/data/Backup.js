@@ -332,6 +332,7 @@ function readWorlds(list, mapIds) {
         for (const group of WORLD_GROUPS) if (given[group] && typeof given[group] === "object" && !Array.isArray(given[group])) settings[group] = given[group];
         const record = WorldRecord.create({ id: world.id, name: Sanitize.typedText(world.name, "name"), settings, maps, parentWorldId: Sanitize.id(world.parentWorldId), held: world.held === true });
         if (Number.isInteger(world.settingsRevision) && world.settingsRevision >= 1) record.settingsRevision = world.settingsRevision;
+        record.settingsSavedAt = Sanitize.date(world.settingsSavedAt);
         record.regional = RegionalRecord.check(world.regional);
         // The fingerprints of the regional worlds it holds, so Out of date reads the same restored
         const prints = RegionalRecord.checkChildFingerprints(world.childFingerprints);

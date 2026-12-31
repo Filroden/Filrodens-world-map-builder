@@ -23,6 +23,8 @@ import { Sanitize } from "../data/Sanitize.js";
  *         inheritedStrokes,       // how many strokes at the head of the map's history are the parent's
  *         cutBase,                // the hash (32 hex) of what the cut delivered, kept with the map, or null
  *         gridAligned,            // whether the crop was fitted to the parent's grid (false: kept where drawn)
+ *         printed,                // only on a map moved up when the world between was deleted (see movedUp):
+ *                                 // { worldId, mapId, crop, width, gridAligned }, the crop its fingerprint is of
  *       }],
  *     }
  *
@@ -67,8 +69,8 @@ export class RegionalRecord {
     }
 
     /** One map's part of the record, every field present. */
-    static mapEntry({ mapId, sourceMapId = null, crop = null, zoom = null, rootZoom = null, size = null, parentRevision = null, parentSavedAt = null, cropFingerprint = null, inheritedStrokes = 0, cutBase = null, gridAligned = true }) {
-        return { mapId, sourceMapId, crop, zoom, rootZoom, size, parentRevision, parentSavedAt, cropFingerprint, inheritedStrokes, cutBase, gridAligned: gridAligned !== false };
+    static mapEntry({ mapId, sourceMapId = null, crop = null, zoom = null, rootZoom = null, size = null, parentRevision = null, parentSavedAt = null, cropFingerprint = null, inheritedStrokes = 0, cutBase = null, gridAligned = true, printed = null }) {
+        return { mapId, sourceMapId, crop, zoom, rootZoom, size, parentRevision, parentSavedAt, cropFingerprint, inheritedStrokes, cutBase, gridAligned: gridAligned !== false, ...(printed ? { printed } : {}) };
     }
 
     /** Whether a record is v5's (2a wrote a placeholder without a version). */
@@ -96,6 +98,62 @@ export class RegionalRecord {
         const next = structuredClone(record);
         if (Array.isArray(next.maps)) next.maps = next.maps.filter((entry) => idMap.has(entry?.mapId)).map((entry) => ({ ...entry, mapId: idMap.get(entry.mapId) }));
         return next;
+    }
+
+    /**
+     * The record of a held regional world once the world it was cut from is deleted and the world
+     * above takes it (Worlds.delete): each crop in the new parent's pixels, through the crop the
+     * deleted world was cut from it at, so Cut again… cuts the same ground. It is kept where it
+     * lies, as it was fitted to the deleted world's grid, not the new parent's.
+     *
+     * Its own fingerprint was taken from the deleted world, at another scale, so the new parent
+     * could never give it again. It takes the deleted world's instead, with the crop that is of
+     * (`printed`): it is Out of date when the new parent changed inside the ground the deleted world
+     * showed, whether before the deletion or after it.
+     * @param {object|null} record - The regional world's.
+     * @param {object|null} through - The deleted world's own.
+     * @param {string} throughId - The deleted world's id.
+     * @returns {object|null}
+     */
+    static movedUp(record, through, throughId) {
+        if (!RegionalRecord.isCurrent(record)) return record ?? null;
+        const next = structuredClone(record);
+        const between = RegionalRecord.isCurrent(through) ? through : null;
+        next.parentSettingsRevision = between?.parentSettingsRevision ?? null;
+        next.maps = next.maps.map((entry) => {
+            const above = RegionalRecord.forMap(between, entry.sourceMapId) ?? between?.maps[0] ?? null;
+            const own = entry.crop?.parent ?? null;
+            const outer = above?.crop?.parent ?? null;
+            // The new parent's pixels in one of the deleted world's
+            const scale = outer && above.size ? outer.width / above.size.width : above?.zoom > 0 ? 1 / above.zoom : null;
+            const parent = own && outer && scale ? { x: outer.x + own.x * scale, y: outer.y + own.y * scale, width: own.width * scale, height: own.height * scale } : null;
+            const printed = above?.cropFingerprint && outer && above.size ? (above.printed ?? { worldId: throughId, mapId: above.mapId, crop: outer, width: above.size.width, gridAligned: above.gridAligned !== false }) : null;
+            const { printed: _was, ...kept } = entry;
+            return RegionalRecord.mapEntry({
+                ...kept,
+                sourceMapId: above?.sourceMapId ?? null,
+                crop: parent || entry.crop?.root ? { parent, root: entry.crop?.root ?? null } : null,
+                zoom: entry.zoom && above?.zoom ? entry.zoom * above.zoom : null,
+                parentRevision: above?.parentRevision ?? null,
+                parentSavedAt: above?.parentSavedAt ?? null,
+                cropFingerprint: printed ? above.cropFingerprint : null,
+                gridAligned: false,
+                printed,
+            });
+        });
+        return next;
+    }
+
+    /**
+     * The crop a map's fingerprint is of, as CropFingerprint.of takes it: its own, or the deleted
+     * world's it was moved up from (see movedUp); null where there is none to compare.
+     * @param {object} entry
+     * @returns {{crop: object, width: number, align: boolean}|null}
+     */
+    static printedCrop(entry) {
+        if (!entry?.cropFingerprint) return null;
+        if (entry.printed) return { crop: entry.printed.crop, width: entry.printed.width, align: entry.printed.gridAligned !== false };
+        return entry.crop?.parent && entry.size ? { crop: entry.crop.parent, width: entry.size.width, align: entry.gridAligned !== false } : null;
     }
 
     /** The blob hashes a record names for one map: what that map must keep. */
@@ -164,8 +222,10 @@ export class RegionalRecord {
         if (!parent) return [];
         const about = { parentId: parent.id, parentName: parent.name ?? "" }
         const reasons = [];
-        const prints = parent.childFingerprints?.[world.id] ?? {}
-        const moved = record.maps.find((entry) => entry.cropFingerprint && typeof prints[entry.mapId] === "string" && prints[entry.mapId] !== entry.cropFingerprint);
+        const prints = parent.childFingerprints ?? {};
+        // A map moved up reads the deleted world's until the parent is saved changed again (see movedUp)
+        const printOf = (entry) => prints[world.id]?.[entry.mapId] ?? prints[entry.printed?.worldId]?.[entry.printed?.mapId];
+        const moved = record.maps.find((entry) => entry.cropFingerprint && typeof printOf(entry) === "string" && printOf(entry) !== entry.cropFingerprint);
         if (moved) reasons.push({ rule: "crop", ...about, at: (parent.maps ?? []).find((map) => map.id === moved.sourceMapId)?.savedAt ?? null });
         if (Number.isInteger(record.parentSettingsRevision) && Number.isInteger(parent.settingsRevision) && parent.settingsRevision > record.parentSettingsRevision) {
             reasons.push({ rule: "settings", ...about, at: parent.settingsSavedAt ?? null });
@@ -193,7 +253,15 @@ function checkEntry(entry) {
         cutBase: Sanitize.isHash(entry.cutBase) ? entry.cutBase : null,
         // Every crop before this field was fitted to the grid
         gridAligned: entry.gridAligned !== false,
+        printed: checkPrinted(entry.printed),
     });
+}
+
+function checkPrinted(value) {
+    if (!isObject(value) || !isId(value.worldId) || !isId(value.mapId)) return null;
+    const crop = rect(value.crop);
+    if (!crop || !Number.isInteger(value.width) || value.width <= 0 || value.width > MAX_SIDE) return null;
+    return { worldId: value.worldId, mapId: value.mapId, crop, width: value.width, gridAligned: value.gridAligned !== false };
 }
 
 function checkCutWith(value) {

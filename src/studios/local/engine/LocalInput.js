@@ -248,7 +248,8 @@ export function inputFrom(source, pin, options = {}) {
     const level = levelOfPlace(place);
     const context = readContext(levelOf(source, level), place, source.levels[level].of[place.cell]);
     const { map } = source;
-    const pixel = Math.floor(place.y) * map.width + Math.floor(place.x);
+    // A pin can stand on the map's right or bottom edge, just past its last pixel: the nearest one is read
+    const pixel = clampTo(map.height - 1, place.y) * map.width + clampTo(map.width - 1, place.x);
     const climate = { temperature: map.temperature[pixel], moisture: map.moisture[pixel] };
     const neighbours = neighboursOf(source, place);
     // Its supply plan, and the country people per km² round it (its run cell's people less the
@@ -282,6 +283,9 @@ export function inputFrom(source, pin, options = {}) {
     return localInput({ mapSeed: source.mapSeed, place, context, climate, neighbours, supply, countryDensity, security, cultures: culturesOf(source, place, runCulture), biome, options });
 }
 
+/** The whole pixel a coordinate is on, kept from 0 to `last`. */
+const clampTo = (last, value) => Math.min(last, Math.max(0, Math.floor(value)));
+
 /** The places that are not below the map nor mines (L-under): a town's neighbours are towns. */
 const NOT_NEIGHBOURS = new Set(["underground", "mine"]);
 
@@ -310,8 +314,8 @@ function neighboursOf(source, place) {
 export function readingAt(source, point, { biome = null, id = null } = {}) {
     if (!(Number.isFinite(point?.x) && Number.isFinite(point?.y))) return null;
     const { map } = source;
-    const x = Math.min(map.width - 1, Math.max(0, Math.floor(point.x)));
-    const y = Math.min(map.height - 1, Math.max(0, Math.floor(point.y)));
+    const x = clampTo(map.width - 1, point.x);
+    const y = clampTo(map.height - 1, point.y);
     const prepared = levelOf(source, "infill");
     const pixel = y * map.width + x;
     const cell = prepared.cellRaster[pixel];

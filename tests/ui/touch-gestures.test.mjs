@@ -172,3 +172,14 @@ test("a cancelled finger is not a tap", () => {
     touch.up(finger(1, 100, 100), true);
     assert.deepEqual(calls, []);
 });
+
+test("two fingers meeting at one point on a held item ask for no size step, and none is endless after", () => {
+    const { touch, calls } = setUp({ holdingTurnable: true, turnable: true });
+    touch.down(finger(1, 100, 100));
+    touch.down(finger(2, 200, 100));
+    touch.move(finger(2, 100, 100));
+    touch.move(finger(2, 300, 100));
+    const steps = calls.filter(([name]) => name === "turnHeld").map(([, , step]) => step);
+    assert.ok(steps.every((step) => Number.isFinite(step)), JSON.stringify(calls));
+    assert.ok(steps.some((step) => step > 0), "the fingers spread again still make it larger");
+});

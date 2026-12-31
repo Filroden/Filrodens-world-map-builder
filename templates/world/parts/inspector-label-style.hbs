@@ -8,6 +8,7 @@
     <option value="{{this}}"></option>
     {{/each}}
 </datalist>
+<fieldset class="fwmb-inspector-fields"{{#if readOnly}} disabled{{/if}}>
 <div class="fwmb-group">
     <div class="fwmb-form-group">
         <label class="fwmb-label" for="fwmb-inspector-name">{{localize "FILRODENSWMB.UI.Name"}}</label>
@@ -49,3 +50,4 @@
     </div>
 </div>
 <p class="fwmb-hint fwmb-inspector-hint">{{localize "FILRODENSWMB.UI.InspectorStyleApplyHint"}}</p>
+</fieldset>

@@ -45,6 +45,5 @@ function createMapBuilderButton() {
 
 function handleMapBuilderButtonClick(event) {
     event.preventDefault();
-    // Opens the map studio in a window of its own
-    new StudioWindow().render({ force: true });
+    StudioWindow.show();
 }

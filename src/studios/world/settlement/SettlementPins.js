@@ -11,10 +11,14 @@ import { WORLD_PARTS } from "../config.js";
  * run changed about it.
  *
  * On every map with a run (the Underground maps' and the Aerial map's since Layers 2.5b), a mine's
- * settlement map following its mine as a town's does its town.
+ * settlement map following its mine as a town's does its town, and a place below drawn on the
+ * Surface map its own place below, never the town above it.
  *
  * Undoing the run brings the old pins back with their ids, so nothing more is needed for Undo.
  */
+/** The run's kinds of pin a settlement map can be of, each followed by its own kind alone. */
+const FOLLOWED = new Set(["town", "mine", "underground"]);
+
 export const SettlementPins = Object.freeze({
     /**
      * Gives each new settlement pin standing for a replaced pin with a settlement map that pin's id.
@@ -31,8 +35,8 @@ export const SettlementPins = Object.freeze({
         const siteOf = (cell) => mesh?.parentOf?.[cell] ?? cell;
         const spacing = mesh?.modelCount ? Math.sqrt(((app.mapWidth ?? 0) * (app.mapHeight ?? 0)) / mesh.modelCount) : 0;
         const reach = spacing * WORLD_PARTS.FOLLOW_CELLS;
-        const kindOf = (pin) => (pin.generated?.kind === "mine" ? "mine" : "town");
-        const places = placed.filter((pin) => pin.generated?.kind === "town" || pin.generated?.kind === "mine");
+        const kindOf = (pin) => (FOLLOWED.has(pin.generated?.kind) ? pin.generated.kind : "town");
+        const places = placed.filter((pin) => FOLLOWED.has(pin.generated?.kind));
         const pairs = [];
         for (const old of gone) {
             for (const pin of places) {

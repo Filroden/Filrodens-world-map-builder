@@ -924,3 +924,7 @@ test("the world's links (Sub B2b3): a link to a map not in the world, a shaft be
     assert.equal(kept.reading.culture, "iHillfolk/i");
     assert.equal(Object.hasOwn(kept, "polluted"), false, "only its own fields copied");
 });
+
+test("a count the map keeps is a whole number: a file's fraction is rounded", () => {
+    assert.equal(typed("pin", { userFigures: { population: 123.7 } }, {}).userFigures.population, 124);
+});

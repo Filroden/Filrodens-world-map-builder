@@ -8,6 +8,7 @@ import { LinkSeats } from "./LinkSeats.js";
 import { placeName } from "../../../kernel/names/PlaceNames.js";
 import { RandomNames } from "./RandomNames.js";
 import { ThematicRun } from "./ThematicRun.js";
+import { VectorHistory } from "./VectorHistory.js";
 
 /** The ledger's name for a link step (see record). */
 const LEDGER = "links";
@@ -132,8 +133,9 @@ export const WorldLinks = Object.freeze({
 
     /**
      * After a save: the links as the world record now holds them (each end under its map's saved
-     * id), and every step in every open map's link history renamed the same way, so Undo after a
-     * save still finds its maps.
+     * id), and every step that puts links back renamed the same way, so Undo after a save still
+     * finds its maps: each open map's own link steps, its runs' (VectorHistory) and its layer
+     * maps' refreshes and remakes (LayerHistory, whose steps carry stepOf's links).
      * @param {object} app
      * @param {object} world - The saved record.
      * @param {Map<string, string>} renamed - Each map's id before the save to its saved id.
@@ -147,6 +149,12 @@ export const WorldLinks = Object.freeze({
             for (const step of [...history.undo, ...history.redo]) {
                 step.before = rename(step.before);
                 step.after = rename(step.after);
+            }
+            VectorHistory.renameLinks(document, rename);
+        }
+        for (const map of [...(app.underground?.ordered ?? []), app.aerial?.made].filter(Boolean)) {
+            for (const step of [...(map.history ?? []), ...(map.redo ?? [])]) {
+                if (step.links) step.links = { before: rename(step.links.before), after: rename(step.links.after) };
             }
         }
     },

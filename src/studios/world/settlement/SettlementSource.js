@@ -53,11 +53,12 @@ export class SettlementSource {
      * (the Local studio keeps what its settlements share with it).
      * @param {object} app - The World studio's controller (MapStudio) or a stand-in with its fields.
      * @param {{sky?: boolean}} [options] - sky: the Aerial map's, its sea open sky.
-     * @returns {object|null} null while the map has no mesh.
+     * @returns {object|null} null while the map has no mesh, or its land is not made yet.
      */
     static of(app, { sky = false } = {}) {
         const mesh = app.meshSession?.mesh;
-        if (!mesh) return null;
+        // Its mesh can be open before its land is made (an Aerial map's is made once it is shown)
+        if (!mesh || !app.currentElevationData) return null;
         const map = {
             width: app.mapWidth,
             height: app.mapHeight,

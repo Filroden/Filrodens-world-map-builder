@@ -235,3 +235,111 @@ test("a settlement map written again over its page is one update, its old fields
     }
 });
 
+test("the Map builder button brings the open studio to the front, unsaved changes and all, and opens one only when none is", async () => {
+    const kept = { foundry: globalThis.foundry, game: globalThis.game, ui: globalThis.ui };
+    const did = [];
+    const instances = new Map();
+    class ApplicationV2 {
+        minimized = false;
+        async render() {
+            did.push("render");
+            instances.set(this.constructor.DEFAULT_OPTIONS.id, this);
+            return this;
+        }
+        async maximize() {
+            did.push("maximize");
+            this.minimized = false;
+        }
+        bringToFront() {
+            did.push("front");
+        }
+    }
+    globalThis.foundry = { applications: { instances, api: { ApplicationV2, HandlebarsApplicationMixin: (base) => base } }, utils: { mergeObject: Object.assign, escapeHTML: (text) => text } };
+    globalThis.game = { i18n: { localize: (key) => key } };
+    globalThis.window = { innerWidth: 1000, innerHeight: 800 };
+    try {
+        const { StudioWindow } = await import("../../src/platform/foundry/StudioWindow.js?button");
+        const first = await StudioWindow.show();
+        assert.equal(await StudioWindow.show(), first);
+        first.minimized = true;
+        assert.equal(await StudioWindow.show(), first);
+        assert.deepEqual(did, ["render", "front", "maximize", "front"]);
+    } finally {
+        delete globalThis.window;
+        Object.assign(globalThis, kept);
+    }
+});
+
+/** A stand-in Foundry for SceneExporter: journals with their pages, and the images uploaded. */
+function exportHost(t) {
+    const kept = Object.fromEntries(["File", "foundry", "game", "JournalEntry", "JournalEntryPage", "Scene", "ui"].map((name) => [name, globalThis[name]]));
+    t.after(() => {
+        for (const [name, value] of Object.entries(kept)) {
+            if (value === undefined) delete globalThis[name];
+            else globalThis[name] = value;
+        }
+    });
+    const uploads = [];
+    const journals = new Map();
+    let ids = 0;
+    const addPage = (journal, data) => {
+        const page = { ...data, id: `page${++ids}`, getFlag: (scope, key) => page.flags?.[scope]?.[key] };
+        page.update = async (changes) => Object.assign(page, changes, { flags: { ...page.flags, ...changes.flags } });
+        journal.pages.push(page);
+        return page;
+    };
+    const create = async ({ name }) => {
+        const pages = [];
+        pages.get = (id) => pages.find((page) => page.id === id);
+        const deleteEmbeddedDocuments = async (_type, gone) => {
+            for (const id of gone) pages.splice(pages.findIndex((page) => page.id === id), 1);
+        };
+        const journal = { id: `journal${++ids}`, name, folder: { id: "folder" }, pages, update: async () => {}, deleteEmbeddedDocuments };
+        journals.set(name, journal);
+        return journal;
+    };
+    globalThis.File = class {
+        constructor(_parts, name) {
+            this.name = name;
+        }
+    };
+    globalThis.foundry = { utils: { cleanHTML: (html) => html }, applications: { apps: { FilePicker: { implementation: { upload: async (_source, path, file) => uploads.push(`${path}/${file.name}`) && { path: `${path}/${file.name}` }, browse: async () => ({}), createDirectory: async () => {} } } } } };
+    globalThis.game = { world: { id: "world" }, i18n: { localize: (key) => key, format: (key) => key }, folders: { find: () => ({ id: "folder" }) }, journal: { getName: (name) => journals.get(name) ?? null }, scenes: { getName: () => null } };
+    globalThis.JournalEntry = { create };
+    globalThis.JournalEntryPage = { create: async (data, { parent }) => addPage(parent, data) };
+    globalThis.Scene = { create: async (data) => ({ id: "scene", ...data, view() {} }) };
+    globalThis.ui = { notifications: { info() {}, warn() {}, error() {} } };
+    return { uploads, journals, addPage };
+}
+
+/** What a scene export hands the host, with only what a test is about given. */
+const sceneOf = (name, more = {}) => ({ name, folder: "fwmb-exports", playerBlob: { type: "image/png" }, gmBlob: null, width: 10, height: 10, grid: { type: 0, size: 100 }, made: {}, notify: false, ...more });
+
+test("a scene exported again with Overwrite: its items' pages written again under their ids, one whose item went is deleted, every other page kept", async (t) => {
+    const host = exportHost(t);
+    const { SceneExporter } = await import("../../src/platform/foundry/SceneExporter.js");
+    const harbour = { id: "p1", name: "Harbour" };
+    const mill = { id: "p2", name: "Mill" };
+    const pages = (items) => ({ pins: items.map((item) => ({ item, text: `<p>${item.name}</p>` })), regions: [], routes: [] });
+    const run = (items, more = {}) => SceneExporter.run(sceneOf("Coast", { generateJournals: true, overwriteJournals: true, pages: pages(items), ...more }));
+    await run([harbour, mill], { imagePages: [{ key: "geology", name: "Geology", blob: { type: "image/png" } }] });
+    const journal = host.journals.get("Coast");
+    host.addPage(journal, { name: "Session notes", type: "text" });
+    const [first] = journal.pages.filter((page) => page.name === "Harbour");
+    assert.equal(harbour.journalPageId, first.id);
+
+    harbour.name = "Old Harbour";
+    await run([harbour]);
+    assert.deepEqual(journal.pages.map((page) => page.name).sort(), ["Geology", "Old Harbour", "Session notes"]);
+    assert.equal(harbour.journalPageId, first.id, "the same page, so links to it still work");
+});
+
+test("two scenes named in another script keep their own images; a plain name's files are named as before", async (t) => {
+    const host = exportHost(t);
+    const { SceneExporter, fileStem } = await import("../../src/platform/foundry/SceneExporter.js");
+    for (const name of ["世界", "王国"]) await SceneExporter.run(sceneOf(name));
+    assert.equal(new Set(host.uploads).size, 2, host.uploads.join(", "));
+    assert.equal(fileStem("The Old Coast (2)"), "the_old_coast__2_");
+    assert.notEqual(fileStem("!!!"), fileStem("???"));
+    assert.equal(fileStem("Cafe\u0301"), fileStem("Caf\u00e9"), "one name, however its accents are written");
+});

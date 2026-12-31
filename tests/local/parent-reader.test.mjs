@@ -160,3 +160,16 @@ test("the same parent gives the same plan twice", () => {
     const digest = (p) => createHash("sha256").update(JSON.stringify(p.ledgers.map((l) => [l.own, l.country, l.imports, l.exports, l.out?.to ?? -1, l.out?.amount ?? 0]))).digest("hex");
     assert.equal(digest(again), digest(plan));
 });
+
+test("a settlement pin on the map's edge or past it reads the nearest pixel, so its settlement map opens again", async () => {
+    const { SettlementRecord } = await import("../../src/studios/local/data/SettlementRecord.js");
+    const { SettlementRules } = await import("../../src/studios/local/data/SettlementRules.js");
+    const town = source.places.find((place) => place.kind === "town");
+    const { width, height } = source.map;
+    for (const [name, x, y] of [["right", width, town.y], ["bottom right", width - 1, height], ["left", -3, 0]]) {
+        const moved = { ...source, places: source.places.map((place) => (place === town ? { ...place, x, y } : place)) };
+        const input = inputFrom(moved, { id: town.id, biome: "GRASSLAND" }, { seed: "s" });
+        const record = SettlementRecord.create({ id: "map1", pinId: town.id, name: "Town", input });
+        assert.ok(SettlementRules.check(JSON.parse(JSON.stringify(record))), `${name}: opens`);
+    }
+});

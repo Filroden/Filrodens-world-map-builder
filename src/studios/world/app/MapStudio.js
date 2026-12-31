@@ -6140,6 +6140,8 @@ export class MapStudio {
         // The settlement maps kept, changed or deleted since the last save (L-surface)
         const settlementsOpen = SettlementMaps.existing(this);
         const settlements = settlementsOpen ? await settlementsOpen.changes(this.shell?.registry?.get("local")?.page) : {};
+        // Whether any layer map has changed, or is removed, for the regional worlds this one holds (see below)
+        const layersChanged = MapKinds.layers().some((kind) => kind.unsaved?.(this) || kind.removed(this).length > 0);
         // Each layer map as its kind saves it (FA4b; see MapKinds, `save`), each with its thumbnail
         // (the Geology map once made: an older world's is made as it opens, and waited for here)
         const layerSaves = [];
@@ -6202,7 +6204,7 @@ export class MapStudio {
         if (shown) this.#undergroundId = shown.id;
         // The regional worlds it holds learn whether it changed inside their crops (rule 1)
         const mapId = savedId(this.surfaceMade ? surfaceEntry : null);
-        if (mapId && (this.#dirty || createsNewMap) && !asNew && (await this.#updateChildFingerprints(result.world, mapId))) {
+        if (mapId && (this.#dirty || layersChanged || createsNewMap) && !asNew && (await this.#updateChildFingerprints(result.world, mapId))) {
             await platform.store.saveWorld(result.world);
             // The regional worlds it holds read their Out of date from these (WL)
             WorldAccess.tell("saved", result.world.id);
@@ -9216,14 +9218,15 @@ export class MapStudio {
     /**
      * Each held regional world's crop fingerprint as the open world now gives it (see
      * CropFingerprint), kept on the world's record as childFingerprints: worked out when the world
-     * is saved with its map changed, so a regional world can tell its parent changed inside its
+     * is saved with a map of it changed, so a regional world can tell its parent changed inside its
      * crop (RegionalRecord.staleness, rule 1). A world cut before v5 has no fingerprint to compare.
      * @param {object} world - The world just saved (changed in place).
      * @param {string} mapId - Its map just saved.
      * @returns {Promise<boolean>} Whether any fingerprint was worked out.
      */
     async #updateChildFingerprints(world, mapId) {
-        await this.geology.ready();
+        // Each layer map read whole first, as a cut reads it, or its part would be missing
+        for (const kind of MapKinds.layers()) await kind.ready(this);
         const children = [...(await Worlds.all()).values()].filter((child) => child.parentWorldId === world.id && child.held && RegionalRecord.isCurrent(child.regional) && !child.regional.migrated);
         if (!children.length) return false;
         // Only the worlds it holds now: one deleted or released has no crop to compare
@@ -9231,9 +9234,10 @@ export class MapStudio {
         const prints = Object.fromEntries(children.filter((child) => kept[child.id]).map((child) => [child.id, kept[child.id]]));
         for (const child of children) {
             for (const entry of child.regional.maps) {
-                if (entry.sourceMapId !== mapId || !entry.cropFingerprint || !entry.crop?.parent || !entry.size) continue;
+                const printed = entry.sourceMapId === mapId ? RegionalRecord.printedCrop(entry) : null;
+                if (!printed) continue;
                 // The Surface map's crop, whichever map is in view as it is saved (Ken, 2026-12-05)
-                prints[child.id] = { ...prints[child.id], [entry.mapId]: this.onSurface(() => CropFingerprint.of(this, { crop: entry.crop.parent, width: entry.size.width, align: entry.gridAligned !== false })) };
+                prints[child.id] = { ...prints[child.id], [entry.mapId]: this.onSurface(() => CropFingerprint.of(this, printed)) };
             }
         }
         world.childFingerprints = prints;

@@ -47,7 +47,7 @@ const RANGE = Object.freeze({
     SCALE: { min: 0, max: 1000 },
     SIZE: { min: 0, max: 1e6 },
     SIGNED: { min: -1e6, max: 1e6 },
-    COUNT: { min: 0, max: 1e9, int: true },
+    COUNT: { min: 0, max: 1e9, integer: true },
 });
 
 // ------------------------------------------------------------------ rule builders
@@ -56,7 +56,7 @@ const text = (kind, where, field, options = {}) => ({ t: "text", kind, where, fi
 const name = (where) => text("name", where, "FILRODENSWMB.UI.LimitFieldName");
 const description = (where) => text("description", where, "FILRODENSWMB.UI.LimitFieldDescription");
 const num = (range, options = {}) => ({ t: "num", ...range, ...options });
-const int = (min = 0, max = 1e9, options = {}) => ({ t: "num", min, max, int: true, ...options });
+const int = (min = 0, max = 1e9, options = {}) => ({ t: "num", min, max, integer: true, ...options });
 const bool = { t: "bool" };
 const color = { t: "color" };
 const enumOf = (values, options = {}) => ({ t: "enum", values, ...options });

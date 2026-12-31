@@ -29,6 +29,16 @@ const BACKUP_WORKER = new URL("../data/BackupWorker.js", import.meta.url);
 const BYTES_PER_MEGABYTE = 1048576;
 /** The most maps of a kind read from an arriving world: the most any kind keeps (WorldRecord's limits). */
 const MAX_LAYER_ENTRIES = 16;
+/** The longest name of a built-in pin icon a backup may say is hidden. */
+const MAX_ICON_KEY = 200;
+
+/** The built-in pin icons hidden in the world of a backup's map, as that world reads them (a held one's from the top of its chain). */
+function hiddenIconsIn(backup, mapId) {
+    const worlds = new Map((backup.worlds ?? []).map((world) => [world.id, world]));
+    const world = [...worlds.values()].find((each) => each.maps.some((map) => map.id === mapId));
+    const hidden = world ? WorldRecord.effectiveSettings(world, (id) => worlds.get(id) ?? null).icons?.disabled : null;
+    return Array.isArray(hidden) ? hidden.filter((key) => typeof key === "string" && key.length <= MAX_ICON_KEY) : [];
+}
 
 /**
  * Maps leaving and arriving: a single map's JSON export and import, and the backup of every saved
@@ -449,7 +459,7 @@ export class MapTransfer {
                 // is used when it is still saved here, else the map stands on its own
                 const parentId = (id) => newIds.get(id) ?? (savedIds.has(id) ? id : null);
                 try {
-                    const result = await MapTransfer.#bringIn(backup.mapFile(map.id), { fallback: map.name, taken, parentId, assetBytes: backup.assetBytes });
+                    const result = await MapTransfer.#bringIn(backup.mapFile(map.id), { fallback: map.name, taken, parentId, assetBytes: backup.assetBytes, disabledIcons: hiddenIconsIn(backup, map.id) });
                     newIds.set(map.id, result.id);
                     taken.add(result.name);
                     summary.restored += 1;
@@ -502,6 +512,8 @@ export class MapTransfer {
             // Named as its map arrived (made unique among the maps saved here)
             const record = { ...arrived, parentWorldId: parentId, held };
             delete record.migration;
+            // Its settings' revision, which the regional worlds it holds compare theirs with (Out of date)
+            if (world.settingsRevision) Object.assign(record, { settingsRevision: world.settingsRevision, settingsSavedAt: world.settingsSavedAt ?? record.settingsSavedAt ?? null });
             // Each map's card as the backup kept it (its thumbnail, its run), on its restored copy
             const cards = new Map(restoredMaps.map((map) => [newIds.get(map.id), WorldRecord.mapCard(map)]));
             record.maps = (arrived.maps ?? []).map((map) => ({ ...map, ...cards.get(map.id), id: map.id, type: map.type }));
@@ -533,7 +545,32 @@ export class MapTransfer {
             const links = whole ? LinkTransfer.arrive(whole, world, restoredMaps[0].id, MapKinds.layers()) : {};
             if (links.links || links.removedLinks) await platform.store.saveWorld({ ...whole, ...links });
         }
+        await MapTransfer.#restorePrints(ordered, newWorldIds, newIds);
         return { released, missing };
+    }
+
+    /**
+     * What each restored world knows of the regional worlds it holds (childFingerprints), under
+     * their restored ids, so one Out of date when it was backed up still says so. Once every world is
+     * in place, as a parent arrives before its regional worlds. A fingerprint for a world the backup
+     * does not hold is one deleted since, which a regional world moved up may still read
+     * (RegionalRecord.movedUp): kept as it is.
+     * @param {object[]} worlds - The backup's.
+     * @param {Map<string, string>} newWorldIds - Each restored world's new id.
+     * @param {Map<string, string>} newIds - Each restored map's new id.
+     */
+    static async #restorePrints(worlds, newWorldIds, newIds) {
+        const held = new Set(worlds.map((world) => world.id));
+        for (const world of worlds) {
+            const prints = {};
+            for (const [childId, maps] of Object.entries(world.childFingerprints ?? {})) {
+                if (!held.has(childId)) prints[childId] = maps;
+                else if (newWorldIds.has(childId)) prints[newWorldIds.get(childId)] = Object.fromEntries(Object.entries(maps).filter(([mapId]) => newIds.has(mapId)).map(([mapId, print]) => [newIds.get(mapId), print]));
+            }
+            if (!Object.keys(prints).length || !newWorldIds.has(world.id)) continue;
+            const restored = await Worlds.get(newWorldIds.get(world.id));
+            if (restored) await platform.store.saveWorld({ ...restored, childFingerprints: prints });
+        }
     }
 
     /**

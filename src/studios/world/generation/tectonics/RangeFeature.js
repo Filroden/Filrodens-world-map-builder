@@ -24,8 +24,9 @@ const { smoothstep } = FeatureMath;
 export class RangeFeature {
     static plan(fault, context) {
         const settings = FILRODENSWMB.TECTONICS.FEATURES.RANGE;
-        const field = new LineField(fault.points, fault.thickness * settings.REACH, context.width, context.height, context.centripetal);
-        return { field, bounds: field.bounds };
+        const field = LineField.over(fault.points, fault.thickness * settings.REACH, context.width, context.height, context.centripetal);
+        // A line whose whole reach lies off the map changes nothing on it
+        return field ? { field, bounds: field.bounds } : null;
     }
 
     static render(plan, fault, context) {

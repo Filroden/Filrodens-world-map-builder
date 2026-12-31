@@ -1442,3 +1442,16 @@ test("the notice block's act in the inspector runs the studio's own, as on the o
     button.click();
     assert.deepEqual(acted, [["remakeUnderground", "deep"]]);
 });
+
+test("a double-click on a slider shown on a curve or in another unit, not moved, leaves its value as it was", async () => {
+    const { app } = await studio();
+    Object.assign(app, { mapHeight: 1000, mapWidth: 1000 });
+    Object.assign(app.uiState, { latTop: 60, latBottom: -60 });
+    await LevelEditor.open(app, "realms");
+    const slider = field(app, "levelWatersPx");
+    const was = { stored: slider.dataset.value, position: slider.value, level: app.regionLevels[0].watersPx };
+    assert.notEqual(was.stored, was.position, "a slider whose position is not its value");
+    slider.dispatchEvent(new window.MouseEvent("dblclick", { bubbles: true }));
+    await settle();
+    assert.deepEqual({ stored: slider.dataset.value, position: slider.value, level: app.regionLevels[0].watersPx }, was);
+});

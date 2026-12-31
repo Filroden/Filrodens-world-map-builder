@@ -1777,9 +1777,10 @@ export class StudioCanvas {
         if (pass) hidden.push(this.gridLayer);
         if (pass === "gm") {
             // The GM overlay holds only what players must not see; a thematic layer is in the
-            // player image already
-            const { terrain, contours, thematic, trade, travel, features, cartography } = this.layers;
-            hidden.push(terrain, contours, thematic, trade, travel, features, cartography);
+            // player image already, as are the surface beneath the Aerial map and an Underground
+            // map's rock, caverns and dark water (its GM-only tunnels are drawn)
+            const { below, terrain, contours, thematic, trade, travel, features, cartography } = this.layers;
+            hidden.push(below, terrain, contours, thematic, trade, travel, features, cartography, ...this.undergroundLayer.ground);
         }
         return hidden;
     }
@@ -2076,7 +2077,8 @@ export class StudioCanvas {
      * opacity) or not at all; the Surface map's own layers drawn over its terrain (names, pins,
      * routes, regions and the rest) are not drawn, and come back as they were on leaving it. They are
      * left out by `renderable`, not `visible`, so the Show menu's own settings for them are kept.
-     * Its deposits are drawn as the Visibility filters allow (isDrawn), the one chosen ringed.
+     * Its deposits are drawn as the Visibility filters allow, or, in an export, as its pass does (the
+     * players' picture shows none that is GM only), the one chosen ringed.
      * @param {{made: object, show: {surface: boolean, rock: boolean, deposits: boolean, chosen?: string|null}, opacity: number}|null} geology
      */
     showGeology(geology) {
@@ -2095,7 +2097,7 @@ export class StudioCanvas {
         const { terrain } = this.layers;
         terrain.renderable = geology.show.surface;
         terrain.alpha = geology.show.surface ? geology.opacity : 1;
-        const isDrawn = (visibility) => this.isDrawn(visibility);
+        const isDrawn = (visibility) => this.#isVisibleInCurrentPass(visibility);
         this.geologyLayer.draw({ ...geology.made, width: this.mapWidth, height: this.mapHeight }, { ...geology.show, isDrawn, surface: geology.show.surface, chosen: this.#exportingGeology ? null : geology.show.chosen });
         this.geologyLayer.setScale(this.#exportingGeology ? 1 : this.stage.scale.x);
     }
@@ -3003,6 +3005,8 @@ export class StudioCanvas {
 
     setRenderPass(mode) {
         this.renderPassMode = mode;
+        // The Geology map's deposits follow the pass, and come back to the filters with it
+        if (this.#geology) this.showGeology(this.#geology);
     }
 
     setViewFilters(filters) {

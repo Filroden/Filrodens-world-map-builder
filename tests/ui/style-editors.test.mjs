@@ -448,3 +448,20 @@ test("a Tunnel style in the inspector: its transport fixed at Tunnel, no smoothi
     assert.equal(field(app, "styleTransport").value, "tunnel");
     assert.equal(field(app, "styleTransport").disabled, false);
 });
+
+test("on a held regional world a style's fields are off, and nothing changes it", async () => {
+    for (const [type, id, fieldName, value] of [["Route", "trade", "styleThickness", "5"], ["Region", "kingdom", "styleName", "Duchy"], ["Label", "realm", "styleFontSize", "4"], ["Pin", "city", "styleScale", "3"]]) {
+        const app = Object.assign(studio(), { world: { id: "w", held: true } });
+        const before = JSON.stringify([app.uiState, app.mapPins, app.mapRoutes, app.mapLabels]);
+        await StyleEditors.open(app, type, id);
+        const input = field(app, fieldName);
+        assert.ok(input.closest("fieldset").disabled, `${type}: the fields are off`);
+        await commit(app, fieldName, value);
+        assert.equal(JSON.stringify([app.uiState, app.mapPins, app.mapRoutes, app.mapLabels]), before, `${type}: nothing changed`);
+        assert.equal(app.pinHistory.length, 0);
+        assert.equal(app.dirty, 0);
+    }
+    const app = studio();
+    await StyleEditors.open(app, "Route", "trade");
+    assert.equal(field(app, "styleThickness").closest("fieldset").disabled, false, "a world of its own is edited as before");
+});

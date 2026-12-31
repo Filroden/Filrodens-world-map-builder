@@ -1,5 +1,6 @@
 import { Idiomorph } from "../../../../vendor/idiomorph/idiomorph.esm.js";
 import { Overlay } from "../../../shell/Overlay.js";
+import { RangeCurve } from "../../../kernel/util/RangeCurve.js";
 import { RangeDisplay } from "../../../kernel/util/RangeDisplay.js";
 import { RangeTrack } from "../../../shell/RangeTrack.js";
 import { platform } from "../../../platform/index.js";
@@ -268,7 +269,7 @@ export class Inspector {
     static #rememberDefaults(state) {
         for (const slider of state.overlay.body.querySelectorAll('input[type="range"]')) {
             if (slider.hasAttribute("data-default") && !state.defaults.has(slider.name)) continue;
-            if (!state.defaults.has(slider.name)) state.defaults.set(slider.name, slider.value);
+            if (!state.defaults.has(slider.name)) state.defaults.set(slider.name, RangeCurve.read(slider));
             slider.dataset.default = state.defaults.get(slider.name);
         }
     }
@@ -296,8 +297,9 @@ export class Inspector {
         dialog.addEventListener("dblclick", (event) => {
             const field = event.target;
             if (field.localName !== "input" || field.type !== "range" || !field.name) return;
-            if (field.dataset.default !== undefined && field.value !== field.dataset.default) {
-                field.value = field.dataset.default;
+            // As stored, not as placed: a curved or measured slider's position is not its value
+            if (field.dataset.default !== undefined && RangeCurve.read(field) !== field.dataset.default) {
+                RangeCurve.put(field, field.dataset.default);
                 RangeDisplay.sync(field);
             }
             this.#commit(app, state, field.name);

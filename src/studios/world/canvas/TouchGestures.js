@@ -222,7 +222,9 @@ export class TouchGestures {
         const gesture = this.#gesture;
         const angle = angleDegrees(a, b);
         const turn = Math.round(turnBetween(gesture.angle, angle));
-        const steps = Math.trunc(Math.log(distance(a, b) / gesture.spread) / Math.log(RESIZE_STEP_RATIO));
+        // Two fingers at one point give no size to compare, so the item keeps the size it has
+        const ratio = distance(a, b) / gesture.spread;
+        const steps = ratio > 0 && Number.isFinite(ratio) ? Math.trunc(Math.log(ratio) / Math.log(RESIZE_STEP_RATIO)) : gesture.steps;
         const newSteps = steps - gesture.steps;
         if (turn === 0 && newSteps === 0) return;
         gesture.angle += turn;

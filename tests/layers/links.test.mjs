@@ -473,3 +473,60 @@ test("a settlement at each end (Layers 2.5b) is kept only when ticked: anything 
     assert.equal(read(true).seat, true);
     for (const seat of [undefined, null, false, "true", "", 1, 0, {}, []]) assert.ok(!("seat" in read(seat)), JSON.stringify(seat));
 });
+
+/** The studio's world saved as MapStudio saves it, its links and their steps then named by its maps' saved ids. */
+async function saveLinked(app) {
+    const bands = app.underground.ordered;
+    const map = (linkId, type, card) => ({ id: null, linkId, type, data: { x: 1 }, changed: true, card, blobs: [], page: null });
+    const maps = [map(app.surfaceDocument.id, MAP_TYPES.SURFACE), ...bands.map((band, index) => map(band.id, MAP_TYPES.UNDERGROUND, { number: index + 1, band: band.file.band }))];
+    const old = maps.map((each) => each.linkId);
+    const result = await Worlds.save({ world: null, name: "Linked", settings: { setup: {} }, maps, links: WorldLinks.all(app), removedLinks: app.removedLinks ?? [] });
+    WorldLinks.saved(app, result.world, new Map(old.map((id, index) => [id, result.maps[index].id])));
+    const known = new Set(result.maps.map((each) => each.id));
+    return () => WorldLinks.all(app).filter((link) => !known.has(link.upper) || !known.has(link.lower)).length;
+}
+
+test("Undo after a first save puts links back that join the world's saved maps: a link's step, a run's and a layer map's refresh", { skip: SURFACE_SKIP }, async () => {
+    const { VectorHistory } = await import("../../src/studios/world/app/VectorHistory.js");
+    const linked = async () => {
+        const app = await studio();
+        Object.assign(app, { pinHistory: [], pinRedoStack: [], globalHistoryLedger: [], globalRedoLedger: [] });
+        Object.assign(app.surfaceDocument, { pinHistory: app.pinHistory, pinRedoStack: app.pinRedoStack });
+        WorldLinks.generate(app);
+        const all = WorldLinks.all(app);
+        assert.ok(all.length > 1);
+        return { app, all };
+    };
+
+    const own = await linked();
+    WorldLinks.change(own.app, own.all.slice(1), { key: "delete" }, [own.all[0].id]);
+    let lost = await saveLinked(own.app);
+    WorldLinks.step(own.app, true, []);
+    assert.deepEqual([WorldLinks.all(own.app).length, lost()], [own.all.length, 0], "a deleted link");
+
+    const run = await linked();
+    WorldLinks.replace(run.app, run.all.slice(1));
+    VectorHistory.push(run.app, VectorHistory.composite([VectorHistory.edited(["x"]), VectorHistory.links(run.all, run.all.slice(1))]));
+    lost = await saveLinked(run.app);
+    VectorHistory.step(run.app, true);
+    assert.deepEqual([WorldLinks.all(run.app).length, lost()], [run.all.length, 0], "a run");
+
+    const layer = await linked();
+    const [band] = layer.app.underground.ordered;
+    const step = { links: { before: layer.all, after: layer.all.slice(1) } };
+    band.history.push(step);
+    WorldLinks.replace(layer.app, step.links.after);
+    lost = await saveLinked(layer.app);
+    WorldLinks.replace(layer.app, step.links.before);
+    assert.equal(lost(), 0, "a layer map's refresh");
+});
+
+test("an island's settlement source, and its ways down, are none while its mesh is open but its land is not made", async () => {
+    const { SettlementSource } = await import("../../src/studios/world/settlement/SettlementSource.js");
+    const { WaysDown } = await import("../../src/studios/world/settlement/WaysDown.js");
+    const sky = { id: "skyDoc", mapPins: [] };
+    const app = { mapWidth: 60, mapHeight: 40, meshSession: { mesh: {} }, uiState: { world: null, customPinStyles: [] }, surfaceDocument: { id: "surface", mapPins: [] }, document: sky, underground: { ordered: [] }, aerial: { made: { id: "sky", document: sky } }, worldLinks: [{ id: "ai0_0", kind: "skyAnchor", x: 20, y: 20, upper: "sky", lower: "surface" }] };
+    assert.equal(app.currentElevationData, undefined);
+    assert.equal(SettlementSource.of(app, { sky: true }), null);
+    assert.equal(WaysDown.into(app, SettlementSource.of(app, { sky: true })), null);
+});

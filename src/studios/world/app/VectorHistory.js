@@ -190,6 +190,24 @@ export class VectorHistory {
         return JSON.stringify(before) === JSON.stringify(after) ? null : { kind: this.KIND.LINKS, before, after };
     }
 
+    /**
+     * Every links entry a map document's vector history holds, those inside a composite included,
+     * with its links before and after given by `rename`: a save renames the maps they join (see
+     * WorldLinks.saved).
+     * @param {object} document - The map document (its `pinHistory` and `pinRedoStack`).
+     * @param {(links: object[]) => object[]} rename
+     */
+    static renameLinks(document, rename) {
+        const visit = (entry) => {
+            if (entry.kind === this.KIND.COMPOSITE) entry.entries.forEach(visit);
+            else if (entry.kind === this.KIND.LINKS) {
+                entry.before = rename(entry.before);
+                entry.after = rename(entry.after);
+            }
+        };
+        for (const entry of [...(document.pinHistory ?? []), ...(document.pinRedoStack ?? [])]) visit(entry);
+    }
+
     /** Generated regions a change marked edited (see GeneratedEdits.markPatched), by id; null when none. */
     static edited(regionIds) {
         return regionIds?.length ? { kind: this.KIND.EDITED, regionIds } : null;

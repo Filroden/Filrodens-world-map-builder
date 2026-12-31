@@ -10,6 +10,7 @@ import { PinStyles } from "./PinStyles.js";
 import { TunnelStyles } from "./TunnelStyles.js";
 import { ROUTE_THICKNESS_STEP, roundRouteThickness } from "../mesh/Schema.js";
 import { platform } from "../../../platform/index.js";
+import { WorldEditors } from "./WorldEditors.js";
 import { typed } from "../data/MapRules.js";
 
 /** The MapRules kind (see MapRules.typed) of each style type. */
@@ -52,6 +53,9 @@ const LEGACY_REGION_FIELDS = Object.freeze(["lineColor", "lineThickness", "lineS
  * A route style may be for one transport (`transport`: road or sea) or for any (none stored): the
  * Routes bar and a route's inspector offer it to routes of that transport. Changing it never moves
  * a route off the style.
+ *
+ * On a held regional world, and on one open view only, the styles are read, not changed
+ * (WorldEditors.readOnly): the fields are off, and nothing is written.
  */
 export class StyleEditors {
     /**
@@ -91,7 +95,7 @@ export class StyleEditors {
                 subtitle: platform.i18n.format("FILRODENSWMB.UI.InspectorSubtitleStyle", { kind: platform.i18n.localize(subtitleKey), count: StyleEditors.usageCount(app, type, style.id) }),
                 swatch: swatch(style),
             }),
-            context: (app, style) => ({ ...context(app, style), palette: FILRODENSWMB.LABELS?.PRESETS || [] }),
+            context: (app, style) => ({ ...context(app, style), readOnly: WorldEditors.readOnly(app), palette: FILRODENSWMB.LABELS?.PRESETS || [] }),
             apply: (app, style, _ref, form) => StyleEditors.#apply(app, type, style, read(app, style, form.elements)),
             actions,
         });
@@ -102,6 +106,7 @@ export class StyleEditors {
      * the style changes, and every object that follows it (the cascade).
      */
     static #apply(app, type, style, read) {
+        if (WorldEditors.readOnly(app)) return false;
         // Checked as an import is (see MapRules.typed): a value that fails its rule keeps the style's
         // own. A route style's empty transport means "any" and is kept as it is (it is deleted below).
         const values = typed(STYLE_KINDS[type], read, style);
@@ -252,7 +257,7 @@ export class StyleEditors {
             // An icon chosen in the grid: the style's icon, and its pins'. One undo step.
             pickIcon: (app, style, _ref, button) => {
                 const icon = button.dataset.icon;
-                if (!icon || icon === style.icon) return;
+                if (!icon || icon === style.icon || WorldEditors.readOnly(app)) return;
                 MapStateManager.pushVectorState(app);
                 style.icon = icon;
                 MapDialogManager.QUICK_STYLE_CONFIG.Pin.onCascade(app, style.id, style);

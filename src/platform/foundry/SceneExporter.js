@@ -1,6 +1,7 @@
 import { FILRODENSWMB } from "../../config.js";
 import { Sanitize } from "../../kernel/data/Sanitize.js";
 import { SceneArea } from "../../kernel/export/ExportScale.js";
+import { hashString } from "../../kernel/random/Random.js";
 
 /**
  * A description as a journal page's HTML. Descriptions are plain text (typed into a textarea, or
@@ -15,7 +16,6 @@ function journalHtml(description) {
     return foundry.utils.cleanHTML(Sanitize.textToHtml(description ?? ""));
 }
 
-/** A scene image's file extension from its blob's type (see ImageFormat): webp or png. */
 /**
  * An uploaded image's path with this export's mark on it (`?v=…`): the file keeps its name, so
  * exporting again overwrites it, but the browser and Foundry's texture cache hold the old picture
@@ -26,6 +26,24 @@ function marked(path, mark) {
     return `${path}?v=${mark}`;
 }
 
+/**
+ * A scene's name as the start of its images' file names: its letters and digits, in any script,
+ * with "_" for the rest. One with letters beyond a to z, or with none left, carries a short id of
+ * the whole name too, so two such names never share a file, whatever the server or a file system
+ * does with their letters. Any other name's files are named as they always were.
+ * @param {string} name
+ * @returns {string}
+ */
+export function fileStem(name) {
+    const whole = name.normalize("NFC");
+    const stem = whole.replaceAll(/[^\p{L}\p{M}\p{N}]/gu, "_").toLowerCase();
+    return /[^ -~]/.test(stem) || !/[a-z0-9]/.test(stem) ? `${stem}_${hashString(whole).toString(36)}` : stem;
+}
+
+/** The flag on a journal page an export made for a map's pin, region or route. */
+const PAGE_FLAG = "mapPage";
+
+/** A scene image's file extension from its blob's type (see ImageFormat): webp or png. */
 const extensionOf = (blob) => (blob?.type === "image/webp" ? "webp" : "png");
 
 /**
@@ -87,7 +105,7 @@ export class SceneExporter {
         const targetPath = await this.#ensureDirectoryExists(folder);
 
         // Each image is named and typed as what it is: PNG or WebP (see ImageFormat)
-        const stem = name.replace(/[^a-z0-9]/gi, "_").toLowerCase();
+        const stem = fileStem(name);
         const mark = Date.now().toString(36);
         const playerFilename = `${stem}_player.${extensionOf(playerBlob)}`;
         await FilePickerV2.upload("data", targetPath, new File([playerBlob], playerFilename, { type: playerBlob.type }));
@@ -133,7 +151,7 @@ export class SceneExporter {
     static async #addImagePages(sceneName, targetPath, imagePages, journal) {
         const FilePickerV2 = foundry.applications.apps.FilePicker.implementation;
         const parent = journal ?? (await this.#createJournals(sceneName, { pins: [], regions: [], routes: [] }, false));
-        const stem = sceneName.replace(/[^a-z0-9]/gi, "_").toLowerCase();
+        const stem = fileStem(sceneName);
         const mark = Date.now().toString(36);
         for (const { key, name, blob } of imagePages) {
             const filename = `${stem}_${key}.${extensionOf(blob)}`;
@@ -187,6 +205,13 @@ export class SceneExporter {
         return basePath;
     }
 
+    /**
+     * The journal named as the scene, made if there is none, with a page for each item handed over.
+     * An item's page is found by its id (`journalPageId`), so it keeps its id and the links to it.
+     * With `overwriteJournals` each is written again, and the pages earlier exports made for
+     * items no longer handed over go. Every other page stays: the GM's own, the Geology map's
+     * picture, and any made before pages were marked whose item has gone.
+     */
     static async #createJournals(sceneName, pages, overwriteJournals) {
         const folderName = `${FILRODENSWMB.COMPENDIUM.LABEL}`;
         let folder = game.folders.find((f) => f.type === "JournalEntry" && f.name === folderName);
@@ -199,19 +224,11 @@ export class SceneExporter {
             if (parentJournal.folder?.id !== folder.id) {
                 await parentJournal.update({ folder: folder.id });
             }
-
-            // Overwrite & Garbage Collection
-            if (overwriteJournals) {
-                const allPageIds = parentJournal.pages.map((p) => p.id);
-                if (allPageIds.length > 0) {
-                    await parentJournal.deleteEmbeddedDocuments("JournalEntryPage", allPageIds);
-                    console.debug(`FWMB | Flushed ${allPageIds.length} old pages for a clean update.`);
-                }
-            }
         } else {
             parentJournal = await JournalEntry.create({ name: sceneName, folder: folder.id });
         }
 
+        const written = new Set();
         const syncJournalPage = async (mapElement, defaultName, text) => {
             const pageData = {
                 name: mapElement.name || defaultName,
@@ -220,6 +237,7 @@ export class SceneExporter {
                     content: journalHtml(text),
                     format: 1,
                 },
+                flags: { [FILRODENSWMB.ID]: { [PAGE_FLAG]: true } },
             };
 
             // 1. UPDATE PATH
@@ -227,6 +245,7 @@ export class SceneExporter {
                 const existingPage = parentJournal.pages.get(mapElement.journalPageId);
 
                 if (existingPage) {
+                    written.add(existingPage.id);
                     if (overwriteJournals) {
                         try {
                             await existingPage.update(pageData);
@@ -245,6 +264,7 @@ export class SceneExporter {
             try {
                 const newPage = await JournalEntryPage.create(pageData, { parent: parentJournal });
                 mapElement.journalPageId = newPage.id;
+                written.add(newPage.id);
                 console.log(`FWMB | SUCCESS: Created new journal page: ${newPage.name}`);
             } catch (err) {
                 console.error(`FWMB | DATABASE ERROR: Failed to create page ${pageData.name}`, err);
@@ -260,6 +280,10 @@ export class SceneExporter {
         for (const { item, text } of pages.regions) await syncJournalPage(item, game.i18n.localize("FILRODENSWMB.JOURNAL.UnnamedRegion"), text);
         for (const { item, text } of pages.routes) await syncJournalPage(item, game.i18n.localize("FILRODENSWMB.JOURNAL.UnnamedRoute"), text);
 
+        if (overwriteJournals) {
+            const gone = parentJournal.pages.filter((page) => page.getFlag?.(FILRODENSWMB.ID, PAGE_FLAG) === true && !written.has(page.id)).map((page) => page.id);
+            if (gone.length) await parentJournal.deleteEmbeddedDocuments("JournalEntryPage", gone);
+        }
         return parentJournal;
     }
 

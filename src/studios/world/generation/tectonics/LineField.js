@@ -62,6 +62,16 @@ export class LineField {
         return CatmullRom.open(points, { centripetal, resolution, dedupe: MIN_POINT_GAP }).map((p) => ({ x: p.x, y: p.y }));
     }
 
+    /**
+     * The field of a line, or null where the whole of its reach lies off the map (a feature dragged
+     * away from it), which has no pixel to measure. Takes what the constructor does.
+     * @returns {LineField|null}
+     */
+    static over(points, reach, width, height, centripetal = false) {
+        const { minX, minY, maxX, maxY } = LineField.boundsOf(LineField.splinePoints(points, centripetal), reach, width, height);
+        return maxX >= minX && maxY >= minY ? new LineField(points, reach, width, height, centripetal) : null;
+    }
+
     /** The box around the curve widened by `reach`, clipped to the map. */
     static boundsOf(curve, reach, width, height) {
         let minX = Infinity;

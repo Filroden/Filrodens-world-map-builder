@@ -37,3 +37,13 @@ test("a mine's settlement map follows its mine, never a town beside it, and a to
     assert.equal(SettlementPins.follow(app, [mine("oldMine", 40, 50, 50), town("oldTown", 42, 53, 50)], placed, new Set(["oldMine", "oldTown"])), 2);
     assert.deepEqual(placed.map((pin) => pin.id), ["oldTown", "oldMine"]);
 });
+
+test("a place below's settlement map follows its place below, never the town above it", () => {
+    const below = (id) => ({ id, cell: 40, x: 50, y: 50, generated: { kind: "underground" } });
+    const placed = [town("t", 40, 50, 50), below("b")];
+    assert.equal(SettlementPins.follow(app, [below("oldBelow")], placed, new Set(["oldBelow"])), 1);
+    assert.deepEqual(placed.map((pin) => pin.id), ["t", "oldBelow"]);
+    const alone = [town("t", 40, 50, 50)];
+    assert.equal(SettlementPins.follow(app, [below("oldBelow")], alone, new Set(["oldBelow"])), 0, "with no place below left, it follows none");
+    assert.equal(alone[0].id, "t");
+});

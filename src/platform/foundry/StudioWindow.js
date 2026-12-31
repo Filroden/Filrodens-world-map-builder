@@ -63,6 +63,20 @@ export class StudioWindow extends HandlebarsApplicationMixin(ApplicationV2) {
     }
 
     /**
+     * Opens the studio, or brings the one already open to the front, from its minimised bar too. A
+     * second window would take the first one's place (they share an id), and its unsaved changes
+     * would go with no question asked.
+     * @returns {Promise<StudioWindow>}
+     */
+    static async show() {
+        const open = foundry.applications.instances?.get(StudioWindow.DEFAULT_OPTIONS.id) ?? foundryFrame.window;
+        if (!open) return new StudioWindow().render({ force: true });
+        if (open.minimized) await open.maximize();
+        open.bringToFront();
+        return open;
+    }
+
+    /**
      * Refuses to move the studio into another browser window, saying so. Every way of asking comes
      * through here (the header's Detach Window, a macro or module calling detachWindow(), a window
      * already detached taking this one in), and the rest of the request goes ahead. In a second

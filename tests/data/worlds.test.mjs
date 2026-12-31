@@ -358,3 +358,67 @@ test("Sub B2a1: a save names each map by the id it was given, and the world's li
     const third = await Worlds.save({ world: again.world, name: "Aethoria", settings: SETTINGS, maps: [surface(undefined, { id: surfaceId, changed: false }), geology()] });
     assert.equal(third.world.maps.filter((map) => map.type === "geology").length, 1);
 });
+
+/** Root, Middle cut from it (250 px of its 1000, so x4) and Leaf cut from Middle (250 of its 1000), all held. */
+async function chainOfCuts({ middle = {}, leaf = {} } = {}) {
+    const map = () => surface({ mapWidth: 1000, mapHeight: 1000, mapPins: [] });
+    const save = (name) => Worlds.save({ world: null, name, settings: SETTINGS, maps: [map()] });
+    const worlds = { root: await save("Root"), middle: await save("Middle"), leaf: await save("Leaf") };
+    const cut = async (own, from, crop, fingerprint, more) => {
+        const regional = RegionalRecord.create({
+            parentSettingsRevision: 1,
+            maps: [{ mapId: own.maps[0].id, sourceMapId: from.maps[0].id, size: { width: 1000, height: 1000 }, zoom: 4, crop: { parent: crop, root: null }, cropFingerprint: fingerprint, parentRevision: 1, parentSavedAt: "2026-11-18T00:00:00.000Z", ...more }],
+        });
+        await platform.store.saveWorld({ ...(await Worlds.get(own.world.id)), parentWorldId: from.world.id, held: true, regional });
+        await platform.store.saveWorld({ ...(await Worlds.get(from.world.id)), childFingerprints: { [own.world.id]: { [own.maps[0].id]: fingerprint } } });
+    };
+    await cut(worlds.middle, worlds.root, { x: 500, y: 400, width: 250, height: 250 }, "aaaaaaaa", middle);
+    await cut(worlds.leaf, worlds.middle, { x: 100, y: 200, width: 250, height: 250 }, "bbbbbbbb", leaf);
+    return worlds;
+}
+const staleOf = async (id) => {
+    const worlds = await Worlds.all();
+    return RegionalRecord.staleness(worlds.get(id), (each) => worlds.get(each) ?? null).map((reason) => reason.rule);
+};
+
+test("a regional world moved up keeps the ground it was cut from, in its new parent's pixels", async () => {
+    const { root, middle, leaf } = await chainOfCuts();
+    await Worlds.delete(middle.world.id);
+    const moved = await Worlds.get(leaf.world.id);
+    const [entry] = moved.regional.maps;
+    assert.equal(moved.parentWorldId, root.world.id);
+    assert.equal(entry.sourceMapId, root.maps[0].id);
+    // Middle's 100, 200 lies at a quarter of that from its own corner on Root
+    assert.deepEqual(entry.crop.parent, { x: 525, y: 450, width: 62.5, height: 62.5 });
+    assert.equal(entry.zoom, 16);
+    assert.equal(entry.gridAligned, false, "kept where it lies, not fitted again to another grid");
+    assert.deepEqual(RegionalRecord.check(JSON.parse(JSON.stringify(moved.regional))), moved.regional, "read back as it was saved");
+});
+
+test("a regional world moved up is Out of date only once its new parent changes in the ground the deleted world showed", async () => {
+    const { root, middle, leaf } = await chainOfCuts();
+    await Worlds.delete(middle.world.id);
+    assert.deepEqual(await staleOf(leaf.world.id), []);
+    const [entry] = (await Worlds.get(leaf.world.id)).regional.maps;
+    assert.deepEqual(RegionalRecord.printedCrop(entry), { crop: { x: 500, y: 400, width: 250, height: 250 }, width: 1000, align: true }, "the fingerprint its new parent takes is of the deleted world's crop");
+    // The new parent saved changed there: it now holds the moved world's own fingerprint
+    await platform.store.saveWorld({ ...(await Worlds.get(root.world.id)), childFingerprints: { [leaf.world.id]: { [entry.mapId]: "cccccccc" } } });
+    assert.deepEqual(await staleOf(leaf.world.id), ["crop"]);
+});
+
+test("a change the deleted world had not yet taken in still shows on the regional world moved up", async () => {
+    const { root, middle, leaf } = await chainOfCuts();
+    await platform.store.saveWorld({ ...(await Worlds.get(root.world.id)), childFingerprints: { [middle.world.id]: { [middle.maps[0].id]: "cccccccc" } } });
+    await Worlds.delete(middle.world.id);
+    assert.deepEqual(await staleOf(leaf.world.id), ["crop"]);
+});
+
+test("a regional world moved up twice, and one whose deleted parent's record says no crop, are never given a wrong one", async () => {
+    const twice = RegionalRecord.create({ maps: [{ mapId: "m", sourceMapId: "a", size: { width: 100, height: 100 }, zoom: 2, crop: { parent: { x: 10, y: 10, width: 50, height: 50 }, root: null }, cropFingerprint: "11111111" }] });
+    const through = (mapId, sourceMapId, print) => RegionalRecord.create({ maps: [{ mapId, sourceMapId, size: { width: 200, height: 200 }, zoom: 2, crop: { parent: { x: 20, y: 20, width: 100, height: 100 }, root: null }, cropFingerprint: print }] });
+    const once = RegionalRecord.movedUp(twice, through("a", "b", "22222222"), "worldA");
+    const again = RegionalRecord.movedUp(once, through("b", "c", "33333333"), "worldB").maps[0];
+    assert.deepEqual([again.crop.parent, again.zoom, again.cropFingerprint, again.printed.worldId], [{ x: 32.5, y: 32.5, width: 12.5, height: 12.5 }, 8, "33333333", "worldB"]);
+    const [none] = RegionalRecord.movedUp(twice, null, "worldA").maps;
+    assert.deepEqual([none.crop, none.sourceMapId, none.cropFingerprint, none.printed], [null, null, null, undefined]);
+});

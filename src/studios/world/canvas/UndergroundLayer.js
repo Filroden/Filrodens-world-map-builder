@@ -50,6 +50,11 @@ export class UndergroundLayer {
         container.addChild(this.#floor, this.#tunnels, this.#caverns, edit);
     }
 
+    /** Its ground, the rock and the caverns with their dark water, which a GM overlay leaves out (StudioCanvas's export). */
+    get ground() {
+        return [this.#floor, this.#caverns];
+    }
+
     /** The Caverns tool's overlay (see drawEdit, PolygonEditOverlay), over everything else. */
     #overlay;
     /** The camera's scale (screen pixels per map pixel), for the overlay's handles. */

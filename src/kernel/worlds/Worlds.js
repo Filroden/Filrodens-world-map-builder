@@ -545,7 +545,7 @@ export class Worlds {
         const rewritten = [...plan.movedUp, ...plan.released, ...plan.unlinked].map((child) => child.id);
         if (await Worlds.refused([worldId, ...rewritten], "Deleting the world")) return false;
         const byId = (id) => worlds.get(id) ?? null;
-        for (const child of plan.movedUp) await platform.store.saveWorld({ ...child, parentWorldId: world.parentWorldId });
+        for (const child of plan.movedUp) await platform.store.saveWorld({ ...child, parentWorldId: world.parentWorldId, regional: RegionalRecord.movedUp(child.regional, world.regional, world.id) });
         for (const child of plan.released) {
             const settings = WorldRecord.effectiveSettings(child, byId);
             const released = { ...child, settings, parentWorldId: null, held: false, regional: null, settingsSavedAt: Worlds.now() };

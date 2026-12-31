@@ -31,14 +31,15 @@
  * placement, when given), as if each had been closed without a button.
  */
 import { Overlay } from "./Overlay.js";
+import { RangeCurve } from "../kernel/util/RangeCurve.js";
 import { RangeDisplay } from "../kernel/util/RangeDisplay.js";
 
 /** Where a dialogue is drawn when the caller does not say. */
 const DEFAULT_PLACEMENT = "modal";
 
-/** Gives each slider without a default of its own the value it opens with as its default (see StudioView's double-click reset). */
+/** Gives each slider without a default of its own the value it opens with, as stored, as its default (see StudioView's double-click reset). */
 function rememberOpeningValues(element) {
-    for (const slider of element.querySelectorAll('input[type="range"]:not([data-default])')) slider.dataset.default = slider.value;
+    for (const slider of element.querySelectorAll('input[type="range"]:not([data-default])')) slider.dataset.default = RangeCurve.read(slider);
 }
 
 /**

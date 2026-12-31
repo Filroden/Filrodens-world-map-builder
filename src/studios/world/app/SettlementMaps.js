@@ -467,7 +467,8 @@ export class SettlementMaps {
         // Read from the Surface map even while another map is in view: kept, it would otherwise
         // hold that map's (no pins) until the Surface map next changed (Ken, 2026-12-05)
         if (type === SURFACE) {
-            if (state.source === undefined) state.source = onSurface(app, () => SettlementSource.of(app));
+            // None is not kept, as below: its land may not be made yet
+            state.source ??= onSurface(app, () => SettlementSource.of(app));
             return state.source;
         }
         // By the map it was made from once its pin has gone, so it can say so (Pin gone)
