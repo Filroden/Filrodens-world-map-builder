@@ -69,6 +69,29 @@ test("the same islands each time, another seed differs; Island spacing and Islan
     }
 });
 
+test("a regional world's own sky (one with no parent left): the root world's sites that lie on its crop, finer", () => {
+    const root = p0Frame();
+    const zoom = 4;
+    const [originX, originY] = [600, 400];
+    const crop = { width: 1600, height: 1200, kmPerPx: root.kmPerPx / zoom, zoom, originX, originY };
+    const settings = { spacingKm: 120, sizeKm: 20 };
+    const hearts = (frame) => Islands.build({ frame, seed: "P0JBVA-sky", settings }).filter((island) => island.kind === "island");
+    const there = hearts(root).filter((island) => island.x >= originX && island.x < originX + 400 && island.y >= originY && island.y < originY + 300);
+    const own = hearts(crop);
+    assert.ok(there.length > 0);
+    assert.deepEqual(own.map((island) => island.id), there.map((island) => island.id));
+    for (const [k, island] of own.entries()) assert.ok(Math.abs(island.x - (there[k].x - originX) * zoom) < 1e-6 && Math.abs(island.y - (there[k].y - originY) * zoom) < 1e-6);
+});
+
+test("an Aerial map is refused on a held regional world, and offered on one with no parent left", async () => {
+    const app = await studio();
+    app.uiState.world = { zoom: 2, originX: 100, originY: 550, rootW: 5000, rootH: 5000 };
+    app.world = { held: true, parentWorldId: "parent" };
+    assert.equal(app.aerial.addRefusal(), "regional");
+    app.world = { held: false, parentWorldId: null };
+    assert.equal(app.aerial.addRefusal(), null);
+});
+
 test("a new Aerial map's Island spacing and Island size follow the world's size: 450 km and 60 km on P0JBVA's (Ken, 4a's checkpoint)", () => {
     const frame = p0Frame();
     const p0 = Islands.defaultsFor(frame);

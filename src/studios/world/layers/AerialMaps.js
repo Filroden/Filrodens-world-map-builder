@@ -92,12 +92,12 @@ export class AerialMaps {
 
     /**
      * Why an Aerial map can't be added, or null when it can: the world has one (made or left out),
-     * is regional (its sky is carried from its parent, 4b), or has no Surface map to make it from.
+     * is a held regional world (its sky is carried from its parent, 4b), or has no Surface map to make it from.
      * @returns {"exists"|"regional"|"surface"|null}
      */
     addRefusal() {
         if (this.map || this.leftOut) return "exists";
-        if (this.#app.uiState?.world?.zoom > 1 || this.#app.uiState?.isRegional) return "regional";
+        if (this.#app.world?.held) return "regional";
         if (!this.#app.surfaceMade) return "surface";
         return null;
     }

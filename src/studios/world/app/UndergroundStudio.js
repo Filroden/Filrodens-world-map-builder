@@ -31,8 +31,8 @@ export const UNDERGROUND_ICON = "underground";
  * change marks the world unsaved and is told to the studio (MapStudio.undergroundChanged).
  *
  * **Refused** in view only and where the world is held for editing elsewhere (WL), as Cut regional
- * world… is; on a regional world (a network is built over a root world, and a regional world takes
- * its parent's at the cut); with no Surface map; and once the world holds MAX_UNDERGROUND.
+ * world… is; on a held regional world (it takes its parent's at the cut; one with no parent left adds
+ * its own); with no Surface map; and once the world holds MAX_UNDERGROUND.
  */
 export const UndergroundStudio = Object.freeze({
     /**
@@ -45,7 +45,7 @@ export const UndergroundStudio = Object.freeze({
         if (off) return { off };
         const underground = app.underground;
         if (!underground) return { off: i18n.localize("FILRODENSWMB.UI.SurfaceMapNotMade") };
-        if (!isRoot(app)) return { off: i18n.localize("FILRODENSWMB.UI.AddMapRegional") };
+        if (app.world?.held) return { off: i18n.localize("FILRODENSWMB.UI.AddMapRegional") };
         if (underground.bands.length >= MAX_UNDERGROUND) return { off: i18n.format("FILRODENSWMB.UI.AddMapMost", { count: MAX_UNDERGROUND }) };
         // No free depth a band fits in, above or below the world's bands (the depth gauge offers every one)
         if (!underground.nextBand()) return { off: i18n.localize("FILRODENSWMB.UI.AddMapNoRoom") };
@@ -403,16 +403,6 @@ export const UndergroundStudio = Object.freeze({
         return url;
     },
 });
-
-/** Whether the open world is a root world, over which a network can be built (see Realm.coversRoot). */
-function isRoot(app) {
-    const world = app.uiState?.world ?? null;
-    if (!world) return true;
-    const zoom = Number(world.zoom) > 0 ? Number(world.zoom) : 1;
-    const rootW = Number(world.rootW) > 0 ? Number(world.rootW) : app.mapWidth / zoom;
-    const rootH = Number(world.rootH) > 0 ? Number(world.rootH) : app.mapHeight / zoom;
-    return !(Number(world.originX) || 0) && !(Number(world.originY) || 0) && Math.abs(app.mapWidth / zoom - rootW) < 1 && Math.abs(app.mapHeight / zoom - rootH) < 1;
-}
 
 /**
  * The world's other Underground maps a band moved to passes (Map setup's band moved past another

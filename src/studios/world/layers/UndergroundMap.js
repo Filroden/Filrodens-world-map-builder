@@ -16,7 +16,6 @@ import { BandCells } from "../generator/BandCells.js";
 import { Digest } from "./Digest.js";
 import { Frame } from "./Frame.js";
 import { LayerJobs } from "./LayerJobs.js";
-import { Realm } from "./Realm.js";
 import { Tunnels } from "./Tunnels.js";
 import { TERRAIN_SETTINGS, UndergroundFile } from "./UndergroundFile.js";
 import { UndergroundBiomes } from "./UndergroundBiomes.js";
@@ -582,9 +581,9 @@ export class UndergroundMap {
         return !!this.file.network && !this.file.madeFrom;
     }
 
-    /** Whether it can be made from this world's surface: only over a root world (see Realm.coversRoot). */
+    /** Whether it can be made from this world's surface: not on a held regional world, which takes its parent's at the cut. */
     get makeable() {
-        return Realm.coversRoot(this.frame());
+        return !this.#app.world?.held;
     }
 
     /** Whether it is out of date: the digest the Surface map gives now differs from the one it was made from. */
@@ -656,7 +655,7 @@ export class UndergroundMap {
         if (this.#cells?.session === session && this.#cells.key === key) return this.#cells.cells;
         const digest = record ? Digest.unpack(record) : null;
         const frame = this.frame();
-        const digestAt = digest ? (x, y) => Digest.sample(digest, x * frame.zoom, y * frame.zoom) : () => ({ lowM: 0 });
+        const digestAt = digest ? Digest.byRoot(digest, frame) : () => ({ lowM: 0 });
         const cells = Tunnels.cellsOf(session.mesh, frame, digestAt, this.file.band.top * M_PER_KM, meta?.seed ?? 0);
         session.tunnelCost = Tunnels.cost(session.mesh, cells);
         this.#cells = { session, key, cells };
@@ -724,7 +723,7 @@ export class UndergroundMap {
         const mesh = session.mesh;
         const frame = this.frame();
         const digest = Digest.unpack(surface.record);
-        const digestAt = (x, y) => Digest.sample(digest, x * frame.zoom, y * frame.zoom);
+        const digestAt = Digest.byRoot(digest, frame);
         const cells = this.#costFor(session);
         const topM = network.band.top * M_PER_KM;
         const styles = UndergroundMap.TUNNEL_STYLES;

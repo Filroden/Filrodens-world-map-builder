@@ -7036,8 +7036,8 @@ export class MapStudio {
     }
 
     _onChangeTool(event, target) {
-        // A settlement map's rail is the Local studio's
-        if (this.inSettlement) return SettlementMaps.existing(this).changeTool(target.dataset.tool);
+        // A settlement map's rail is the Local studio's; Open world, on the world's bar, leaves the map for Worlds
+        if (this.inSettlement && !WorldEditors.isAside(target.dataset.tool)) return SettlementMaps.existing(this).changeTool(target.dataset.tool);
         // A tool that is no longer on the rail (the Settings tool, now the Appearance menu) opens New map
         const newTool = this.definition.offers(target.dataset.tool, this.mapType) ? target.dataset.tool : "scene";
         return this.switchTool(newTool);

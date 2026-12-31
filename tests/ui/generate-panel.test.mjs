@@ -338,6 +338,9 @@ test("the Underground section: each Off or On following its default until set, i
     GeneratePanel.setUnderground(held, "mines", false);
     assert.ok(!("underground" in (held.uiState.generatorSettings ?? {})));
     assert.ok(GeneratePanel.context(held).underground.held, "read only");
+    // Its parent deleted, the world is its own: nothing is held, though its map still names the one it came from
+    assert.ok(!GeneratePanel.context({ ...held, world: { held: false, parentWorldId: null } }).underground.held);
+    assert.ok(GeneratePanel.context({ ...held, world: { held: true, parentWorldId: "parent" } }).underground.held);
 });
 
 // ------------------------------------------------------------------ on an Underground map (B3b)

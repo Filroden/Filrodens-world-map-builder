@@ -23,7 +23,8 @@ import { Noise } from "./Noise.js";
  *
  * The network is built once over the root world (a few hundred caverns); its records are saved in
  * the map's file, so the caverns never move until the map is made again from the surface, and a
- * regional world carries its parent's records from the cut.
+ * regional world carries its parent's records from the cut. A regional world with no parent left
+ * can be given a network of its own, over its crop.
  *
  * Pure and deterministic: no Math.random, the same answer on the main thread, in a worker and under
  * Node. Every number and step here shapes saved maps the next time they are made, so they are
@@ -79,22 +80,22 @@ const MOISTURE_STEPS = 100;
 
 export class Realm {
     /**
-     * The network over a root world's digest.
+     * The network over a map's digest: the caverns whose sites lie on the map. A root world's map
+     * covers them all; a regional world with no parent left (one released as its parent was deleted,
+     * or cloned as new) makes those of its own crop, keyed in the root world as its other maps are.
      * @param {object} spec
-     * @param {object} spec.digest - The surface's digest (unpacked; see Digest.unpack) of a root world's map.
-     * @param {object} spec.frame - That map's frame (Frame.of); it must cover its root world.
+     * @param {object} spec.digest - The surface's digest (unpacked; see Digest.unpack).
+     * @param {object} spec.frame - That map's frame (Frame.of).
      * @param {{top: number, bottom: number}} spec.band - The band, km below the datum.
      * @param {number} spec.seed - The map's 32-bit seed.
      * @param {object} [spec.settings] - Cavern spacing, size and loops (REALM_DEFAULTS).
      * @returns {object} The network record: its caverns (`nodes`) and tunnels, with what made them.
      */
     static build({ digest, frame, band, seed, settings = {} }) {
-        if (!Realm.coversRoot(frame)) throw new Error("a network is built over a root world; a regional world carries its parent's network");
         const s = { ...REALM_DEFAULTS, ...settings };
         // Root-world pixels; the digest is in the map's own pixels, zoom times finer
         const kmPerPx = frame.kmPerPx * frame.zoom;
-        const zoom = frame.zoom;
-        const digestAt = (x, y) => Digest.sample(digest, x * zoom, y * zoom);
+        const digestAt = Digest.byRoot(digest, frame);
         const spacingPx = s.spacingKm / kmPerPx;
         const topM = band.top * 1000;
         const { nodes, sites, breached } = Realm.#caverns({ frame, digestAt, spacingPx, topM, seed, sizeKm: s.sizeKm });
@@ -102,28 +103,23 @@ export class Realm {
         return { version: REALM_VERSION, seed, band: { ...band }, settings: s, kmPerPx, spacingPx, rootW: frame.rootW, rootH: frame.rootH, nodes, tunnels, stats: { sites, breached } };
     }
 
-    /**
-     * Whether a frame covers its whole root world. A hand-drawn map may have been enlarged, so its
-     * zoom need not be 1; a regional map's origin or size gives it away.
-     * @param {object} frame
-     * @returns {boolean}
-     */
-    static coversRoot(frame) {
-        return frame.originX === 0 && frame.originY === 0 && Math.abs(frame.width / frame.zoom - frame.rootW) < 1 && Math.abs(frame.height / frame.zoom - frame.rootH) < 1;
-    }
-
-    /** Every grid site: kept or not by the rock over it, sized and flooded by the surface above. */
+    /** Every grid site on the map: kept or not by the rock over it, sized and flooded by the surface above. */
     static #caverns({ frame, digestAt, spacingPx, topM, seed, sizeKm }) {
         const nodes = [];
-        const columns = Math.ceil(frame.rootW / spacingPx);
-        const rows = Math.ceil(frame.rootH / spacingPx);
+        // The map's part of the root world: all of it, but for a regional world's crop (an edge a
+        // rounding short of the root world's is the root world's)
+        const edge = (end, root) => (root - end < 1 ? root : end);
+        const right = edge(frame.originX + frame.width / frame.zoom, frame.rootW);
+        const bottom = edge(frame.originY + frame.height / frame.zoom, frame.rootH);
+        const columns = Math.ceil(right / spacingPx);
+        const rows = Math.ceil(bottom / spacingPx);
         let sites = 0;
         let breached = 0;
-        for (let j = 0; j < rows; j++) {
-            for (let i = 0; i < columns; i++) {
+        for (let j = Math.floor(frame.originY / spacingPx); j < rows; j++) {
+            for (let i = Math.floor(frame.originX / spacingPx); i < columns; i++) {
                 const x = (i + REALM.JITTER_START + REALM.JITTER * Noise.hash01(i, j, seed, DRAW.JITTER_X)) * spacingPx;
                 const y = (j + REALM.JITTER_START + REALM.JITTER * Noise.hash01(i, j, seed, DRAW.JITTER_Y)) * spacingPx;
-                if (x >= frame.rootW || y >= frame.rootH) continue;
+                if (x < frame.originX || y < frame.originY || x >= right || y >= bottom) continue;
                 sites++;
                 const above = digestAt(x, y);
                 if (above.lowM <= -topM) {

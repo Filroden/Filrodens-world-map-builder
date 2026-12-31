@@ -118,6 +118,16 @@ export class Digest {
     }
 
     /**
+     * The digest read by root-world points: sample at each point's place on the map.
+     * @param {object} digest - A digest with its channels as typed arrays.
+     * @param {ReturnType<typeof Frame.of>} frame - The map's.
+     * @returns {(x: number, y: number) => object}
+     */
+    static byRoot(digest, { originX, originY, zoom }) {
+        return (x, y) => Digest.sample(digest, (x - originX) * zoom, (y - originY) * zoom);
+    }
+
+    /**
      * The surface at a map pixel position. Heights, moisture, temperature and slope are blended
      * between the four nearest samples (so a field read from them has no steps); the flags are the
      * sample's own.

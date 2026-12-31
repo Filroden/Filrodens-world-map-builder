@@ -146,10 +146,15 @@ test("tunnels: the main ways a spanning tree, side tunnels short; a course refin
     assert.deepEqual(Realm.displaced(ends, tunnel.key, 0, network.seed), once, "keyed: the same every time");
 });
 
-test("a regional crop finds its parent's caverns, and a network is built over a root world only", { skip: SURFACE_SKIP }, () => {
+test("a regional crop finds its parent's caverns, and one of its own is built over it from its own digest", { skip: SURFACE_SKIP }, () => {
     const { digest, caverns, frame, seed } = p0Made();
     const crop = Frame.of({ mapWidth: 800, mapHeight: 600, world: { zoom: 4, originX: 600, originY: 400, rootW: 2000, rootH: 1600 }, params: {} });
-    assert.throws(() => Realm.build({ digest, frame: crop, band: BAND, seed: 1 }), /root world/);
+    // A network made over the crop (a regional world with no parent left): the root's sites that lie on it
+    const cropDigest = { ...digest, kmPerPx: crop.kmPerPx };
+    const settings = { spacingKm: 30, sizeKm: 2 };
+    const own = Realm.build({ digest: cropDigest, frame: crop, band: BAND, seed: 1, settings });
+    assert.ok(own.nodes.length > 0 && own.tunnels.length >= own.nodes.length - 1);
+    for (const node of own.nodes) assert.ok(node.x >= 600 && node.x < 800 && node.y >= 400 && node.y < 550, `${node.id} on the crop`);
     const mask = Caverns.rasterise(caverns, frame, { seed });
     const regional = Caverns.rasterise(caverns, crop, { seed });
     let checked = 0;

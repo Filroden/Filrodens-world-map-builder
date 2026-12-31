@@ -84,10 +84,11 @@ export class Islands {
     }
 
     /**
-     * The islands over a root map: each island and satellite as `{id, kind, site, x, y, radiusKm,
+     * The islands over a map: each island and satellite as `{id, kind, site, x, y, radiusKm,
      * island, points}`, `points` its outline in map pixels ([{x, y}], a Guided mask's).
      * @param {object} spec
-     * @param {{width: number, height: number, kmPerPx: number}} spec.frame - The root map's size and scale.
+     * @param {{width: number, height: number, kmPerPx: number, zoom?: number, originX?: number, originY?: number}} spec.frame
+     *   - The map's size, scale and place in the root world (none: a root world's own), where its sites are keyed.
      * @param {string} spec.seed - The map's island seed (text; see Noise.seedOf).
      * @param {object} [spec.settings] - Island spacing and Island size (ISLAND_DEFAULTS).
      * @returns {object[]}
@@ -97,15 +98,18 @@ export class Islands {
         const key = Noise.seedOf(String(seed ?? ""));
         const kmPerPx = frame.kmPerPx;
         const spacingPx = s.spacingKm / kmPerPx;
-        const columns = Math.ceil(frame.width / spacingPx);
-        const rows = Math.ceil(frame.height / spacingPx);
+        // The map's corner in the root world, at the map's own scale
+        const left = (frame.originX ?? 0) * (frame.zoom ?? 1);
+        const top = (frame.originY ?? 0) * (frame.zoom ?? 1);
+        const columns = Math.ceil((left + frame.width) / spacingPx);
+        const rows = Math.ceil((top + frame.height) / spacingPx);
         const smallest = ISLAND_RULES.MIN_RADIUS_PX * kmPerPx;
         const out = [];
-        for (let j = 0; j < rows; j++) {
-            for (let i = 0; i < columns; i++) {
-                const x = (i + 0.1 + 0.8 * Noise.hash01(i, j, key, DRAW.SITE_X)) * spacingPx;
-                const y = (j + 0.1 + 0.8 * Noise.hash01(i, j, key, DRAW.SITE_Y)) * spacingPx;
-                if (x >= frame.width || y >= frame.height) continue;
+        for (let j = Math.floor(top / spacingPx); j < rows; j++) {
+            for (let i = Math.floor(left / spacingPx); i < columns; i++) {
+                const x = (i + 0.1 + 0.8 * Noise.hash01(i, j, key, DRAW.SITE_X)) * spacingPx - left;
+                const y = (j + 0.1 + 0.8 * Noise.hash01(i, j, key, DRAW.SITE_Y)) * spacingPx - top;
+                if (x < 0 || y < 0 || x >= frame.width || y >= frame.height) continue;
                 if (Noise.hash01(i, j, key, DRAW.KEEP) > ISLAND_RULES.KEEP) continue;
                 const u1 = Math.max(1e-9, Noise.hash01(i, j, key, DRAW.SIZE_A));
                 const u2 = Noise.hash01(i, j, key, DRAW.SIZE_B);

@@ -41,10 +41,13 @@ export class Generation {
      * on the regional map's own, finer terrain, blind to the land beyond its edges, and so would not
      * match its parent whatever settings it carried. Clone as new (in Worlds) makes a copy
      * of its own, where Generate is back with the settings carried from the parent; a regional map
-     * with no copy of its parent's run can still be generated.
+     * with no copy of its parent's run can still be generated, as can a world no longer cut from
+     * anything (its parent deleted), whose map still names the map it came from.
      * @param {object} app
      */
     static heldByParent(app) {
+        const world = app?.world;
+        if (world && !world.held && !world.parentWorldId) return false;
         return !!(app?.currentParentId && app?.parentRun);
     }
 

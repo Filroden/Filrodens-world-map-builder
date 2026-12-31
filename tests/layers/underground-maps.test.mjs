@@ -250,6 +250,7 @@ test("a regional world's Underground maps are carried: never out of date, never 
     assert.ok(file.routes.length > 0, "its tunnels traced again on the crop's mesh");
     assert.notDeepEqual(file.mesh, source.file.mesh, "the crop's own mesh block");
     const app = await studio({ world });
+    app.world = { held: true };
     app.mapWidth = 800;
     app.mapHeight = 600;
     const saved = await Worlds.save({ world: null, name: "Region", settings: {}, maps: [{ id: null, type: "surface", data: {}, changed: true }, { id: null, type: "underground", data: UndergroundFile.write(file), changed: true, card: { number: 1, band: file.band } }] });
@@ -261,7 +262,7 @@ test("a regional world's Underground maps are carried: never out of date, never 
     assert.equal(map.stale, false, "never out of date by its own surface");
     assert.equal(await map.refresh(), null);
     assert.equal(await map.remake({ band: { top: 1, bottom: 2.5 } }), null);
-    assert.equal(await app.underground.add({ band: { top: 3, bottom: 4 } }), null, "a network is built over a root world only");
+    assert.equal(await app.underground.add({ band: { top: 3, bottom: 4 } }), null, "a held regional world takes its parent's at the cut");
 });
 
 test("records (Sub B2b1): the caverns polygons, the tunnels routes on the band's mesh, as the network made them", { skip: SURFACE_SKIP }, async () => {
