@@ -4,8 +4,11 @@ import { platform } from "../../../platform/index.js";
 import { AerialIslands } from "../app/AerialIslands.js";
 import { AERIAL_ICON, AerialStudio } from "../app/AerialStudio.js";
 import { GroundReading } from "../app/GroundReading.js";
+import { HistoryView } from "../app/HistoryView.js";
 import { MapMarks } from "../app/MapMarks.js";
 import { MapPages } from "../app/MapPages.js";
+import { ThematicView } from "../app/ThematicView.js";
+import { TravelView } from "../app/TravelView.js";
 import { WorldsPanel } from "../app/WorldsPanel.js";
 import { WorldLinks } from "../app/WorldLinks.js";
 import { AerialCut } from "./AerialCut.js";
@@ -173,7 +176,8 @@ export const AERIAL_KIND = Object.freeze({
     /**
      * The information bar on it (see MapReadout): the ground's two heights (above its band's base
      * and above sea level; Ken's answer 4) or Open sky, its moisture, temperature and biome, the
-     * reading Inspect's ground gives (GroundReading).
+     * reading Inspect's ground gives (GroundReading); and the thematic view shown, History's realm
+     * and Travel's days and way under the pointer, as on the Surface map.
      */
     readout: Object.freeze({
         rows: Object.freeze([
@@ -188,6 +192,12 @@ export const AERIAL_KIND = Object.freeze({
             // Open sky: no ground, so no moisture or temperature to read
             if (ground.sky) return { "sky-elev": ground.biome, "sky-mois": null, "sky-temp": null, "sky-biome": null };
             return { "sky-elev": GroundReading.heightText(app, ground.elevation), "sky-mois": GroundReading.percentText(ground.moisture), "sky-temp": GroundReading.percentText(ground.temperature), "sky-biome": ground.biome };
+        },
+        also(app, x, y) {
+            const on = x !== null && !!app.currentElevationData;
+            ThematicView.readout(app, on ? x : null, on ? y : null);
+            HistoryView.readout(app, on ? x : null, on ? y : null);
+            TravelView.readout(app, on ? x : null, on ? y : null);
         },
     }),
 

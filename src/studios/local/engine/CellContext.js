@@ -232,7 +232,8 @@ function cellPixels(prepared, cell) {
  * One kind of water in the cell: how much, its side (the bearing of its middle from the pin), and
  * the stretches of it and of land along the cell's border. The border is walked round the cell's
  * middle in BORDER_STEPS steps of bearing; each step is water or land by most of its border pixels,
- * and runs of like steps are measured in border pixels, as shares of the whole border.
+ * and runs of like steps are measured in border pixels, as shares of the whole border. Each stretch
+ * of water carries how far off it truly is (`km`, from the pin to its nearest water in the cell).
  */
 function readWaterBody(prepared, cell, pixels, origin, isWater) {
     const { map, cellRaster } = prepared;
@@ -246,6 +247,9 @@ function readWaterBody(prepared, cell, pixels, origin, isWater) {
     cy /= pixels.length || 1;
     const border = new Int32Array(BORDER_STEPS);
     const borderWater = new Int32Array(BORDER_STEPS);
+    // How far the pin is from the water on each bearing (pixels)
+    const nearest = new Float64Array(BORDER_STEPS).fill(Infinity);
+    const stepOf = (x, y) => Math.floor((((Math.atan2(x + 0.5 - cx, -(y + 0.5 - cy)) * 180) / Math.PI + 360) % 360) / (360 / BORDER_STEPS)) % BORDER_STEPS;
     const outside = (x, y) => x < 0 || y < 0 || x >= map.width || y >= map.height || cellRaster[y * map.width + x] !== cell;
     let sx = 0;
     let sy = 0;
@@ -258,22 +262,31 @@ function readWaterBody(prepared, cell, pixels, origin, isWater) {
             sx += x + 0.5 - origin.x;
             sy += y + 0.5 - origin.y;
             count++;
+            const at = stepOf(x, y);
+            nearest[at] = Math.min(nearest[at], Math.hypot(x + 0.5 - origin.x, y + 0.5 - origin.y));
         }
         if (!(outside(x + 1, y) || outside(x - 1, y) || outside(x, y + 1) || outside(x, y - 1))) continue;
-        const step = Math.floor((((Math.atan2(x + 0.5 - cx, -(y + 0.5 - cy)) * 180) / Math.PI + 360) % 360) / (360 / BORDER_STEPS)) % BORDER_STEPS;
+        const step = stepOf(x, y);
         border[step]++;
         if (water) borderWater[step]++;
     }
     const present = count >= WATER_MIN_PIXELS;
     const { water, land } = borderStretches(border, borderWater);
     const counted = (stretches) => stretches.filter((stretch) => stretch.share >= STRETCH_MIN_SHARE);
+    const kmTo = ({ from, to }) => {
+        const first = Math.round((from * BORDER_STEPS) / 360);
+        const steps = Math.round((((to - from + 360) % 360 || 360) * BORDER_STEPS) / 360);
+        let best = Infinity;
+        for (let k = 0; k < steps; k++) best = Math.min(best, nearest[(first + k) % BORDER_STEPS]);
+        return best * map.kmPerPx;
+    };
     return {
         present,
         pixels: count,
         share: +(count / (pixels.length || 1)).toFixed(3),
         side: count ? bearingOf(sx, sy) : null,
         borderShare: +(water.reduce((sum, stretch) => sum + stretch.share, 0)).toFixed(2),
-        stretches: present ? counted(water) : [],
+        stretches: present ? counted(water).map((stretch) => ({ ...stretch, km: kmTo(stretch) })) : [],
         landStretches: counted(land),
         allStretches: water.map((stretch) => stretch.share),
     };

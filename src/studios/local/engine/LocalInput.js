@@ -14,7 +14,7 @@
  * neighbouring places where the parent has no road (many river towns have only river routes).
  */
 
-import { prepareMap, readContext } from "./CellContext.js";
+import { KINDS, prepareMap, readContext } from "./CellContext.js";
 import { bearingOfVector } from "./Geometry.js";
 import { COUNTRY_DENSITY_WITHOUT_RUN, supplyOf, supplyPlanOf, supplyWithoutRun } from "./Supply.js";
 
@@ -59,6 +59,9 @@ export function localInput({ mapSeed, place, context, climate, neighbours = [], 
     const kind = planOf(place.tier, population);
     const frameShare = options.frameShare ?? FRAME.SHARE;
     const river = context.rivers.through[0] ?? null;
+    // A port trades by sea or lake: its tier says so, or a water route leaves its cell over the water
+    const port = !!context.water && (place.tier === "port" || context.routes.some((route) => route.transport === "sea"));
+    const { water, shores, kindOfPlace } = coastsOf(context, frameFor(kind, population, frameShare, { coastal: true }), port);
     return {
         id: place.id,
         name: place.name,
@@ -71,16 +74,15 @@ export function localInput({ mapSeed, place, context, climate, neighbours = [], 
         walled: autoWalled({ kind, tier: place.tier }),
         capital: place.tier === "capital",
         fortified: place.tier === "fortifiedTown",
-        // A port trades by sea or lake: its tier says so, or a water route leaves its cell over the water
-        port: !!context.water && (place.tier === "port" || context.routes.some((route) => route.transport === "sea")),
+        port,
         // A river port has quays on its river: a river route leaves its cell
         riverPort: context.routes.some((route) => route.transport === "river") && context.rivers.through.length > 0,
         // The sea or lake: its side and the stretches of the cell's border it holds
-        shore: context.water
+        shore: water
             ? {
-                  body: context.water.body,
-                  side: context.water.side,
-                  stretches: context.water.body === "sea" ? (context.sea?.stretches ?? []).map(({ from, to, share }) => ({ from, to, share })) : null,
+                  body: water.body,
+                  side: water.side,
+                  stretches: water.body === "sea" ? shores.map(({ from, to, share }) => ({ from, to, share })) : null,
                   island: context.kind === "island",
               }
             : null,
@@ -97,13 +99,13 @@ export function localInput({ mapSeed, place, context, climate, neighbours = [], 
               }
             : null,
         otherRivers: context.rivers.through.slice(1).map((other) => ({ from: other.from, to: other.to, widthM: other.widthM })),
-        water: context.water,
-        kindOfPlace: context.kind,
+        water,
+        kindOfPlace,
         relief: { heightM: context.relief.heightM, slopeMPerKm: context.relief.slopeMPerKm, downhill: context.relief.downhill, lie: context.lie },
         climate,
         biome,
         neighbours,
-        frame: frameFor(kind, population, frameShare, { coastal: !!context.water && context.kind !== "island" }),
+        frame: frameFor(kind, population, frameShare, { coastal: !!water && context.kind !== "island" }),
         frameShare,
         ownShare: supply?.ownShare ?? null,
         ownFood: supply ? supply.own : null,
@@ -113,6 +115,30 @@ export function localInput({ mapSeed, place, context, climate, neighbours = [], 
         cultures: cultures ?? [{ name: "Local", share: 1, openness: 0.5, nameBase: "English" }],
     };
 }
+
+/**
+ * The coasts a settlement's frame shows. One coast is drawn by the town, wherever in its cell the
+ * sea lies (CellContext: the whole cell counts, not the pin's pixel). Two or more would each cut
+ * the land off close by the town, so where the coast truly lies past the frame it is left out: a
+ * town in the middle of an island far wider than its frame stands inland, never on a sliver of
+ * land. A port keeps the nearest of them, its harbour.
+ * @returns {{water: object|null, shores: object[], kindOfPlace: string}}
+ */
+function coastsOf(context, frame, port) {
+    const all = context.sea?.stretches ?? [];
+    const asRead = { water: context.water, shores: all, kindOfPlace: context.kind };
+    if (context.kind !== "peninsula") return asRead;
+    const reachKm = Math.hypot(frame.width, frame.height) / 2 / 1000;
+    let shores = all.filter((stretch) => stretch.km <= reachKm);
+    if (shores.length === all.length) return asRead;
+    if (!shores.length && port) shores = [all.reduce((a, b) => (b.km < a.km ? b : a))];
+    if (shores.length > 1) return { ...asRead, shores };
+    const left = context.tags.filter((tag) => tag !== "peninsula" && (shores.length || !BY_THE_WATER.has(tag)));
+    return { water: shores.length ? context.water : null, shores, kindOfPlace: KINDS.find((each) => left.includes(each)) ?? "inland" };
+}
+
+/** The kinds of place that have a shore. */
+const BY_THE_WATER = new Set(["riverMouth", "coastal", "lakeside"]);
 
 /** The security taken for a fortified place or capital on a map with no run: below the
  * generator's line for walling a town (0.75). */
