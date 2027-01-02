@@ -27,6 +27,7 @@
  * Pure: plain arrays and records in, a record out.
  */
 import { Delaunay } from "../../../../vendor/d3-delaunay/d3-delaunay.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * Defaults (a proposal, from the sources in the progress notes):
@@ -102,7 +103,7 @@ export function prepareSupply({ run, neighbours, kmPerPx, places }, settings = S
     const tradeKind = new Map();
     for (let k = 0; k < run.trade.from.length; k++) tradeKind.set(edgeKey(run.trade.from[k], run.trade.to[k]), TRADE_KINDS[run.trade.kind[k]]);
     const edgeCost = (a, b) => {
-        const km = Math.hypot(sites[2 * a] - sites[2 * b], sites[2 * a + 1] - sites[2 * b + 1]) * kmPerPx;
+        const km = ExactMath.hypot(sites[2 * a] - sites[2 * b], sites[2 * a + 1] - sites[2 * b + 1]) * kmPerPx;
         const kind = tradeKind.get(edgeKey(a, b));
         const wa = run.water[a] > 0;
         const wb = run.water[b] > 0;
@@ -286,8 +287,8 @@ export function supplyOf(prepared, plan, index) {
     for (const { cell, amount, cost } of plan.countryCells[index]) {
         const dx = run.sites[2 * cell] - sx;
         const dy = run.sites[2 * cell + 1] - sy;
-        const km = Math.hypot(dx, dy) * kmPerPx;
-        const sector = km < 3 ? "here" : SECTORS[Math.round((((Math.atan2(dx, -dy) * 180) / Math.PI + 360) % 360) / 45) % 8];
+        const km = ExactMath.hypot(dx, dy) * kmPerPx;
+        const sector = km < 3 ? "here" : SECTORS[Math.round((((ExactMath.atan2(dx, -dy) * 180) / Math.PI + 360) % 360) / 45) % 8];
         const entry = sectors.get(sector) ?? { sector, amount: 0, cells: 0, nearestKm: Infinity, farthestKm: 0, cost: 0 };
         entry.amount += amount;
         entry.cells++;

@@ -8,6 +8,7 @@ import { SpatialMath } from "../../../kernel/util/SpatialMath.js";
 import { UpwindMargin } from "../tools/UpwindMargin.js";
 import { FILRODENSWMB } from "../../../config.js";
 import { MaskSettings } from "./MaskSettings.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * Rows of every input and output a band of the layer painters needs beyond the band itself, above
@@ -769,9 +770,9 @@ export class ProceduralEngine {
         const target = pixels[from];
         const dx = target.x - at.x;
         const dy = target.y - at.y;
-        const reach = Math.hypot(dx, dy);
+        const reach = ExactMath.hypot(dx, dy);
         const unit = (x, y) => {
-            const length = Math.hypot(x, y);
+            const length = ExactMath.hypot(x, y);
             return length > 0 ? { x: x / length, y: y / length } : { x: 0, y: 0 };
         };
         const before = record.path[Math.max(0, record.path.length - 1 - GUIDED_HEADING_STEPS)];
@@ -863,7 +864,7 @@ export class ProceduralEngine {
         };
         const gx = sample(ideal.x + reach, ideal.y) - sample(ideal.x - reach, ideal.y);
         const gy = sample(ideal.x, ideal.y + reach) - sample(ideal.x, ideal.y - reach);
-        const length = Math.hypot(gx, gy);
+        const length = ExactMath.hypot(gx, gy);
         if (length === 0) return null;
         const tx = ideal.x - gx / length;
         const ty = ideal.y - gy / length;
@@ -940,7 +941,7 @@ export class ProceduralEngine {
         const rootSize = Math.max(world.rootW || width / zoom, world.rootH || height / zoom);
         const baselinePerWorld = FILRODENSWMB.LIMITS.BASELINE_DIMENSION / rootSize;
         const density = zoom / baselinePerWorld;
-        const extraOctaves = density > 1 ? Math.round(Math.log2(density)) : 0;
+        const extraOctaves = density > 1 ? Math.round(ExactMath.log2(density)) : 0;
         const scale = 1 / settings.WAVELENGTH;
         const area = ProceduralEngine.resolveBounds(bounds, width, height);
 
@@ -978,7 +979,7 @@ export class ProceduralEngine {
             frequency *= 2;
         }
 
-        return Math.tanh(total / maxAmplitude);
+        return ExactMath.tanh(total / maxAmplitude);
     }
 
     /**
@@ -1059,7 +1060,7 @@ export class ProceduralEngine {
 
                 if (elevation > seaLevel) {
                     const landHeight = (elevation - seaLevel) / (1 - seaLevel);
-                    const stretchedLand = Math.pow(landHeight, eStretch);
+                    const stretchedLand = ExactMath.pow(landHeight, eStretch);
                     elevationData[i] = seaLevel + stretchedLand * (1 - seaLevel);
                 } else {
                     elevationData[i] = Math.max(0, elevation);
@@ -1994,7 +1995,7 @@ export class ProceduralEngine {
         for (let index = 0; index < total; index++) {
             const x = index % width;
             const y = Math.floor(index / width);
-            distances[index] = Math.hypot(x - flooded[index * 2], y - flooded[index * 2 + 1]) * cellSize;
+            distances[index] = ExactMath.hypot(x - flooded[index * 2], y - flooded[index * 2 + 1]) * cellSize;
         }
 
         return distances;
@@ -2565,7 +2566,7 @@ export class ProceduralEngine {
                 // No coastline reached this cell (there is none in the whole grid)
                 let distance = enclosedDistance;
                 if (seedX !== -1 && seedY !== -1) {
-                    distance = Math.hypot(x - seedX, y - seedY);
+                    distance = ExactMath.hypot(x - seedX, y - seedY);
                 }
 
                 const isInside = ownershipGrid[index] === 1;
@@ -2731,7 +2732,7 @@ export class ProceduralEngine {
 
                 // 5. Macro Structure (Ease-out curve mapped 0.0 to 1.0)
                 const normalizedDist = Math.min(1.0, Math.abs(effectiveDistance) / continentScale);
-                const structure = 1.0 - Math.pow(1.0 - normalizedDist, 2);
+                const structure = 1.0 - (1.0 - normalizedDist) ** 2;
 
                 // 6. Tapered Ownership Composition - effectiveDistance already carries the
                 // boundary noise, so this crossing is the actual (organic) coastline.
@@ -2740,7 +2741,7 @@ export class ProceduralEngine {
                 if (effectiveDistance >= 0) {
                     // LAND: Mathematically guaranteed to generate above seaLevel
                     let baseTexture = structure * generation.BLEND_WEIGHTS.GUIDED_MACRO + detailNoise * noiseWeight * generation.BLEND_WEIGHTS.GUIDED_DETAIL;
-                    baseTexture = Math.pow(baseTexture, eStretch);
+                    baseTexture = ExactMath.pow(baseTexture, eStretch);
                     finalElev = seaLevel + baseTexture * (1.0 - seaLevel);
                 } else {
                     // OCEAN: Mathematically guaranteed to generate below seaLevel
@@ -2826,7 +2827,7 @@ export class ProceduralEngine {
             structure = plainRise * across * across * (3 - 2 * across);
         } else {
             const beyond = riseLength > 0 ? Math.min(1, (reach - plainWidth) / riseLength) : 1;
-            structure = plainRise + (1 - plainRise) * (1 - Math.pow(1 - beyond, 2));
+            structure = plainRise + (1 - plainRise) * (1 - (1 - beyond) ** 2);
         }
 
         // Detail fades in from the coast as in the legacy profile, but only partly across
@@ -2839,7 +2840,7 @@ export class ProceduralEngine {
         const plateRelief = profile.tectonics ? pixel.tectonic * FILRODENSWMB.GENERATION.TECTONICS_V2.RIDGE_WEIGHT * pastPlain : 0;
 
         const blendWeights = FILRODENSWMB.GENERATION.BLEND_WEIGHTS;
-        const baseTexture = Math.pow(Math.max(0, structure * blendWeights.GUIDED_MACRO + pixel.detailNoise * noiseWeight * blendWeights.GUIDED_DETAIL + plateRelief), stretch);
+        const baseTexture = ExactMath.pow(Math.max(0, structure * blendWeights.GUIDED_MACRO + pixel.detailNoise * noiseWeight * blendWeights.GUIDED_DETAIL + plateRelief), stretch);
 
         // Keep every land pixel clearly above sea level. Right at the coast the height can be
         // so small that storing it as a 32-bit float rounds it down onto sea level, which
@@ -2865,7 +2866,7 @@ export class ProceduralEngine {
 
         const slopeLength = profile.oceanScale * settings.SLOPE_REACH;
         const beyond = slopeLength > 0 ? Math.min(1, (reach - shelfWidth) / slopeLength) : 1;
-        const descent = 1 - Math.pow(1 - beyond, settings.SLOPE_EXPONENT);
+        const descent = 1 - ExactMath.pow(1 - beyond, settings.SLOPE_EXPONENT);
         const noise = (pixel.detailNoise - 0.5) * (settings.SHELF_NOISE + settings.ABYSS_NOISE * descent) * nearCoast;
         const depth = shelfEdgeDepth + (settings.ABYSS_DEPTH - shelfEdgeDepth) * descent + noise;
 
@@ -3150,6 +3151,9 @@ export class ProceduralEngine {
             // The row the elevation buffer starts at: 0 for a whole map, the band's first row for
             // one band of a pass shared between workers (see generateClimateRows)
             rowOffset: 0,
+            // The row whose prevailing wind windBlend holds (see getMoistureAt); -1 before the first
+            windRow: -1,
+            windBlend: 0,
             // The temperature beneath a map over another (the Aerial map's: the Surface map's below,
             // frozen, plus its Warmth; Layers 4), which stands in for latitude, noise and season; null
             // for any other map
@@ -3212,11 +3216,15 @@ export class ProceduralEngine {
         const elevation = elevationData[(y - climate.rowOffset) * climate.width + x];
 
         if (elevation > climate.seaLevel) {
-            const absLat = Math.abs(this.#latitudeAt(climate, y));
-            const windCellBlend = Math.cos(absLat * (Math.PI / 45));
+            // The wind is the same all along a row, so it is worked out once for each
+            if (climate.windRow !== y) {
+                const absLat = Math.abs(this.#latitudeAt(climate, y));
+                climate.windBlend = ExactMath.cos(absLat * (Math.PI / 45));
+                climate.windRow = y;
+            }
 
             // Use the dynamically scaled wind distance
-            const windDirectionX = climate.windDistance * windCellBlend;
+            const windDirectionX = climate.windDistance * climate.windBlend;
 
             const upwindX = Math.round(x + windDirectionX);
             const offMap = upwindX < 0 || upwindX >= climate.width;
@@ -3363,9 +3371,9 @@ export class ProceduralEngine {
 
         return {
             slopeScale: display.RELIEF.EXAGGERATION * pixelsPerBaseline,
-            lightX: Math.sin(bearing) * Math.cos(altitude),
-            lightY: -Math.cos(bearing) * Math.cos(altitude),
-            lightZ: Math.sin(altitude),
+            lightX: ExactMath.sin(bearing) * ExactMath.cos(altitude),
+            lightY: -ExactMath.cos(bearing) * ExactMath.cos(altitude),
+            lightZ: ExactMath.sin(altitude),
         };
     }
 
@@ -3409,7 +3417,7 @@ export class ProceduralEngine {
         // The surface normal of the ground, from its slope across and down the map
         const slopeX = ((right - left) / 2) * light.slopeScale;
         const slopeY = ((down - up) / 2) * light.slopeScale;
-        const facing = (-slopeX * light.lightX - slopeY * light.lightY + light.lightZ) / Math.hypot(slopeX, slopeY, 1);
+        const facing = (-slopeX * light.lightX - slopeY * light.lightY + light.lightZ) / ExactMath.hypot(slopeX, slopeY, 1);
 
         return (facing - light.lightZ) / light.lightZ;
     }

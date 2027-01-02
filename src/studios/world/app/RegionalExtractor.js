@@ -16,6 +16,7 @@ import { worldScaleTick } from "../../../kernel/data/MapUnit.js";
 import { scaleBarOnMap, scaleBarTick } from "../data/MapScale.js";
 import { DrawnDecoration } from "../../../kernel/decorations/DrawnDecoration.js";
 import { platform } from "../../../platform/index.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 export class RegionalExtractor {
     /**
@@ -606,7 +607,7 @@ export class RegionalExtractor {
             const first = original.points[0];
             const last = original.points.at(-1);
             const rises = vector.path[0];
-            river.reversed = Math.hypot(rises.x - last.x, rises.y - last.y) < Math.hypot(rises.x - first.x, rises.y - first.y);
+            river.reversed = ExactMath.hypot(rises.x - last.x, rises.y - last.y) < ExactMath.hypot(rises.x - first.x, rises.y - first.y);
             delete river.inflow;
             const entry = vector.path.findIndex((point, i) => i > 0 && inside(point) && !inside(vector.path[i - 1]));
             if (entry > 0 && entry < (vector.guided ?? 0) && flows?.get(vector.id)) river.inflow = flows.get(vector.id)[entry];

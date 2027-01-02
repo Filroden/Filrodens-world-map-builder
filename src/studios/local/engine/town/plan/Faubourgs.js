@@ -7,6 +7,7 @@
 // review (2026-11-17) they wander off the strips, vary in length, more often end as dead ends
 // than loop back, and branch into short side lanes, so a suburb grows as clusters.
 import { dist, lerp, makeNoise } from "../../Geometry.js";
+import * as ExactMath from "../../../../../kernel/util/ExactMath.js";
 
 export const FAUBOURGS = Object.freeze({
     /** Furlongs about this far apart (m); their strips' direction within so much of square to the
@@ -74,7 +75,7 @@ export function growFaubourgs({ T, random, kind, ok, wallDist, taken, starts, ro
             }
             if (!best) continue;
             const along = best.q.t;
-            const a = Math.atan2(along[0], -along[1]) + random.range(-F.STRIP_TURN, F.STRIP_TURN);
+            const a = ExactMath.atan2(along[0], -along[1]) + random.range(-F.STRIP_TURN, F.STRIP_TURN);
             seeds.push({ p, a });
         }
     }
@@ -111,7 +112,7 @@ export function growFaubourgs({ T, random, kind, ok, wallDist, taken, starts, ro
         const pts = [base, p0];
         // (leaving a little off square)
         const t0 = random.range(-F.LEAVE_TURN, F.LEAVE_TURN);
-        let d = [dir0[0] * Math.cos(t0) - dir0[1] * Math.sin(t0), dir0[0] * Math.sin(t0) + dir0[1] * Math.cos(t0)];
+        let d = [dir0[0] * ExactMath.cos(t0) - dir0[1] * ExactMath.sin(t0), dir0[0] * ExactMath.sin(t0) + dir0[1] * ExactMath.cos(t0)];
         let p = p0;
         let len = 0;
         let beside = 0;
@@ -123,12 +124,12 @@ export function growFaubourgs({ T, random, kind, ok, wallDist, taken, starts, ro
                 // (the strips' line, wandering slowly, so the lane bends as a path worn over years)
                 const a = a0 === null ? null : a0 + F.WANDER * (2 * wander.value(p[0] / F.WANDER_M + lean * 7, p[1] / F.WANDER_M) - 1 + lean);
                 if (a !== null) {
-                    let v = [Math.cos(a), Math.sin(a)];
+                    let v = [ExactMath.cos(a), ExactMath.sin(a)];
                     if (v[0] * d[0] + v[1] * d[1] < 0) v = [-v[0], -v[1]];
                     const cross = d[0] * v[1] - d[1] * v[0];
                     const dot = d[0] * v[0] + d[1] * v[1];
-                    const turn = Math.max(-F.TURN, Math.min(F.TURN, Math.atan2(cross, dot)));
-                    d = [d[0] * Math.cos(turn) - d[1] * Math.sin(turn), d[0] * Math.sin(turn) + d[1] * Math.cos(turn)];
+                    const turn = Math.max(-F.TURN, Math.min(F.TURN, ExactMath.atan2(cross, dot)));
+                    d = [d[0] * ExactMath.cos(turn) - d[1] * ExactMath.sin(turn), d[0] * ExactMath.sin(turn) + d[1] * ExactMath.cos(turn)];
                 }
             }
             const q = [p[0] + d[0] * F.STEP, p[1] + d[1] * F.STEP];

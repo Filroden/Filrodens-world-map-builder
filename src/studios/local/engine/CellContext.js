@@ -1,3 +1,5 @@
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
+
 /**
  * What kind of place a settlement is, read from its parent map: the context a local map is drawn
  * to agree with.
@@ -146,7 +148,7 @@ function medianSpacing(level, cellCount) {
     const distances = [];
     const step = Math.max(1, Math.floor(cellCount / 4000));
     for (let cell = 0; cell < cellCount; cell += step) {
-        for (const next of neighbours(level, cell)) distances.push(Math.hypot(level.sites[2 * next] - level.sites[2 * cell], level.sites[2 * next + 1] - level.sites[2 * cell + 1]));
+        for (const next of neighbours(level, cell)) distances.push(ExactMath.hypot(level.sites[2 * next] - level.sites[2 * cell], level.sites[2 * next + 1] - level.sites[2 * cell + 1]));
     }
     distances.sort((a, b) => a - b);
     return distances[Math.floor(distances.length / 2)];
@@ -165,7 +167,7 @@ function neighbours(level, cell) {
 
 /** Compass bearing (0 north, clockwise) from one point to another in map pixels (y down). */
 export function bearingOf(dx, dy) {
-    const degrees = (Math.atan2(dx, -dy) * 180) / Math.PI;
+    const degrees = (ExactMath.atan2(dx, -dy) * 180) / Math.PI;
     return (Math.round(degrees) + 360) % 360;
 }
 
@@ -200,7 +202,7 @@ export function readContext(prepared, place, cell) {
     return {
         cell: home,
         cellKm: +(prepared.spacing * map.kmPerPx).toFixed(1),
-        siteOffsetKm: +(Math.hypot(level.sites[2 * home] - origin.x, level.sites[2 * home + 1] - origin.y) * map.kmPerPx).toFixed(2),
+        siteOffsetKm: +(ExactMath.hypot(level.sites[2 * home] - origin.x, level.sites[2 * home + 1] - origin.y) * map.kmPerPx).toFixed(2),
         kind: kind.primary,
         tags: kind.tags,
         water: body ? { body: body.name, chosenBy: body.why, side: body.reading.side } : null,
@@ -249,7 +251,7 @@ function readWaterBody(prepared, cell, pixels, origin, isWater) {
     const borderWater = new Int32Array(BORDER_STEPS);
     // How far the pin is from the water on each bearing (pixels)
     const nearest = new Float64Array(BORDER_STEPS).fill(Infinity);
-    const stepOf = (x, y) => Math.floor((((Math.atan2(x + 0.5 - cx, -(y + 0.5 - cy)) * 180) / Math.PI + 360) % 360) / (360 / BORDER_STEPS)) % BORDER_STEPS;
+    const stepOf = (x, y) => Math.floor((((ExactMath.atan2(x + 0.5 - cx, -(y + 0.5 - cy)) * 180) / Math.PI + 360) % 360) / (360 / BORDER_STEPS)) % BORDER_STEPS;
     const outside = (x, y) => x < 0 || y < 0 || x >= map.width || y >= map.height || cellRaster[y * map.width + x] !== cell;
     let sx = 0;
     let sy = 0;
@@ -263,7 +265,7 @@ function readWaterBody(prepared, cell, pixels, origin, isWater) {
             sy += y + 0.5 - origin.y;
             count++;
             const at = stepOf(x, y);
-            nearest[at] = Math.min(nearest[at], Math.hypot(x + 0.5 - origin.x, y + 0.5 - origin.y));
+            nearest[at] = Math.min(nearest[at], ExactMath.hypot(x + 0.5 - origin.x, y + 0.5 - origin.y));
         }
         if (!(outside(x + 1, y) || outside(x - 1, y) || outside(x, y + 1) || outside(x, y - 1))) continue;
         const step = stepOf(x, y);
@@ -377,9 +379,9 @@ function readRivers(prepared, home, origin) {
         const bearingTo = (point) => bearingOf(river.path[point][0] - origin.x, river.path[point][1] - origin.y);
         const nearest = points.reduce((best, point) => {
             const [x, y, lake] = river.path[point];
-            const distance = Math.hypot(x - origin.x, y - origin.y);
+            const distance = ExactMath.hypot(x - origin.x, y - origin.y);
             return !lake && (!best || distance < best.distance) ? { point, distance } : best;
-        }, null) ?? { point: first, distance: Math.hypot(river.path[first][0] - origin.x, river.path[first][1] - origin.y) };
+        }, null) ?? { point: first, distance: ExactMath.hypot(river.path[first][0] - origin.x, river.path[first][1] - origin.y) };
         const km = river.km ? river.km[nearest.point] : null;
         let endsIn = null;
         if (leaves === null && last === river.path.length - 1) {
@@ -450,7 +452,7 @@ function readRelief(prepared, home) {
     // Least-squares plane z = a + b dx + c dy through the cell and its land neighbours (km)
     const points = [home, ...landRing].map((cell) => ({ x: (level.sites[2 * cell] - level.sites[2 * home]) * map.kmPerPx, y: (level.sites[2 * cell + 1] - level.sites[2 * home + 1]) * map.kmPerPx, z: cells.heightM[cell] }));
     const plane = fitPlane(points);
-    const slope = plane ? Math.hypot(plane.b, plane.c) : 0;
+    const slope = plane ? ExactMath.hypot(plane.b, plane.c) : 0;
     const downhill = plane && slope > 0 ? bearingOf(-plane.b, -plane.c) : null;
     const difference = heightM - mean;
     const standout = difference / (spread + RELIEF_MIN_M);

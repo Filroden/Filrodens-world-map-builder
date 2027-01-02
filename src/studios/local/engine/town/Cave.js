@@ -18,6 +18,7 @@ import { chaikin, compass, dist, exitPoint, lerp, offsetPolyline, polygonArea, r
 import { CAVE } from "../CaveInput.js";
 import { RESERVED, STREET, BUILDING } from "./Occupancy.js";
 import { rect } from "./Walls.js";
+import * as ExactMath from "../../../../kernel/util/ExactMath.js";
 
 /** A natural chamber's outline: lobes from a few low harmonics, alcoves and bays, and wander. */
 const LOBES = [2, 6];
@@ -104,14 +105,14 @@ export function chamber(centre, area, random, noise, salt, { elongate = true } =
     const e = elongate ? random.range(ELONGATION[0], ELONGATION[1]) : 1;
     const axis = random.range(0, Math.PI);
     const shape = (a) => {
-        const ellipse = 1 / Math.hypot(Math.cos(a - axis) / Math.sqrt(e), Math.sin(a - axis) * Math.sqrt(e));
+        const ellipse = 1 / ExactMath.hypot(ExactMath.cos(a - axis) / Math.sqrt(e), ExactMath.sin(a - axis) * Math.sqrt(e));
         let r = 1;
-        for (const lobe of lobes) r += lobe.a * Math.cos(lobe.k * a + lobe.phase);
+        for (const lobe of lobes) r += lobe.a * ExactMath.cos(lobe.k * a + lobe.phase);
         for (const alcove of alcoves) {
-            const d = Math.atan2(Math.sin(a - alcove.at), Math.cos(a - alcove.at));
-            r += alcove.depth * Math.exp(-((d / alcove.width) ** 2));
+            const d = ExactMath.atan2(ExactMath.sin(a - alcove.at), ExactMath.cos(a - alcove.at));
+            r += alcove.depth * ExactMath.exp(-((d / alcove.width) ** 2));
         }
-        r += WANDER * (noise.fbm(Math.cos(a) * 1.6 + salt, Math.sin(a) * 1.6 - salt, 3) - 0.5) * 2 + FINE_WANDER * (noise.value(a * 18 + salt, 3.3) - 0.5) * 2;
+        r += WANDER * (noise.fbm(ExactMath.cos(a) * 1.6 + salt, ExactMath.sin(a) * 1.6 - salt, 3) - 0.5) * 2 + FINE_WANDER * (noise.value(a * 18 + salt, 3.3) - 0.5) * 2;
         return ellipse * Math.max(0.45, r);
     };
     const ring = (rAt, step) => {
@@ -120,7 +121,7 @@ export function chamber(centre, area, random, noise, salt, { elongate = true } =
         for (let s = 0; s < n; s++) {
             const a = (s / n) * 2 * Math.PI - Math.PI;
             const r = rAt(a);
-            out.push([centre[0] + Math.cos(a) * r, centre[1] + Math.sin(a) * r]);
+            out.push([centre[0] + ExactMath.cos(a) * r, centre[1] + ExactMath.sin(a) * r]);
         }
         return out;
     };
@@ -144,7 +145,7 @@ export function chamber(centre, area, random, noise, salt, { elongate = true } =
         const d = dist(p, centre);
         if (d < rMin * 0.98) return true;
         if (d > rMax * 1.02) return false;
-        return d < rAt(Math.atan2(p[1] - centre[1], p[0] - centre[0]));
+        return d < rAt(ExactMath.atan2(p[1] - centre[1], p[0] - centre[0]));
     };
     return { c: centre, rAt, outline, rMin, rMax, contains, area: polygonArea(outline) };
 }
@@ -198,7 +199,7 @@ export function buildCaveShore(T) {
             const bearing = random.range(0, 360);
             if (input.roads.some((road) => Math.abs(((road.bearing - bearing + 540) % 360) - 180) < 40)) continue;
             const u = compass(bearing);
-            const a = Math.atan2(u[1], u[0]);
+            const a = ExactMath.atan2(u[1], u[0]);
             const d = main.rAt(a) + r * 1.1 + random.range(40, 120);
             const c = [u[0] * d, u[1] * d];
             if (Math.abs(c[0]) > W / 2 - r * 1.4 - 40 || Math.abs(c[1]) > H / 2 - r * 1.4 - 40) continue;
@@ -232,11 +233,11 @@ export function buildCaveShore(T) {
             const fade = Math.min(1, (Math.abs(t) / FACE_STRAIGHT) ** 2);
             return reachOut + fade * FACE_WANDER * depth * (noise.fbm(t / 520 + 31.1, 6.6, 3) - 0.5) * 2 + FACE_FINE * (noise.value(t / 70 + 2.2, 4.4) - 0.5) * 2;
         };
-        const span = Math.hypot(W, H) / 2 + 40;
+        const span = ExactMath.hypot(W, H) / 2 + 40;
         const face = [];
         for (let t = -span; t <= span; t += 10) face.push([u[0] * at(t) + v[0] * t, u[1] * at(t) + v[1] * t]);
         // The open land: the face and far beyond it, past the frame's corners (a drawing clips it)
-        const far = Math.hypot(W, H);
+        const far = ExactMath.hypot(W, H);
         const poly = [...face, [face[face.length - 1][0] + u[0] * far, face[face.length - 1][1] + u[1] * far], [face[0][0] + u[0] * far, face[0][1] + u[1] * far]];
         outside = {
             bearing: input.cave.gate.bearing,
@@ -258,7 +259,7 @@ export function buildCaveShore(T) {
     // bending a little on the way
     const tunnels = input.roads.map((road, index) => {
         const v = compass(road.bearing);
-        const a = Math.atan2(v[1], v[0]);
+        const a = ExactMath.atan2(v[1], v[0]);
         const start = [v[0] * main.rAt(a) * 0.8, v[1] * main.rAt(a) * 0.8];
         const end = exitPoint([0, 0], v, T.half, -30);
         const length = dist(start, end);
@@ -268,7 +269,7 @@ export function buildCaveShore(T) {
         for (let s = 0; s <= steps; s++) {
             const t = s / steps;
             const p = lerp(start, end, t);
-            const off = length * 0.035 * (noise.fbm(t * 2.2 + index * 7.3, index * 3.1 + 0.7, 2) - 0.5) * 2 * Math.sin(Math.PI * t);
+            const off = length * 0.035 * (noise.fbm(t * 2.2 + index * 7.3, index * 3.1 + 0.7, 2) - 0.5) * 2 * ExactMath.sin(Math.PI * t);
             points.push([p[0] + n[0] * off, p[1] + n[1] * off]);
         }
         const mouth = [v[0] * main.rAt(a), v[1] * main.rAt(a)];
@@ -319,7 +320,7 @@ export function buildCaveShore(T) {
         const off = r + random.range(40, 110);
         const c = [anchor.p[0] + anchor.n[0] * side * off, anchor.p[1] + anchor.n[1] * side * off];
         if (!margin(c, r * 1.35 + 20) || intoOutside(c) > -(r * 1.35 + 40)) continue;
-        if (chambers.some((ch) => dist(ch.c, c) < ch.rAt(Math.atan2(c[1] - ch.c[1], c[0] - ch.c[0])) + r * 1.35 + 40)) continue;
+        if (chambers.some((ch) => dist(ch.c, c) < ch.rAt(ExactMath.atan2(c[1] - ch.c[1], c[0] - ch.c[0])) + r * 1.35 + 40)) continue;
         if (sides.some((s) => dist(s.c, c) < s.chamber.rMax + r * 1.35 + 40)) continue;
         if (tunnelIndex.distance(c) < r * 1.35 + 25 || galleryIndex.distance(c) < r * 1.35 + 25) continue;
         const cave = chamber(c, area, random, noise, 40 + sides.length * 2.9, { elongate: true });
@@ -330,7 +331,7 @@ export function buildCaveShore(T) {
         let pa = random.range(-Math.PI, Math.PI);
         let pool = null;
         for (let turn = 0; turn < 6 && !pool; turn++, pa += Math.PI / 3) {
-            const pc = [c[0] + Math.cos(pa) * cave.rAt(pa) * 0.4, c[1] + Math.sin(pa) * cave.rAt(pa) * 0.4];
+            const pc = [c[0] + ExactMath.cos(pa) * cave.rAt(pa) * 0.4, c[1] + ExactMath.sin(pa) * cave.rAt(pa) * 0.4];
             if (galleryIndex.distance(pc) < pr * POOL_CLEAR + 12 || tunnelIndex.distance(pc) < pr * POOL_CLEAR + 12) continue;
             pool = blob(pc, pr, noise, 60 + sides.length * 1.7);
         }
@@ -356,7 +357,7 @@ export function buildCaveShore(T) {
         const at = random.range(-Math.PI, Math.PI);
         const r = Math.sqrt((LAKE_SHARE * main.area) / Math.PI);
         const out = random.range(0.42, 0.6) * main.rAt(at);
-        lake = blob([Math.cos(at) * out, Math.sin(at) * out], r, noise, -8.2);
+        lake = blob([ExactMath.cos(at) * out, ExactMath.sin(at) * out], r, noise, -8.2);
         // Never over a stair's or shaft's landing: the lake is dropped rather than moved
         if (nearLanding(lake.c, r * 1.4 + 20)) lake = null;
     }
@@ -380,9 +381,9 @@ export function buildCaveShore(T) {
             const r = Math.min(random.range(lo, hi), ch.rMin * (ch.hall ? 0.3 : 0.35));
             const a = random.range(-Math.PI, Math.PI);
             const d = Math.sqrt(random.next()) * ch.rMax;
-            const c = [ch.c[0] + Math.cos(a) * d, ch.c[1] + Math.sin(a) * d];
+            const c = [ch.c[0] + ExactMath.cos(a) * d, ch.c[1] + ExactMath.sin(a) * d];
             if (d < clear + r) continue;
-            if (ch.rAt(Math.atan2(c[1] - ch.c[1], c[0] - ch.c[0])) - d < r + 15) continue;
+            if (ch.rAt(ExactMath.atan2(c[1] - ch.c[1], c[0] - ch.c[0])) - d < r + 15) continue;
             if (waters.some((w) => dist(c, w.c) < w.r * 1.35 + r + 12)) continue;
             if (!ways(c, r)) continue;
             if (nearLanding(c, r + 25)) continue;
@@ -422,7 +423,7 @@ export function buildCaveShore(T) {
     for (let tries = 0; tries < 400 && airShafts.length < (input.cave.airShafts ?? 0); tries++) {
         const ch = chambers.filter((c) => !c.landing)[Math.floor(random.next() * chambers.filter((c) => !c.landing).length)];
         const a = random.range(-Math.PI, Math.PI);
-        const p = [ch.c[0] + Math.cos(a) * ch.rMin * random.range(0.3, 0.8), ch.c[1] + Math.sin(a) * ch.rMin * random.range(0.3, 0.8)];
+        const p = [ch.c[0] + ExactMath.cos(a) * ch.rMin * random.range(0.3, 0.8), ch.c[1] + ExactMath.sin(a) * ch.rMin * random.range(0.3, 0.8)];
         if (rockAt(p) || lakeAt(p) || nearLanding(p, 30) || dist(p, main.c) < Math.min(120, main.rMin * 0.4) || airShafts.some((q) => dist(q, p) < 150) || !ways(p, 8)) continue;
         airShafts.push(p);
     }
@@ -478,10 +479,10 @@ function growGalleries(T, main, tunnels, random, landings = [], intoOutside = ()
     const count = Math.max(3, Math.min(9, Math.round(target / 1800)));
     const base = random.range(0, 2 * Math.PI);
     // The landings of a hold's stairs and shafts first, each a gallery making for the hub
-    const heads = landings.filter((l) => !main.contains(l.c)).map((l) => ({ p: l.c, heading: Math.atan2(main.c[1] - l.c[1], main.c[0] - l.c[0]), depth: 0, half: GALLERY_HALF[1], toward: main.c }));
+    const heads = landings.filter((l) => !main.contains(l.c)).map((l) => ({ p: l.c, heading: ExactMath.atan2(main.c[1] - l.c[1], main.c[0] - l.c[0]), depth: 0, half: GALLERY_HALF[1], toward: main.c }));
     for (let k = 0; k < count; k++) {
         const a = base + (k / count) * 2 * Math.PI + random.range(-0.2, 0.2);
-        const start = [main.c[0] + Math.cos(a) * main.rAt(a) * 0.9, main.c[1] + Math.sin(a) * main.rAt(a) * 0.9];
+        const start = [main.c[0] + ExactMath.cos(a) * main.rAt(a) * 0.9, main.c[1] + ExactMath.sin(a) * main.rAt(a) * 0.9];
         heads.push({ p: start, heading: a, depth: 0, half: GALLERY_HALF[0] });
     }
     let id = 0;
@@ -497,9 +498,9 @@ function growGalleries(T, main, tunnels, random, landings = [], intoOutside = ()
             const at = Math.floor(random.range(2, from.points.length - 2));
             const a = from.points[at - 1];
             const b = from.points[at + 1];
-            const heading = Math.atan2(b[1] - a[1], b[0] - a[0]) + (random.chance(0.5) ? 1 : -1) * random.range(1.2, 1.9);
+            const heading = ExactMath.atan2(b[1] - a[1], b[0] - a[0]) + (random.chance(0.5) ? 1 : -1) * random.range(1.2, 1.9);
             const p0 = from.points[at];
-            heads.push({ p: [p0[0] + Math.cos(heading) * from.half, p0[1] + Math.sin(heading) * from.half], heading, depth: 1, half: GALLERY_HALF[1] });
+            heads.push({ p: [p0[0] + ExactMath.cos(heading) * from.half, p0[1] + ExactMath.sin(heading) * from.half], heading, depth: 1, half: GALLERY_HALF[1] });
         }
         const head = heads.shift();
         const own = id++;
@@ -512,12 +513,12 @@ function growGalleries(T, main, tunnels, random, landings = [], intoOutside = ()
         let s = 0;
         for (let k = 0; k < 600 && s < run && (toward || total + s < target); k++) {
             // A landing's gallery keeps making for the hub, winding a little on the way
-            const aim = toward ? Math.atan2(toward[1] - p[1], toward[0] - p[0]) : head.heading;
+            const aim = toward ? ExactMath.atan2(toward[1] - p[1], toward[0] - p[0]) : head.heading;
             const pull = toward ? 0.25 : GALLERY_PULL;
-            heading += ((GALLERY_TURN * Math.PI) / 180) * (toward ? 0.6 : 1) * (noise.fbm(k * 0.11 + own * 3.7, own * 1.3 + 9.1, 2) - 0.5) * 2 + Math.atan2(Math.sin(aim - heading), Math.cos(aim - heading)) * pull;
-            const q = [p[0] + Math.cos(heading) * GALLERY_STEP, p[1] + Math.sin(heading) * GALLERY_STEP];
+            heading += ((GALLERY_TURN * Math.PI) / 180) * (toward ? 0.6 : 1) * (noise.fbm(k * 0.11 + own * 3.7, own * 1.3 + 9.1, 2) - 0.5) * 2 + ExactMath.atan2(ExactMath.sin(aim - heading), ExactMath.cos(aim - heading)) * pull;
+            const q = [p[0] + ExactMath.cos(heading) * GALLERY_STEP, p[1] + ExactMath.sin(heading) * GALLERY_STEP];
             if (Math.abs(q[0]) > W / 2 - 60 || Math.abs(q[1]) > H / 2 - 60) break;
-            if (!toward && Math.hypot(q[0], q[1]) > reach) break;
+            if (!toward && ExactMath.hypot(q[0], q[1]) > reach) break;
             if (intoOutside(q) > -60) break;
             if ((toward || k > 3) && main.contains(q)) {
                 if (toward) points.push(q);
@@ -563,18 +564,18 @@ function normalAt(points, p) {
 
 function circle(c, r) {
     const n = Math.max(12, Math.ceil((2 * Math.PI * r) / 3));
-    return Array.from({ length: n }, (_, k) => [c[0] + Math.cos((k / n) * 2 * Math.PI) * r, c[1] + Math.sin((k / n) * 2 * Math.PI) * r]);
+    return Array.from({ length: n }, (_, k) => [c[0] + ExactMath.cos((k / n) * 2 * Math.PI) * r, c[1] + ExactMath.sin((k / n) * 2 * Math.PI) * r]);
 }
 
 /** A rounded patch of water about `c`. */
 function blob(c, r, noise, salt) {
-    const rAt = (a) => r * (1 + 0.3 * (noise.fbm(Math.cos(a) * 1.5 + salt, Math.sin(a) * 1.5 - salt, 3) - 0.5) * 2);
+    const rAt = (a) => r * (1 + 0.3 * (noise.fbm(ExactMath.cos(a) * 1.5 + salt, ExactMath.sin(a) * 1.5 - salt, 3) - 0.5) * 2);
     const n = Math.max(24, Math.ceil((2 * Math.PI * r) / 6));
     const outline = Array.from({ length: n }, (_, k) => {
         const a = (k / n) * 2 * Math.PI;
-        return [c[0] + Math.cos(a) * rAt(a), c[1] + Math.sin(a) * rAt(a)];
+        return [c[0] + ExactMath.cos(a) * rAt(a), c[1] + ExactMath.sin(a) * rAt(a)];
     });
-    return { c, r, outline, contains: (p) => dist(p, c) < r * 1.4 && dist(p, c) < rAt(Math.atan2(p[1] - c[1], p[0] - c[0])) };
+    return { c, r, outline, contains: (p) => dist(p, c) < r * 1.4 && dist(p, c) < rAt(ExactMath.atan2(p[1] - c[1], p[0] - c[0])) };
 }
 
 /** A way's corridor as a polygon: its two sides joined at the ends. */
@@ -595,9 +596,9 @@ export function followTunnels(T) {
         const tunnel = shore.cave.tunnels.find((t) => t.bearing === road.bearing);
         if (!tunnel) continue;
         const start = tunnel.points[0];
-        const reach = Math.hypot(start[0], start[1]);
+        const reach = ExactMath.hypot(start[0], start[1]);
         const outer = tunnel.points.slice().reverse().filter((p) => T.inFrame(p));
-        const at = road.points.findIndex((p) => Math.hypot(p[0], p[1]) < reach && shore.inMain(p));
+        const at = road.points.findIndex((p) => ExactMath.hypot(p[0], p[1]) < reach && shore.inMain(p));
         if (at < 0 || !outer.length) continue;
         road.points = [exitPoint([0, 0], compass(road.leaves), T.half, 0), ...outer, ...road.points.slice(at)];
     }
@@ -614,9 +615,9 @@ export function buildTunnelForts(T) {
         if (at <= 0) continue;
         const p = road.points[at];
         const q = road.points[Math.max(0, at - 3)];
-        const dir = Math.atan2(p[1] - q[1], p[0] - q[0]);
+        const dir = ExactMath.atan2(p[1] - q[1], p[0] - q[0]);
         const house = rect(p, dir, 14, CAVE.TUNNEL_HALF * 2 + 8);
-        const n = [-Math.sin(dir), Math.cos(dir)];
+        const n = [-ExactMath.sin(dir), ExactMath.cos(dir)];
         const towers = [1, -1].map((s) => [p[0] + n[0] * s * (CAVE.TUNNEL_HALF + 6), p[1] + n[1] * s * (CAVE.TUNNEL_HALF + 6)]);
         T.forts.push({ p, dir, house, towers, bearing: road.bearing });
         occupancy.stampPolygon(rect(p, dir, 30, CAVE.TUNNEL_HALF * 2 + 30), RESERVED);
@@ -634,8 +635,8 @@ export function buildTunnelForts(T) {
             const b = gateRoad.points[at];
             const t = into(a) / (into(a) - into(b));
             const p = lerp(a, b, t);
-            const dir = Math.atan2(b[1] - a[1], b[0] - a[0]);
-            const n = [-Math.sin(dir), Math.cos(dir)];
+            const dir = ExactMath.atan2(b[1] - a[1], b[0] - a[0]);
+            const n = [-ExactMath.sin(dir), ExactMath.cos(dir)];
             T.gate = { p, dir, house: rect(p, dir, 20, CAVE.TUNNEL_HALF * 2 + 22), towers: [1, -1].map((s) => [p[0] + n[0] * s * (CAVE.TUNNEL_HALF + 12), p[1] + n[1] * s * (CAVE.TUNNEL_HALF + 12)]) };
             // With a town of its own outside, the gate road ends at the gate: the town's road meets it there
             if (T.input.cave.townOutside) gateRoad.points = [p, ...gateRoad.points.slice(at)];
@@ -714,7 +715,7 @@ export function buildCaveDwellings(T) {
         }
     }
     // Nearest the place's middle first, until their share is cut
-    sites.sort((a, b) => Math.hypot(a.mid[0], a.mid[1]) - Math.hypot(b.mid[0], b.mid[1]) + random.range(-30, 30));
+    sites.sort((a, b) => ExactMath.hypot(a.mid[0], a.mid[1]) - ExactMath.hypot(b.mid[0], b.mid[1]) + random.range(-30, 30));
     const quota = Math.round(target * (input.cave.rockCut ?? 0.12));
     const placedCut = [];
     for (const site of sites) {
@@ -740,7 +741,7 @@ export function buildCaveDwellings(T) {
         placedCut.push(mid);
         buildings.push({ poly, kind: "house", rockCut: true, rank: 2 });
         occupancy.stampPolygon(poly, BUILDING);
-        occupancy.stampPolygon(rect(lerp(face, front, 0.35), Math.atan2(along[1], along[0]), w, DOORSTEP * 2), RESERVED);
+        occupancy.stampPolygon(rect(lerp(face, front, 0.35), ExactMath.atan2(along[1], along[0]), w, DOORSTEP * 2), RESERVED);
     }
     T.buildings = buildings;
     // What these house, in houses' worth, so the free-standing houses house the rest
@@ -764,7 +765,7 @@ function overlaps(a, b) {
 }
 
 function unit(v) {
-    const d = Math.hypot(v[0], v[1]) || 1;
+    const d = ExactMath.hypot(v[0], v[1]) || 1;
     return [v[0] / d, v[1] / d];
 }
 
@@ -777,7 +778,7 @@ export function buildCaveFarms(T) {
     const { shore, input, occupancy, W, H } = T;
     const random = T.R("cave-farms");
     const grain = random.range(0, Math.PI);
-    const t = [Math.cos(grain), Math.sin(grain)];
+    const t = [ExactMath.cos(grain), ExactMath.sin(grain)];
     const n = [-t[1], t[0]];
     const need = input.cave.need;
     // What the beds and ponds are to grow: the need, less what is bought in and what the fields
@@ -791,7 +792,7 @@ export function buildCaveFarms(T) {
     const waters = shore.cave.waters;
     const toWater = (p) => Math.min(T.rdAt(p) - T.river.width / 2, ...waters.map((w) => dist(p, w.c) - w.r));
     const cells = [];
-    const reach = Math.hypot(W, H) / 2;
+    const reach = ExactMath.hypot(W, H) / 2;
     // Whole plots first, then half plots in the gaps they leave by walls, pools and houses
     const whole = new Map();
     const lay = (pw, ph, size) => {
@@ -826,7 +827,7 @@ export function buildCaveFarms(T) {
     lay(PLOT_SIZE[0] / 2, PLOT_SIZE[1] / 2, 1);
     // Chambers first: ponds by the water, then beds from the walls inwards, so they lie round the
     // town rather than among its houses; then the side caverns, ponds by their pools first
-    const order = (cell) => (cell.where === "side" ? 2e6 : 0) + (cell.wet < POND_REACH ? cell.wet : 1e6 - Math.hypot(cell.c[0], cell.c[1]));
+    const order = (cell) => (cell.where === "side" ? 2e6 : 0) + (cell.wet < POND_REACH ? cell.wet : 1e6 - ExactMath.hypot(cell.c[0], cell.c[1]));
     cells.sort((a, b) => order(a) - order(b));
     let fedLeft = target;
     const fields = [];

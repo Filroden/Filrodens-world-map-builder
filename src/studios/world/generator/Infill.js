@@ -8,6 +8,7 @@ import { stageRandom } from "../../../kernel/random/Random.js";
 import { routeChains } from "./RouteChains.js";
 import { travelCells, travelShape } from "../travel/TravelGraph.js";
 import { edgeDays, flagRoute } from "../travel/TravelTime.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * Regional in-fill: villages and market towns between the places a regional map inherited from
@@ -206,7 +207,7 @@ function townDraw(towns, { parentOf, parent, count, onMapPeople }) {
         let reachPeople = 0;
         for (let cell = 0; cell < parents; cell++) {
             if (!(onMapPeople[cell] > 0)) continue;
-            if (Math.hypot(sites[2 * cell] - town.x, sites[2 * cell + 1] - town.y) > reachPx) continue;
+            if (ExactMath.hypot(sites[2 * cell] - town.x, sites[2 * cell + 1] - town.y) > reachPx) continue;
             within.push(cell);
             reachPeople += onMapPeople[cell];
         }
@@ -231,7 +232,7 @@ function discOnMap(cx, cy, radius, { width, height }) {
         for (let j = 0; j < STEPS; j++) {
             const x = cx - radius + ((i + 0.5) / STEPS) * 2 * radius;
             const y = cy - radius + ((j + 0.5) / STEPS) * 2 * radius;
-            if (Math.hypot(x - cx, y - cy) > radius) continue;
+            if (ExactMath.hypot(x - cx, y - cy) > radius) continue;
             inside++;
             if (x >= 0 && x <= width && y >= 0 && y <= height) onMap++;
         }
@@ -425,7 +426,7 @@ function placeVillages(graph, people, taken, near, options, random) {
         // One draw per cell whatever it holds, so a change in one cell's people moves no other's draw
         const draw = random();
         if (!near[cell] || !settled(cell) || people[cell] < options.VILLAGE_MIN_POP) continue;
-        key[cell] = Math.log(Math.max(draw, Number.MIN_VALUE)) / people[cell];
+        key[cell] = ExactMath.log(Math.max(draw, Number.MIN_VALUE)) / people[cell];
         candidates.push(cell);
     }
     candidates.sort((a, b) => key[b] - key[a] || a - b);

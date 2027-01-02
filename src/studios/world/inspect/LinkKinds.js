@@ -4,6 +4,7 @@ import { LinkStyles } from "../app/LinkStyles.js";
 import { LinkTool } from "../app/LinkTool.js";
 import { WorldLinks } from "../app/WorldLinks.js";
 import { InspectEdits } from "./InspectEdits.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * What Inspect reads of the world's links (Sub B2b3; board Sb6b), on the Surface map and every
@@ -34,7 +35,7 @@ export const LINKS_INSPECT = Object.freeze({
         for (const link of WorldLinks.on(app, here)) {
             if (drawn && !drawn.has(link.id)) continue;
             const at = WorldLinks.toMap(app, link, frame);
-            const distance = Math.hypot(at.x - x, at.y - y);
+            const distance = ExactMath.hypot(at.x - x, at.y - y);
             if (distance <= reach) found.push({ key: `link:${link.id}`, link, at, distance });
         }
         return found.sort((a, b) => a.distance - b.distance);

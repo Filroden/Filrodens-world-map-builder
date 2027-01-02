@@ -1,4 +1,5 @@
 import { FILRODENSWMB } from "../../../config.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * How the canvas tools measure the pointer on screen (FA5c, FA1 3.5): one camera scale, one drag
@@ -33,6 +34,6 @@ export class CanvasReach {
      * @param {{x: number, y: number}} from - Where the press began, in map pixels.
      */
     static dragged(app, from, x, y) {
-        return Math.hypot(x - from.x, y - from.y) * CanvasReach.scale(app) >= FILRODENSWMB.UI.NODE_DRAG_THRESHOLD_PX;
+        return ExactMath.hypot(x - from.x, y - from.y) * CanvasReach.scale(app) >= FILRODENSWMB.UI.NODE_DRAG_THRESHOLD_PX;
     }
 }

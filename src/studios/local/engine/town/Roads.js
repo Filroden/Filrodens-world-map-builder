@@ -5,6 +5,7 @@
 import { MinHeap } from "../../../../kernel/util/MinHeap.js";
 import { angleBetween, chaikin, compass, dist, exitPoint, segmentDistance, simplify } from "../Geometry.js";
 import { alongShore, shorePoint } from "./Shore.js";
+import * as ExactMath from "../../../../kernel/util/ExactMath.js";
 
 /** A lane towards a neighbour is not added within this angle (degrees) of another road. */
 const SAME_ROAD = 32;
@@ -78,7 +79,7 @@ function islandRoads(T) {
         const turn = (k / (P.approach - 1) - 0.5) * ISLAND_ROADS.ARC + random.range(-ISLAND_ROADS.UNEVEN, ISLAND_ROADS.UNEVEN);
         const bearing = Math.round((away + turn + 360) % 360);
         const v = compass(bearing);
-        const d = shore.island.radiusAt(Math.atan2(v[1], v[0])) - ISLAND_ROADS.SHORT_OF_SHORE;
+        const d = shore.island.radiusAt(ExactMath.atan2(v[1], v[0])) - ISLAND_ROADS.SHORT_OF_SHORE;
         // The road over the island is a town's main one
         const across = kind !== "village" && k === Math.floor(P.approach / 2);
         return { bearing, exitBearing: bearing, cls: across ? "main" : "minor", fixed: false, to: null, end: [v[0] * d, v[1] * d] };

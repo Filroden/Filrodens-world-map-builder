@@ -6,6 +6,7 @@ import { centroid, dist, lerp, pointInPolygon, polygonArea, segmentDistance } fr
 import { dryOver, rect } from "../Walls.js";
 import { CELL, axes } from "./Raster.js";
 import { BUILDING, RESERVED, STREET } from "../Occupancy.js";
+import * as ExactMath from "../../../../../kernel/util/ExactMath.js";
 
 export const ESTATES = Object.freeze({
     /** One estate for so many people: inside the inner (or only) wall, between a great city's
@@ -49,7 +50,7 @@ export function pickEstateBlocks(R, labels, candidates, count, where, chosen = [
         const ax = b.ax ?? axes(R, b.cells);
         if ([...chosen, ...out].some((e) => dist(e.ground.c, ax.c) < ESTATES.APART_M[where])) continue;
         if (worship?.some((w) => dist(centroid(w.yard), ax.c) < 80)) continue;
-        const angle = Math.atan2(ax.u[1], ax.u[0]);
+        const angle = ExactMath.atan2(ax.u[1], ax.u[0]);
         // The block's middle may not be its fullest part: a few places along each axis are tried
         const middle = [(ax.uMin + ax.uMax) / 2, 0];
         const shifts = [[0, 0], [0.15, 0], [-0.15, 0], [0, 0.12], [0, -0.12], [0.28, 0], [-0.28, 0]];
@@ -88,7 +89,7 @@ function fits(R, labels, label, c, u, v, L, S) {
 /** The side of the grounds nearest a street on the raster: the outward unit normal and its edge's middle. */
 function frontOf(R, ground) {
     const { c, angle, long, short } = ground;
-    const u = [Math.cos(angle), Math.sin(angle)];
+    const u = [ExactMath.cos(angle), ExactMath.sin(angle)];
     const v = [-u[1], u[0]];
     let best = null;
     for (const [d, half] of [[u, long / 2], [[-u[0], -u[1]], long / 2], [v, short / 2], [[-v[0], -v[1]], short / 2]]) {
@@ -115,7 +116,7 @@ function frontOf(R, ground) {
  */
 export function layOutEstate(T, ground, where, random, R = null, frontHint = null) {
     const { c, angle, long, short } = ground;
-    const u = [Math.cos(angle), Math.sin(angle)];
+    const u = [ExactMath.cos(angle), ExactMath.sin(angle)];
     const v = [-u[1], u[0]];
     const front = frontHint ?? (R ? frontOf(R, ground) : { d: v, half: short / 2 });
     const n = front.d;
@@ -129,7 +130,7 @@ export function layOutEstate(T, ground, where, random, R = null, frontHint = nul
     const houseD = worked ? random.range(9, 11) : random.range(11, 14);
     const setback = Math.min(deep * 0.25, worked ? random.range(14, 22) : random.range(9, 16));
     const offset = worked ? -across * 0.18 : random.range(-0.06, 0.06) * across;
-    const facing = Math.atan2(t[1], t[0]);
+    const facing = ExactMath.atan2(t[1], t[0]);
     const houseC = at(offset, setback + houseD / 2);
     const buildings = [];
     const house = rect(houseC, facing, houseW, houseD);
@@ -247,7 +248,7 @@ export function buildWorkedEstates(T, count) {
     for (let r = r0 + 120; r < r0 + 2200; r += 90) {
         for (let k = 0; k < 48; k++) {
             const a = ((k + random.range(-0.3, 0.3)) / 48) * 2 * Math.PI;
-            const c = [T.centre[0] + Math.cos(a) * r, T.centre[1] + Math.sin(a) * r];
+            const c = [T.centre[0] + ExactMath.cos(a) * r, T.centre[1] + ExactMath.sin(a) * r];
             if (!T.inFrame(c)) continue;
             const area = random.range(minA, maxA);
             const L = Math.sqrt(area * random.range(1.2, 1.6));
@@ -258,7 +259,7 @@ export function buildWorkedEstates(T, count) {
             if (!rd || rd.d < S / 2 + 20 || rd.d > S / 2 + ESTATES.WORKED_DRIVE_M[1] * 3) continue;
             // Its front to the road
             const toRoad = [(rd.p[0] - c[0]) / rd.d, (rd.p[1] - c[1]) / rd.d];
-            candidates.push({ c, angle: Math.atan2(toRoad[0], -toRoad[1]), L, S, road: rd.p, n: [-toRoad[0], -toRoad[1]], d: r });
+            candidates.push({ c, angle: ExactMath.atan2(toRoad[0], -toRoad[1]), L, S, road: rd.p, n: [-toRoad[0], -toRoad[1]], d: r });
         }
     }
     // Nearest the town first, a little shuffled

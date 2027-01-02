@@ -3,6 +3,7 @@
     "FILRODENSWMB.Credits.Delaunator": "bundled with d3-delaunay",
     "FILRODENSWMB.Credits.RobustPredicates": "bundled with d3-delaunay",
     "FILRODENSWMB.Credits.SimplexNoise": "the terrain’s noise, modified for speed, giving exactly the same values",
+    "FILRODENSWMB.Credits.V8": "Chromium’s JavaScript engine: its sums for the length of a line, rewritten so every browser measures alike",
     "FILRODENSWMB.Credits.Idiomorph": "updates the studio’s panels in place when they are redrawn",
     "FILRODENSWMB.Credits.Pixi": "the map canvas in the web version; in Foundry the module uses Foundry’s own",
     "FILRODENSWMB.Credits.Handlebars": "the interface templates in the web version; in Foundry the module uses Foundry’s own",

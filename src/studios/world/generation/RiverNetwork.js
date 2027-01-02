@@ -1,5 +1,6 @@
 import { FILRODENSWMB } from "../../../config.js";
 import { SpatialMath } from "../../../kernel/util/SpatialMath.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /** Points closer than 1 / KEY_PRECISION pixels count as the same when comparing channels. */
 const KEY_PRECISION = 100;
@@ -22,7 +23,7 @@ const MIN_CALM_SPREAD = 4;
 const MAX_BYTE = 255;
 /** A whole turn, in radians; and the range of a 32-bit seed. */
 const TURN = 2 * Math.PI;
-const SEED_RANGE = 2 ** 32;
+const SEED_RANGE = ExactMath.pow(2, 32);
 
 /** The finer workings of a drawn river's shape, which no setting reaches. */
 const SHAPE = Object.freeze({
@@ -420,10 +421,10 @@ export class RiverNetwork {
             // corridor (its first `guided` steps)
             const guided = Math.min(path.length, river.guided ?? 0);
             let length = 0;
-            for (let i = 1; i < guided; i++) length += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
+            for (let i = 1; i < guided; i++) length += ExactMath.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
             const lateral = length > 0 ? ((river.lateral ?? 0) * scale) / length : 0;
             for (let i = 0; i < path.length; i++) {
-                if (i > 0) total += (Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y) / scale) * (i < guided ? 1 + lateral : 1);
+                if (i > 0) total += (ExactMath.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y) / scale) * (i < guided ? 1 + lateral : 1);
                 while (next < joins.length && joins[next].index <= i) total += joins[next++].flow;
                 flow[i] = total;
             }
@@ -448,7 +449,7 @@ export class RiverNetwork {
         const { path } = river;
         const n = path.length;
         const cumulative = new Float32Array(n);
-        for (let i = 1; i < n; i++) cumulative[i] = cumulative[i - 1] + Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
+        for (let i = 1; i < n; i++) cumulative[i] = cumulative[i - 1] + ExactMath.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
 
         const { flatness, lowland } = RiverNetwork.#slopeShares(path, cumulative, map, scale, settings);
 
@@ -728,7 +729,7 @@ export class RiverNetwork {
         let index = points.length - 1;
         let flatSum = 0;
         while (index > 0 && travelled < length) {
-            travelled += Math.hypot(points[index].x - points[index - 1].x, points[index].y - points[index - 1].y);
+            travelled += ExactMath.hypot(points[index].x - points[index - 1].x, points[index].y - points[index - 1].y);
             flatSum += points[index].flat;
             index--;
         }
@@ -745,10 +746,10 @@ export class RiverNetwork {
         const reach = Math.max(SHAPE.BRANCH_SLOPE_REACH, Math.round(length / 2));
         const fallX = elevationAt(apex.x - reach, apex.y) - elevationAt(apex.x + reach, apex.y);
         const fallY = elevationAt(apex.x, apex.y - reach) - elevationAt(apex.x, apex.y + reach);
-        const toMouth = Math.atan2(mouth.y - apex.y, mouth.x - apex.x);
-        if (Math.hypot(fallX, fallY) === 0) return toMouth;
-        const downhill = Math.atan2(fallY, fallX);
-        return Math.atan2(Math.sin(toMouth) + Math.sin(downhill), Math.cos(toMouth) + Math.cos(downhill));
+        const toMouth = ExactMath.atan2(mouth.y - apex.y, mouth.x - apex.x);
+        if (ExactMath.hypot(fallX, fallY) === 0) return toMouth;
+        const downhill = ExactMath.atan2(fallY, fallX);
+        return ExactMath.atan2(ExactMath.sin(toMouth) + ExactMath.sin(downhill), ExactMath.cos(toMouth) + ExactMath.cos(downhill));
     }
 
     /**
@@ -770,11 +771,11 @@ export class RiverNetwork {
         for (let step = 0; step < length * SHAPE.BRANCH_MAX_LENGTHS; step++) {
             const gx = elevation[at(x + reach, y)] - elevation[at(x - reach, y)];
             const gy = elevation[at(x, y + reach)] - elevation[at(x, y - reach)];
-            const pull = Math.hypot(gx, gy) > 0 ? Math.sin(Math.atan2(-gy, -gx) - heading) * SHAPE.BRANCH_DOWNHILL_PULL : 0;
+            const pull = ExactMath.hypot(gx, gy) > 0 ? ExactMath.sin(ExactMath.atan2(-gy, -gx) - heading) * SHAPE.BRANCH_DOWNHILL_PULL : 0;
             turn = (turn + (prng() - 0.5) * SHAPE.BRANCH_TURN_NOISE) * SHAPE.BRANCH_TURN_KEEP;
-            heading += turn + pull + Math.sin(course - heading) * SHAPE.BRANCH_COURSE_PULL;
-            x += Math.cos(heading);
-            y += Math.sin(heading);
+            heading += turn + pull + ExactMath.sin(course - heading) * SHAPE.BRANCH_COURSE_PULL;
+            x += ExactMath.cos(heading);
+            y += ExactMath.sin(heading);
 
             const pixel = at(x, y);
             if (elevation[pixel] > apexHeight + settings.MEANDER_CLIMB) return null;
@@ -811,7 +812,7 @@ export class RiverNetwork {
             let sy = 0;
             let sw = 0;
             for (let k = -half; k <= half; k++) {
-                const w = Math.exp((-k * k) / (2 * sigma * sigma));
+                const w = ExactMath.exp((-k * k) / (2 * sigma * sigma));
                 sx += points[i + k].x * w;
                 sy += points[i + k].y * w;
                 sw += w;
@@ -840,7 +841,7 @@ export class RiverNetwork {
         if (n < SHAPE.MIN_BENT_POINTS) return points;
 
         const base = new Float32Array(n);
-        for (let i = 1; i < n; i++) base[i] = base[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
+        for (let i = 1; i < n; i++) base[i] = base[i - 1] + ExactMath.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
         const total = base[n - 1];
         if (total < SHAPE.MIN_BENT_LENGTH) return points;
 
@@ -848,7 +849,7 @@ export class RiverNetwork {
         const normals = guide.map((_, i) => {
             const a = guide[Math.max(0, i - SHAPE.NORMAL_REACH)];
             const b = guide[Math.min(n - 1, i + SHAPE.NORMAL_REACH)];
-            const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+            const length = ExactMath.hypot(b.x - a.x, b.y - a.y) || 1;
             return { x: -(b.y - a.y) / length, y: (b.x - a.x) / length };
         });
 
@@ -951,9 +952,9 @@ export class RiverNetwork {
 
             // Kinoshita: sin, plus a little of the third harmonic to fatten and skew the loops;
             // a slight pull back towards the middle keeps the line from drifting to one side
-            const heading = angle * (Math.sin(phase) + settings.MEANDER_ROUNDNESS * Math.cos(3 * phase) * seeds.skew * 2) - (side / wavelength) * settings.MEANDER_RETURN;
-            along += Math.cos(heading) * step;
-            side += Math.sin(heading) * step;
+            const heading = angle * (ExactMath.sin(phase) + settings.MEANDER_ROUNDNESS * ExactMath.cos(3 * phase) * seeds.skew * 2) - (side / wavelength) * settings.MEANDER_RETURN;
+            along += ExactMath.cos(heading) * step;
+            side += ExactMath.sin(heading) * step;
             phase += (TURN * step) / (wavelength * wobble);
             if (Math.floor(phase / Math.PI) !== halfSwing) {
                 halfSwing = Math.floor(phase / Math.PI);
@@ -983,7 +984,7 @@ export class RiverNetwork {
         const first = { ...points[0], baseIndex: 0, baseX: points[0].x, baseY: points[0].y, offset: 0 };
         const last = { ...points[n - 1], baseIndex: n - 1, baseX: points[n - 1].x, baseY: points[n - 1].y, offset: 0 };
         if (out.length && out[out.length - 1].index === last.index) delete out[out.length - 1].index;
-        return [first, ...out.filter((p) => Math.hypot(p.x - last.x, p.y - last.y) > step * 0.5), last];
+        return [first, ...out.filter((p) => ExactMath.hypot(p.x - last.x, p.y - last.y) > step * 0.5), last];
     }
 
     /**
@@ -991,7 +992,7 @@ export class RiverNetwork {
      * faster and weaker so the pattern never quite repeats, fading in and out at the reach's ends.
      */
     static #wander(along, total, wavelength, size, seeds) {
-        const wave = Math.sin((TURN * along) / wavelength + seeds.wander) + SHAPE.WANDER_HARMONIC_SHARE * Math.sin((TURN * SHAPE.WANDER_HARMONIC * along) / wavelength + seeds.drift);
+        const wave = ExactMath.sin((TURN * along) / wavelength + seeds.wander) + SHAPE.WANDER_HARMONIC_SHARE * ExactMath.sin((TURN * SHAPE.WANDER_HARMONIC * along) / wavelength + seeds.drift);
         return size * wave * RiverNetwork.#smoothstep(Math.min(along, total - along) / (wavelength * SHAPE.WANDER_FADE));
     }
 
@@ -1005,7 +1006,7 @@ export class RiverNetwork {
         for (let i = 1; i < points.length - 1; i++) {
             const p = points[i];
             const kept = out[out.length - 1];
-            if (p.index !== undefined || Math.hypot(p.x - kept.x, p.y - kept.y) >= spacing) out.push(p);
+            if (p.index !== undefined || ExactMath.hypot(p.x - kept.x, p.y - kept.y) >= spacing) out.push(p);
         }
         out.push(points[points.length - 1]);
         return out;
@@ -1018,7 +1019,7 @@ export class RiverNetwork {
         for (let i = 1; i < points.length; i++) {
             const a = points[i - 1];
             const b = points[i];
-            const length = Math.hypot(b.x - a.x, b.y - a.y);
+            const length = ExactMath.hypot(b.x - a.x, b.y - a.y);
             const steps = Math.max(1, Math.round(length / spacing));
             for (let k = 1; k <= steps; k++) {
                 const t = k / steps;

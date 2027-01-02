@@ -1,6 +1,7 @@
 import { FILRODENSWMB } from "../../../config.js";
 import { InspectorFields } from "./InspectorFields.js";
 import { platform } from "../../../platform/index.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * A custom river's name on the map (a river guide drawn in Rivers and faults): its label, drawn
@@ -129,7 +130,7 @@ function densify(points, step) {
         if (!Number.isFinite(point?.x) || !Number.isFinite(point?.y)) return;
         const previous = out.at(-1);
         if (index > 0 && previous) {
-            const length = Math.hypot(point.x - previous.x, point.y - previous.y);
+            const length = ExactMath.hypot(point.x - previous.x, point.y - previous.y);
             const steps = Math.floor(length / step);
             for (let at = 1; at < steps; at++) out.push({ x: previous.x + ((point.x - previous.x) * at) / steps, y: previous.y + ((point.y - previous.y) * at) / steps });
         }
@@ -156,7 +157,7 @@ function pointIndex(points, radius) {
             for (let dy = -1; dy <= 1; dy++) {
                 for (let dx = -1; dx <= 1; dx++) {
                     for (const point of cells.get(key(cx + dx, cy + dy)) ?? []) {
-                        const distance = Math.hypot(point.x - x, point.y - y);
+                        const distance = ExactMath.hypot(point.x - x, point.y - y);
                         if (distance <= bestDistance) {
                             bestDistance = distance;
                             best = point;

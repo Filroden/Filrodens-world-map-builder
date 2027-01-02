@@ -9,6 +9,7 @@ import { MapStateManager } from "./MapStateManager.js";
 import { VectorHistory } from "./VectorHistory.js";
 import { CanvasReach } from "../tools/CanvasReach.js";
 import { Measure } from "../../../kernel/data/Measure.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * A Guided map's land masks on the canvas, in Map setup (the Scene tool; FA4c 3.4, Ken's §10, 7):
@@ -321,7 +322,7 @@ export class MaskTool {
             if (corner >= 0) {
                 const [x0, y0, x1, y1] = PolygonNodes.bounds(points);
                 const middle = [(x0 + x1) / 2, (y0 + y1) / 2];
-                state.drag = { kind: "resize", id: chosen.id, from: points, points, middle, start: Math.max(1e-6, Math.hypot(x - middle[0], y - middle[1])) };
+                state.drag = { kind: "resize", id: chosen.id, from: points, points, middle, start: Math.max(1e-6, ExactMath.hypot(x - middle[0], y - middle[1])) };
                 return;
             }
         }
@@ -372,7 +373,7 @@ export class MaskTool {
             const { dx, dy } = CanvasTransforms.moveShape(drag.shape, { x, y }, { minX: low, minY: low, maxX: app.mapWidth + high, maxY: app.mapHeight + high });
             drag.points = PolygonNodes.translate(drag.from, dx, dy);
         } else if (drag.kind === "resize") {
-            const factor = Math.max(0.05, Math.hypot(x - drag.middle[0], y - drag.middle[1]) / drag.start);
+            const factor = Math.max(0.05, ExactMath.hypot(x - drag.middle[0], y - drag.middle[1]) / drag.start);
             drag.points = PolygonNodes.scale(drag.from, drag.middle[0], drag.middle[1], factor);
         }
         MaskTool.refresh(app);

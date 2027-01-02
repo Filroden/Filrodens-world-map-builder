@@ -6,6 +6,7 @@
 // houses inside the walls stand shoulder to shoulder in terraces, with back houses round the yards.
 import { dist, pointInPolygon, polygonArea, segmentDistance, simplify, walk } from "../Geometry.js";
 import { BUILDING, FREE, PLOT, RESERVED, STREET, WATER } from "./Occupancy.js";
+import * as ExactMath from "../../../../kernel/util/ExactMath.js";
 
 /** Cottage plots along a town's lanes: frontage, plot depth and house depth (m). */
 const COTTAGE_PLOT_W = [5.5, 8];
@@ -99,12 +100,12 @@ const COURTS = Object.freeze({ spacing: 6, fromStreet: 9, clear: 1.2, house: Obj
  * a right angle. */
 function squareEnough(poly, tolerance = SQUARE_TOLERANCE_DEG) {
     if (poly.length !== 4) return true;
-    const lo = Math.cos(((90 + tolerance) * Math.PI) / 180), hi = Math.cos(((90 - tolerance) * Math.PI) / 180);
+    const lo = ExactMath.cos(((90 + tolerance) * Math.PI) / 180), hi = ExactMath.cos(((90 - tolerance) * Math.PI) / 180);
     let sign = 0;
     for (let k = 0; k < 4; k++) {
         const a = poly[(k + 3) % 4], b = poly[k], c = poly[(k + 1) % 4];
         const u = [a[0] - b[0], a[1] - b[1]], v = [c[0] - b[0], c[1] - b[1]];
-        const lu = Math.hypot(u[0], u[1]), lv = Math.hypot(v[0], v[1]);
+        const lu = ExactMath.hypot(u[0], u[1]), lv = ExactMath.hypot(v[0], v[1]);
         if (lu < 0.5 || lv < 0.5) return false;
         const cos = (u[0] * v[0] + u[1] * v[1]) / (lu * lv);
         if (cos < lo || cos > hi) return false;
@@ -251,7 +252,7 @@ export function buildBuildings(T) {
         if (!c.n2) return c.n;
         const f = Math.max(0, Math.min(1.5, a / (c.step || 1)));
         const v = [c.n[0] + (c.n2[0] - c.n[0]) * f, c.n[1] + (c.n2[1] - c.n[1]) * f];
-        const L = Math.hypot(v[0], v[1]) || 1;
+        const L = ExactMath.hypot(v[0], v[1]) || 1;
         return [v[0] / L, v[1] / L];
     };
     const quadC = (c, o, w, d) => {
@@ -553,7 +554,7 @@ export function buildBuildings(T) {
         const out = [];
         const R = T.plan.raster;
         const box = R.box;
-        const dirs = Array.from({ length: 16 }, (_, k) => [Math.cos((k * Math.PI) / 8), Math.sin((k * Math.PI) / 8)]);
+        const dirs = Array.from({ length: 16 }, (_, k) => [ExactMath.cos((k * Math.PI) / 8), ExactMath.sin((k * Math.PI) / 8)]);
         for (let y = box[1] + COURTS.spacing / 2; y < box[3]; y += COURTS.spacing) {
             for (let x = box[0] + COURTS.spacing / 2; x < box[2]; x += COURTS.spacing) {
                 const p = [x + random.range(-1.2, 1.2), y + random.range(-1.2, 1.2)];

@@ -12,6 +12,7 @@
  */
 import { compass, exitPoint, makeNoise } from "./Geometry.js";
 import { planOf } from "./LocalInput.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 export const OUTSIDE = Object.freeze({
     /** Its market stands this far (m) out from the mountain's foot, by the gate. */
@@ -107,10 +108,10 @@ export function mountainFace(seed, bearing, frame) {
         const fade = Math.min(1, (Math.abs(t) / FACE.STRAIGHT) ** 2);
         return reach + fade * FACE.WANDER * depth * (noise.fbm(t / 520 + 31.1, 6.6, 3) - 0.5) * 2 + FACE.FINE * (noise.value(t / 70 + 2.2, 4.4) - 0.5) * 2;
     };
-    const span = Math.hypot(frame.width, frame.height) / 2 + 40;
+    const span = ExactMath.hypot(frame.width, frame.height) / 2 + 40;
     const face = [];
     for (let t = -span; t <= span; t += 10) face.push([u[0] * at(t) + v[0] * t, u[1] * at(t) + v[1] * t]);
-    const far = Math.hypot(frame.width, frame.height);
+    const far = ExactMath.hypot(frame.width, frame.height);
     const poly = [...face, [face[face.length - 1][0] + u[0] * far, face[face.length - 1][1] + u[1] * far], [face[0][0] + u[0] * far, face[0][1] + u[1] * far]];
     return {
         bearing,

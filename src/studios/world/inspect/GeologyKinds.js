@@ -8,6 +8,7 @@ import { depositSymbolPx } from "../layers/GeologyTypes.js";
 import { rockOfCode } from "../layers/RockStrokes.js";
 import { InspectEdits } from "./InspectEdits.js";
 import { InspectReads } from "./InspectReads.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * What Inspect reads on the Geology map, registered with the shell in the World studio's definition
@@ -57,7 +58,7 @@ const DEPOSITS = Object.freeze({
     at(app, x, y) {
         const found = [];
         for (const deposit of drawnDeposits(app)) {
-            const distance = Math.hypot(deposit.x - x, deposit.y - y);
+            const distance = ExactMath.hypot(deposit.x - x, deposit.y - y);
             if (distance <= reach(app, deposit)) found.push({ key: `deposit:${deposit.id}`, deposit, distance });
         }
         return found.sort((a, b) => a.distance - b.distance);

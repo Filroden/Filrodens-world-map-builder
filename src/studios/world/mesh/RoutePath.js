@@ -1,6 +1,7 @@
 import { FILRODENSWMB } from "../../../config.js";
 import { chaikin } from "./BorderArcs.js";
 import { MinHeap } from "../../../kernel/util/MinHeap.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * Routes on the display mesh. A route is a list of waypoint cells; each leg between consecutive
@@ -126,7 +127,7 @@ export function distanceToSegment(x, y, ax, ay, bx, by) {
 
 /** Distance from (x, y) to a polyline (flat [x0, y0, x1, y1, ...]). */
 export function distanceToPolyline(x, y, polyline) {
-    if (polyline.length < 4) return Math.hypot(x - polyline[0], y - polyline[1]);
+    if (polyline.length < 4) return ExactMath.hypot(x - polyline[0], y - polyline[1]);
     let best = Infinity;
     for (let i = 0; i + 3 < polyline.length; i += 2) {
         best = Math.min(best, distanceToSegment(x, y, polyline[i], polyline[i + 1], polyline[i + 2], polyline[i + 3]));
@@ -158,7 +159,7 @@ export function cellsAlongPolyline(mesh, polyline) {
     visit(polyline[0], polyline[1]);
     for (let i = 0; i + 3 < polyline.length; i += 2) {
         const [ax, ay, bx, by] = [polyline[i], polyline[i + 1], polyline[i + 2], polyline[i + 3]];
-        const samples = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / step));
+        const samples = Math.max(1, Math.ceil(ExactMath.hypot(bx - ax, by - ay) / step));
         for (let k = 1; k <= samples; k++) visit(ax + ((bx - ax) * k) / samples, ay + ((by - ay) * k) / samples);
     }
     return Int32Array.from(cells);

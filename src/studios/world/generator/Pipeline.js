@@ -21,6 +21,7 @@ import { routeChains } from "./RouteChains.js";
 import { placeTowns } from "./Towns.js";
 import { tierOfPopulation, tradeRounds } from "./Trade.js";
 import { belowCultures, belowTowns, placeGates, placeMines, rockCellsOf, setAside, undergroundPlan, unplacedCultures } from "./Underground.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * The generator's run: the stages in order, with progress reports and the chance to stop.
@@ -792,7 +793,7 @@ function peopleByUnit(cellPop, realms) {
     return { realm, duchy, county };
 }
 
-const round = (value, places) => Math.round(value * 10 ** places) / 10 ** places;
+const round = (value, places) => Math.round(value * ExactMath.pow(10, places)) / ExactMath.pow(10, places);
 
 function townPlace(run, town, names, seats, cellPop) {
     const mix = town.mix ?? townMix(run.cultures, run.cells, cellPop, town.cell, 3 - town.tier);
@@ -915,7 +916,7 @@ function landCellFor(cells, { cell, land, x, y }) {
             }
         }
         const dry = next.filter((other) => !cells.water[other] && cells.landKm2[other] > 0);
-        if (dry.length) return dry.reduce((best, other) => (Math.hypot(cells.x[other] - x, cells.y[other] - y) < Math.hypot(cells.x[best] - x, cells.y[best] - y) ? other : best));
+        if (dry.length) return dry.reduce((best, other) => (ExactMath.hypot(cells.x[other] - x, cells.y[other] - y) < ExactMath.hypot(cells.x[best] - x, cells.y[best] - y) ? other : best));
         ring = next;
     }
     return -1;

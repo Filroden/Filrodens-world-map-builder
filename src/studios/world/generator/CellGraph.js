@@ -1,4 +1,5 @@
 import { FILRODENSWMB } from "../../../config.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * The model cells as a graph with one id per edge, so roads, sea lanes and traffic can be kept
@@ -72,7 +73,7 @@ export class CellGraph {
 
     #siteDistance(a, b) {
         const { x, y } = this.cells;
-        return Math.hypot(x[a] - x[b], y[a] - y[b]);
+        return ExactMath.hypot(x[a] - x[b], y[a] - y[b]);
     }
 
     #kindOf(a, b) {
@@ -114,7 +115,7 @@ export class CellGraph {
 
 /** The relief term of a cell: 1 on flat ground, doubling at RELIEF_COST_M of local relief. */
 export function reliefTerm(cells, cell) {
-    return 1 + (cells.reliefM[cell] / FILRODENSWMB.GENERATOR.VALUES.RELIEF_COST_M) ** 1.5;
+    return 1 + ExactMath.pow(cells.reliefM[cell] / FILRODENSWMB.GENERATOR.VALUES.RELIEF_COST_M, 1.5);
 }
 
 /** A built road's cost per km between two land cells: relief only, at the road discount. */

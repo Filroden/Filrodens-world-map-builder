@@ -3,6 +3,7 @@ import { FeatureMath } from "./FeatureMath.js";
 import { LazyField } from "./FeatureDelta.js";
 import { DetailedField } from "./FeatureNoise.js";
 import { IslandLook } from "./IslandLook.js";
+import * as ExactMath from "../../../../kernel/util/ExactMath.js";
 
 const { smoothstep } = FeatureMath;
 
@@ -79,7 +80,7 @@ export class Volcanoes {
         for (let i = 0; i < curve.length - 1; i++) {
             const a = curve[i];
             const b = curve[i + 1];
-            const length = Math.hypot(b.x - a.x, b.y - a.y);
+            const length = ExactMath.hypot(b.x - a.x, b.y - a.y);
             if (run + length >= distance || i === curve.length - 2) {
                 const f = length === 0 ? 0 : Math.min(1, (distance - run) / length);
                 return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, dx: (b.x - a.x) / (length || 1), dy: (b.y - a.y) / (length || 1) };
@@ -102,8 +103,8 @@ export class Volcanoes {
         const pauseAt = settings.PAUSE_THRESHOLD - settings.PAUSE_THRESHOLD_SPREAD * variation;
         const gap = variation > 0 && pause > pauseAt ? 1 + settings.PAUSE_LENGTH * variation : 1;
         const busy = 1 + options.pulses * (settings.BUSY_CROWDING - 2 * settings.BUSY_CROWDING * activity);
-        const trend = Math.pow(2, (options.trend ?? 0) * (2 * along - 1));
-        const step = options.spacing * busy * trend * Math.exp(settings.STEP_SPREAD * variation * jitter) * gap;
+        const trend = ExactMath.pow(2, (options.trend ?? 0) * (2 * along - 1));
+        const step = options.spacing * busy * trend * ExactMath.exp(settings.STEP_SPREAD * variation * jitter) * gap;
         return Math.max(options.minStep, Math.min(options.spacing * settings.MAX_STEP, step));
     }
 
@@ -206,9 +207,9 @@ export class Volcanoes {
             Volcanoes.#forEachPixel(delta, volcano, footprint * LOBE_REACH_MARGIN, (x, y) => {
                 // Where the pixel lies on the volcano once its outline has wandered
                 const { dx, dy } = IslandLook.warp(x, y, volcano, coast, look, context.noise);
-                const r = Math.hypot(dx, dy) / footprint;
+                const r = ExactMath.hypot(dx, dy) / footprint;
                 if (r >= LOBE_REACH_MARGIN) return;
-                const angle = Math.atan2(dy, dx);
+                const angle = ExactMath.atan2(dy, dx);
                 const q = r / (1 + (Volcanoes.#lobeAt(volcano, angle) - 1) * smoothstep(SHIELD_LOBE_START.FROM, SHIELD_LOBE_START.TO, r));
                 if (q >= 1) return;
                 const surface = IslandLook.shelf(Volcanoes.#islandSurface(q, x, y, volcano, coast, textures, look, seaLevel), shelf, look, seaLevel);
@@ -255,7 +256,7 @@ export class Volcanoes {
         let p = Volcanoes.#shieldProfile(q) * (1 - worn) + Volcanoes.#domeProfile(q) * worn;
         if (summit) {
             const youth = 1 - smoothstep(0, SHIELD_AGE.YOUTH_END, age);
-            p += youth * SUMMIT_CONE.HEIGHT * Math.pow(Math.max(0, 1 - (q / SUMMIT_CONE.RADIUS) ** 2), 2);
+            p += youth * SUMMIT_CONE.HEIGHT * ExactMath.pow(Math.max(0, 1 - (q / SUMMIT_CONE.RADIUS) ** 2), 2);
             p -= youth * CALDERA.DEPTH * (1 - smoothstep(CALDERA.INNER, CALDERA.OUTER, q));
         }
         return model.floor + (model.top - model.floor) * p - model.subsidence;
@@ -337,16 +338,16 @@ export class Volcanoes {
      */
     static #shieldShape(q) {
         const settings = FILRODENSWMB.TECTONICS.FEATURES.VOLCANO;
-        const shield = Math.pow(Math.max(0, 1 - Math.pow(q / settings.SHIELD_SHARE, SHIELD_EXPONENT.INNER)), SHIELD_EXPONENT.OUTER);
-        const apron = Math.pow(1 - q, APRON_EXPONENT);
+        const shield = ExactMath.pow(Math.max(0, 1 - ExactMath.pow(q / settings.SHIELD_SHARE, SHIELD_EXPONENT.INNER)), SHIELD_EXPONENT.OUTER);
+        const apron = ExactMath.pow(1 - q, APRON_EXPONENT);
         return settings.SHIELD_WEIGHT * shield + (1 - settings.SHIELD_WEIGHT) * apron;
     }
 
     /** The profile's shape once the summit has worn to a dome. */
     static #domeShape(q) {
         const settings = FILRODENSWMB.TECTONICS.FEATURES.VOLCANO;
-        const dome = Math.pow(Math.max(0, 1 - (q / settings.SHIELD_SHARE) ** 2), DOME_EXPONENT);
-        return settings.SHIELD_WEIGHT * dome + (1 - settings.SHIELD_WEIGHT) * Math.pow(1 - q, APRON_EXPONENT);
+        const dome = ExactMath.pow(Math.max(0, 1 - (q / settings.SHIELD_SHARE) ** 2), DOME_EXPONENT);
+        return settings.SHIELD_WEIGHT * dome + (1 - settings.SHIELD_WEIGHT) * ExactMath.pow(1 - q, APRON_EXPONENT);
     }
 
     /** The distance (share of the footprint) at which the shield profile falls to `p`. */
@@ -375,7 +376,7 @@ export class Volcanoes {
         const youth = 1 - smoothstep(0, SHIELD_AGE.YOUTH_END, age);
         const worn = DOME_SHARE * smoothstep(SHIELD_AGE.DOME_FROM, SHIELD_AGE.DOME_TO, age);
         let p = Volcanoes.#shieldProfile(q) * (1 - worn) + Volcanoes.#domeProfile(q) * worn;
-        p += youth * SUMMIT_CONE.HEIGHT * Math.pow(Math.max(0, 1 - (q / SUMMIT_CONE.RADIUS) ** 2), 2);
+        p += youth * SUMMIT_CONE.HEIGHT * ExactMath.pow(Math.max(0, 1 - (q / SUMMIT_CONE.RADIUS) ** 2), 2);
         p -= youth * CALDERA.DEPTH * (1 - smoothstep(CALDERA.INNER, CALDERA.OUTER, q));
 
         const settings = FILRODENSWMB.TECTONICS.FEATURES.VOLCANO;
@@ -391,7 +392,7 @@ export class Volcanoes {
     static #erode(surface, age, erosion, x, y, seaLevel) {
         const above = surface - seaLevel;
         if (above <= 0) return surface;
-        const valley = (1 - Math.abs(erosion.at(x, y))) ** 3;
+        const valley = ExactMath.pow(1 - Math.abs(erosion.at(x, y)), 3);
         const depth = (EROSION.YOUNG + EROSION.OLD * smoothstep(EROSION.AGE_FROM, EROSION.AGE_TO, age)) * valley;
         return surface - Math.min(above * EROSION.MAX_SHARE, depth * above);
     }
@@ -455,7 +456,7 @@ export class Volcanoes {
             const foot = Volcanoes.#averageAround(volcano, ground);
             const top = Math.max(foot + volcano.rise, context.seaLevel + volcano.rise * STRATO.MIN_RISE_ABOVE_SEA);
             Volcanoes.#forEachPixel(delta, volcano, volcano.radius * STRATO.REACH, (x, y, r, angle) => {
-                const stretch = 1 + STRATO.STRETCH * (Math.cos(angle - volcano.angle) ** 2 - 0.5);
+                const stretch = 1 + STRATO.STRETCH * (ExactMath.cos(angle - volcano.angle) ** 2 - 0.5);
                 const outline = wobbleAmount * textures.wobble.at(x, y) * smoothstep(STRATO.WOBBLE_FROM, STRATO.WOBBLE_TO, r);
                 const q = r / (1 + (stretch - 1) * smoothstep(STRATO.WOBBLE_FROM, STRATO.WOBBLE_TO, r)) + outline;
                 if (q >= 1) return;
@@ -478,10 +479,10 @@ export class Volcanoes {
 
     /** A concave cone with a summit crater and shallow gullies on its middle flanks. */
     static #stratoProfile(q, gullyNoise) {
-        let p = Math.pow(1 - q, STRATO.EXPONENT);
+        let p = ExactMath.pow(1 - q, STRATO.EXPONENT);
         p -= STRATO.CRATER_DEPTH * (1 - smoothstep(STRATO.CRATER_INNER, STRATO.CRATER_OUTER, q));
         const flank = smoothstep(STRATO.GULLY_FROM, STRATO.GULLY_TO, q) * (1 - smoothstep(STRATO.GULLY_FADE, 1, q));
-        p -= STRATO.GULLY_DEPTH * Math.pow(1 - Math.abs(gullyNoise), 2) * flank;
+        p -= STRATO.GULLY_DEPTH * ExactMath.pow(1 - Math.abs(gullyNoise), 2) * flank;
         return Math.max(0, p);
     }
 
@@ -520,7 +521,7 @@ export class Volcanoes {
                 const distanceSq = dx * dx + dy * dy;
                 // The box's corners lie beyond the reach, so are skipped before any other work
                 if (distanceSq > reachSq) continue;
-                fn(x, y, Math.sqrt(distanceSq) / radius, Math.atan2(dy, dx));
+                fn(x, y, Math.sqrt(distanceSq) / radius, ExactMath.atan2(dy, dx));
             }
         }
     }
@@ -534,8 +535,8 @@ export class Volcanoes {
         const table = new Float32Array(samples + 1);
         for (let i = 0; i <= samples; i++) {
             const angle = (i / samples) * Math.PI * 2 - Math.PI;
-            const lobes = Math.pow(Math.cos((volcano.arms * (angle - volcano.armAngle)) / 2), 2);
-            const wobble = noise.fbm(Math.cos(angle) * LOBE.WOBBLE_RADIUS + volcano.x * LOBE.WOBBLE_POSITION, Math.sin(angle) * LOBE.WOBBLE_RADIUS + volcano.y * LOBE.WOBBLE_POSITION, 1);
+            const lobes = ExactMath.pow(ExactMath.cos((volcano.arms * (angle - volcano.armAngle)) / 2), 2);
+            const wobble = noise.fbm(ExactMath.cos(angle) * LOBE.WOBBLE_RADIUS + volcano.x * LOBE.WOBBLE_POSITION, ExactMath.sin(angle) * LOBE.WOBBLE_RADIUS + volcano.y * LOBE.WOBBLE_POSITION, 1);
             table[i] = LOBE.BASE + LOBE.AMOUNT * lobes + LOBE.WOBBLE * wobble;
         }
         return table;
@@ -566,7 +567,7 @@ export class Volcanoes {
         let lowest = Volcanoes.#groundAt(context, volcano.x, volcano.y);
         for (let k = 0; k < samples; k++) {
             const angle = (k / samples) * Math.PI * 2;
-            lowest = Math.min(lowest, Volcanoes.#groundAt(context, volcano.x + Math.cos(angle) * radius, volcano.y + Math.sin(angle) * radius));
+            lowest = Math.min(lowest, Volcanoes.#groundAt(context, volcano.x + ExactMath.cos(angle) * radius, volcano.y + ExactMath.sin(angle) * radius));
         }
         return lowest;
     }
@@ -578,7 +579,7 @@ export class Volcanoes {
         for (let k = 0; k < samples; k++) {
             const angle = (k / samples) * Math.PI * 2;
             for (const share of STRATO.FOOT_RINGS) {
-                sum += groundAt(volcano.x + Math.cos(angle) * volcano.radius * share, volcano.y + Math.sin(angle) * volcano.radius * share);
+                sum += groundAt(volcano.x + ExactMath.cos(angle) * volcano.radius * share, volcano.y + ExactMath.sin(angle) * volcano.radius * share);
                 count++;
             }
         }

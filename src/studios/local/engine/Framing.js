@@ -10,6 +10,7 @@
  * of the time.
  */
 import { polygonCuts } from "./Geometry.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /** The core's raster: cells this many metres across, the buildings closed by CLOSE_M, pieces under
  * MIN_PIECE_HA dropped, then opened by OPEN_M so thin ribbons along the roads drop away. */
@@ -77,9 +78,9 @@ function villageBox(town) {
     const pts = town.buildings.filter((b) => b.kind === "house").map((b) => b.poly[0]);
     if (pts.length < 3) return null;
     const c = town.centre ?? [0, 0];
-    const d = pts.map((p) => Math.hypot(p[0] - c[0], p[1] - c[1])).sort((a, b) => a - b);
+    const d = pts.map((p) => ExactMath.hypot(p[0] - c[0], p[1] - c[1])).sort((a, b) => a - b);
     const cut = d[Math.floor(d.length * 0.95)];
-    return boxOf(pts.filter((p) => Math.hypot(p[0] - c[0], p[1] - c[1]) <= cut));
+    return boxOf(pts.filter((p) => ExactMath.hypot(p[0] - c[0], p[1] - c[1]) <= cut));
 }
 
 /**

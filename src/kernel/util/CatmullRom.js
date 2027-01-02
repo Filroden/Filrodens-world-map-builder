@@ -1,3 +1,5 @@
+import * as ExactMath from "./ExactMath.js";
+
 /**
  * The Catmull-Rom curves drawn through the points of a line the user places (fault lines and
  * tectonic features, custom rivers): one place for the curve, so what the canvas draws, what a
@@ -56,7 +58,7 @@ export class CatmullRom {
         for (let i = 1; i < anchored.length - 2; i++) {
             const at = stretch(anchored[i - 1], anchored[i], anchored[i + 1], anchored[i + 2]);
             const span = anchored[i].index;
-            const steps = step ? Math.max(1, Math.floor(Math.hypot(anchored[i + 1].x - anchored[i].x, anchored[i + 1].y - anchored[i].y) / step)) : resolution;
+            const steps = step ? Math.max(1, Math.floor(ExactMath.hypot(anchored[i + 1].x - anchored[i].x, anchored[i + 1].y - anchored[i].y) / step)) : resolution;
             if (centripetal) {
                 // Counted in whole steps, so no sample falls a hair short of the next point (the
                 // stretch's own end is its last sample when sampled by resolution)
@@ -90,7 +92,7 @@ export class CatmullRom {
         const kept = [];
         points.forEach((p, index) => {
             const before = kept.at(-1);
-            if (before && Math.hypot(p.x - before.x, p.y - before.y) < CatmullRom.MIN_GAP) return;
+            if (before && ExactMath.hypot(p.x - before.x, p.y - before.y) < CatmullRom.MIN_GAP) return;
             kept.push({ x: p.x, y: p.y, index });
         });
         return kept;
@@ -114,7 +116,7 @@ export class CatmullRom {
 
     /** One centripetal stretch from p1 (u = 0) to p2 (u = 1). */
     static #centripetal(p0, p1, p2, p3) {
-        const knot = (a, b) => Math.sqrt(Math.hypot(b.x - a.x, b.y - a.y));
+        const knot = (a, b) => Math.sqrt(ExactMath.hypot(b.x - a.x, b.y - a.y));
         const t1 = knot(p0, p1);
         const t2 = t1 + knot(p1, p2);
         const t3 = t2 + knot(p2, p3);

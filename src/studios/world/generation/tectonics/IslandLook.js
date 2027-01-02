@@ -1,5 +1,6 @@
 import { FILRODENSWMB } from "../../../../config.js";
 import { FeatureMath } from "./FeatureMath.js";
+import * as ExactMath from "../../../../kernel/util/ExactMath.js";
 
 const { smoothstep } = FeatureMath;
 
@@ -89,7 +90,7 @@ export class IslandLook {
      */
     static capSummit(surface, look, seaLevel) {
         const above = surface - seaLevel;
-        return above > 0 ? seaLevel + look.room * Math.tanh(above / look.room) : surface;
+        return above > 0 ? seaLevel + look.room * ExactMath.tanh(above / look.room) : surface;
     }
 
     /**
@@ -140,7 +141,7 @@ export class IslandLook {
         const dy = y - volcano.y;
         if (look.fracture <= 0 || coast <= 0) return { dx, dy };
         const radius = volcano.model.footprint * Math.max(coast, WARP.MIN_COAST);
-        const out = Math.hypot(dx, dy) / Math.max(1, radius);
+        const out = ExactMath.hypot(dx, dy) / Math.max(1, radius);
         const amount = radius * WARP.AMOUNT * Math.sqrt(look.fracture / FILRODENSWMB.GENERATION.COASTLINE_FRACTURE) * (1 - smoothstep(WARP.FADE_FROM, WARP.FADE_TO, out));
         if (amount <= 0) return { dx, dy };
         const scale = radius * WARP.WAVELENGTH;
@@ -176,7 +177,7 @@ export class IslandLook {
         const span = look.shelfDepth * SHELF.SPAN;
         const depth = seaLevel - surface;
         if (depth >= span) return surface;
-        return seaLevel - span * Math.pow(depth / span, exponent);
+        return seaLevel - span * ExactMath.pow(depth / span, exponent);
     }
 }
 

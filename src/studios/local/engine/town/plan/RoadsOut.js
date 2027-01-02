@@ -3,6 +3,7 @@
 // roads run from gates round the wall to the local towns and villages).
 import { MinHeap } from "../../../../../kernel/util/MinHeap.js";
 import { bearingOfVector, chaikin, dist, pointInPolygon, segmentDistance, simplify } from "../../Geometry.js";
+import * as ExactMath from "../../../../../kernel/util/ExactMath.js";
 
 const WANDER = 1.6;
 const WANDER_M = 420;
@@ -22,7 +23,7 @@ const ISLAND_ROAD_FROM_M = 200;
 
 export function lesserRoad(T, gate, angle, ring) {
     const { NX, NY, g, W, H, terrain, river, P } = T;
-    const out = [Math.cos(angle), Math.sin(angle)];
+    const out = [ExactMath.cos(angle), ExactMath.sin(angle)];
     const start = [gate.p[0] + out[0] * g * 1.5, gate.p[1] + out[1] * g * 1.5];
     const s0 = T.cellOf(start);
     if (s0 < 0) return null;

@@ -1,6 +1,7 @@
 import { FILRODENSWMB } from "../../../config.js";
 import { portCost, travelCost } from "./CellGraph.js";
 import { SearchSpace, searchAll } from "./Search.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * Cultures: where each people lives, how they mix, and how they meet.
@@ -520,7 +521,7 @@ function cellShares(cultures, fits, distances, cell, standings = null) {
         if (index === holder) return fits[index][cell] * standing;
         const width = BLEND_KM * culture.openness * cultures[holder].openness;
         if (width <= 0 || !Number.isFinite(distances[index][cell])) return 0;
-        return fits[index][cell] * standing * Math.exp(-(distances[index][cell] - first) / width);
+        return fits[index][cell] * standing * ExactMath.exp(-(distances[index][cell] - first) / width);
     });
     const total = weights.reduce((sum, weight) => sum + weight, 0) || 1;
     const kept = weights.map((weight, index) => [index, weight / total]).filter(([index, share]) => share >= MIN_SHARE || index === holder);

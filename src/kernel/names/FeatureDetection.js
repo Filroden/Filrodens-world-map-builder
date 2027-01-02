@@ -1,3 +1,5 @@
+import * as ExactMath from "../util/ExactMath.js";
+
 /**
  * A map's natural features, found from its terrain alone (heights, the lake mask, biomes,
  * moisture and the traced rivers), so they can be named on any map: one never generated, a Flat
@@ -274,7 +276,7 @@ export function shapeOf(cells, w) {
     const det = xx * yy - xy * xy;
     const l1 = trace / 2 + Math.sqrt(Math.max(0, (trace * trace) / 4 - det));
     const l2 = Math.max(1e-6, trace - l1);
-    const angle = (Math.atan2(2 * xy, xx - yy) / 2) * (180 / Math.PI);
+    const angle = (ExactMath.atan2(2 * xy, xx - yy) / 2) * (180 / Math.PI);
     return { cx, cy, angle, elongation: Math.sqrt(l1 / l2), length: 4 * Math.sqrt(l1) };
 }
 
@@ -292,7 +294,7 @@ function anchorOf(cells, w, cx, cy, depth = null) {
     for (const c of cells) {
         const dx = (c % w) - cx;
         const dy = Math.floor(c / w) - cy;
-        const s = Math.hypot(dx, dy) - (depth ? depth[c] * 1.5 : 0);
+        const s = ExactMath.hypot(dx, dy) - (depth ? depth[c] * 1.5 : 0);
         if (s < score) {
             score = s;
             best = c;
@@ -474,7 +476,7 @@ export function inlets(map, settings = SETTINGS) {
     const dist = distanceTransform(w, h, (i) => !sea[i]);
     const inlet = new Uint8Array(w * h);
     const RAYS = 16;
-    const dirs = Array.from({ length: RAYS }, (_, k) => [Math.cos((k * 2 * Math.PI) / RAYS), Math.sin((k * 2 * Math.PI) / RAYS)]);
+    const dirs = Array.from({ length: RAYS }, (_, k) => [ExactMath.cos((k * 2 * Math.PI) / RAYS), ExactMath.sin((k * 2 * Math.PI) / RAYS)]);
     for (let i = 0; i < w * h; i++) {
         if (!sea[i] || dist[i] > reach) continue;
         const x0 = i % w;
@@ -694,7 +696,7 @@ export function namedRivers(rivers, labelLength, settings = SETTINGS) {
         let best = null;
         // Arc length along the path
         const along = [0];
-        for (let i = 1; i < path.length; i++) along.push(along[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
+        for (let i = 1; i < path.length; i++) along.push(along[i - 1] + ExactMath.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
         const total = along.at(-1);
         for (let i = 0, j = 0; i < path.length; i++) {
             if (path[i][2]) continue;
@@ -703,7 +705,7 @@ export function namedRivers(rivers, labelLength, settings = SETTINGS) {
             let lake = false;
             for (let k = i; k <= j; k++) if (path[k][2]) lake = true;
             if (lake) continue;
-            const chord = Math.hypot(path[j][0] - path[i][0], path[j][1] - path[i][1]);
+            const chord = ExactMath.hypot(path[j][0] - path[i][0], path[j][1] - path[i][1]);
             const straight = chord / (along[j] - along[i]);
             const middle = (along[i] + along[j]) / 2 / total;
             // Prefer straight stretches, in the middle and lower course (away from the source)
@@ -714,7 +716,7 @@ export function namedRivers(rivers, labelLength, settings = SETTINGS) {
             ? (() => {
                   const a = path[best.i];
                   const b = path[best.j];
-                  const angle = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
+                  const angle = (ExactMath.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
                   return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, angle: readable(angle, settings.RIVER_MAX_TURN), straight: best.straight, along: [best.i, best.j] };
               })()
             : null;
@@ -747,7 +749,7 @@ export function fitLabel(cells, grid, W, H, width, height, { maxAngle = 60, step
         if (chosen.length >= 40) break;
         const x = c % w;
         const y = Math.floor(c / w);
-        if (chosen.every((o) => Math.hypot((o % w) - x, Math.floor(o / w) - y) >= spacing)) chosen.push(c);
+        if (chosen.every((o) => ExactMath.hypot((o % w) - x, Math.floor(o / w) - y) >= spacing)) chosen.push(c);
     }
     chosen.push(anchorOf(cells, w, shape.cx, shape.cy, depth));
     const inside = (x, y) => {
@@ -761,8 +763,8 @@ export function fitLabel(cells, grid, W, H, width, height, { maxAngle = 60, step
         const cy = (Math.floor(c / w) + 0.5) * s;
         for (let angle = -maxAngle; angle <= maxAngle; angle += step) {
             const a = (angle * Math.PI) / 180;
-            const ux = Math.cos(a);
-            const uy = Math.sin(a);
+            const ux = ExactMath.cos(a);
+            const uy = ExactMath.sin(a);
             let score = 0;
             let count = 0;
             for (let i = 0; i <= 10; i++) {
@@ -774,7 +776,7 @@ export function fitLabel(cells, grid, W, H, width, height, { maxAngle = 60, step
                 }
             }
             const share = score / count;
-            const total = share - 0.0015 * Math.abs(angle) - 0.15 * (Math.hypot(cx - (shape.cx + 0.5) * s, cy - (shape.cy + 0.5) * s) / reach);
+            const total = share - 0.0015 * Math.abs(angle) - 0.15 * (ExactMath.hypot(cx - (shape.cx + 0.5) * s, cy - (shape.cy + 0.5) * s) / reach);
             if (!best || total > best.total) best = { x: cx, y: cy, angle, inside: share, total };
         }
     }
@@ -954,7 +956,7 @@ export function footprintHas(footprint, x, y) {
 export function riverStretches(path, length, settings = SETTINGS) {
     if (!(path?.length > 1) || !(length > 0)) return [];
     const along = [0];
-    for (let i = 1; i < path.length; i++) along.push(along[i - 1] + Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y));
+    for (let i = 1; i < path.length; i++) along.push(along[i - 1] + ExactMath.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y));
     const total = along.at(-1);
     // The point `distance` along the course
     const at = (distance) => {
@@ -971,8 +973,8 @@ export function riverStretches(path, length, settings = SETTINGS) {
         if (from < 0 || to > total) continue;
         const a = at(from);
         const b = at(to);
-        const chord = Math.hypot(b.x - a.x, b.y - a.y);
-        const angle = readable((Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI, settings.RIVER_MAX_TURN);
+        const chord = ExactMath.hypot(b.x - a.x, b.y - a.y);
+        const angle = readable((ExactMath.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI, settings.RIVER_MAX_TURN);
         stretches.push({ x: path[i].x, y: path[i].y, angle, straight: chord / span });
     }
     return stretches;
@@ -1007,7 +1009,7 @@ export function footprintSpill(footprint, x, y, w, h, turn = null) {
         const length = turn?.length ?? w;
         const shares = [0, -0.25, 0.25, -0.5, 0.5];
         let outside = 0;
-        for (const share of shares) if (!footprintHas(footprint, x + share * length * Math.cos(angle), y + share * length * Math.sin(angle))) outside++;
+        for (const share of shares) if (!footprintHas(footprint, x + share * length * ExactMath.cos(angle), y + share * length * ExactMath.sin(angle))) outside++;
         return outside / shares.length;
     }
     if (!footprint?.runs) return 0;

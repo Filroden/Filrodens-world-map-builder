@@ -8,6 +8,7 @@ import { DetailLevel } from "./DetailLevel.js";
 import { MineMarks } from "./MineMarks.js";
 import { Regeneration } from "./Regeneration.js";
 import { UserFigures } from "./UserFigures.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * What a run of Generate recorded about a place or region (its `generated` details), as the rows
@@ -294,12 +295,12 @@ export class GeneratedDetails {
     static lengthPx(app, item) {
         let total = 0;
         if (Array.isArray(item?.points)) {
-            for (let i = 1; i < item.points.length; i++) total += Math.hypot(item.points[i].x - item.points[i - 1].x, item.points[i].y - item.points[i - 1].y);
+            for (let i = 1; i < item.points.length; i++) total += ExactMath.hypot(item.points[i].x - item.points[i - 1].x, item.points[i].y - item.points[i - 1].y);
             return total;
         }
         const line = app.meshSession && item?.legs ? app.meshSession.routeLine(item) : null;
         if (!line) return 0;
-        for (let i = 2; i + 1 < line.length; i += 2) total += Math.hypot(line[i] - line[i - 2], line[i + 1] - line[i - 1]);
+        for (let i = 2; i + 1 < line.length; i += 2) total += ExactMath.hypot(line[i] - line[i - 2], line[i + 1] - line[i - 1]);
         return total;
     }
 

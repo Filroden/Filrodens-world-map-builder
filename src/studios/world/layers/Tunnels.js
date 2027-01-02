@@ -6,6 +6,7 @@ import { isKept } from "../app/Regeneration.js";
 import { Noise } from "./Noise.js";
 import { REALM, Realm } from "./Realm.js";
 import { Water } from "./Water.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * An Underground map's tunnels as routes on its band's own mesh (Sub B2b1, from P-layers Y6).
@@ -92,7 +93,7 @@ export class Tunnels {
             const a0 = triangles[e];
             const b0 = triangles[e % 3 === 2 ? e - 2 : e + 1];
             const [p, q] = records[a0].id < records[b0].id ? [a0, b0] : [b0, a0];
-            const lengthPx = Math.hypot(hearts[q][0] - hearts[p][0], hearts[q][1] - hearts[p][1]);
+            const lengthPx = ExactMath.hypot(hearts[q][0] - hearts[p][0], hearts[q][1] - hearts[p][1]);
             const breach = Realm.breachShare(digestAt, hearts[p], hearts[q], topM);
             edges.push({ a: p, b: q, lengthPx, cost: lengthPx * (1 + REALM.BREACH_COST * breach), key: Noise.hashInts(sites[p][0], sites[p][1], sites[q][0], sites[q][1], seed) });
         }
@@ -241,7 +242,7 @@ export class Tunnels {
 
     static #longest(points) {
         let longest = 0;
-        for (let k = 1; k < points.length; k++) longest = Math.max(longest, Math.hypot(points[k][0] - points[k - 1][0], points[k][1] - points[k - 1][1]));
+        for (let k = 1; k < points.length; k++) longest = Math.max(longest, ExactMath.hypot(points[k][0] - points[k - 1][0], points[k][1] - points[k - 1][1]));
         return longest;
     }
 
@@ -274,7 +275,7 @@ export class Tunnels {
      */
     static lengthOf(points) {
         let total = 0;
-        for (let k = 1; k < points.length; k++) total += Math.hypot(points[k][0] - points[k - 1][0], points[k][1] - points[k - 1][1]);
+        for (let k = 1; k < points.length; k++) total += ExactMath.hypot(points[k][0] - points[k - 1][0], points[k][1] - points[k - 1][1]);
         return total;
     }
 }

@@ -1,6 +1,7 @@
 import { DEFAULT_LABEL_FONT } from "../../kernel/data/fonts.js";
 import { KERNEL_PARTS } from "../../kernel/config.js";
 import { SHELL_PARTS } from "../../shell/config.js";
+import * as ExactMath from "../../kernel/util/ExactMath.js";
 
 /** The geographic label styles (see LABELS.DEFAULT_STYLES and FEATURE_NAMES). */
 const FEATURE_LABEL_STYLES = Object.freeze([
@@ -1178,7 +1179,7 @@ export const WORLD_CONFIG = {
             // (DISPLAY.LIGHT_DIRECTION), lower in the sky and over a weaker ambient than before, and
             // is made just strong enough that flat ground stays as bright as it was: the old ambient
             // 0.8 plus the old 1.2 sun at its old height, 0.8 + 1.2 × 2000 / |(-1000, 2000, 1000)|
-            FLAT_BRIGHTNESS: 0.8 + (1.2 * 2000) / Math.hypot(1000, 2000, 1000),
+            FLAT_BRIGHTNESS: 0.8 + (1.2 * 2000) / ExactMath.hypot(1000, 2000, 1000),
             AMBIENT: 0.4,
             // Degrees above the horizon
             SUN_ALTITUDE: 35,

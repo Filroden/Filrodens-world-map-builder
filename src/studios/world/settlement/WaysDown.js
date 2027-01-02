@@ -1,5 +1,6 @@
 import { LinkSeats } from "../app/LinkSeats.js";
 import { WorldLinks } from "../app/WorldLinks.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /** How far (km) from a way's foot a settlement on the other map still stands at it. */
 const AT_FOOT_KM = 5;
@@ -43,7 +44,7 @@ export const WaysDown = Object.freeze({
                 .filter((way) => land && way.land === land)
                 .map(({ link, at }) => {
                     const foot = footOf(app, link, at, source.map.kmPerPx);
-                    return { kind: link.kind, bearing: bearingOf(at.x - place.x, at.y - place.y), km: +(Math.hypot(at.x - place.x, at.y - place.y) * source.map.kmPerPx).toFixed(1), ...(foot ? { name: foot } : {}) };
+                    return { kind: link.kind, bearing: bearingOf(at.x - place.x, at.y - place.y), km: +(ExactMath.hypot(at.x - place.x, at.y - place.y) * source.map.kmPerPx).toFixed(1), ...(foot ? { name: foot } : {}) };
                 })
                 .sort((a, b) => a.km - b.km || a.bearing - b.bearing || (a.kind < b.kind ? -1 : 1))
                 .slice(0, MOST);
@@ -56,7 +57,7 @@ export const WaysDown = Object.freeze({
 const isShown = (item) => (item.visibility ?? "all") === "all";
 
 /** The compass bearing (0 north, clockwise) of a step in map axes, whole degrees; 0 for no step. */
-const bearingOf = (dx, dy) => (Math.round((Math.atan2(dx, -dy || 0) * 180) / Math.PI) + 360) % 360;
+const bearingOf = (dx, dy) => (Math.round((ExactMath.atan2(dx, -dy || 0) * 180) / Math.PI) + 360) % 360;
 
 /** The name of the settlement at a link's foot on the map below, or null. */
 function footOf(app, link, at, kmPerPx) {
@@ -67,7 +68,7 @@ function footOf(app, link, at, kmPerPx) {
     let best = null;
     let nearest = AT_FOOT_KM / kmPerPx;
     for (const pin of document.mapPins ?? []) {
-        const distance = Math.hypot(pin.x - at.x, pin.y - at.y);
+        const distance = ExactMath.hypot(pin.x - at.x, pin.y - at.y);
         if (distance > nearest || !pin.name || !isShown(pin) || !WorldLinks.isSettlementPin(app, pin)) continue;
         nearest = distance;
         best = pin;

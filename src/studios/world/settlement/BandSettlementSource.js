@@ -25,6 +25,7 @@ import { Caverns } from "../layers/Caverns.js";
 import { Frame } from "../layers/Frame.js";
 import { Tunnels } from "../layers/Tunnels.js";
 import { SettlementSource } from "./SettlementSource.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /** How far (km) a cavern's walls and water are read from a place; beyond it they lie off any map. */
 const READ_KM = 8;
@@ -91,7 +92,7 @@ export class BandSettlementSource {
                 // A place standing at its gate (a cave mouth with a settlement at each end, Layers 2.5b)
                 // has it on the side its cavern's heart is not
                 const [hx, hy] = record?.heart ?? [];
-                const from = Math.hypot(gate.x - pin.x, gate.y - pin.y) < AT_GATE_PX && Number.isFinite(hx) ? Frame.fromRoot(frame, hx, hy) : pin;
+                const from = ExactMath.hypot(gate.x - pin.x, gate.y - pin.y) < AT_GATE_PX && Number.isFinite(hx) ? Frame.fromRoot(frame, hx, hy) : pin;
                 place.gateBearing = bearingOf(gate.x - from.x, gate.y - from.y);
                 place.gateBiome = typeof app.onSurface === "function" ? app.onSurface(() => SettlementSource.biomeAt(app, gate.x, gate.y)) : null;
             }
@@ -138,13 +139,13 @@ function onBand(app, map, read) {
 
 /** The compass bearing (0 north, clockwise) of a step in map axes, whole degrees. */
 function bearingOf(dx, dy) {
-    return (Math.round((Math.atan2(dx, -dy) * 180) / Math.PI) + 360) % 360;
+    return (Math.round((ExactMath.atan2(dx, -dy) * 180) / Math.PI) + 360) % 360;
 }
 
 /** A unit step on a bearing, in map axes. */
 function stepOf(bearing) {
     const a = (bearing * Math.PI) / 180;
-    return [Math.sin(a), -Math.cos(a)];
+    return [ExactMath.sin(a), -ExactMath.cos(a)];
 }
 
 /**

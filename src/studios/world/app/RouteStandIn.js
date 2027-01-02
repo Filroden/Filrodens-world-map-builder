@@ -1,5 +1,6 @@
 import { platform } from "../../../platform/index.js";
 import { InspectorFields } from "./InspectorFields.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /** A route's kind as its stand-in says it, by its transport (a tunnel has its own: see MapStudio's list). */
 const KINDS = Object.freeze({ road: "FILRODENSWMB.UI.RouteStandInRoad", river: "FILRODENSWMB.UI.RouteStandInRiver", sea: "FILRODENSWMB.UI.RouteStandInSea", air: "FILRODENSWMB.UI.RouteStandInAir" });
@@ -62,7 +63,7 @@ export class RouteStandIn {
                 let best = null;
                 let bestDistance = reach;
                 for (const { pin } of near) {
-                    const distance = Math.hypot(pin.x - x, pin.y - y);
+                    const distance = ExactMath.hypot(pin.x - x, pin.y - y);
                     if (distance <= bestDistance) {
                         best = pin.name;
                         bestDistance = distance;

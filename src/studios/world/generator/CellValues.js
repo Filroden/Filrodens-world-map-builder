@@ -3,6 +3,7 @@ import { FILRODENSWMB } from "../../../config.js";
 import { GeneratorRevision } from "./GeneratorRevision.js";
 import { biomeProperties } from "./ModelBiomes.js";
 import { MAX_LEVEL, clampLevel, influenceLevels, levelFactors } from "./InfluenceLevels.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * Stage 1, the base layer: what each model cell holds. The model cells are the display mesh's
@@ -456,7 +457,7 @@ function finishCell(cells, sums, cell, raster, mouthAt, properties, rules) {
     cells.density[cell] = food / landKm2;
     cells.coastal[cell] = coastal ? 1 : 0;
     cells.shelter[cell] = coastal ? raster.landShare(cells.x[cell], cells.y[cell], V.SHELTER_KM / raster.kmPerPx) : 0;
-    cells.landCost[cell] = properties.travel[biome] * (1 + (relief / V.RELIEF_COST_M) ** 1.5);
+    cells.landCost[cell] = properties.travel[biome] * (1 + ExactMath.pow(relief / V.RELIEF_COST_M, 1.5));
 }
 
 /** A land cell with sea pixels of its own, or a neighbour that is mostly sea. */

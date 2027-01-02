@@ -13,6 +13,7 @@
  * Pure: the place's figures and its tunnels in, the input record out.
  */
 import { FRAME, planOf } from "./LocalInput.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 export const CAVE = Object.freeze({
     /** People per hectare of built floor (houses, lanes, yards), as a city's suburbs. */
@@ -157,7 +158,7 @@ export function caveInput({ mapSeed, place, tunnels, security = 0.5, cultures = 
 /** The share of its need a settlement of this many people buys in (CAVE.IMPORT). */
 export function importShare(population) {
     const { BASE, PER, LEAST, MOST } = CAVE.IMPORT;
-    return Math.max(LEAST, Math.min(MOST, BASE + PER * Math.log10(Math.max(1, population) / 1000)));
+    return Math.max(LEAST, Math.min(MOST, BASE + PER * ExactMath.log10(Math.max(1, population) / 1000)));
 }
 
 /** The smallest of the fixed frame sizes whose short side is `reach` times the place's width. */

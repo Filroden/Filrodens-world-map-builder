@@ -1,4 +1,5 @@
 import { FILRODENSWMB } from "../../../config.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * Everything that differs between revisions of the terrain generation rules, in one place.
@@ -48,7 +49,7 @@ export class TerrainVersion {
         const zoom = state.world?.zoom ?? 1;
         if (zoom <= 1) return 0;
 
-        return Math.round(Math.log2(zoom));
+        return Math.round(ExactMath.log2(zoom));
     }
 
     /**
@@ -105,7 +106,7 @@ export class TerrainVersion {
         const density = this.resolveWorld(state).zoom * this.getResolutionScale(state);
         if (density <= 1) return 0;
 
-        return Math.round(Math.log2(density));
+        return Math.round(ExactMath.log2(density));
     }
 
     /**

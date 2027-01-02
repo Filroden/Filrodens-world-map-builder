@@ -1,5 +1,6 @@
 import { strToU8 } from "../../../../vendor/fflate/fflate.js";
 import { Blobs } from "../../../kernel/data/Blobs.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * The surface digest: the Surface map's derived fields sampled down and frozen, so a map made from
@@ -287,7 +288,7 @@ export class Digest {
         const yd = Math.min(height - 1, y + 1);
         const dx = ((elevation[y * width + xr] - elevation[y * width + xl]) * metresPerUnit) / ((xr - xl || 1) * metresPerPx);
         const dy = ((elevation[yd * width + x] - elevation[yu * width + x]) * metresPerUnit) / ((yd - yu || 1) * metresPerPx);
-        return Math.atan(Math.hypot(dx, dy)) * DEGREES_PER_RADIAN;
+        return ExactMath.atan(ExactMath.hypot(dx, dy)) * DEGREES_PER_RADIAN;
     }
 
     /**

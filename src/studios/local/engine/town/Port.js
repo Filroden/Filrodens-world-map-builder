@@ -6,6 +6,7 @@
 import { dist, lerp, offsetPolyline } from "../Geometry.js";
 import { RESERVED, STREET } from "./Occupancy.js";
 import { alongShore, shorePoint } from "./Shore.js";
+import * as ExactMath from "../../../../kernel/util/ExactMath.js";
 
 /** A port's quay: base length, length per person, and the most (m). */
 const QUAY_M = [120, 1 / 30, 900];
@@ -78,7 +79,7 @@ export function buildPort(T) {
         // A sea wall's water gates each open onto a lane down to the quay
         for (const gate of T.wall?.gates ?? []) {
             if (!gate.water) continue;
-            const inward = [gate.p[0] - Math.cos(gate.dir) * 30, gate.p[1] - Math.sin(gate.dir) * 30];
+            const inward = [gate.p[0] - ExactMath.cos(gate.dir) * 30, gate.p[1] - ExactMath.sin(gate.dir) * 30];
             const down = shorePoint(line, alongShore(line, gate.p), QUAY_INSET);
             if (!dry(down) || !dry(inward)) continue;
             const lane = { points: [inward, gate.p, down], half: 3, rank: 2, waterGate: true };
@@ -137,7 +138,7 @@ export function buildPort(T) {
                 const s = anchored ? random.range(basin ? basin.out + 60 : 60, (basin ? basin.out : 0) + 320) : random.range(18, basin.out - 18);
                 const p = shorePoint(line, t, -s);
                 // Moored ships lie along the quay; at anchor they swing to the wind
-                const angle = anchored ? random.range(0, Math.PI) : Math.atan2(line.v[1], line.v[0]) + random.range(-0.15, 0.15);
+                const angle = anchored ? random.range(0, Math.PI) : ExactMath.atan2(line.v[1], line.v[0]) + random.range(-0.15, 0.15);
                 if (!anchored && !(alongShore(line, p) > basin.t1 + 10 && alongShore(line, p) < basin.t2 - 10)) continue;
                 if (clear(p, length)) T.ships.push({ p, angle, length, width: length * 0.3 });
             }

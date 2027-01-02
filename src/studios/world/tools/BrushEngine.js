@@ -4,6 +4,7 @@ import { FILRODENSWMB } from "../../../config.js";
 import { BiomePlacement } from "../generation/BiomePlacement.js";
 import { exactHypot, stampSpacing } from "./BrushGeometry.js";
 import { RoughenStroke } from "./RoughenStroke.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /** Brush feather is capped just below 1 so the falloff band never collapses to zero width. */
 const MAX_FEATHER = 0.99;
@@ -458,7 +459,7 @@ export class BrushEngine {
 
         const dx = x - this.lastX;
         const dy = y - this.lastY;
-        const distance = Math.hypot(dx, dy);
+        const distance = ExactMath.hypot(dx, dy);
 
         const stepSpacing = stampSpacing(this.currentStroke.size);
 
@@ -891,7 +892,7 @@ export class BrushEngine {
      * were painted) or by squaring twice for CURRENT ones.
      */
     static #slopeInfluence(influence, squarePower) {
-        if (!squarePower) return Math.pow(influence, SLOPE_INFLUENCE_POWER);
+        if (!squarePower) return ExactMath.pow(influence, SLOPE_INFLUENCE_POWER);
 
         const squared = influence * influence;
         return squared * squared;

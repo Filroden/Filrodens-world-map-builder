@@ -10,6 +10,7 @@ import { dist, distanceTransform, insideCuts, offsetPolyline, pointInPolygon, po
 import { MinHeap } from "../../../../kernel/util/MinHeap.js";
 import { ringAround } from "./Walls.js";
 import { STREET } from "./Occupancy.js";
+import * as ExactMath from "../../../../kernel/util/ExactMath.js";
 
 /** Ward seed spacing grows from this share of the plan's spacing at the market to (1 + it) at the wall. */
 const WARD_SPACING_NEAR = 0.6;
@@ -86,7 +87,7 @@ export function buildCore(T) {
     if (!T.core && kind === "village" && !input.cave && input.population >= VILLAGE.BACK_LANES_FROM) {
         const radius = Math.sqrt(((input.population / VILLAGE.DENSITY) * 10000) / Math.PI);
         // (a plain ring round the centre: a brook through the village does not cut it short)
-        T.core = Array.from({ length: 24 }, (_, k) => [C[0] + Math.cos((k / 24) * 2 * Math.PI) * radius, C[1] + Math.sin((k / 24) * 2 * Math.PI) * radius]);
+        T.core = Array.from({ length: 24 }, (_, k) => [C[0] + ExactMath.cos((k / 24) * 2 * Math.PI) * radius, C[1] + ExactMath.sin((k / 24) * 2 * Math.PI) * radius]);
     }
     T.coreRadius = T.core ? Math.max(...T.core.map((p) => dist(p, C))) : 0;
 }
@@ -326,7 +327,7 @@ export function buildSuburbs(T) {
     for (const gate of wall.gates ?? []) {
         if (gate.water) continue;
         // The gate's outer side: whichever of the two points beside it lies outside the ring
-        const d = [Math.cos(gate.dir ?? 0), Math.sin(gate.dir ?? 0)];
+        const d = [ExactMath.cos(gate.dir ?? 0), ExactMath.sin(gate.dir ?? 0)];
         const out = [[gate.p[0] + d[0] * g * 2, gate.p[1] + d[1] * g * 2], [gate.p[0] - d[0] * g * 2, gate.p[1] - d[1] * g * 2]].find((q) => !pointInPolygon(q, wall.polygon));
         const k = out ? T.cellOf(out) : -1;
         if (k >= 0) sources.push(k);
@@ -489,11 +490,11 @@ function growSuburbLanes(T, random, ringRuns, wantM = 0) {
     /** A lane from a root, heading out along `dir`, wandering a little; null if too short. */
     const grow = (root, dir, maxLength, id) => {
         const points = [root];
-        let heading = Math.atan2(dir[1], dir[0]);
+        let heading = ExactMath.atan2(dir[1], dir[0]);
         let p = root;
         for (let s = 0; s < maxLength; s += LANE_STEP) {
             heading += (random.next() - 0.5) * LANE_TURN;
-            const q = [p[0] + Math.cos(heading) * LANE_STEP, p[1] + Math.sin(heading) * LANE_STEP];
+            const q = [p[0] + ExactMath.cos(heading) * LANE_STEP, p[1] + ExactMath.sin(heading) * LANE_STEP];
             if (!ok(q)) break;
             // Clear of other ways, once away from its root
             if (s > LANE_ROOT_FREE && !clearOf(q, id, LANE_CLEAR)) break;
@@ -551,7 +552,7 @@ function growSuburbLanes(T, random, ringRuns, wantM = 0) {
                 for (const side of sides) {
                     const angle = (random.next() - 0.5) * SIDE_LANE_SKEW;
                     const n = [-t[1] * side, t[0] * side];
-                    const dir = [n[0] * Math.cos(angle) - n[1] * Math.sin(angle), n[0] * Math.sin(angle) + n[1] * Math.cos(angle)];
+                    const dir = [n[0] * ExactMath.cos(angle) - n[1] * ExactMath.sin(angle), n[0] * ExactMath.sin(angle) + n[1] * ExactMath.cos(angle)];
                     const root = [p[0] + n[0] * (road.width / 2 + 1), p[1] + n[1] * (road.width / 2 + 1)];
                     const id = `side${r}-${Math.round(s)}-${side}`;
                     const points = grow(root, dir, SIDE_LANE_MAX, id);
@@ -625,7 +626,7 @@ function segmentNearRing(p, ring, within) {
         const dx = b[0] - a[0], dy = b[1] - a[1];
         const L2 = dx * dx + dy * dy || 1;
         const u = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2));
-        if (Math.hypot(p[0] - a[0] - u * dx, p[1] - a[1] - u * dy) < within) return true;
+        if (ExactMath.hypot(p[0] - a[0] - u * dx, p[1] - a[1] - u * dy) < within) return true;
     }
     return false;
 }

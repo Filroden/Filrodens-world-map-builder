@@ -1,6 +1,7 @@
 import { FILRODENSWMB } from "../../../config.js";
 import { Noise } from "./Noise.js";
 import { PointBuckets } from "./PointBuckets.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * Mines (U-surface): which of the Geology map's deposits are worked, by whom, and how big each mine
@@ -63,7 +64,7 @@ export function assignMines({ deposits, places, routePoints, kmPerPx, people, en
         const noise = M.NOISE * (hashOf(deposit.id, seed) - 0.5);
         placeBuckets.near(deposit.x, deposit.y, reachPx, (k) => {
             const place = places[k];
-            const d = Math.hypot(place.x - deposit.x, place.y - deposit.y);
+            const d = ExactMath.hypot(place.x - deposit.x, place.y - deposit.y);
             if (d > reachPx) return;
             candidates.push({ deposit, place, km: d * kmPerPx, score: deposit.richness + M.AFFINITY * place.affinity - (M.NEAR * d) / reachPx + noise });
         });

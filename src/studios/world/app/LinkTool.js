@@ -11,6 +11,7 @@ import { WorldLinks } from "./WorldLinks.js";
 import { CanvasReach } from "../tools/CanvasReach.js";
 import { DeleteWords } from "./DeleteWords.js";
 import { WaysOut } from "./WaysOut.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * The Links tool (Populate, on the Surface map and every Underground map; Sub B2b3, boards Sb6 and
@@ -452,7 +453,7 @@ export class LinkTool {
         let best = null;
         for (const link of WorldLinks.on(app, here)) {
             const at = WorldLinks.toMap(app, link, frame);
-            const distance = Math.hypot(at.x - x, at.y - y);
+            const distance = ExactMath.hypot(at.x - x, at.y - y);
             if (distance <= reach && (!best || distance < best.distance)) best = { link, distance };
         }
         return best?.link ?? null;

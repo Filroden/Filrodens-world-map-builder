@@ -1,6 +1,7 @@
 import { FILRODENSWMB } from "../../../config.js";
 import { MinHeap } from "../../../kernel/util/MinHeap.js";
 import { MAX_LEVEL, clampLevel, levelFactors } from "./InfluenceLevels.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * An Underground map's model cells for its run (B3b, case A; the layers prototype's Y8 as Ken
@@ -419,7 +420,7 @@ export class BandCells {
             for (let slot = start[cell]; slot < start[cell + 1]; slot++) {
                 const next = list[slot];
                 if (nodeOf[next] >= 0) continue;
-                const nd = d + Math.hypot(sites[2 * next] - sites[2 * cell], sites[2 * next + 1] - sites[2 * cell + 1]);
+                const nd = d + ExactMath.hypot(sites[2 * next] - sites[2 * cell], sites[2 * next + 1] - sites[2 * cell + 1]);
                 if (nd > reachPx || nd >= dist[next]) continue;
                 dist[next] = nd;
                 unitOf[next] = unitOf[cell];

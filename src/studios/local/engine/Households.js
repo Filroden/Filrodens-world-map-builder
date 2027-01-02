@@ -26,6 +26,7 @@
  * Pure: the drawn town and a few options in, records out.
  */
 import { centroid, dist, makeNoise, pointInPolygon, polygonArea, stageRandom } from "./Geometry.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * Trades of heads of household by kind of place: [name, share of households, group, where it is
@@ -298,7 +299,7 @@ export function householdsOf(town, { cultures = town.input.cultures ?? [{ name: 
         // city's suburban high streets, one elsewhere
         // A hollowed pillar is a great house of many floors
         h.storeys = h.hollow ? HOLLOW_STOREYS : h.farm ? 1 : kind === "city" ? (h.inside ? (h.back ? 2 : h.dMarket < 300 ? 3 : 2) : h.rank <= 1 ? 2 : 1) : kind === "town" ? (h.dMarket < 150 && h.rank <= 1 ? 2 : 1) : 1;
-        h.floor = Math.pow(h.area * h.storeys, 0.6);
+        h.floor = ExactMath.pow(h.area * h.storeys, 0.6);
     }
 
     // A hollowed pillar holds as many as HOLLOW_HOUSES houses of the usual size, not as many as its
@@ -347,8 +348,8 @@ export function householdsOf(town, { cultures = town.input.cultures ?? [{ name: 
         const ordered = [...list].sort((a, b) => a.worth - b.worth);
         ordered.forEach((h, k) => (h.wealth = WEALTH[WEALTH_CUTS.findIndex((c) => (k + 1) / ordered.length <= c)]));
     };
-    rank(houses, (h) => (tradeWorth[h.trade] ?? 0) + Math.log(h.floor / 60) + (h.tier ? TIER_WORTH[h.tier] : (1 - h.dMarket / far) * 1.5) + (h.back ? -0.7 : 0) + (h.inside ? 0 : -0.6) + rt.range(-0.6, 0.6));
-    rank(farms, (h) => (tradeWorth[h.trade] ?? 0) + Math.log(h.floor / 60) + rt.range(-0.8, 0.8));
+    rank(houses, (h) => (tradeWorth[h.trade] ?? 0) + ExactMath.log(h.floor / 60) + (h.tier ? TIER_WORTH[h.tier] : (1 - h.dMarket / far) * 1.5) + (h.back ? -0.7 : 0) + (h.inside ? 0 : -0.6) + rt.range(-0.6, 0.6));
+    rank(farms, (h) => (tradeWorth[h.trade] ?? 0) + ExactMath.log(h.floor / 60) + rt.range(-0.8, 0.8));
 
     // ------------------------------------------------------------ cultures by quota, in quarters
     const rc = R("cultures");

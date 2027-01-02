@@ -3,6 +3,7 @@
 // be read off as connected runs of free ground, and least-cost streets routed between points.
 import { MinHeap } from "../../../../../kernel/util/MinHeap.js";
 import { insideCuts, polygonCuts, segmentDistance } from "../../Geometry.js";
+import * as ExactMath from "../../../../../kernel/util/ExactMath.js";
 
 /** What a cell holds. Free ground is block; streets bound blocks; barriers bound them too but are
  * not frontage (the wall, the castle, grounds, the market, water, beyond the ring). */
@@ -142,8 +143,8 @@ export function axes(R, cells) {
         xy += dx * dy;
         yy += dy * dy;
     }
-    const angle = 0.5 * Math.atan2(2 * xy, xx - yy);
-    const u = [Math.cos(angle), Math.sin(angle)];
+    const angle = 0.5 * ExactMath.atan2(2 * xy, xx - yy);
+    const u = [ExactMath.cos(angle), ExactMath.sin(angle)];
     const v = [-u[1], u[0]];
     // Extent along each axis
     let uMin = Infinity, uMax = -Infinity, vMin = Infinity, vMax = -Infinity;

@@ -1,6 +1,7 @@
 import { FILRODENSWMB } from "../../../config.js";
 import { ProceduralEngine } from "./ProceduralEngine.js";
 import { MaskSettings } from "./MaskSettings.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 const TAU = Math.PI * 2;
 
@@ -83,7 +84,7 @@ export class LandMaskGenerator {
     /** Places an Add Land shape: centred inside the map, or on one of its edges. */
     static #placeAnywhere(map, random) {
         const settings = FILRODENSWMB.RANDOM_LAND_MASK;
-        const sizeRank = Math.pow(random(), settings.RADIUS_SKEW);
+        const sizeRank = ExactMath.pow(random(), settings.RADIUS_SKEW);
         const radius = LandMaskGenerator.#radiusFor(map, sizeRank);
         const centre = random() < settings.EDGE_SHARE ? LandMaskGenerator.#edgeCentre(map, radius, random) : LandMaskGenerator.#interiorCentre(map, random);
 
@@ -110,7 +111,7 @@ export class LandMaskGenerator {
             const centre = { x: LandMaskGenerator.#between(random, box.minX, box.maxX), y: LandMaskGenerator.#between(random, box.minY, box.maxY) };
             if (!LandMaskGenerator.isLandAt(masks, centre.x, centre.y)) continue;
 
-            const sizeRank = Math.pow(random(), settings.RADIUS_SKEW);
+            const sizeRank = ExactMath.pow(random(), settings.RADIUS_SKEW);
             const radius = LandMaskGenerator.#radiusFor(map, sizeRank) * settings.SUBTRACT_RADIUS_SCALE;
             return LandMaskGenerator.#completePlacement(centre, radius, sizeRank, random);
         }
@@ -204,7 +205,7 @@ export class LandMaskGenerator {
         const steps = turns.map((turn) => {
             heading += turn;
             const length = LandMaskGenerator.#between(random, STEP_LENGTH.MIN, STEP_LENGTH.MAX);
-            return { x: Math.cos(heading) * length, y: Math.sin(heading) * length };
+            return { x: ExactMath.cos(heading) * length, y: ExactMath.sin(heading) * length };
         });
 
         return LandMaskGenerator.#normalise(LandMaskGenerator.#closeWalk(steps));
@@ -246,7 +247,7 @@ export class LandMaskGenerator {
     static #normalise(nodes) {
         const centreX = nodes.reduce((sum, node) => sum + node.x, 0) / nodes.length;
         const centreY = nodes.reduce((sum, node) => sum + node.y, 0) / nodes.length;
-        const reach = Math.max(...nodes.map((node) => Math.hypot(node.x - centreX, node.y - centreY))) || 1;
+        const reach = Math.max(...nodes.map((node) => ExactMath.hypot(node.x - centreX, node.y - centreY))) || 1;
 
         return nodes.map((node) => ({ x: (node.x - centreX) / reach, y: (node.y - centreY) / reach }));
     }
@@ -257,8 +258,8 @@ export class LandMaskGenerator {
      * its edge, where clicks can no longer place nodes either, and the result is tidied.
      */
     static #fitToMap(outline, placement, map) {
-        const cos = Math.cos(placement.rotation);
-        const sin = Math.sin(placement.rotation);
+        const cos = ExactMath.cos(placement.rotation);
+        const sin = ExactMath.sin(placement.rotation);
         const stretchX = Math.sqrt(placement.stretch) * placement.radius;
         const stretchY = placement.radius / Math.sqrt(placement.stretch);
 
@@ -353,7 +354,7 @@ export class LandMaskGenerator {
     /** A normally distributed random number (mean 0, standard deviation 1), by the Box-Muller transform. */
     static #gaussian(random) {
         const u = 1 - random(); // (0, 1], so the logarithm is finite
-        return Math.sqrt(-2 * Math.log(u)) * Math.cos(TAU * random());
+        return Math.sqrt(-2 * ExactMath.log(u)) * ExactMath.cos(TAU * random());
     }
 
     /** A uniform random number between `min` and `max`. */

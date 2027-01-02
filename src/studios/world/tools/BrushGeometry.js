@@ -1,3 +1,5 @@
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
+
 /**
  * Geometry shared by the brush engine and the passes that replay a whole stroke at once (see
  * RoughenStroke): where a stroke places its stamps, and how far a pixel lies from a stamp's
@@ -77,7 +79,7 @@ export function stampRuns(points, size) {
     for (let i = 1; i < points.length; i++) {
         const dx = points[i].x - lastX;
         const dy = points[i].y - lastY;
-        const length = Math.hypot(dx, dy);
+        const length = ExactMath.hypot(dx, dy);
         if (length < spacing) continue;
 
         const steps = Math.floor(length / spacing);

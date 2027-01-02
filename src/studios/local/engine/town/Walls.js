@@ -5,6 +5,7 @@
 // a gatehouse astride the road.
 import { dist, lerp, pointInPolygon, polygonArea, segmentCross, segmentDistance, stageRandom } from "../Geometry.js";
 import { RESERVED, STREET } from "./Occupancy.js";
+import * as ExactMath from "../../../../kernel/util/ExactMath.js";
 
 /** Towers along a run of wall, metres apart (60 to 80 m, as medieval town walls had). */
 const TOWER_SPACING = [60, 80];
@@ -58,15 +59,15 @@ export function ringAround(T, radius, corners, random, { seaWall = false } = {})
         const a = rotation + (v / corners) * Math.PI * 2 + random.range(-0.12, 0.12);
         // By the water the ring is drawn out along the shore, as a port town spreads along its
         // waterfront rather than back from it
-        const along = T.shore?.main ? Math.atan2(T.shore.main.v[1], T.shore.main.v[0]) : 0;
-        const stretch = T.shore?.main ? 1 + SHORE_STRETCH * Math.cos(2 * (a - along)) : 1;
+        const along = T.shore?.main ? ExactMath.atan2(T.shore.main.v[1], T.shore.main.v[0]) : 0;
+        const stretch = T.shore?.main ? 1 + SHORE_STRETCH * ExactMath.cos(2 * (a - along)) : 1;
         let r = radius * stretch * (1 + 0.16 * (noise.value(v * 0.7, 3.3) - 0.5) * 2);
         let onBank = false;
         let seaSide = false;
         let onRock = false;
         const mountain = !!T.shore?.mountain;
         for (let s = 0; s <= r; s += mountain ? 2 : 4) {
-            const p = [C[0] + Math.cos(a) * s, C[1] + Math.sin(a) * s];
+            const p = [C[0] + ExactMath.cos(a) * s, C[1] + ExactMath.sin(a) * s];
             const fromRiver = T.rdAt(p) - river.width / 2;
             // A brook is walled across (a culvert takes it under), so only a river stops the ring
             const atRiver = !river.brook && fromRiver < 9;
@@ -83,7 +84,7 @@ export function ringAround(T, radius, corners, random, { seaWall = false } = {})
                 break;
             }
         }
-        verts.push({ p: [C[0] + Math.cos(a) * r, C[1] + Math.sin(a) * r], onBank, seaSide, onRock });
+        verts.push({ p: [C[0] + ExactMath.cos(a) * r, C[1] + ExactMath.sin(a) * r], onBank, seaSide, onRock });
     }
     if (T.shore?.mountain && u) wallToRock(T, verts, u);
     return verts;
@@ -125,7 +126,7 @@ function wallToRock(T, verts, u) {
  */
 export function insideShare(kind, population) {
     if (kind !== "city") return INSIDE_TOWN;
-    const u = Math.max(0, Math.min(1, Math.log(population / CITY_FROM) / Math.log(CITY_GREAT / CITY_FROM)));
+    const u = Math.max(0, Math.min(1, ExactMath.log(population / CITY_FROM) / ExactMath.log(CITY_GREAT / CITY_FROM)));
     return INSIDE_CITY[0] + (INSIDE_CITY[1] - INSIDE_CITY[0]) * u;
 }
 
@@ -162,7 +163,7 @@ export function gatesOf(roads, polygon) {
                 const p = x.p;
                 // The same road crossing again close by, or two roads meeting at the wall, share one gate
                 if (gates.some((g) => dist(g.p, p) < (g.road === road ? GATE_MERGE_M : 18))) continue;
-                const dir = Math.atan2(b[1] - a[1], b[0] - a[0]);
+                const dir = ExactMath.atan2(b[1] - a[1], b[0] - a[0]);
                 gates.push({ p, dir, road, house: rect(p, dir, 16, 22) });
             }
         }
@@ -236,9 +237,9 @@ export function buildWalls(T) {
                 const b = run[k];
                 const p = lerp(a, b, Math.min(1, left / (dist(a, b) || 1)));
                 if (wall.gates.some((gate) => dist(gate.p, p) < 80)) continue;
-                const along = Math.atan2(b[1] - a[1], b[0] - a[0]);
+                const along = ExactMath.atan2(b[1] - a[1], b[0] - a[0]);
                 let dir = along + Math.PI / 2;
-                if (Math.cos(dir) * (p[0] - C[0]) + Math.sin(dir) * (p[1] - C[1]) < 0) dir += Math.PI;
+                if (ExactMath.cos(dir) * (p[0] - C[0]) + ExactMath.sin(dir) * (p[1] - C[1]) < 0) dir += Math.PI;
                 wall.gates.push({ p, dir, road: null, water: true, house: rect(p, dir, 12, 16) });
             }
         }
@@ -251,7 +252,7 @@ export function buildWalls(T) {
         const siteOf = (v) => {
             const pull = fort.length / Math.max(fort.length, dist(v.p, C)) * 0.5;
             const centre = lerp(v.p, C, Math.min(0.35, Math.max(0.08, pull)));
-            const angle = Math.atan2(C[1] - centre[1], C[0] - centre[0]);
+            const angle = ExactMath.atan2(C[1] - centre[1], C[0] - centre[0]);
             return { centre, angle, polygon: rect(centre, angle, fort.length, fort.breadth) };
         };
         const order = verts.filter((v) => !v.onBank && !wall.gates.some((gate) => dist(gate.p, v.p) < fort.length * 0.6 + 60)).map((v) => ({ v, h: T.hAt(v.p) })).sort((a, b) => b.h - a.h);
@@ -260,7 +261,7 @@ export function buildWalls(T) {
             const { centre, angle, polygon } = siteOf(best.v);
             // The keep stands at the castle's outer end, the palace (a capital's) across its ward
             const keepAt = lerp(centre, best.v.p, 0.25);
-            const palaceAt = [centre[0] + Math.cos(angle) * fort.length * 0.2, centre[1] + Math.sin(angle) * fort.length * 0.2];
+            const palaceAt = [centre[0] + ExactMath.cos(angle) * fort.length * 0.2, centre[1] + ExactMath.sin(angle) * fort.length * 0.2];
             T.castle = {
                 centre,
                 polygon,
@@ -322,7 +323,7 @@ export function straightenGateStreets(T) {
         for (let t = 0; t <= steps; t++) {
             const u = t / steps;
             const p = lerp(from, C, u);
-            const off = bow * Math.sin(Math.PI * u) + kink * Math.sin(3 * Math.PI * u + phase) * Math.sin(Math.PI * u);
+            const off = bow * ExactMath.sin(Math.PI * u) + kink * ExactMath.sin(3 * Math.PI * u + phase) * ExactMath.sin(Math.PI * u);
             street.push([p[0] + n[0] * off, p[1] + n[1] * off]);
         }
         if (street.some((p) => T.wdAt(p) < road.width)) continue;
@@ -366,7 +367,7 @@ export function stampRoadsAndWalls(T) {
 }
 
 export function rect(c, angle, w, h) {
-    const ca = Math.cos(angle);
-    const sa = Math.sin(angle);
+    const ca = ExactMath.cos(angle);
+    const sa = ExactMath.sin(angle);
     return [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]].map(([x, y]) => [c[0] + x * ca - y * sa, c[1] + x * sa + y * ca]);
 }

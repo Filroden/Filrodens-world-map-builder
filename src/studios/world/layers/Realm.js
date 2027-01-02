@@ -1,6 +1,7 @@
 import { Delaunay } from "../../../../vendor/d3-delaunay/d3-delaunay.js";
 import { Digest } from "./Digest.js";
 import { Noise } from "./Noise.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * The underground realm of an Underground map: the network of great caverns on its band and the
@@ -151,8 +152,8 @@ export class Realm {
         // A log-normal size (Box–Muller from two draws)
         const u1 = Math.max(REALM.MIN_UNIFORM, Noise.hash01(i, j, seed, DRAW.SIZE_A));
         const u2 = Noise.hash01(i, j, seed, DRAW.SIZE_B);
-        const normal = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
-        const radiusKm = Math.min(Realm.maxRadiusKm(sizeKm), Math.max(REALM.MIN_RADIUS_KM, sizeKm * Math.exp(REALM.SIZE_SPREAD * normal) * (0.5 + cover)));
+        const normal = Math.sqrt(-2 * ExactMath.log(u1)) * ExactMath.cos(2 * Math.PI * u2);
+        const radiusKm = Math.min(Realm.maxRadiusKm(sizeKm), Math.max(REALM.MIN_RADIUS_KM, sizeKm * ExactMath.exp(REALM.SIZE_SPREAD * normal) * (0.5 + cover)));
         // The seepage above it (the digest's moisture), kept so its floor's biome and its pool stay
         // as made until the caverns are (see UndergroundFloor and Water)
         return { id: `c${i}_${j}`, i, j, x, y, radiusKm: +radiusKm.toFixed(3), rockM: Math.round(rockM), moisture: Math.round(above.moisture * MOISTURE_STEPS) / MOISTURE_STEPS };
@@ -211,7 +212,7 @@ export class Realm {
             const a = triangles[e];
             const b = triangles[e % 3 === 2 ? e - 2 : e + 1];
             const [p, q] = nodes[a].id < nodes[b].id ? [a, b] : [b, a];
-            const lengthPx = Math.hypot(nodes[q].x - nodes[p].x, nodes[q].y - nodes[p].y);
+            const lengthPx = ExactMath.hypot(nodes[q].x - nodes[p].x, nodes[q].y - nodes[p].y);
             const breach = Realm.breachShare(digestAt, [nodes[p].x, nodes[p].y], [nodes[q].x, nodes[q].y], topM);
             edges.push({ a: p, b: q, lengthPx, breach, cost: lengthPx * (1 + REALM.BREACH_COST * breach), key: Noise.hashInts(nodes[p].i, nodes[p].j, nodes[q].i, nodes[q].j, seed) });
         }
@@ -250,7 +251,7 @@ export class Realm {
         for (let k = 0; k < points.length - 1; k++) {
             const [x0, y0] = points[k];
             const [x1, y1] = points[k + 1];
-            const length = Math.hypot(x1 - x0, y1 - y0) || 1;
+            const length = ExactMath.hypot(x1 - x0, y1 - y0) || 1;
             const offset = (Noise.hash01(key, level, k, seed) - 0.5) * wander * length;
             next.push([(x0 + x1) / 2 - ((y1 - y0) / length) * offset, (y0 + y1) / 2 + ((x1 - x0) / length) * offset], [x1, y1]);
         }

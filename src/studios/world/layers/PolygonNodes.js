@@ -1,4 +1,5 @@
 import { simplifyPolyline } from "../mesh/RouteEdits.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * A closed polygon's points edited by hand (Sub B2b2, the Caverns tool): finding the node or side
@@ -29,7 +30,7 @@ export const PolygonNodes = Object.freeze({
         let best = -1;
         let bestD = reach;
         for (let k = 0; k < points.length; k += 2) {
-            const d = Math.hypot(points[k] - x, points[k + 1] - y);
+            const d = ExactMath.hypot(points[k] - x, points[k + 1] - y);
             if (d <= bestD) {
                 best = k / 2;
                 bestD = d;
@@ -55,7 +56,7 @@ export const PolygonNodes = Object.freeze({
             const t = length ? Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / length)) : 0;
             const px = ax + t * dx;
             const py = ay + t * dy;
-            const distance = Math.hypot(px - x, py - y);
+            const distance = ExactMath.hypot(px - x, py - y);
             if (distance <= reach && (!best || distance < best.distance)) best = { index: i + 1, x: px, y: py, distance };
         }
         return best;
@@ -122,7 +123,7 @@ export const PolygonNodes = Object.freeze({
     fromStroke(stroke, tolerance) {
         const kept = simplifyPolyline(stroke, tolerance).flatMap((index) => [stroke[2 * index], stroke[2 * index + 1]]);
         const n = kept.length / 2;
-        if (n > MIN_POLYGON_NODES && Math.hypot(kept[0] - kept[2 * n - 2], kept[1] - kept[2 * n - 1]) <= tolerance) kept.length -= 2;
+        if (n > MIN_POLYGON_NODES && ExactMath.hypot(kept[0] - kept[2 * n - 2], kept[1] - kept[2 * n - 1]) <= tolerance) kept.length -= 2;
         return kept;
     },
 

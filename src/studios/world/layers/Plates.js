@@ -1,5 +1,6 @@
 import { Frame } from "./Frame.js";
 import { Noise } from "./Noise.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * Plate boundaries for the Geology map, from the plates a current Advanced (tectonics) map's
@@ -105,8 +106,8 @@ export class Plates {
         const py = b.my - a.my;
         const vx = b.dx - a.dx;
         const vy = b.dy - a.dy;
-        const rate = Math.hypot(vx, vy);
-        const cos = rate > 0 ? (px * vx + py * vy) / (Math.hypot(px, py) * rate) : 0;
+        const rate = ExactMath.hypot(vx, vy);
+        const cos = rate > 0 ? (px * vx + py * vy) / (ExactMath.hypot(px, py) * rate) : 0;
         let kind = cos < 0 ? "convergent" : "divergent";
         if (Math.abs(cos) < PLATES.TRANSFORM_COS) kind = "transform";
         const convergent = kind === "convergent";
@@ -215,10 +216,10 @@ export class Plates {
     static #reachOf({ plates, sx, sy, rootKm, reach }, own, other, { mx, my }) {
         const ax = other.mx - own.mx;
         const ay = other.my - own.my;
-        const length = Math.hypot(ax, ay);
+        const length = ExactMath.hypot(ax, ay);
         // Distance in mesh units from the position to the bisector, then in km along the normal
         const meshGap = ((mx - own.mx) * -ax + (my - own.my) * -ay) / length + length / 2;
-        const kmPerMesh = Math.hypot((ax / length) * sx, (ay / length) * sy) * rootKm;
+        const kmPerMesh = ExactMath.hypot((ax / length) * sx, (ay / length) * sy) * rootKm;
         const km = meshGap * kmPerMesh;
         if (km > reach) return null;
         const fx = mx + (meshGap * ax) / length;

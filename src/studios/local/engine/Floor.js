@@ -13,6 +13,7 @@
  * Pure: the place's input (Underground.js's) in, its input for the town engine out.
  */
 import { frameFor, planOf } from "./LocalInput.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 export const FLOOR = Object.freeze({
     /**
@@ -51,7 +52,7 @@ export const FLOOR = Object.freeze({
 export function wallsInFrame(cavern, frame) {
     const outline = cavern?.outline;
     if (!outline?.distancesKm?.length) return false;
-    const reach = Math.hypot(frame.width, frame.height) / 2;
+    const reach = ExactMath.hypot(frame.width, frame.height) / 2;
     return outline.distancesKm.some((d) => d < outline.reachKm && d * 1000 < reach);
 }
 
@@ -59,7 +60,7 @@ export function wallsInFrame(cavern, frame) {
 export function waterInFrame(cavern, frame) {
     const water = cavern?.water;
     if (!water?.distancesKm?.length) return false;
-    const reach = Math.hypot(frame.width, frame.height) / 2;
+    const reach = ExactMath.hypot(frame.width, frame.height) / 2;
     return water.distancesKm.some((d) => d < water.capKm && d * 1000 < reach);
 }
 

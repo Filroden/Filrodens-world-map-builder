@@ -2,6 +2,7 @@ import { FILRODENSWMB } from "../../../../config.js";
 import { FeatureDelta } from "./FeatureDelta.js";
 import { LineField } from "./LineField.js";
 import { Volcanoes } from "./Volcanoes.js";
+import * as ExactMath from "../../../../kernel/util/ExactMath.js";
 
 /**
  * A hotspot chain: a line of shield volcanoes left behind as a plate moves over a hotspot, drawn
@@ -57,7 +58,7 @@ export class HotspotFeature {
         const options = HotspotFeature.#settings(fault);
         const radius = fault.thickness * FILRODENSWMB.TECTONICS.FEATURES.HOTSPOT.ISLAND_SHARE;
         const curve = LineField.splinePoints(fault.points, context.centripetal);
-        const length = curve.reduce((sum, point, i) => (i === 0 ? 0 : sum + Math.hypot(point.x - curve[i - 1].x, point.y - curve[i - 1].y)), 0);
+        const length = curve.reduce((sum, point, i) => (i === 0 ? 0 : sum + ExactMath.hypot(point.x - curve[i - 1].x, point.y - curve[i - 1].y)), 0);
         const stations = Volcanoes.walkStations(
             curve,
             length,
@@ -91,7 +92,7 @@ export class HotspotFeature {
         // Sizes spread both ways (lognormally: some islands twice the typical size, some half),
         // and follow the hotspot's output at the time
         const output = 1 + options.pulses * (SIZE.BUSY * station.activity - SIZE.QUIET);
-        const size = Math.max(SIZE.MIN, Math.exp(options.variation * SIZE.SPREAD * noise.fbm(bx / SIZE.LENGTH + SIZE.X, by / SIZE.LENGTH, 2)) * output);
+        const size = Math.max(SIZE.MIN, ExactMath.exp(options.variation * SIZE.SPREAD * noise.fbm(bx / SIZE.LENGTH + SIZE.X, by / SIZE.LENGTH, 2)) * output);
         return {
             // The side offset is along the line's clockwise normal (-dy, dx)
             x: station.x - station.dy * side,
@@ -122,8 +123,8 @@ export class HotspotFeature {
             const reach = main.radius * (VENTS.REACH + VENTS.REACH_SPREAD * roll);
             vents.push({
                 ...main,
-                x: main.x + Math.cos(turn) * reach,
-                y: main.y + Math.sin(turn) * reach,
+                x: main.x + ExactMath.cos(turn) * reach,
+                y: main.y + ExactMath.sin(turn) * reach,
                 radius: main.radius * VENTS.SIZE,
                 top: context.seaLevel + (main.top - context.seaLevel) * VENTS.HEIGHT,
                 age: Math.max(0, main.age - VENTS.YOUNGER),

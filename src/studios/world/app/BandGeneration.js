@@ -15,6 +15,7 @@ import { isKept } from "./Regeneration.js";
 import { UNDERGROUND_INPUTS } from "./RunInputs.js";
 import { RunSources } from "./RunSources.js";
 import { WorldLinks } from "./WorldLinks.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * An Underground map's run (B3b; b3-plan.md §3, case A): Peoples and realms on a band. The run is
@@ -429,7 +430,7 @@ export class BandGeneration {
         if (!towns.length) return;
         const records = new Map(map.caverns.map((record) => [record.id, record]));
         const clearPx = BAND.GATE_CLEAR_KM / surface.kmPerRootPx;
-        const clear = (x, y) => !clearOf.some((point) => Math.hypot(point.x - x, point.y - y) < clearPx);
+        const clear = (x, y) => !clearOf.some((point) => ExactMath.hypot(point.x - x, point.y - y) < clearPx);
         const taken = new Set(marked.map((link) => link.id));
         const generatedMouths = Links.caveMouths({ caverns: map.caverns, digestAt: surface.digestAt, settlements: surface.settlements, kmPerRootPx: surface.kmPerRootPx }).filter((mouth) => !taken.has(mouth.id));
         const mouths = new Map(generatedMouths.map((mouth) => [mouth.generated.key, mouth]));
@@ -481,7 +482,7 @@ export class BandGeneration {
             if (place.cavern) gated.add(place.cavern);
             const above = LinkSeats.built(app, link, LinkSeats.documentOf(app, link.upper))?.pin ?? null;
             const own = above ? WorldLinks.toRoot(app, above.x, above.y) : null;
-            const others = own ? clearOf.filter((point) => Math.hypot(point.x - own.x, point.y - own.y) > OWN_PX) : clearOf;
+            const others = own ? clearOf.filter((point) => ExactMath.hypot(point.x - own.x, point.y - own.y) > OWN_PX) : clearOf;
             const record = { nearSurface: true, gate: link.id, gateAt: { x: link.x, y: link.y }, gateClearKm: nearestKm(others, link, kmPerRootPx) };
             const kept = new Set(place.seat ?? []);
             // The run's figures are on a kept pin already (Generation.#writeSeats), on a hand-placed one as `modelled`
@@ -542,7 +543,7 @@ function report(result, map, top, runId) {
 /** How far a gate stands from the nearest point it keeps clear of, in km to one place; null with none to keep clear of. */
 function nearestKm(points, at, kmPerRootPx) {
     let best = Infinity;
-    for (const point of points) best = Math.min(best, Math.hypot(point.x - at.x, point.y - at.y));
+    for (const point of points) best = Math.min(best, ExactMath.hypot(point.x - at.x, point.y - at.y));
     return Number.isFinite(best) ? round1(best * kmPerRootPx) : null;
 }
 

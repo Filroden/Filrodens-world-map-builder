@@ -1,3 +1,5 @@
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
+
 /**
  * Touch input on the map canvas, turned into what the mouse does there.
  *
@@ -30,9 +32,9 @@ const DOUBLE_TAP = Object.freeze({ MS: 300, PX: 24 });
 /** How much a pinch on a held item grows or shrinks (as a ratio of the fingers' spread) for each resize step. */
 const RESIZE_STEP_RATIO = 1.15;
 
-const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const distance = (a, b) => ExactMath.hypot(a.x - b.x, a.y - b.y);
 const midpoint = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
-const angleDegrees = (a, b) => (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+const angleDegrees = (a, b) => (ExactMath.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
 
 /** The smallest turn (degrees, -180 to 180) from one angle to another. */
 function turnBetween(from, to) {
@@ -224,7 +226,7 @@ export class TouchGestures {
         const turn = Math.round(turnBetween(gesture.angle, angle));
         // Two fingers at one point give no size to compare, so the item keeps the size it has
         const ratio = distance(a, b) / gesture.spread;
-        const steps = ratio > 0 && Number.isFinite(ratio) ? Math.trunc(Math.log(ratio) / Math.log(RESIZE_STEP_RATIO)) : gesture.steps;
+        const steps = ratio > 0 && Number.isFinite(ratio) ? Math.trunc(ExactMath.log(ratio) / ExactMath.log(RESIZE_STEP_RATIO)) : gesture.steps;
         const newSteps = steps - gesture.steps;
         if (turn === 0 && newSteps === 0) return;
         gesture.angle += turn;

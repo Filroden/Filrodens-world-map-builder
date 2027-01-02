@@ -1,4 +1,5 @@
 import { exactHypot, stampRuns, stampSpacing } from "./BrushGeometry.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * Painting a map's ground as strokes, for every map but the Surface map (Sub B2b4): the Geology
@@ -149,7 +150,7 @@ export class PaintStrokes {
         const spacing = stampSpacing(stroke.size);
         const dx = x - cursor.x;
         const dy = y - cursor.y;
-        const length = Math.hypot(dx, dy);
+        const length = ExactMath.hypot(dx, dy);
         if (length < spacing) return { bounds: null, cursor };
         const steps = Math.floor(length / spacing);
         let bounds = null;

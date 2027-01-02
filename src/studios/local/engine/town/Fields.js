@@ -10,6 +10,7 @@
 // place first on gentle ground; meadow along the water; common pasture next; wood or waste beyond.
 import { BUILDING, PLOT, RESERVED } from "./Occupancy.js";
 import { bearingOfVector, centroid, chaikin, clipLinePolygon, compass, dist, exitPoint, lerp, poisson, pointInPolygon, polygonArea, segmentCross, segmentDistance, segmentIndex, shrink, splitByPolyline } from "../Geometry.js";
+import * as ExactMath from "../../../../kernel/util/ExactMath.js";
 
 /** Field seed spacing: a share of the plan's spacing, from FIELD_NEAR times it by the place to
  * (FIELD_NEAR + FIELD_GROWTH) times it FIELD_GROWTH_M out and beyond, varied by noise. */
@@ -216,7 +217,7 @@ export function buildFields(T) {
     const runOn = (points, others) => {
         const extend = (end, before) => {
             const d = [end[0] - before[0], end[1] - before[1]];
-            const L = Math.hypot(d[0], d[1]) || 1;
+            const L = ExactMath.hypot(d[0], d[1]) || 1;
             const far = [end[0] + (d[0] / L) * TRACK_RUN_ON, end[1] + (d[1] / L) * TRACK_RUN_ON];
             let best = null;
             const consider = (a, b) => {
@@ -368,12 +369,12 @@ export function buildFields(T) {
         let a;
         if (best) {
             const t = [best[1][0] - best[0][0], best[1][1] - best[0][1]];
-            a = Math.atan2(t[1], t[0]) + Math.PI / 2;
+            a = ExactMath.atan2(t[1], t[0]) + Math.PI / 2;
         } else a = (sectorAt(p).grain * Math.PI) / 180;
-        return [Math.cos(a + wander), Math.sin(a + wander)];
+        return [ExactMath.cos(a + wander), ExactMath.sin(a + wander)];
     };
     const cells = [];
-    const reach = Math.hypot(W, H);
+    const reach = ExactMath.hypot(W, H);
     const split = (poly, depth) => {
         const area = polygonArea(poly);
         if (area < 400) return;
@@ -400,14 +401,14 @@ export function buildFields(T) {
             }
             for (const across of [true, false]) {
                 const base = across ? v : u;
-                const d = [base[0] * Math.cos(turn) - base[1] * Math.sin(turn), base[0] * Math.sin(turn) + base[1] * Math.cos(turn)];
+                const d = [base[0] * ExactMath.cos(turn) - base[1] * ExactMath.sin(turn), base[0] * ExactMath.sin(turn) + base[1] * ExactMath.cos(turn)];
                 const at = across ? [m[0] + u[0] * (u0 + (u1 - u0) * f), m[1] + u[1] * (u0 + (u1 - u0) * f)] : [m[0] + v[0] * (v0 + (v1 - v0) * f), m[1] + v[1] * (v0 + (v1 - v0) * f)];
                 const cut = splitByPolyline(poly, [[at[0] - d[0] * reach, at[1] - d[1] * reach], [at[0] + d[0] * reach, at[1] + d[1] * reach]]);
                 if (cut.length < 2) continue;
                 let score = 0;
                 for (const piece of cut) {
                     const sh = shapeOf(piece);
-                    score += (Math.abs(Math.log(sh.aspect / FIELD_ASPECT)) + FIELD_SQUARE_WEIGHT * (1 - sh.rect)) * Math.abs(polygonArea(piece));
+                    score += (Math.abs(ExactMath.log(sh.aspect / FIELD_ASPECT)) + FIELD_SQUARE_WEIGHT * (1 - sh.rect)) * Math.abs(polygonArea(piece));
                 }
                 if (!best || score < best.score) best = { score, pieces: cut };
             }
@@ -511,7 +512,7 @@ export function buildFields(T) {
                 for (const q of tile) {
                     const p = [q[0] + tx, q[1] + ty];
                     if (p[0] < xMin || p[0] > xMax || p[1] < yMin || p[1] > yMax) continue;
-                    if (pointInPolygon(p, inner)) trees.push([p[0], p[1], 6 + 3 * ((Math.sin(p[0] * 12.9898 + p[1] * 78.233) * 43758.5453) % 1 + 1) % 1]);
+                    if (pointInPolygon(p, inner)) trees.push([p[0], p[1], 6 + 3 * ((ExactMath.sin(p[0] * 12.9898 + p[1] * 78.233) * 43758.5453) % 1 + 1) % 1]);
                 }
             }
         }
@@ -757,15 +758,15 @@ function placeFarmsteads(T, fields, countryPeople) {
         const field = country[k];
         const corner = field.poly.reduce((best, p) => (nearestWay(p) < nearestWay(best) ? p : best), field.poly[0]);
         const towards = [field.centre[0] - corner[0], field.centre[1] - corner[1]];
-        const length = Math.hypot(towards[0], towards[1]) || 1;
+        const length = ExactMath.hypot(towards[0], towards[1]) || 1;
         const t = [towards[0] / length, towards[1] / length];
         const n = [-t[1], t[0]];
         const size = Math.min(houses, 1 + Math.floor(random.next() * 3));
         let placed = 0;
         for (let h = 0; h < size; h++) {
             const origin = [corner[0] + t[0] * (14 + h * 22) + n[0] * random.range(-6, 6), corner[1] + t[1] * (14 + h * 22) + n[1] * random.range(-6, 6)];
-            const house = rect(origin, Math.atan2(t[1], t[0]) + Math.PI / 2, random.range(10, 14), random.range(6, 8));
-            const barn = rect([origin[0] + n[0] * 14, origin[1] + n[1] * 14], Math.atan2(t[1], t[0]), random.range(10, 14), random.range(6, 7));
+            const house = rect(origin, ExactMath.atan2(t[1], t[0]) + Math.PI / 2, random.range(10, 14), random.range(6, 8));
+            const barn = rect([origin[0] + n[0] * 14, origin[1] + n[1] * 14], ExactMath.atan2(t[1], t[0]), random.range(10, 14), random.range(6, 7));
             if (!occupancy.free(house) || !occupancy.free(barn) || !offRoads(house) || !offRoads(barn)) continue;
             // The grid holds buildings only as finely as its squares: test the farms' own shapes exactly
             if (farmPolys.some((q) => [house, barn].some((p) => convexOverlap(p, q, 0)))) continue;
@@ -781,8 +782,8 @@ function placeFarmsteads(T, fields, countryPeople) {
 }
 
 function rect(c, angle, w, h) {
-    const ca = Math.cos(angle);
-    const sa = Math.sin(angle);
+    const ca = ExactMath.cos(angle);
+    const sa = ExactMath.sin(angle);
     return [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]].map(([x, y]) => [c[0] + x * ca - y * sa, c[1] + x * sa + y * ca]);
 }
 
@@ -811,8 +812,8 @@ function longAxis(poly) {
         syy += (p[1] - c[1]) ** 2;
         sxy += (p[0] - c[0]) * (p[1] - c[1]);
     }
-    const angle = 0.5 * Math.atan2(2 * sxy, sxx - syy);
-    return [Math.cos(angle), Math.sin(angle)];
+    const angle = 0.5 * ExactMath.atan2(2 * sxy, sxx - syy);
+    return [ExactMath.cos(angle), ExactMath.sin(angle)];
 }
 
 /** The road's bearing from the centre, read where it is 250 m out (or at its far end). */
@@ -864,7 +865,7 @@ function convexOverlap(a, b, slack) {
         for (let k = 0; k < poly.length; k++) {
             const p = poly[k];
             const q = poly[(k + 1) % poly.length];
-            const L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+            const L = ExactMath.hypot(q[0] - p[0], q[1] - p[1]) || 1;
             const axis = [-(q[1] - p[1]) / L, (q[0] - p[0]) / L];
             let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
             for (const v of a) { const d = v[0] * axis[0] + v[1] * axis[1]; a0 = Math.min(a0, d); a1 = Math.max(a1, d); }

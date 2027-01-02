@@ -32,6 +32,7 @@ import { lesserRoad } from "./RoadsOut.js";
 import { dryOver } from "../Walls.js";
 import { CAVE } from "../../CaveInput.js";
 import { ESTATES, estateCounts, layOutEstate, pickEstateBlocks, settleEstates } from "./Estates.js";
+import * as ExactMath from "../../../../../kernel/util/ExactMath.js";
 
 export const PLAN = Object.freeze({
     /** People per hectare inside the walls (the reference holds 4,000 to 6,000 in about 23 ha). */
@@ -116,7 +117,7 @@ export const PLAN = Object.freeze({
     // A lane's end keeps this far (m) from another lane's end on the street they meet
     LANE_END_APART_M: 24,
     // ... when the two leave that point within about 35° of each other
-    LANE_FAN_COS: Math.cos((35 * Math.PI) / 180),
+    LANE_FAN_COS: ExactMath.cos((35 * Math.PI) / 180),
     UPPER_SHARE: Object.freeze({ town: 0.2, city: 0.2 }),
     /** Local places of worship (a city's): one per so many people inside, spread through the walls. */
     WORSHIP_PEOPLE: 3500,
@@ -216,12 +217,12 @@ export function buildTwinPlan(T) {
     plan.twinRing = ring;
     const R = (p) => pointInPolygon(p, ring);
     // The square, turned to face the main chamber
-    const toMain = Math.atan2(cave.main.c[1] - tc[1], cave.main.c[0] - tc[0]);
+    const toMain = ExactMath.atan2(cave.main.c[1] - tc[1], cave.main.c[0] - tc[0]);
     const square = rect(tc, toMain, TWIN_SQUARE_M[0], TWIN_SQUARE_M[1]);
     plan.squares = [...(plan.squares ?? []), square];
     occupancy.stampPolygon(square, RESERVED);
     // The broad way: from the nearest of the main chamber's streets to the square's near side
-    const near = [tc[0] + Math.cos(toMain) * (TWIN_SQUARE_M[0] / 2), tc[1] + Math.sin(toMain) * (TWIN_SQUARE_M[0] / 2)];
+    const near = [tc[0] + ExactMath.cos(toMain) * (TWIN_SQUARE_M[0] / 2), tc[1] + ExactMath.sin(toMain) * (TWIN_SQUARE_M[0] / 2)];
     let from = null;
     for (const s of T.streets) for (const q of s.points) if (pointInPolygon(q, plan.ring) && (!from || dist(q, near) < dist(from, near))) from = q;
     const ways = [];
@@ -229,7 +230,7 @@ export function buildTwinPlan(T) {
     // A street across the chamber through the square, from wall to wall of the built ground
     const across = toMain + Math.PI / 2;
     for (const sgn of [1, -1]) {
-        const u = [Math.cos(across) * sgn, Math.sin(across) * sgn];
+        const u = [ExactMath.cos(across) * sgn, ExactMath.sin(across) * sgn];
         const start = [tc[0] + u[0] * (TWIN_SQUARE_M[1] / 2), tc[1] + u[1] * (TWIN_SQUARE_M[1] / 2)];
         const pts = [start];
         for (let d = 8; d < 2000; d += 8) {
@@ -241,7 +242,7 @@ export function buildTwinPlan(T) {
     }
     // The way out of the square opposite the broad way
     {
-        const u = [-Math.cos(toMain), -Math.sin(toMain)];
+        const u = [-ExactMath.cos(toMain), -ExactMath.sin(toMain)];
         const start = [tc[0] + u[0] * (TWIN_SQUARE_M[0] / 2), tc[1] + u[1] * (TWIN_SQUARE_M[0] / 2)];
         const pts = [start];
         for (let d = 8; d < 2000; d += 8) {
@@ -439,7 +440,7 @@ function setGates(T, ring) {
             if (T.castle && T.castle.polygon.some((q, e) => segmentDistance(g, q, T.castle.polygon[(e + 1) % 4]) < PLAN.GATE_CASTLE_CLEAR)) break;
             if (dist(g, cut.p) < PLAN.GATE_MERGE * 2) break;
             const a = ring[best.e], b = ring[(best.e + 1) % n];
-            const dirIn = Math.atan2(g[1] - pts[k][1], g[0] - pts[k][0]);
+            const dirIn = ExactMath.atan2(g[1] - pts[k][1], g[0] - pts[k][0]);
             void a, b;
             const gate = addGate(g, dirIn, best.e);
             road.outside = [...pts.slice(0, k + 1), gate.p];
@@ -449,7 +450,7 @@ function setGates(T, ring) {
             break;
         }
         if (cut.done) continue;
-        const dir = Math.atan2(pts[cut.k + 1][1] - pts[cut.k][1], pts[cut.k + 1][0] - pts[cut.k][0]);
+        const dir = ExactMath.atan2(pts[cut.k + 1][1] - pts[cut.k][1], pts[cut.k + 1][0] - pts[cut.k][0]);
         const gate = addGate(cut.p, dir, cut.e);
         road.outside = [...pts.slice(0, cut.k + 1), gate.p];
         road.gate = gate;
@@ -460,7 +461,7 @@ function setGates(T, ring) {
     let wanted = Math.max(gates.length, PLAN.GATES_MIN[kind], Math.round(perimeter / PLAN.GATE_SPACING[kind]));
     wanted = Math.min(wanted, gates.length + PLAN.GATES_EXTRA_MAX);
     const mid = centroid(ring);
-    const bearingOf = (p) => Math.atan2(p[1] - mid[1], p[0] - mid[0]);
+    const bearingOf = (p) => ExactMath.atan2(p[1] - mid[1], p[0] - mid[0]);
     for (let guard = 0; guard < 20 && gates.length < wanted; guard++) {
         const angles = gates.map((g) => bearingOf(g.p)).sort((a, b) => a - b);
         let best = null;
@@ -476,7 +477,7 @@ function setGates(T, ring) {
             const a = best.from + best.gap * share;
             const hit = rayToRing(mid, a, ring);
             if (!hit || edgeOnBank(hit.e)) continue;
-            const out = [Math.cos(a), Math.sin(a)];
+            const out = [ExactMath.cos(a), ExactMath.sin(a)];
             const beyond = [hit.p[0] + out[0] * 60, hit.p[1] + out[1] * 60];
             if (!T.inFrame(beyond) || T.wdAt(beyond) < 10 || T.wdAt(hit.p) < 10) continue;
             if (T.castle && T.castle.polygon.some((q, k) => segmentDistance(hit.p, q, T.castle.polygon[(k + 1) % 4]) < PLAN.GATE_CASTLE_CLEAR)) continue;
@@ -555,7 +556,7 @@ function mergeRoadsOutside(T, ring) {
 }
 
 function rayToRing(o, a, ring) {
-    const far = [o[0] + Math.cos(a) * 1e5, o[1] + Math.sin(a) * 1e5];
+    const far = [o[0] + ExactMath.cos(a) * 1e5, o[1] + ExactMath.sin(a) * 1e5];
     let best = null;
     for (let e = 0; e < ring.length; e++) {
         const x = segmentCross(o, far, ring[e], ring[(e + 1) % ring.length]);
@@ -571,7 +572,7 @@ function placeMarket(T) {
     // Along the main approach: the road of highest class, else the longest
     const order = { trunk: 0, main: 1, minor: 2 };
     const main = [...T.roads].filter((r) => r.gate).sort((a, b) => (order[a.cls] ?? 3) - (order[b.cls] ?? 3))[0];
-    const angle = main ? Math.atan2(C[1] - main.gate.p[1], C[0] - main.gate.p[0]) : random.range(0, Math.PI);
+    const angle = main ? ExactMath.atan2(C[1] - main.gate.p[1], C[0] - main.gate.p[0]) : random.range(0, Math.PI);
     const M = PLAN.MARKET;
     const area = kind === "city" ? Math.min(M.cityMax, M.cityBase + input.population * M.cityPerHead) : Math.min(M.townMax, M.townBase + input.population * M.townPerHead);
     const ratio = random.range(1.3, 1.8);
@@ -636,7 +637,7 @@ function placeWorship(T, ring) {
         for (let tries = 0; tries < 300; tries++) {
             const a = tries * 2.39996;
             const r = tries * spiral;
-            const p = [target[0] + Math.cos(a) * r, target[1] + Math.sin(a) * r];
+            const p = [target[0] + ExactMath.cos(a) * r, target[1] + ExactMath.sin(a) * r];
             const angle = facing + random.range(-0.1, 0.1);
             const yardPoly = rect(p, angle, yard[0], yard[1]);
             if (!clearOf(yardPoly, label === "great" ? 14 : 8)) continue;
@@ -650,7 +651,7 @@ function placeWorship(T, ring) {
     if (kind === "city") {
         // Beside the market, off the side away from the main approach
         const t = T.marketAngle + Math.PI / 2;
-        place([marketC[0] + Math.cos(t) * (mSize * 0.6 + 75), marketC[1] + Math.sin(t) * (mSize * 0.6 + 75)], [72, 26], [125, 85], "great");
+        place([marketC[0] + ExactMath.cos(t) * (mSize * 0.6 + 75), marketC[1] + ExactMath.sin(t) * (mSize * 0.6 + 75)], [72, 26], [125, 85], "great");
         const inside = (T.wall?.share ?? PLAN.CORE_SHARE) * input.population;
         const local = Math.max(1, Math.round(inside / PLAN.WORSHIP_PEOPLE) - 1);
         const area = polygonArea(ring);
@@ -666,7 +667,7 @@ function placeWorship(T, ring) {
         for (const site of sites) place(site, [30, 12], [52, 40], "local", 2);
     } else {
         const t = T.marketAngle + (random.chance(0.5) ? 1 : -1) * Math.PI / 2;
-        place([marketC[0] + Math.cos(t) * (mSize * 0.55 + 45), marketC[1] + Math.sin(t) * (mSize * 0.55 + 45)], [36, 14], [62, 46], "local", 2.5);
+        place([marketC[0] + ExactMath.cos(t) * (mSize * 0.55 + 45), marketC[1] + ExactMath.sin(t) * (mSize * 0.55 + 45)], [36, 14], [62, 46], "local", 2.5);
     }
     T.worship = worship;
 }
@@ -1271,9 +1272,9 @@ function reservePark(T, R, blocks, labels) {
             if (k < 0 || labels[k] !== b.label) fits = false;
         }
         if (!fits) continue;
-        if (!dryOver(T, Array.from({ length: 16 }, (_, k) => [ax.c[0] + Math.cos((k / 16) * 2 * Math.PI) * reach, ax.c[1] + Math.sin((k / 16) * 2 * Math.PI) * reach]), 2)) continue;
+        if (!dryOver(T, Array.from({ length: 16 }, (_, k) => [ax.c[0] + ExactMath.cos((k / 16) * 2 * Math.PI) * reach, ax.c[1] + ExactMath.sin((k / 16) * 2 * Math.PI) * reach]), 2)) continue;
         plan.park = { c: ax.c, r };
-        const ring = Array.from({ length: 24 }, (_, k) => [ax.c[0] + Math.cos((k / 24) * 2 * Math.PI) * (r + 2), ax.c[1] + Math.sin((k / 24) * 2 * Math.PI) * (r + 2)]);
+        const ring = Array.from({ length: 24 }, (_, k) => [ax.c[0] + ExactMath.cos((k / 24) * 2 * Math.PI) * (r + 2), ax.c[1] + ExactMath.sin((k / 24) * 2 * Math.PI) * (r + 2)]);
         R.stampPolygon(ring, CELL.BARRIER);
         // The block is the same block, its middle taken
         const kept = b.cells.filter((k) => R.cell[k] === CELL.FREE);
@@ -1300,7 +1301,7 @@ function cutBlock(T, R, b, labels, random) {
     for (const turn of [0, 0.3, -0.3, 0.55, -0.55]) for (const off of offsets) tries.push({ off, skew: base + turn });
     let fallback = null;
     for (const { off, skew } of tries) {
-        const v = [ax.v[0] * Math.cos(skew) - ax.v[1] * Math.sin(skew), ax.v[0] * Math.sin(skew) + ax.v[1] * Math.cos(skew)];
+        const v = [ax.v[0] * ExactMath.cos(skew) - ax.v[1] * ExactMath.sin(skew), ax.v[0] * ExactMath.sin(skew) + ax.v[1] * ExactMath.cos(skew)];
         const c = [ax.c[0] + ax.u[0] * off, ax.c[1] + ax.u[1] * off];
         const k0 = R.at(c);
         if (k0 < 0 || labels[k0] !== b.label) {
@@ -1372,7 +1373,7 @@ function laneEndsCrowd(T, a, z) {
             const n = e.points.length;
             for (const [q, q2] of [[e.points[0], e.points[Math.min(n - 1, 3)]], [e.points[n - 1], e.points[Math.max(0, n - 4)]]]) {
                 const u = [q2[0] - q[0], q2[1] - q[1]];
-                const L = Math.hypot(u[0], u[1]) || 1;
+                const L = ExactMath.hypot(u[0], u[1]) || 1;
                 ends.push(q[0], q[1], u[0] / L, u[1] / L);
             }
         }
@@ -1382,7 +1383,7 @@ function laneEndsCrowd(T, a, z) {
     const R2 = PLAN.LANE_END_APART_M * PLAN.LANE_END_APART_M;
     for (const [p, p2] of [[a, z], [z, a]]) {
         let v0 = p2[0] - p[0], v1 = p2[1] - p[1];
-        const L = Math.hypot(v0, v1) || 1;
+        const L = ExactMath.hypot(v0, v1) || 1;
         v0 /= L;
         v1 /= L;
         for (let k = 0; k < ends.length; k += 4) {

@@ -1,6 +1,7 @@
 import { SpatialMath } from "../../../kernel/util/SpatialMath.js";
 import { FILRODENSWMB } from "../../../config.js";
 import { TectonicFeatureEngine } from "./TectonicFeatureEngine.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * Handles signed distance field (SDF) calculations and spatial vector deformations
@@ -213,7 +214,7 @@ export class TectonicEngine {
      * the slope jumps at the edge; the rest of the cross-section is unchanged.
      */
     static #faultProfile(normDist) {
-        const bell = Math.exp(-Math.pow(normDist * this.MATH.GAUSSIAN_SPREAD_STANDARD, 2));
+        const bell = ExactMath.exp(-ExactMath.pow(normDist * this.MATH.GAUSSIAN_SPREAD_STANDARD, 2));
         const taperStart = 1 - this.MATH.EDGE_TAPER;
         if (normDist <= taperStart) return bell;
         if (normDist >= 1) return 0;
@@ -228,13 +229,13 @@ export class TectonicEngine {
         // 1. Calculate normalised direction vector of the fault line
         const dx = p2.x - p1.x;
         const dy = p2.y - p1.y;
-        const len = Math.hypot(dx, dy);
+        const len = ExactMath.hypot(dx, dy);
         if (len === 0) return;
         const nx = dx / len;
         const ny = dy / len;
 
         // 2. Shift magnitude tapers off quadratically from the epicentre
-        const shiftMag = Math.pow(1.0 - normDist, 2) * strength * thickness * side;
+        const shiftMag = ExactMath.pow(1.0 - normDist, 2) * strength * thickness * side;
 
         // 3. Modulate the shift with noise so the tear isn't perfectly surgical
         const jaggedShift = shiftMag * (this.MATH.SLIP_BASE_MODIFIER + noiseFactor * this.MATH.SLIP_NOISE_MODIFIER);
@@ -296,7 +297,7 @@ export class TectonicEngine {
 
                     if (distSq > radiusSq) continue;
 
-                    const falloff = Math.pow(1.0 - distSq / radiusSq, 2);
+                    const falloff = ExactMath.pow(1.0 - distSq / radiusSq, 2);
                     const rawNoise = noise.at(x, y, this.MATH.NOISE_SCALE_VOLCANO);
                     const mappedNoise = (rawNoise + 1.0) / 2.0;
 
@@ -343,7 +344,7 @@ export class TectonicEngine {
         const dy = p2.y - p1.y;
         const lenSq = dx * dx + dy * dy;
 
-        if (lenSq === 0) return Math.pow(px - p1.x, 2) + Math.pow(py - p1.y, 2);
+        if (lenSq === 0) return ExactMath.pow(px - p1.x, 2) + ExactMath.pow(py - p1.y, 2);
 
         let t = ((px - p1.x) * dx + (py - p1.y) * dy) / lenSq;
         t = Math.max(0, Math.min(1, t));
@@ -351,7 +352,7 @@ export class TectonicEngine {
         const projX = p1.x + t * dx;
         const projY = p1.y + t * dy;
 
-        return Math.pow(px - projX, 2) + Math.pow(py - projY, 2);
+        return ExactMath.pow(px - projX, 2) + ExactMath.pow(py - projY, 2);
     }
 
     static #getVectorSide(px, py, p1, p2) {
@@ -364,7 +365,7 @@ export class TectonicEngine {
         for (let i = 0; i < points.length - 1; i++) {
             const p1 = points[i];
             const p2 = points[i + 1];
-            const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+            const dist = ExactMath.hypot(p2.x - p1.x, p2.y - p1.y);
             const steps = Math.floor(dist / stepSize);
 
             for (let s = 0; s <= steps; s++) {

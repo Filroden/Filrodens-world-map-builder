@@ -1,4 +1,5 @@
 import { FILRODENSWMB } from "../../../config.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * The generator's reading of the influences painted on a map (see the mesh's Influences): each
@@ -20,7 +21,7 @@ export const MAX_LEVEL = INFLUENCES.LEVELS;
  * @returns {Float64Array}
  */
 export function levelFactors() {
-    return Float64Array.from({ length: 2 * MAX_LEVEL + 1 }, (_, index) => (index === MAX_LEVEL ? 1 : INFLUENCES.MAX_FACTOR ** ((index - MAX_LEVEL) / MAX_LEVEL)));
+    return Float64Array.from({ length: 2 * MAX_LEVEL + 1 }, (_, index) => (index === MAX_LEVEL ? 1 : ExactMath.pow(INFLUENCES.MAX_FACTOR, (index - MAX_LEVEL) / MAX_LEVEL)));
 }
 
 /**

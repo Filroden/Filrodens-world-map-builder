@@ -3,6 +3,7 @@ import { politicalCost } from "./CellGraph.js";
 import { borderHostility } from "./Borders.js";
 import { searchAll } from "./Search.js";
 import { absorbEnclaves, applyRealmEvents, countyEntry, cultureBarrier, keepRealKingdoms, median, powers, realmEntry, roadsFrom, royalDuchies, tallyCounties } from "./Realms.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * Realms built round the map's own realms, duchies and counties (the user regions of its
@@ -255,7 +256,7 @@ function zoneDuchies(state, counties) {
     // Cities seat duchies, except in a user duchy (that duchy is the user's) or a county standing alone
     const seats = counties.list.filter((county, index) => county.seatTown?.tier === 0 && places[index].duchy === NONE && !places[index].ownState);
     const medianTax = median(seats.map((county) => county.tax));
-    const scale = seats.map((county) => (medianTax / county.tax) ** state.power.duchy);
+    const scale = seats.map((county) => ExactMath.pow(medianTax / county.tax, state.power.duchy));
     const flood = searchAll(state.graph, seats.map((county) => county.seat), state.duchyCost, { scale });
     const list = seats.map((county, id) => duchyEntry(id, county.seat, county.id));
     const seatDuchy = new Map(seats.map((county, id) => [county.id, id]));
@@ -327,7 +328,7 @@ function zoneKingdoms(state, duchies) {
     const eligible = (duchy) => realmOf[duchy] === NONE && !ownState[duchy];
     const royal = royalDuchies({ ...state, cost: state.kingdomCost }, list, eligible);
     const medianTax = median(royal.map((duchy) => list[duchy].tax));
-    const scale = royal.map((duchy) => (medianTax / list[duchy].tax) ** state.power.kingdom);
+    const scale = royal.map((duchy) => ExactMath.pow(medianTax / list[duchy].tax, state.power.kingdom));
     const flood = searchAll(state.graph, royal.map((duchy) => list[duchy].seat), state.kingdomCost, { scale, limit: R.KINGDOM_REACH_KM });
     const kingdomOfDuchy = Int32Array.from(list, (duchy, index) => (eligible(index) ? flood.owner[duchy.seat] : NONE));
     royal.forEach((duchy, index) => (kingdomOfDuchy[duchy] = index));

@@ -1,6 +1,7 @@
 import { FILRODENSWMB } from "../../../config.js";
 import { ROUTE_MODE, computeLeg, distanceField, extractPath, terrainCost } from "./RoutePath.js";
 import { createRoute } from "./Schema.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * Making and changing routes by hand: the cost a transport pays for each step, a route being
@@ -261,12 +262,12 @@ function furthestFromChord(points, first, last) {
     const [ax, ay] = [points[first * 2], points[first * 2 + 1]];
     const [bx, by] = [points[last * 2], points[last * 2 + 1]];
     const [dx, dy] = [bx - ax, by - ay];
-    const length = Math.hypot(dx, dy);
+    const length = ExactMath.hypot(dx, dy);
     let best = { index: first, distance: -1 };
     for (let i = first + 1; i < last; i++) {
         const [px, py] = [points[i * 2] - ax, points[i * 2 + 1] - ay];
         // The perpendicular distance to the chord, or the distance to the point when the chord has no length
-        const distance = length ? Math.abs(px * dy - py * dx) / length : Math.hypot(px, py);
+        const distance = length ? Math.abs(px * dy - py * dx) / length : ExactMath.hypot(px, py);
         if (distance > best.distance) best = { index: i, distance };
     }
     return best;
@@ -305,7 +306,7 @@ export function fillGaps(points, kept, maxGap) {
 function runLengths(points, first, last) {
     const lengths = [0];
     for (let i = first + 1; i <= last; i++) {
-        lengths.push(lengths.at(-1) + Math.hypot(points[i * 2] - points[i * 2 - 2], points[i * 2 + 1] - points[i * 2 - 1]));
+        lengths.push(lengths.at(-1) + ExactMath.hypot(points[i * 2] - points[i * 2 - 2], points[i * 2 + 1] - points[i * 2 - 1]));
     }
     return lengths;
 }
@@ -469,7 +470,7 @@ export function nearestLegCell(session, route, x, y) {
     let best = null;
     route.legs.forEach((leg, legIndex) => {
         for (const cell of leg) {
-            const distance = Math.hypot(mesh.siteX(cell) - x, mesh.siteY(cell) - y);
+            const distance = ExactMath.hypot(mesh.siteX(cell) - x, mesh.siteY(cell) - y);
             if (!best || distance < best.distance) best = { legIndex, cell, distance };
         }
     });
@@ -485,7 +486,7 @@ export function waypointAt(session, route, x, y, reach) {
     let best = -1;
     let bestDistance = reach;
     route.waypoints.forEach((cell, index) => {
-        const distance = Math.hypot(mesh.siteX(cell) - x, mesh.siteY(cell) - y);
+        const distance = ExactMath.hypot(mesh.siteX(cell) - x, mesh.siteY(cell) - y);
         if (distance <= bestDistance) {
             best = index;
             bestDistance = distance;

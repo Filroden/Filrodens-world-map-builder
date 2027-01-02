@@ -9,6 +9,7 @@
 // union of the stretches' waters), so whether a point is wet is exact, not read off a grid.
 import { compass, dist } from "../Geometry.js";
 import { buildCaveShore } from "./Cave.js";
+import * as ExactMath from "../../../../kernel/util/ExactMath.js";
 
 /** The widest stretch's shore lies this far (m) from the frame's middle; the others further. */
 const MAIN_SHORE_M = 170;
@@ -37,20 +38,20 @@ export function buildShore(T) {
     if (input.cave) return buildCaveShore(T);
     const shore = input.shore;
     if (!shore) return null;
-    const reach = Math.hypot(W, H) / 2 + 60;
+    const reach = ExactMath.hypot(W, H) / 2 + 60;
     if (shore.face) return mountainShore(shore.face, reach);
     if (shore.walls) return cavernWalls(shore.walls, noise, shore.water ?? null);
     if (shore.island) {
         const R = ISLAND_SHARE * Math.min(W, H);
-        const radiusAt = (angle) => R + BROAD_WANDER * 1.6 * (noise.fbm(Math.cos(angle) * 1.3 + 7, Math.sin(angle) * 1.3 - 3, 3) - 0.5) * 2 + FINE_WANDER * (noise.value(angle * 14, 5.5) - 0.5) * 2;
+        const radiusAt = (angle) => R + BROAD_WANDER * 1.6 * (noise.fbm(ExactMath.cos(angle) * 1.3 + 7, ExactMath.sin(angle) * 1.3 - 3, 3) - 0.5) * 2 + FINE_WANDER * (noise.value(angle * 14, 5.5) - 0.5) * 2;
         const outline = [];
         const steps = Math.ceil((2 * Math.PI * R) / SHORE_STEP);
         for (let s = 0; s < steps; s++) {
             const a = (s / steps) * 2 * Math.PI;
             const r = radiusAt(a);
-            outline.push([Math.cos(a) * r, Math.sin(a) * r]);
+            outline.push([ExactMath.cos(a) * r, ExactMath.sin(a) * r]);
         }
-        const wetAt = (p) => Math.hypot(p[0], p[1]) > radiusAt(Math.atan2(p[1], p[0]));
+        const wetAt = (p) => ExactMath.hypot(p[0], p[1]) > radiusAt(ExactMath.atan2(p[1], p[0]));
         return { body: shore.body, lines: [], island: { outline, radiusAt }, wetAt, main: islandFront(input, outline, wetAt, reach) };
     }
     let stretches = shore.stretches?.length ? shore.stretches : null;
@@ -103,7 +104,7 @@ function islandFront(input, outline, wetAt, reach) {
     const bearing = lane?.bearing ?? input.shore.side ?? 180;
     const u = compass(bearing);
     const v = [-u[1], u[0]];
-    const furthest = Math.max(...outline.map((p) => Math.hypot(p[0], p[1])));
+    const furthest = Math.max(...outline.map((p) => ExactMath.hypot(p[0], p[1])));
     const at = (t) => {
         const on = (d) => [u[0] * d + v[0] * t, u[1] * d + v[1] * t];
         let d = furthest;
@@ -153,7 +154,7 @@ function mountainShore(face, reach) {
  */
 const WALL = Object.freeze({ WANDER: 0.08, FINE: 14, STEP_DEG: 0.5, BEYOND: 4 });
 /** A vector's bearing (degrees clockwise from north), unrounded, so the wall runs smoothly. */
-const exactBearing = (v) => (((Math.atan2(v[0], -v[1]) * 180) / Math.PI) % 360 + 360) % 360;
+const exactBearing = (v) => (((ExactMath.atan2(v[0], -v[1]) * 180) / Math.PI) % 360 + 360) % 360;
 
 /** A ring round the place from the layer's readings (a distance every few degrees, capped at its
  * reach, beyond which it lies off the map), joined smoothly and wandering a little. */
@@ -170,10 +171,10 @@ function ringFrom(readings, noise, wander, fine, salt) {
         const k = Math.floor(f);
         const t = f - k;
         // Smoothly between the layer's readings (a cosine ease, so the ring has no corners at them)
-        const e = (1 - Math.cos(Math.PI * t)) / 2;
+        const e = (1 - ExactMath.cos(Math.PI * t)) / 2;
         const d = at(k) * (1 - e) + at(k + 1) * e;
         const b = (bearing * Math.PI) / 180;
-        return d * (1 + wander * (noise.fbm(Math.cos(b) * 2.1 + 41 + salt, Math.sin(b) * 2.1 - 17, 3) - 0.5) * 2) + fine * (noise.value(bearing / 3 + 5.5 + salt, 12.1) - 0.5) * 2;
+        return d * (1 + wander * (noise.fbm(ExactMath.cos(b) * 2.1 + 41 + salt, ExactMath.sin(b) * 2.1 - 17, 3) - 0.5) * 2) + fine * (noise.value(bearing / 3 + 5.5 + salt, 12.1) - 0.5) * 2;
     };
 }
 
@@ -187,7 +188,7 @@ function cavernWalls(walls, noise, water) {
     // The first edge on a bearing: the water's shore, or the wall. The town's land ends there, so
     // the engine treats that edge as an island's shore; the wall beyond is drawn as rock.
     const edgeAt = (bearing) => Math.min(waterAt(bearing), wallAt(bearing));
-    const radiusAt = (angle) => edgeAt(exactBearing([Math.cos(angle), Math.sin(angle)]));
+    const radiusAt = (angle) => edgeAt(exactBearing([ExactMath.cos(angle), ExactMath.sin(angle)]));
     const ring = (at) => {
         const points = [];
         for (let b = 0; b < 360; b += WALL.STEP_DEG) {
@@ -207,13 +208,13 @@ function cavernWalls(walls, noise, water) {
         waterAt,
         edgeAt,
         water: water ? { kind: water.kind, outline: ring((b) => Math.min(waterAt(b), wallAt(b) + 50)) } : null,
-        rockAt: (p) => Math.hypot(p[0], p[1]) > wallAt(exactBearing(p)),
+        rockAt: (p) => ExactMath.hypot(p[0], p[1]) > wallAt(exactBearing(p)),
         waterOnly: (p) => {
-            const r = Math.hypot(p[0], p[1]);
+            const r = ExactMath.hypot(p[0], p[1]);
             const b = exactBearing(p);
             return r > waterAt(b) && r <= wallAt(b);
         },
-        wetAt: (p) => Math.hypot(p[0], p[1]) > edgeAt(exactBearing(p)),
+        wetAt: (p) => ExactMath.hypot(p[0], p[1]) > edgeAt(exactBearing(p)),
         main: null,
     };
 }

@@ -2,6 +2,7 @@ import { FILRODENSWMB } from "../../../config.js";
 import { EDGE, portCost, travelCost } from "./CellGraph.js";
 import { affinity, townMix } from "./Cultures.js";
 import { SearchSpace, leastCostPerKm } from "./Search.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * Stage 3: trade rounds and routes.
@@ -427,7 +428,7 @@ function tradeScores(state, flows) {
     for (let cell = 0; cell < graph.count; cell++) {
         if (cells.water[cell]) continue;
         const through = state.townAt[cell] >= 0 || degree[cell] >= T.JUNCTION_DEGREE ? flows.through[cell] : 0;
-        score[cell] = (through + T.PORT_WEIGHT * flows.transfer[cell]) ** T.EXPONENT;
+        score[cell] = ExactMath.pow(through + T.PORT_WEIGHT * flows.transfer[cell], T.EXPONENT);
         total += score[cell];
     }
     return { score, total };

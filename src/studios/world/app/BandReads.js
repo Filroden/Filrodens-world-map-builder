@@ -2,6 +2,7 @@ import { FILRODENSWMB } from "../../../config.js";
 import { Caverns } from "../layers/Caverns.js";
 import { Frame } from "../layers/Frame.js";
 import { WorldLinks } from "./WorldLinks.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /** Each cavern record's heart and radius in root pixels, worked out once (a record is replaced, never changed, when edited). */
 const hearts = new WeakMap();
@@ -72,7 +73,7 @@ export const BandReads = Object.freeze({
             return { x: at.x, y: at.y, r: Caverns.radiusOf(record) * frame.zoom + reachPx };
         });
         return (deposits ?? [])
-            .filter((deposit) => taken.has(String(deposit.id)) && hearts.some((heart) => Math.hypot(heart.x - deposit.x, heart.y - deposit.y) <= heart.r))
+            .filter((deposit) => taken.has(String(deposit.id)) && hearts.some((heart) => ExactMath.hypot(heart.x - deposit.x, heart.y - deposit.y) <= heart.r))
             .map((deposit) => `${deposit.id}:${deposit.x}:${deposit.y}`)
             .sort();
     },
@@ -113,7 +114,7 @@ export const BandReads = Object.freeze({
         const near = (point) => {
             const cx = Math.floor(point.x / cell);
             const cy = Math.floor(point.y / cell);
-            for (let gx = cx - 1; gx <= cx + 1; gx++) for (let gy = cy - 1; gy <= cy + 1; gy++) for (const reach of grid.get(`${gx},${gy}`) ?? []) if (Math.hypot(reach.x - point.x, reach.y - point.y) <= reach.r) return true;
+            for (let gx = cx - 1; gx <= cx + 1; gx++) for (let gy = cy - 1; gy <= cy + 1; gy++) for (const reach of grid.get(`${gx},${gy}`) ?? []) if (ExactMath.hypot(reach.x - point.x, reach.y - point.y) <= reach.r) return true;
             return false;
         };
         return [...surface.settlements, ...BandReads.caseBGates(app)]

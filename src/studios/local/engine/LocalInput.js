@@ -17,6 +17,7 @@
 import { KINDS, prepareMap, readContext } from "./CellContext.js";
 import { bearingOfVector } from "./Geometry.js";
 import { COUNTRY_DENSITY_WITHOUT_RUN, supplyOf, supplyPlanOf, supplyWithoutRun } from "./Supply.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /** Settlement tiers read as the engine's three plans. */
 const VILLAGE_TIERS = new Set(["village", "largeVillage", "hamlet"]);
@@ -128,7 +129,7 @@ function coastsOf(context, frame, port) {
     const all = context.sea?.stretches ?? [];
     const asRead = { water: context.water, shores: all, kindOfPlace: context.kind };
     if (context.kind !== "peninsula") return asRead;
-    const reachKm = Math.hypot(frame.width, frame.height) / 2 / 1000;
+    const reachKm = ExactMath.hypot(frame.width, frame.height) / 2 / 1000;
     let shores = all.filter((stretch) => stretch.km <= reachKm);
     if (shores.length === all.length) return asRead;
     if (!shores.length && port) shores = [all.reduce((a, b) => (b.km < a.km ? b : a))];
@@ -321,7 +322,7 @@ function neighboursOf(source, place) {
     const { map } = source;
     return source.places
         .filter((other) => other.id !== place.id && !NOT_NEIGHBOURS.has(other.kind) && (other.kind !== "hand" || SETTLEMENT_TIERS.has(other.tier)))
-        .map((other) => ({ name: other.name, tier: other.tier, km: Math.hypot(other.x - place.x, other.y - place.y) * map.kmPerPx, bearing: bearingOfVector([other.x - place.x, other.y - place.y]) }))
+        .map((other) => ({ name: other.name, tier: other.tier, km: ExactMath.hypot(other.x - place.x, other.y - place.y) * map.kmPerPx, bearing: bearingOfVector([other.x - place.x, other.y - place.y]) }))
         .filter((other) => other.km < NEIGHBOUR_KM)
         .sort((a, b) => a.km - b.km)
         .slice(0, NEIGHBOURS);

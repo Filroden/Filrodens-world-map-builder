@@ -3,6 +3,7 @@ import { FILRODENSWMB } from "../../../config.js";
 import { RiverNetwork } from "./RiverNetwork.js";
 import { RiverCorridor } from "./RiverCorridor.js";
 import { CatmullRom } from "../../../kernel/util/CatmullRom.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /** Spacing, in map pixels, of the points a custom river's spline is sampled at. */
 const SPLINE_STEP = 0.25;
@@ -110,7 +111,7 @@ export class HydrologyEngine {
             // Calculate a point 5 pixels downstream to ensure the spring spawns inside the trench
             const dx = trueNext.x - trueStart.x;
             const dy = trueNext.y - trueStart.y;
-            const dist = Math.hypot(dx, dy);
+            const dist = ExactMath.hypot(dx, dy);
             const ratio = Math.min(5 / dist, 0.5);
 
             sources.push({
@@ -225,10 +226,10 @@ export class HydrologyEngine {
         const maxY = Math.min(box.maxY, Math.ceil(pt.y + outer));
         for (let y = minY; y <= maxY; y++) {
             for (let x = minX; x <= maxX; x++) {
-                const distance = Math.hypot(x + 0.5 - pt.x, y + 0.5 - pt.y);
+                const distance = ExactMath.hypot(x + 0.5 - pt.x, y + 0.5 - pt.y);
                 if (distance >= outer) continue;
                 const t = Math.max(0, (distance - core) / (outer - core));
-                const amount = drop * 0.5 * (1 + Math.cos(Math.PI * t));
+                const amount = drop * 0.5 * (1 + ExactMath.cos(Math.PI * t));
                 const at = (y - box.minY) * boxWidth + (x - box.minX);
                 if (amount > values[at]) values[at] = amount;
             }

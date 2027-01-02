@@ -1,6 +1,7 @@
 import { Caverns } from "./Caverns.js";
 import { Frame } from "./Frame.js";
 import { Noise } from "./Noise.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * The Aerial map's islands (Layers 4, from P-layers Y4's engine/aerial.mjs; plan §8 question 2):
@@ -113,16 +114,16 @@ export class Islands {
                 if (Noise.hash01(i, j, key, DRAW.KEEP) > ISLAND_RULES.KEEP) continue;
                 const u1 = Math.max(1e-9, Noise.hash01(i, j, key, DRAW.SIZE_A));
                 const u2 = Noise.hash01(i, j, key, DRAW.SIZE_B);
-                const normal = Math.sqrt(-2 * Math.log(u1)) * Math.cos(TAU * u2);
-                const radiusKm = Math.max(smallest, s.sizeKm * Math.min(ISLAND_RULES.MAX_SIZE, Math.max(ISLAND_RULES.MIN_SIZE, Math.exp(ISLAND_RULES.SPREAD * normal))));
+                const normal = Math.sqrt(-2 * ExactMath.log(u1)) * ExactMath.cos(TAU * u2);
+                const radiusKm = Math.max(smallest, s.sizeKm * Math.min(ISLAND_RULES.MAX_SIZE, Math.max(ISLAND_RULES.MIN_SIZE, ExactMath.exp(ISLAND_RULES.SPREAD * normal))));
                 const id = `i${i}_${j}`;
                 out.push(Islands.#record({ id, kind: "island", site: [i, j], x, y, radiusKm, island: id, key, kmPerPx }));
                 const satellites = ISLAND_RULES.FEWEST_SATELLITES + Math.floor(Noise.hash01(i, j, key, DRAW.SATELLITES) * (ISLAND_RULES.MOST_SATELLITES - ISLAND_RULES.FEWEST_SATELLITES + 1));
                 for (let k = 0; k < satellites; k++) {
                     const angle = Noise.hash01(i, j, key, DRAW.ANGLE + k) * TAU;
                     const reach = (1.3 + 0.6 * Noise.hash01(i, j, key, DRAW.OUT + k)) * (radiusKm / kmPerPx);
-                    const sx = x + Math.sin(angle) * reach;
-                    const sy = y - Math.cos(angle) * reach;
+                    const sx = x + ExactMath.sin(angle) * reach;
+                    const sy = y - ExactMath.cos(angle) * reach;
                     const satelliteKm = Math.min(ISLAND_RULES.SATELLITE_KM, Math.max(smallest, radiusKm * (0.2 + 0.15 * Noise.hash01(i, j, key, DRAW.SATELLITE_SIZE + k))));
                     // A satellite as large as its island would be no satellite
                     if (sx < 0 || sy < 0 || sx >= frame.width || sy >= frame.height || satelliteKm > 0.6 * radiusKm) continue;
@@ -170,14 +171,14 @@ export class Islands {
         for (let t = 0; t < ONE_RULES.TRIES; t++) {
             const u1 = Math.max(1e-9, Noise.hash01(t, 0, key, DRAW.SIZE_A));
             const u2 = Noise.hash01(t, 0, key, DRAW.SIZE_B);
-            const normal = Math.sqrt(-2 * Math.log(u1)) * Math.cos(TAU * u2);
-            const radiusKm = Math.max(smallest, s.sizeKm * Math.min(ISLAND_RULES.MAX_SIZE, Math.max(ISLAND_RULES.MIN_SIZE, Math.exp(ISLAND_RULES.SPREAD * normal))));
+            const normal = Math.sqrt(-2 * ExactMath.log(u1)) * ExactMath.cos(TAU * u2);
+            const radiusKm = Math.max(smallest, s.sizeKm * Math.min(ISLAND_RULES.MAX_SIZE, Math.max(ISLAND_RULES.MIN_SIZE, ExactMath.exp(ISLAND_RULES.SPREAD * normal))));
             const radiusPx = radiusKm / kmPerPx;
             // Wholly on the map where it fits, so an island is never mostly off its edge
             const margin = Math.min(radiusPx, frame.width / 2, frame.height / 2);
             const x = margin + Noise.hash01(t, 0, key, DRAW.SITE_X) * (frame.width - 2 * margin);
             const y = margin + Noise.hash01(t, 0, key, DRAW.SITE_Y) * (frame.height - 2 * margin);
-            const rim = Array.from({ length: ONE_RULES.RIM }, (_, k) => [x + Math.cos((TAU * k) / ONE_RULES.RIM) * radiusPx, y + Math.sin((TAU * k) / ONE_RULES.RIM) * radiusPx]);
+            const rim = Array.from({ length: ONE_RULES.RIM }, (_, k) => [x + ExactMath.cos((TAU * k) / ONE_RULES.RIM) * radiusPx, y + ExactMath.sin((TAU * k) / ONE_RULES.RIM) * radiusPx]);
             if (onLand(x, y) || rim.some(([rx, ry]) => onLand(rx, ry))) continue;
             return Islands.#record({ id: "one", kind: "island", site: [t, 0], x, y, radiusKm, island: "one", key, kmPerPx });
         }
@@ -294,7 +295,7 @@ export class Islands {
         for (const [x, y] of inside) {
             let around = 0;
             for (const [ax, ay] of inside) if (Math.abs(ax - x) <= 1.01 * step && Math.abs(ay - y) <= 1.01 * step) around++;
-            const value = around * 4 - Math.hypot(x - mx, y - my) / step;
+            const value = around * 4 - ExactMath.hypot(x - mx, y - my) / step;
             if (value > score) {
                 score = value;
                 best = [x, y];

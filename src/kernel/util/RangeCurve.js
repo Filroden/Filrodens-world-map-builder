@@ -1,4 +1,5 @@
 import { RangeMeasure } from "./RangeMeasure.js";
+import * as ExactMath from "./ExactMath.js";
 
 /**
  * Sliders on a power curve: the slider's position runs evenly from 0 to 1, and the value it sets
@@ -25,7 +26,7 @@ export class RangeCurve {
      * @returns {number}
      */
     static valueAt(position, curve) {
-        const value = Math.max(0, Number(position) || 0) ** curve;
+        const value = ExactMath.pow(Math.max(0, Number(position) || 0), curve);
         return Number(value.toFixed(RangeCurve.DECIMALS));
     }
 
@@ -36,7 +37,7 @@ export class RangeCurve {
      * @returns {number}
      */
     static positionOf(value, curve) {
-        return Math.max(0, Number(value) || 0) ** (1 / curve);
+        return ExactMath.pow(Math.max(0, Number(value) || 0), 1 / curve);
     }
 
     /** Whether an input is a curved slider. */

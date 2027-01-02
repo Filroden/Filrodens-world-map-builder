@@ -1,6 +1,7 @@
 import { UNCLAIMED } from "./Schema.js";
 import { cellsInCircle, connectedCells } from "./OwnerLayer.js";
 import { clearBelow, paintAllow, settleParentKey } from "./RegionEdits.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * Painting regions onto a level's land: a brush (Paint and Erase) and a bucket fill, each run as a
@@ -56,7 +57,7 @@ export function paintAction(mode, invert) {
 export function cellsAlong(mesh, x0, y0, x1, y1, radius) {
     // Discs half a radius apart (never closer than half a cell) overlap enough to leave no gap
     const step = Math.max(radius / 2, mesh.spacing / 2);
-    const length = Math.hypot(x1 - x0, y1 - y0);
+    const length = ExactMath.hypot(x1 - x0, y1 - y0);
     const steps = Math.max(1, Math.ceil(length / step));
     const cells = new Set();
     let hint = mesh.cellAt(clampTo(x0, mesh.width), clampTo(y0, mesh.height));

@@ -1,3 +1,5 @@
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
+
 /**
  * Fewer generated deposits drawn when the map is zoomed out, so their symbols never crowd. Deposits
  * placed by hand are always drawn: they were put there on purpose.
@@ -38,7 +40,7 @@ export class DepositThinning {
         let candidates = (deposits ?? []).filter((deposit) => deposit.made !== "hand");
         for (const deposit of candidates) levels.set(deposit, NEVER);
         for (let level = 0; level <= MAX_LEVEL && candidates.length; level++) {
-            candidates = DepositThinning.#winners(candidates, 2 ** level);
+            candidates = DepositThinning.#winners(candidates, ExactMath.pow(2, level));
             for (const deposit of candidates) levels.set(deposit, level);
             if (candidates.length === 1) {
                 levels.set(candidates[0], MAX_LEVEL);
@@ -55,7 +57,7 @@ export class DepositThinning {
      * @returns {number}
      */
     static levelAt(scale, cellPx) {
-        return Math.min(MAX_LEVEL, Math.round(Math.log2(cellPx / scale)));
+        return Math.min(MAX_LEVEL, Math.round(ExactMath.log2(cellPx / scale)));
     }
 
     /**

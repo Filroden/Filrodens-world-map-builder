@@ -2,6 +2,7 @@ import { Digest, FLAG } from "./Digest.js";
 import { Frame } from "./Frame.js";
 import { Noise } from "./Noise.js";
 import { Plates } from "./Plates.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * The Geology map: what rock lies under each pixel, and the deposits in it (ore, stone, gems,
@@ -274,7 +275,7 @@ export class Geology {
             cell: GEOLOGY.WARP_KM / rootKm,
             px: (GEOLOGY.WARP_KM * GEOLOGY.WARP_SHARE) / frame.kmPerPx,
             // A regional world takes finer octaves, so its edges carry the detail its zoom shows
-            octaves: CLASS_OCTAVES + Math.round(Math.log2(Math.max(1, frame.zoom))),
+            octaves: CLASS_OCTAVES + Math.round(ExactMath.log2(Math.max(1, frame.zoom))),
         };
         for (let y = 0; y < frame.height; y++) rasterRow(raster, samples, frame, seed, warp, y);
         return raster;
@@ -437,7 +438,7 @@ export class Geology {
     static #richnessOf(above, u, v) {
         const draw = Math.max(MIN_DRAW, u);
         const mountain = Math.min(1, Math.max(0, above.heightM) / GEOLOGY.MOUNTAIN_M);
-        const tail = Math.exp(GEOLOGY.RICHNESS_SPREAD * Math.sqrt(-2 * Math.log(draw)) * Math.cos(2 * Math.PI * v));
+        const tail = ExactMath.exp(GEOLOGY.RICHNESS_SPREAD * Math.sqrt(-2 * ExactMath.log(draw)) * ExactMath.cos(2 * Math.PI * v));
         return Math.min(1, Math.max(GEOLOGY.RICHNESS_MIN, GEOLOGY.RICHNESS_MEDIAN * tail * (GEOLOGY.MOUNTAIN_BASE + GEOLOGY.MOUNTAIN_GAIN * mountain)));
     }
 
@@ -559,6 +560,6 @@ export class Geology {
         const dx = b.x - a.x;
         const dy = b.y - a.y;
         const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1)));
-        return Math.hypot(x - a.x - t * dx, y - a.y - t * dy);
+        return ExactMath.hypot(x - a.x - t * dx, y - a.y - t * dy);
     }
 }

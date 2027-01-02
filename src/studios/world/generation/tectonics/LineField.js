@@ -1,5 +1,6 @@
 import { CatmullRom } from "../../../../kernel/util/CatmullRom.js";
 import { FILRODENSWMB } from "../../../../config.js";
+import * as ExactMath from "../../../../kernel/util/ExactMath.js";
 
 /**
  * Coordinates that follow a feature's line: for any pixel near it, `along` (the distance along the
@@ -128,11 +129,11 @@ export class LineField {
         const offsetAt = typeof offset === "function" ? offset : () => offset;
         let along = 0;
         return curve.map((point, i) => {
-            if (i > 0) along += Math.hypot(point.x - curve[i - 1].x, point.y - curve[i - 1].y);
+            if (i > 0) along += ExactMath.hypot(point.x - curve[i - 1].x, point.y - curve[i - 1].y);
             const distance = offsetAt(along);
             const before = curve[Math.max(0, i - 1)];
             const after = curve[Math.min(curve.length - 1, i + 1)];
-            const length = Math.hypot(after.x - before.x, after.y - before.y) || 1;
+            const length = ExactMath.hypot(after.x - before.x, after.y - before.y) || 1;
             const dx = (after.x - before.x) / length;
             const dy = (after.y - before.y) / length;
             // Left of (dx, dy) in screen coordinates (y pointing down) is (dy, -dx)
@@ -154,7 +155,7 @@ export class LineField {
         for (let i = 0; i < this.curve.length - 1; i++) {
             const a = this.curve[i];
             const b = this.curve[i + 1];
-            const segmentLength = Math.hypot(b.x - a.x, b.y - a.y);
+            const segmentLength = ExactMath.hypot(b.x - a.x, b.y - a.y);
             if (segmentLength > 0) this.#measureSegment(a, b, segmentLength, start, distanceSq, reachSq);
             start += segmentLength;
         }
@@ -239,7 +240,7 @@ export class LineField {
 
     static #curveLength(curve) {
         let length = 0;
-        for (let i = 1; i < curve.length; i++) length += Math.hypot(curve[i].x - curve[i - 1].x, curve[i].y - curve[i - 1].y);
+        for (let i = 1; i < curve.length; i++) length += ExactMath.hypot(curve[i].x - curve[i - 1].x, curve[i].y - curve[i - 1].y);
         return length;
     }
 

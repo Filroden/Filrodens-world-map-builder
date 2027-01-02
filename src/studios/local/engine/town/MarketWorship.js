@@ -5,6 +5,7 @@
 import { centroid, chaikinClosed, dist, pointInPolygon, polygonArea, shrink } from "../Geometry.js";
 import { rect } from "./Walls.js";
 import { RESERVED, STREET } from "./Occupancy.js";
+import * as ExactMath from "../../../../kernel/util/ExactMath.js";
 
 /** A town's market place: base area, area per person served, and the most (m²). */
 const MARKET_BASE_M2 = 900;
@@ -38,13 +39,13 @@ export function buildMarket(T) {
         const points = main.points;
         const a = points[Math.max(0, points.length - 8)];
         const b = points[points.length - 1];
-        return Math.atan2(b[1] - a[1], b[0] - a[0]);
+        return ExactMath.atan2(b[1] - a[1], b[0] - a[0]);
     })();
     T.mainRoad = main;
     T.marketAngle = tangent;
     let market;
     if (kind === "city") {
-        market = { kind: "square", polygon: rect([C[0] - Math.cos(tangent) * 40, C[1] - Math.sin(tangent) * 40], tangent, 95, 62) };
+        market = { kind: "square", polygon: rect([C[0] - ExactMath.cos(tangent) * 40, C[1] - ExactMath.sin(tangent) * 40], tangent, 95, 62) };
     } else if (kind === "town") {
         // A market place the town grew round: a square where the roads meet, lying along the main
         // street, sized by the people it serves, a little out of true
@@ -52,7 +53,7 @@ export function buildMarket(T) {
         const ratio = random.range(1.3, 1.9);
         const long = Math.sqrt(area * ratio);
         const short = area / long;
-        const square = rect([C[0] - Math.cos(tangent) * long * 0.25, C[1] - Math.sin(tangent) * long * 0.25], tangent, long, short);
+        const square = rect([C[0] - ExactMath.cos(tangent) * long * 0.25, C[1] - ExactMath.sin(tangent) * long * 0.25], tangent, long, short);
         market = { kind: "place", polygon: square.map((p) => [p[0] + random.range(-0.08, 0.08) * short, p[1] + random.range(-0.08, 0.08) * short]) };
     } else {
         // A green where the roads meet
@@ -68,7 +69,7 @@ export function buildMarket(T) {
         });
         const ring = arms.length >= 3 ? arms : [...arms, [C[0] + random.range(-60, 60), C[1] + random.range(40, 70)]];
         const c0 = centroid(ring);
-        ring.sort((a, b) => Math.atan2(a[1] - c0[1], a[0] - c0[0]) - Math.atan2(b[1] - c0[1], b[0] - c0[0]));
+        ring.sort((a, b) => ExactMath.atan2(a[1] - c0[1], a[0] - c0[0]) - ExactMath.atan2(b[1] - c0[1], b[0] - c0[0]));
         market = { kind: "green", polygon: chaikinClosed(shrink(ring, 8), 2), pond: [c0[0] + random.range(-12, 12), c0[1] + random.range(-12, 12), random.range(7, 11)] };
     }
     occupancy.stampPolygon(market.polygon, RESERVED);
@@ -104,7 +105,7 @@ export function buildWorship(T) {
         for (let tries = 0; tries < 400; tries++) {
             const a = tries * 2.39996;
             const r = 6 + tries * 2.2;
-            const p = [target[0] + Math.cos(a) * r, target[1] + Math.sin(a) * r];
+            const p = [target[0] + ExactMath.cos(a) * r, target[1] + ExactMath.sin(a) * r];
             const angle = (faces ?? facing) + random.range(-0.12, 0.12);
             const yardPoly = rect(p, angle, yard[0], yard[1]);
             if (outside ? !yardPoly.every((q) => T.suburbAt(q) && !pointInPolygon(q, wall.polygon)) : wall && !yardPoly.every((q) => pointInPolygon(q, wall.polygon))) continue;
@@ -132,7 +133,7 @@ export function buildWorship(T) {
     };
     if (kind === "city") {
         const t = T.marketAngle;
-        place([C[0] + Math.cos(t + 1.6) * 120, C[1] + Math.sin(t + 1.6) * 120], [72, 26], [125, 85], "great");
+        place([C[0] + ExactMath.cos(t + 1.6) * 120, C[1] + ExactMath.sin(t + 1.6) * 120], [72, 26], [125, 85], "great");
         // Places of worship spread through the built-up area: their sites thrown inside the walls
         // (or the core) no closer to each other than each one's share of the ground allows
         const inside = wall ? wall.share * input.population : input.population;
@@ -175,12 +176,12 @@ export function buildWorship(T) {
             return d > best.d ? { q, d } : best;
         }, { q: green[0], d: -1 }).q;
         const out = [edge[0] - gc[0], edge[1] - gc[1]];
-        const L = Math.hypot(out[0], out[1]) || 1;
+        const L = ExactMath.hypot(out[0], out[1]) || 1;
         const yard = [44, 34];
         const target = [edge[0] + (out[0] / L) * (yard[1] / 2 + 6), edge[1] + (out[1] / L) * (yard[1] / 2 + 6)];
         // (its entrance end towards the green, whatever the bearing the place's others would take:
         // the porch is at the hall's back along its angle)
-        const facingGreen = Math.atan2(target[1] - gc[1], target[0] - gc[0]);
+        const facingGreen = ExactMath.atan2(target[1] - gc[1], target[0] - gc[0]);
         if (!place(target, [24, 10], yard, "local", false, facingGreen)) place([C[0] + random.range(-60, 60), C[1] + random.range(-60, 60)], [24, 10], yard, "local");
         const w = worship[worship.length - 1];
         if (w) w.churchyard = true;
@@ -203,8 +204,8 @@ function roads_(T) {
 }
 
 export function worshipShape(c, angle, length, width, great) {
-    const ca = Math.cos(angle);
-    const sa = Math.sin(angle);
+    const ca = ExactMath.cos(angle);
+    const sa = ExactMath.sin(angle);
     const at = (t) => [c[0] + ca * length * t, c[1] + sa * length * t];
     if (!great) {
         return [rect(at(0.06), angle, length * 0.72, width), rect(at(-0.38), angle, length * 0.12, width * 0.5), rect(at(0.44), angle, length * 0.12, width * 0.66)];

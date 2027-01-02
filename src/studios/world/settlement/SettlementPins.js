@@ -1,4 +1,5 @@
 import { WORLD_PARTS } from "../config.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * A settlement map follows its place through a re-run (L-surface step 2b; Ken, 2026-11-24): a run
@@ -44,7 +45,7 @@ export const SettlementPins = Object.freeze({
                 const cells = Number.isInteger(old.cell) && Number.isInteger(pin.cell);
                 const sameCell = cells && old.cell === pin.cell;
                 const sameSite = cells && siteOf(old.cell) === siteOf(pin.cell);
-                const distance = Math.hypot((old.x ?? 0) - (pin.x ?? 0), (old.y ?? 0) - (pin.y ?? 0));
+                const distance = ExactMath.hypot((old.x ?? 0) - (pin.x ?? 0), (old.y ?? 0) - (pin.y ?? 0));
                 if (!sameCell && !sameSite && !(distance <= reach)) continue;
                 pairs.push({ old, pin, rank: sameCell ? 0 : sameSite ? 1 : 2, distance });
             }

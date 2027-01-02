@@ -1,5 +1,6 @@
 import { isKept } from "../app/Regeneration.js";
 import { Caverns } from "./Caverns.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * Remake caverns and Refresh from surface on an Underground map's records (Sub B2b1, from P-layers
@@ -111,7 +112,7 @@ export class CavernRemake {
             const own = id ? byId.get(id) : null;
             if (own) {
                 const [hx, hy] = Caverns.heartOf(own);
-                if (Math.hypot(hx - ex, hy - ey) <= END_REACH * Caverns.radiusOf(own) + slack) return own.id;
+                if (ExactMath.hypot(hx - ex, hy - ey) <= END_REACH * Caverns.radiusOf(own) + slack) return own.id;
             }
             return CavernRemake.cavernAt(caverns, ex, ey, slack)?.id ?? null;
         };

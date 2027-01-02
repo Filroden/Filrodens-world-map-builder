@@ -6,6 +6,7 @@
 import { chaikin, compass, distanceTransform, exitPoint, lerp } from "../Geometry.js";
 import { buildShore } from "./Shore.js";
 import { LARGE_FRAME_M } from "./Roads.js";
+import * as ExactMath from "../../../../kernel/util/ExactMath.js";
 
 /** Brook width (m) where the parent has no river through the cell. */
 const BROOK_WIDTH_M = 4;
@@ -42,7 +43,7 @@ export function buildTerrain(T) {
     // It passes the frame's middle at a little distance on a seeded side, so the town stands on
     // one bank with room for its market
     const chord = [leave[0] - enter[0], leave[1] - enter[1]];
-    const chordLength = Math.hypot(chord[0], chord[1]) || 1;
+    const chordLength = ExactMath.hypot(chord[0], chord[1]) || 1;
     const normal = [-chord[1] / chordLength, chord[0] / chordLength];
     const side = rr.chance(0.5) ? 1 : -1;
     // Under the ground a river keeps further from the chamber's middle, clear of its plaza
@@ -62,18 +63,18 @@ export function buildTerrain(T) {
     const ph2 = rr.range(0, 6.28);
     const dense = [];
     let total = 0;
-    for (let k = 0; k + 1 < guide.length; k++) total += Math.hypot(guide[k + 1][0] - guide[k][0], guide[k + 1][1] - guide[k][1]);
+    for (let k = 0; k + 1 < guide.length; k++) total += ExactMath.hypot(guide[k + 1][0] - guide[k][0], guide[k + 1][1] - guide[k][1]);
     let s = 0;
     for (let k = 0; k < guide.length; k++) {
-        if (k) s += Math.hypot(guide[k][0] - guide[k - 1][0], guide[k][1] - guide[k - 1][1]);
+        if (k) s += ExactMath.hypot(guide[k][0] - guide[k - 1][0], guide[k][1] - guide[k - 1][1]);
         const a = guide[Math.max(0, k - 1)];
         const b = guide[Math.min(guide.length - 1, k + 1)];
-        const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        const len = ExactMath.hypot(b[0] - a[0], b[1] - a[1]) || 1;
         const n = [-(b[1] - a[1]) / len, (b[0] - a[0]) / len];
-        const fade = Math.sin(Math.PI * Math.min(1, Math.max(0, s / total)));
+        const fade = ExactMath.sin(Math.PI * Math.min(1, Math.max(0, s / total)));
         // Two waves and a wander, so the bends are not all alike
         const wander = A1 * 0.8 * (noise.fbm(s / (L1 * 0.8) + ph1, ph2 + 4.4, 3) - 0.5) * 2 + (shore ? 0 : total * RIVER_SWING) * (noise.fbm(s / (total / 2.5) + ph2, ph1 - 7.7, 2) - 0.5) * 2;
-        const lateral = fade * (A1 * Math.sin((s / L1) * 6.283 + ph1) + A2 * Math.sin((s / L2) * 6.283 + ph2) + wander);
+        const lateral = fade * (A1 * ExactMath.sin((s / L1) * 6.283 + ph1) + A2 * ExactMath.sin((s / L2) * 6.283 + ph2) + wander);
         dense.push([guide[k][0] + n[0] * lateral, guide[k][1] + n[1] * lateral]);
     }
     river.line = chaikin(dense, 2);
@@ -114,7 +115,7 @@ export function buildTerrain(T) {
     for (let k = 0; k + 1 < river.line.length; k++) {
         const a = river.line[k];
         const b = river.line[k + 1];
-        const steps = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / (g * 0.4)) + 1;
+        const steps = Math.ceil(ExactMath.hypot(b[0] - a[0], b[1] - a[1]) / (g * 0.4)) + 1;
         for (let t = 0; t <= steps; t++) {
             const p = lerp(a, b, t / steps);
             const i = Math.floor((p[0] + W / 2) / g);
@@ -146,10 +147,10 @@ export function buildTerrain(T) {
     const heightAt = (x, y, rd) => {
         const plane = -grade * (x * down[0] + y * down[1]);
         const detail = relief * (noise.fbm(x / 900 + 3.1, y / 900 - 7.7) - 0.5) * 2;
-        const rise = hill * Math.exp(-((x * x + y * y) / (S * 0.22) ** 2));
+        const rise = hill * ExactMath.exp(-((x * x + y * y) / (S * 0.22) ** 2));
         const across = -x * down[1] + y * down[0];
-        const sink = trough * Math.exp(-((across / (S * 0.2)) ** 2));
-        return plane + detail + rise - sink - valleyDepth * Math.exp(-((rd / valleyWidth) ** 2));
+        const sink = trough * ExactMath.exp(-((across / (S * 0.2)) ** 2));
+        return plane + detail + rise - sink - valleyDepth * ExactMath.exp(-((rd / valleyWidth) ** 2));
     };
     const height = new Float32Array(NX * NY);
     const water = new Uint8Array(NX * NY);
@@ -158,7 +159,7 @@ export function buildTerrain(T) {
             const k = j * NX + i;
             // The land falls a little to the water's edge
             // (and rises to the foot of a mountain)
-            const shoreDip = seaDist ? (shore.mountain ? -8 : 4) * Math.exp(-seaDist[k] / 150) : 0;
+            const shoreDip = seaDist ? (shore.mountain ? -8 : 4) * ExactMath.exp(-seaDist[k] / 150) : 0;
             height[k] = heightAt(cellX(i), cellY(j), riverDist[k]) - shoreDip;
             water[k] = riverDist[k] < river.width / 2 || sea[k] ? 1 : 0;
         }

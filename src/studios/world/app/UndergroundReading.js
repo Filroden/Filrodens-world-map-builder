@@ -9,6 +9,7 @@ import { UndergroundFloor } from "../layers/UndergroundFloor.js";
 import { Water } from "../layers/Water.js";
 import { rockOfCode } from "../layers/RockStrokes.js";
 import { bandWords } from "./UndergroundStudio.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * What lies at a point of the Underground map in view (Sub B2a2b2b1), read once for both the
@@ -209,7 +210,7 @@ export class UndergroundReading {
         }
         network.nodes.forEach((node, index) => {
             const place = toMap(frame, node, network);
-            const distance = Math.max(0, Math.hypot(place.x - x, place.y - y) - place.radius);
+            const distance = Math.max(0, ExactMath.hypot(place.x - x, place.y - y) - place.radius);
             if (distance <= reach && !found.has(index)) found.set(index, distance);
         });
         return [...found].map(([index, distance]) => ({ node: network.nodes[index], index, distance })).sort((a, b) => a.distance - b.distance || a.index - b.index);

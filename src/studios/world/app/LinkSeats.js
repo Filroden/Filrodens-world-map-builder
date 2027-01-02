@@ -1,5 +1,6 @@
 import { MAP_TYPES } from "../../../kernel/worlds/WorldRecord.js";
 import { Frame } from "../layers/Frame.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /** How near (map pixels) a link must be to where a run read it for the run's word on it to stand: its point kept to a sixteenth of a pixel, at any zoom. */
 const SAME_POINT_PX = 0.5;
@@ -74,14 +75,14 @@ export const LinkSeats = Object.freeze({
         const entry = (modelRun?.seats?.links ?? []).find((each) => each.link === link.id);
         if (!entry) return null;
         const at = LinkSeats.pointOf(app, link);
-        if (Math.hypot(entry.x - at.x, entry.y - at.y) > SAME_POINT_PX) return null;
+        if (ExactMath.hypot(entry.x - at.x, entry.y - at.y) > SAME_POINT_PX) return null;
         if (!Number.isInteger(entry.place)) return entry.reason ? { reason: entry.reason } : null;
         // The run's own pin, or a settlement pin already standing in its place (of several, the nearest)
         const stands = (pin) => {
             const record = pin.generated ?? pin.modelled;
             return record?.run === modelRun.run && record.sourceId === entry.place && (pin.generated ? pin.generated.kind === "town" : pin.modelled.underground !== true);
         };
-        const distance = (pin) => Math.hypot(pin.x - at.x, pin.y - at.y);
+        const distance = (pin) => ExactMath.hypot(pin.x - at.x, pin.y - at.y);
         const pin = (document.mapPins ?? []).filter(stands).sort((a, b) => distance(a) - distance(b))[0];
         return pin ? { pin } : null;
     },

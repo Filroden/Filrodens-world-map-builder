@@ -1,5 +1,6 @@
 import { FILRODENSWMB } from "../../../config.js";
 import { decodeModelRun } from "../generator/ModelRun.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * The thematic layers' values: what the generator's last run left in each model cell (see
@@ -74,7 +75,7 @@ const WALK_LIMIT = 64;
 export function scalePosition(scale, value) {
     if (!Number.isFinite(value)) return Number.NaN;
     let t;
-    if (scale.kind === "log") t = value <= 0 ? 0 : Math.log(value / scale.min) / Math.log(scale.max / scale.min);
+    if (scale.kind === "log") t = value <= 0 ? 0 : ExactMath.log(value / scale.min) / ExactMath.log(scale.max / scale.min);
     else t = (value - scale.min) / (scale.max - scale.min);
     return Math.min(1, Math.max(0, t));
 }
@@ -672,5 +673,5 @@ function segmentDistance(points, at, x, y) {
     const dy = y1 - y0;
     const length = dx * dx + dy * dy;
     const t = length ? Math.min(1, Math.max(0, ((x - x0) * dx + (y - y0) * dy) / length)) : 0;
-    return Math.hypot(x - (x0 + t * dx), y - (y0 + t * dy));
+    return ExactMath.hypot(x - (x0 + t * dx), y - (y0 + t * dy));
 }

@@ -2,6 +2,7 @@ import { ThematicSource } from "../thematic/ThematicData.js";
 import { bandTravelGraph } from "../travel/TravelGraph.js";
 import { coarseGrid } from "../travel/TravelGrid.js";
 import { UndergroundReading } from "./UndergroundReading.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * What Explore and the Influences tool read of an Underground map that the Surface map works out
@@ -64,7 +65,7 @@ function courseFinder(map, built) {
         const [first, last] = [points[0], points.at(-1)];
         const ax = built.cells.x[end.a];
         const ay = built.cells.y[end.a];
-        const nearFirst = Math.hypot(first.x - ax, first.y - ay) <= Math.hypot(last.x - ax, last.y - ay);
+        const nearFirst = ExactMath.hypot(first.x - ax, first.y - ay) <= ExactMath.hypot(last.x - ax, last.y - ay);
         return nearFirst === startsAtA ? points : [...points].reverse();
     };
 }

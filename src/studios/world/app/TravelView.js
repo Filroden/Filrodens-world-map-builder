@@ -9,6 +9,7 @@ import { dayRings, edgeDays, flagRoute, groundPace, travelConditions, travelFrom
 import { Generation } from "./Generation.js";
 import { RunCells } from "./RunCells.js";
 import { TravelNetwork } from "./TravelNetwork.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /** What this file's caches are kept by: the map document in view (B3c), so each map keeps its own; the studio without one. */
 const keyOf = (app) => app.document ?? app;
@@ -203,7 +204,7 @@ export class TravelView {
         if (!(x >= 0 && y >= 0 && x < app.mapWidth && y < app.mapHeight)) return;
         const reach = T.SNAP_PX / this.#screenScale(app);
         const place = this.#nearestPin(app, { x, y });
-        const start = place && Math.hypot(place.x - x, place.y - y) <= reach ? { x: place.x, y: place.y } : { x, y };
+        const start = place && ExactMath.hypot(place.x - x, place.y - y) <= reach ? { x: place.x, y: place.y } : { x, y };
         this.#save(app, { start: { x: Math.round(start.x), y: Math.round(start.y) } });
         app._repaintVectors?.();
         app.view?.render(["context"]);
@@ -327,7 +328,7 @@ export class TravelView {
         // The journey starts at the point itself: the way to the cell's site is added to every time
         let startClosed = false;
         if (startCell >= 0) {
-            const km = Math.hypot(grid.sites[startCell * 2] - start.x, grid.sites[startCell * 2 + 1] - start.y) * mesh.kmPerPx;
+            const km = ExactMath.hypot(grid.sites[startCell * 2] - start.x, grid.sites[startCell * 2 + 1] - start.y) * mesh.kmPerPx;
             const wet = graph.water[startCell] === 1;
             const pace = wet ? speeds.boat : groundPace(graph, options, startCell);
             const slowed = conditions ? (wet ? conditions.water : conditions.land)[startCell] : 1;
@@ -578,7 +579,7 @@ export class TravelView {
         let bestDistance = Infinity;
         for (const pin of app.mapPins ?? []) {
             if (!pin.name || !Number.isFinite(pin.x) || !Number.isFinite(pin.y)) continue;
-            const distance = Math.hypot(pin.x - point.x, pin.y - point.y);
+            const distance = ExactMath.hypot(pin.x - point.x, pin.y - point.y);
             if (distance < bestDistance) {
                 best = pin;
                 bestDistance = distance;

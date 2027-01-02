@@ -1,4 +1,5 @@
 import { Noise } from "./Noise.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * An Underground map's caverns as records (Sub B2b1, from P-layers Y6): each a polygon in
@@ -107,7 +108,7 @@ export class Caverns {
      * @returns {number}
      */
     static nodeCount(radiusPx) {
-        const n = SHAPE.MIN_NODES + SHAPE.NODES_PER_DOUBLING * Math.log2(Math.max(1, radiusPx));
+        const n = SHAPE.MIN_NODES + SHAPE.NODES_PER_DOUBLING * ExactMath.log2(Math.max(1, radiusPx));
         return Math.min(SHAPE.MAX_NODES, Math.round(n));
     }
 
@@ -128,7 +129,7 @@ export class Caverns {
 
     static #walkOnce(random, n) {
         const between = (min, max) => min + (max - min) * random();
-        const gaussian = () => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(TAU * random());
+        const gaussian = () => Math.sqrt(-2 * ExactMath.log(1 - random())) * ExactMath.cos(TAU * random());
         const deviation = between(SHAPE.TURN_DEVIATION.MIN, SHAPE.TURN_DEVIATION.MAX);
         const turns = Array.from({ length: n }, () => TAU / n + deviation * gaussian());
         const correction = (TAU - turns.reduce((sum, turn) => sum + turn, 0)) / n;
@@ -136,7 +137,7 @@ export class Caverns {
         const steps = turns.map((turn) => {
             heading += turn + correction;
             const length = between(SHAPE.STEP_LENGTH.MIN, SHAPE.STEP_LENGTH.MAX);
-            return [Math.cos(heading) * length, Math.sin(heading) * length];
+            return [ExactMath.cos(heading) * length, ExactMath.sin(heading) * length];
         });
         // The steps' mean taken off each, so the walk closes
         const gx = steps.reduce((sum, p) => sum + p[0], 0) / n;
@@ -152,7 +153,7 @@ export class Caverns {
         // Stretched along a random axis (area kept), then centred and scaled to the unit disc's area
         const rotation = random() * TAU;
         const stretch = 1 + random() * random() * SHAPE.MAX_STRETCH;
-        const [c, s] = [Math.cos(rotation), Math.sin(rotation)];
+        const [c, s] = [ExactMath.cos(rotation), ExactMath.sin(rotation)];
         points = points.map(([px, py]) => {
             const u = (px * c + py * s) * Math.sqrt(stretch);
             const v = (-px * s + py * c) / Math.sqrt(stretch);
@@ -262,7 +263,7 @@ export class Caverns {
     static field(records, { seed, zoom = 1, fracture = FRACTURE.DEFAULT }) {
         const warp = FRACTURE.WARP * fracture;
         const edge = FRACTURE.EDGE * fracture;
-        const octaves = FRACTURE.BASE_OCTAVES + Math.round(Math.log2(Math.max(1, zoom)));
+        const octaves = FRACTURE.BASE_OCTAVES + Math.round(ExactMath.log2(Math.max(1, zoom)));
         const shapes = records.map((record) => {
             const r = Math.max(Caverns.radiusOf(record), FRACTURE.MIN_RADIUS_PX);
             const pts = record.points;

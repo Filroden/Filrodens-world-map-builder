@@ -1,3 +1,5 @@
+import * as ExactMath from "../../../../kernel/util/ExactMath.js";
+
 /**
  * Small numeric helpers shared by the tectonic features.
  */
@@ -33,7 +35,7 @@ export class FeatureMath {
     /** A Gaussian bump of height 1 centred on `centre`, `width` wide (its standard spread). */
     static bump(value, centre, width) {
         const t = (value - centre) / width;
-        return Math.exp(-t * t);
+        return ExactMath.exp(-t * t);
     }
 
     /**

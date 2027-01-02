@@ -1,4 +1,5 @@
 import { MinHeap } from "../../../kernel/util/MinHeap.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * Least-cost searches over the cell graph: plain, multi-source (each cell goes to the source that
@@ -128,7 +129,7 @@ export class SearchSpace {
         const scale = this.graph.kmPerPx * perKm;
         const tx = x[target];
         const ty = y[target];
-        return (cell) => Math.hypot(x[cell] - tx, y[cell] - ty) * scale;
+        return (cell) => ExactMath.hypot(x[cell] - tx, y[cell] - ty) * scale;
     }
 }
 

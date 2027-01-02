@@ -1,4 +1,5 @@
 import { FILRODENSWMB } from "../../config.js";
+import * as ExactMath from "../util/ExactMath.js";
 
 /**
  * The world's unit: the name every distance, area and height the studio shows is written in, how
@@ -122,7 +123,7 @@ export function placesFor(value) {
 export function stepPlaces(step) {
     if (!(step > 0)) return 0;
     let places = 0;
-    while (places < UNIT.MAX_STEP_PLACES && Math.abs(Math.round(step * DECIMAL_BASE ** places) - step * DECIMAL_BASE ** places) > 1e-9 * DECIMAL_BASE ** places) places++;
+    while (places < UNIT.MAX_STEP_PLACES && Math.abs(Math.round(step * ExactMath.pow(DECIMAL_BASE, places)) - step * ExactMath.pow(DECIMAL_BASE, places)) > 1e-9 * ExactMath.pow(DECIMAL_BASE, places)) places++;
     return places;
 }
 
@@ -136,13 +137,13 @@ export function stepPlaces(step) {
  */
 export function niceDistance(value) {
     if (!(value > 0)) return UNIT.NICE_STEPS[0];
-    const power = Math.floor(Math.log10(value));
+    const power = Math.floor(ExactMath.log10(value));
     let best = null;
     // The steps of this decade and the first of the next, so 8 can round up to 10
     for (const exponent of [power, power + 1]) {
         for (const step of UNIT.NICE_STEPS) {
-            const candidate = step * DECIMAL_BASE ** exponent;
-            const distance = Math.abs(Math.log(candidate / value));
+            const candidate = step * ExactMath.pow(DECIMAL_BASE, exponent);
+            const distance = Math.abs(ExactMath.log(candidate / value));
             if (best === null || distance < best.distance) best = { candidate, distance };
         }
     }

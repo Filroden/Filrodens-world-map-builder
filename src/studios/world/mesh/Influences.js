@@ -1,6 +1,7 @@
 import { FILRODENSWMB } from "../../../config.js";
 import { OwnerLayer, cellsInCircle, decodeOwners, encodeOwners, mergePatchList } from "./OwnerLayer.js";
 import { cellLookup } from "./Resample.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * The influences painted on a map: for each kind (food capacity, security), a signed value per
@@ -250,7 +251,7 @@ export class InfluenceStroke {
             changed += this.#dabAt(x0, y0, radius);
             this.#travelled = 0;
         }
-        const length = Math.hypot(x1 - x0, y1 - y0);
+        const length = ExactMath.hypot(x1 - x0, y1 - y0);
         let along = spacing - this.#travelled;
         while (along <= length) {
             const t = along / length;
@@ -280,7 +281,7 @@ export class InfluenceStroke {
         const values = [];
         for (const cell of cellsInCircle(this.#mesh, x, y, radius)) {
             if (this.#direction !== 0 && this.#land && this.#land[cell] !== 1) continue;
-            const weight = brushWeight(Math.hypot(this.#mesh.siteX(cell) - x, this.#mesh.siteY(cell) - y), radius, this.#feather);
+            const weight = brushWeight(ExactMath.hypot(this.#mesh.siteX(cell) - x, this.#mesh.siteY(cell) - y), radius, this.#feather);
             if (weight <= 0) continue;
             const value = this.#moved(this.#current.get(cell) ?? this.#layer.owners[cell], this.#perDab * weight);
             this.#current.set(cell, value);

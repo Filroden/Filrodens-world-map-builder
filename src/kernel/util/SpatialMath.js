@@ -1,5 +1,6 @@
 import { FILRODENSWMB } from "../../config.js";
 import { CatmullRom } from "./CatmullRom.js";
+import * as ExactMath from "./ExactMath.js";
 
 export class SpatialMath {
     /**
@@ -36,12 +37,12 @@ export class SpatialMath {
                 const p1 = vector.points[i];
                 const p2 = vector.points[i + 1];
 
-                const lengthSq = Math.pow(p1.x - p2.x, 2) + Math.pow(p1.y - p2.y, 2);
+                const lengthSq = ExactMath.pow(p1.x - p2.x, 2) + ExactMath.pow(p1.y - p2.y, 2);
                 const t = lengthSq === 0 ? 0 : Math.max(0, Math.min(1, ((x - p1.x) * (p2.x - p1.x) + (y - p1.y) * (p2.y - p1.y)) / lengthSq));
 
                 const projX = p1.x + t * (p2.x - p1.x);
                 const projY = p1.y + t * (p2.y - p1.y);
-                const dist = Math.hypot(x - projX, y - projY);
+                const dist = ExactMath.hypot(x - projX, y - projY);
 
                 if (dist < closest.dist && dist <= threshold) {
                     closest = { vector, insertIndex: i + 1, dist, projX, projY };
@@ -81,12 +82,12 @@ export class SpatialMath {
                     const p1 = region.points[i];
                     const p2 = region.points[(i + 1) % region.points.length];
 
-                    const lengthSquared = Math.pow(p1.x - p2.x, 2) + Math.pow(p1.y - p2.y, 2);
+                    const lengthSquared = ExactMath.pow(p1.x - p2.x, 2) + ExactMath.pow(p1.y - p2.y, 2);
                     let t = lengthSquared === 0 ? 0 : Math.max(0, Math.min(1, ((x - p1.x) * (p2.x - p1.x) + (y - p1.y) * (p2.y - p1.y)) / lengthSquared));
 
                     const projX = p1.x + t * (p2.x - p1.x);
                     const projY = p1.y + t * (p2.y - p1.y);
-                    const dist = Math.hypot(x - projX, y - projY);
+                    const dist = ExactMath.hypot(x - projX, y - projY);
 
                     if (dist < closest.dist && dist <= threshold) {
                         closest = { region, insertIndex: i + 1, dist, projX, projY };
@@ -128,12 +129,12 @@ export class SpatialMath {
             const p1 = taggedPoints[i];
             const p2 = taggedPoints[i + 1];
 
-            const lengthSq = Math.pow(p1.x - p2.x, 2) + Math.pow(p1.y - p2.y, 2);
+            const lengthSq = ExactMath.pow(p1.x - p2.x, 2) + ExactMath.pow(p1.y - p2.y, 2);
             const t = lengthSq === 0 ? 0 : Math.max(0, Math.min(1, ((x - p1.x) * (p2.x - p1.x) + (y - p1.y) * (p2.y - p1.y)) / lengthSq));
 
             const projX = p1.x + t * (p2.x - p1.x);
             const projY = p1.y + t * (p2.y - p1.y);
-            const dist = Math.hypot(x - projX, y - projY);
+            const dist = ExactMath.hypot(x - projX, y - projY);
 
             if (dist <= threshold && (!best || dist < best.dist)) {
                 const insertIndex = t >= 0.5 ? p2.insertIndex : p1.insertIndex;

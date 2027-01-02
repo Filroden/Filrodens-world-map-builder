@@ -5,6 +5,7 @@ import { GroundRelief } from "./GroundRelief.js";
 import { AlongTable, LineField } from "./LineField.js";
 import { CoarseField, DetailedField } from "./FeatureNoise.js";
 import { Volcanoes } from "./Volcanoes.js";
+import * as ExactMath from "../../../../kernel/util/ExactMath.js";
 
 const { smoothstep } = FeatureMath;
 
@@ -76,7 +77,7 @@ export class RiftFeature {
             // Which side the master fault is on: -1 (clockwise side) to 1 (anticlockwise side).
             // The walls swap sharply; the shoulders and floor tilt follow a gentler version, since a
             // sharp swap in their height shows as a step across the whole shoulder.
-            master: table((b) => Math.tanh(MASTER_SHARPNESS * RiftFeature.#masterNoise(b, noise))),
+            master: table((b) => ExactMath.tanh(MASTER_SHARPNESS * RiftFeature.#masterNoise(b, noise))),
             masterSoft: table((b) => RiftFeature.#masterNoise(b, noise)),
             basin: table((b) => 1 - settings.BASIN_VARIATION + settings.BASIN_VARIATION * noise.fbm(b / settings.BASIN_LENGTH + ALONG_OFFSETS.BASIN, ALONG_OFFSETS.BASIN_Y, 2)),
         };
@@ -101,7 +102,7 @@ export class RiftFeature {
         const onMasterSoft = 0.5 + 0.5 * softMaster * side;
         const walls = RiftFeature.#walls(x, y, across, shape.walls[offset > 0 ? 0 : 1]);
         const drop = walls.master * onMaster + walls.ramp * (1 - onMaster);
-        const tilt = 1 + settings.TILT * softMaster * Math.tanh(offset / (halfWidth * settings.FLOOR));
+        const tilt = 1 + settings.TILT * softMaster * ExactMath.tanh(offset / (halfWidth * settings.FLOOR));
 
         const floor = 1 - smoothstep(settings.FLOOR * FLOOR_EDGE, settings.FLOOR, across);
         const shoulderShape = FeatureMath.bump(across, settings.WALL_END + SHOULDER_PEAK, SHOULDER_WIDTH) * smoothstep(settings.FLOOR, settings.WALL_END, across) * (1 - smoothstep(SHOULDER_FADE.FROM, SHOULDER_FADE.TO, across));

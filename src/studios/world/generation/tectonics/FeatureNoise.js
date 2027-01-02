@@ -1,4 +1,5 @@
 import { FILRODENSWMB } from "../../../../config.js";
+import * as ExactMath from "../../../../kernel/util/ExactMath.js";
 
 /**
  * Noise for the tectonic features, read in pixels of a BASELINE_DIMENSION world.
@@ -25,7 +26,7 @@ export class FeatureNoise {
         // Baseline pixels per map pixel: converts lengths along a line or across it
         this.perPixel = this.toBaseline / this.zoom;
         const density = (this.zoom * frame.rootSize) / FILRODENSWMB.LIMITS.BASELINE_DIMENSION;
-        this.detail = density > 1 ? Math.round(Math.log2(density)) : 0;
+        this.detail = density > 1 ? Math.round(ExactMath.log2(density)) : 0;
     }
 
     /** A map pixel's x position in baseline pixels. */
@@ -55,7 +56,7 @@ export class FeatureNoise {
             amplitude *= 0.5;
             frequency *= 2;
         }
-        return Math.tanh(total / norm);
+        return ExactMath.tanh(total / norm);
     }
 
     /**
@@ -175,9 +176,9 @@ export class DetailedField {
         for (let i = 0, amplitude = 1; i < octaves; i++, amplitude *= 0.5) norm += amplitude;
         this.norm = norm;
         // The first detail layer continues the coarse layers' halving amplitude and doubling frequency
-        this.detailAmplitude = 0.5 ** octaves;
-        this.detailFrequency = 2 ** octaves;
-        const finest = wavelength / 2 ** (octaves - 1);
+        this.detailAmplitude = ExactMath.pow(0.5, octaves);
+        this.detailFrequency = ExactMath.pow(2, octaves);
+        const finest = wavelength / ExactMath.pow(2, octaves - 1);
         this.coarse = new CoarseField(bounds, CoarseField.stepFor(finest, noise), (x, y) => this.#coarseLayers(x, y));
     }
 
@@ -196,7 +197,7 @@ export class DetailedField {
                 frequency *= 2;
             }
         }
-        return Math.tanh(total / this.norm);
+        return ExactMath.tanh(total / this.norm);
     }
 
     /** The sum of the coarse layers at map position (x, y). */

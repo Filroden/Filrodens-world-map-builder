@@ -11,6 +11,7 @@ import { worshipShape } from "../MarketWorship.js";
 import { RESERVED, STREET } from "../Occupancy.js";
 import { dryOver } from "../Walls.js";
 import { growFaubourgs } from "./Faubourgs.js";
+import * as ExactMath from "../../../../../kernel/util/ExactMath.js";
 
 export const SUBURBS = Object.freeze({
     /** People per hectare of suburban ground, and how much more ground than the houses need. */
@@ -130,7 +131,7 @@ export function buildPlanSuburbs(T, ring, { cutRingBlocks }) {
             }
         }
         for (const gate of plan.gates) {
-            const d = [Math.cos(gate.dir ?? 0), Math.sin(gate.dir ?? 0)];
+            const d = [ExactMath.cos(gate.dir ?? 0), ExactMath.sin(gate.dir ?? 0)];
             const out = [[gate.p[0] + d[0] * g * 2, gate.p[1] + d[1] * g * 2], [gate.p[0] - d[0] * g * 2, gate.p[1] - d[1] * g * 2]].find((q) => !pointInPolygon(q, ring));
             const k = out ? T.cellOf(out) : -1;
             if (k >= 0) {
@@ -369,8 +370,8 @@ export function buildPlanSuburbs(T, ring, { cutRingBlocks }) {
             // Between a great city's rings the focal points have theirs
             if (T.outerWall && pointInPolygon(m, T.outerWall.polygon)) continue;
             const a = l.points[0], b = l.points[l.points.length - 1];
-            const angle = Math.atan2(b[1] - a[1], b[0] - a[0]);
-            const n = [-Math.sin(angle), Math.cos(angle)];
+            const angle = ExactMath.atan2(b[1] - a[1], b[0] - a[0]);
+            const n = [-ExactMath.sin(angle), ExactMath.cos(angle)];
             for (const side of [1, -1]) {
                 const c = [m[0] + n[0] * side * 24, m[1] + n[1] * side * 24];
                 const yard = rect(c, angle, 52, 36);
@@ -469,7 +470,7 @@ function buildWeb({ T, random, outward, ring, taken, kind }) {
             }
             if (part.length < 5) return;
             const probe = part[Math.min(part.length - 1, 15)];
-            spokes.push({ id: `road${r}`, road: true, points: part, depth: part.map(ringD), angle: Math.atan2(probe[1] - O[1], probe[0] - O[0]) });
+            spokes.push({ id: `road${r}`, road: true, points: part, depth: part.map(ringD), angle: ExactMath.atan2(probe[1] - O[1], probe[0] - O[0]) });
         });
         // More spokes in the gaps between them
         const radius = Math.sqrt(Math.abs(polygonAreaOf(base.ring)) / Math.PI);
@@ -486,15 +487,15 @@ function buildWeb({ T, random, outward, ring, taken, kind }) {
                 if (!hit) continue;
                 const id = `spoke${bi}-${n++}`;
                 const ids = new Set([id]);
-                const out = [Math.cos(a), Math.sin(a)];
+                const out = [ExactMath.cos(a), ExactMath.sin(a)];
                 let p = [hit[0] + out[0] * (SUBURBS.WALL_CLEAR + 3), hit[1] + out[1] * (SUBURBS.WALL_CLEAR + 3)];
                 if (!ok(p, ids)) continue;
                 const pts = [p];
                 const phase = random.range(0, 100);
                 for (let step = 0; step < 400; step++) {
-                    const radial = Math.atan2(p[1] - O[1], p[0] - O[0]);
+                    const radial = ExactMath.atan2(p[1] - O[1], p[0] - O[0]);
                     const turn = SUBURBS.SPOKE_WANDER * (T.noise.value(phase + step * 0.06, phase) - 0.5) * 2;
-                    const q = [p[0] + Math.cos(radial + turn) * 8, p[1] + Math.sin(radial + turn) * 8];
+                    const q = [p[0] + ExactMath.cos(radial + turn) * 8, p[1] + ExactMath.sin(radial + turn) * 8];
                     if (!ok(q, ids)) break;
                     pts.push(q);
                     p = q;
@@ -566,7 +567,7 @@ function buildWeb({ T, random, outward, ring, taken, kind }) {
 }
 
 function rayHit(o, a, ring) {
-    const far = [o[0] + Math.cos(a) * 1e5, o[1] + Math.sin(a) * 1e5];
+    const far = [o[0] + ExactMath.cos(a) * 1e5, o[1] + ExactMath.sin(a) * 1e5];
     let best = null;
     for (let k = 0; k < ring.length; k++) {
         const p = ring[k], q = ring[(k + 1) % ring.length];
@@ -608,7 +609,7 @@ function placeFocals(T, ring, outward, random) {
             const plazaD = random.range(30, 40);
             const plaza = rect(p, angle, random.range(40, 55), plazaD);
             if (!T.occupancy.free(plaza) || !dryOver(T, plaza, 4)) continue;
-            const u = [Math.cos(a), Math.sin(a)];
+            const u = [ExactMath.cos(a), ExactMath.sin(a)];
             // The yard stands on the square, its entrance end towards it, so its door opens onto it
             const wc = [p[0] + u[0] * (plazaD / 2 + 19), p[1] + u[1] * (plazaD / 2 + 19)];
             const yard = rect(wc, angle, 52, 36);
@@ -637,7 +638,7 @@ function outerWallRound(T, ring, cost, { cells, cellX, cellY, insideGrid, dryGri
     const O = SUBURBS.OUTER;
     const C = centroid(ring);
     const B = O.bins;
-    const binOf = (x, y) => ((Math.round((Math.atan2(y - C[1], x - C[0]) / (2 * Math.PI)) * B) % B) + B) % B;
+    const binOf = (x, y) => ((Math.round((ExactMath.atan2(y - C[1], x - C[0]) / (2 * Math.PI)) * B) % B) + B) % B;
     const inner = [];
     for (let b = 0; b < B; b++) {
         const hit = rayHit(C, (b / B) * 2 * Math.PI, ring);
@@ -646,7 +647,7 @@ function outerWallRound(T, ring, cost, { cells, cellX, cellY, insideGrid, dryGri
     const margin = 150;
     const frameR = (a) => {
         // How far from C the frame lets the wall go in this direction
-        const d = [Math.cos(a), Math.sin(a)];
+        const d = [ExactMath.cos(a), ExactMath.sin(a)];
         let r = Infinity;
         for (const [lim, comp] of [[T.W / 2 - margin - C[0], d[0]], [-T.W / 2 + margin - C[0], d[0]], [T.H / 2 - margin - C[1], d[1]], [-T.H / 2 + margin - C[1], d[1]]]) if (comp !== 0 && lim / comp > 0) r = Math.min(r, lim / comp);
         return r;
@@ -660,7 +661,7 @@ function outerWallRound(T, ring, cost, { cells, cellX, cellY, insideGrid, dryGri
         for (let m = 0; m < n; m++) {
             const k = cellsByCost[m];
             const x = cellX(k % T.NX), y = cellY((k / T.NX) | 0);
-            per[binOf(x, y)].push(Math.hypot(x - C[0], y - C[1]));
+            per[binOf(x, y)].push(ExactMath.hypot(x - C[0], y - C[1]));
         }
         const raw = per.map((list, b) => {
             if (!list.length) return inner[b] + O.clear;
@@ -686,7 +687,7 @@ function outerWallRound(T, ring, cost, { cells, cellX, cellY, insideGrid, dryGri
             const b0 = Math.floor(u) % B, b1 = (b0 + 1) % B, f = u - Math.floor(u);
             const r = profile[b0] * (1 - f) + profile[b1] * f;
             const a = (u / B) * 2 * Math.PI;
-            pts.push([C[0] + Math.cos(a) * r, C[1] + Math.sin(a) * r]);
+            pts.push([C[0] + ExactMath.cos(a) * r, C[1] + ExactMath.sin(a) * r]);
         }
         return pts;
     };

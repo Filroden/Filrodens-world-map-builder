@@ -4,6 +4,7 @@ import { Frame } from "../layers/Frame.js";
 import { Islands } from "../layers/Islands.js";
 import { VectorHistory } from "./VectorHistory.js";
 import { WorldLinks } from "./WorldLinks.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /** How near its island's heart an anchor stands to count as never moved by the reader, in root pixels. */
 const AT_HEART_PX = 0.5;
@@ -111,7 +112,7 @@ export const AerialIslands = Object.freeze({
         const foot = WorldLinks.toMap(app, anchor, frame);
         const heartBefore = Islands.heartOf(from);
         const was = WorldLinks.toRoot(app, heartBefore.x, heartBefore.y, frame);
-        const atHeart = Math.hypot(anchor.x - was.x, anchor.y - was.y) <= AT_HEART_PX;
+        const atHeart = ExactMath.hypot(anchor.x - was.x, anchor.y - was.y) <= AT_HEART_PX;
         let after;
         if (how === "remove") {
             if (!atHeart) return null;

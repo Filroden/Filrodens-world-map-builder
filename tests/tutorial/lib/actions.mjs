@@ -70,13 +70,25 @@ async function reachMap(page, x, y) {
     }
 }
 
-/** Clicks a map pixel, failing if the point is off the screen or under an overlay. */
+/**
+ * Clicks a map pixel, failing if the point is off the screen or under an overlay. On a busy machine
+ * the studio's work overlay can come up after the point was looked at and take the click: the click
+ * is then made again once the overlay has gone, as a reader would.
+ */
 async function clickMap(page, [x, y], { button = "left", modifiers = [] } = {}) {
-    const at = await reachMap(page, x, y);
-    if (!at.onMap) throw new Error(`map point ${x}, ${y} is not clickable: ${at.covering ? `"${at.covering}" covers it` : "it is off the screen"}; move the camera first`);
-    for (const key of modifiers) await page.keyboard.down(key);
-    await page.mouse.click(at.x, at.y, { button });
-    for (const key of modifiers.toReversed()) await page.keyboard.up(key);
+    for (;;) {
+        const at = await reachMap(page, x, y);
+        if (!at.onMap) throw new Error(`map point ${x}, ${y} is not clickable: ${at.covering ? `"${at.covering}" covers it` : "it is off the screen"}; move the camera first`);
+        await page.evaluate(() => {
+            globalThis.__pressed = null;
+            addEventListener("pointerdown", ({ target }) => void (globalThis.__pressed = target.closest?.(".fwmb-processing-overlay") ? "overlay" : "map"), { capture: true, once: true });
+        });
+        for (const key of modifiers) await page.keyboard.down(key);
+        await page.mouse.click(at.x, at.y, { button });
+        for (const key of modifiers.toReversed()) await page.keyboard.up(key);
+        const pressed = await (await page.waitForFunction(() => globalThis.__pressed, null, { timeout: FIND_MS })).jsonValue();
+        if (pressed === "map") return;
+    }
 }
 
 /** Moves the pointer along map points with the button held (a drag or a brush stroke). */

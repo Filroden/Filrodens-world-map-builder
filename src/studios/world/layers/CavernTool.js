@@ -9,6 +9,7 @@ import { CavernRemake } from "./CavernRemake.js";
 import { MIN_POLYGON_NODES, PolygonNodes } from "./PolygonNodes.js";
 import { CanvasReach } from "../tools/CanvasReach.js";
 import { DeleteWords } from "../app/DeleteWords.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * The Caverns tool, an Underground map's (Shape, after Map setup; Sub B2b2, boards Sb7 and Sb7c):
@@ -338,7 +339,7 @@ export class CavernTool {
             const corner = PolygonNodes.nodeAt(corners, x, y, reach * 1.5);
             if (corner >= 0) {
                 const heart = map.toMap(Caverns.heartOf(chosen));
-                state.drag = { kind: "resize", id: chosen.id, from: points, points, heart, start: Math.max(1e-6, Math.hypot(x - heart[0], y - heart[1])), factor: 1 };
+                state.drag = { kind: "resize", id: chosen.id, from: points, points, heart, start: Math.max(1e-6, ExactMath.hypot(x - heart[0], y - heart[1])), factor: 1 };
                 return;
             }
         }
@@ -384,7 +385,7 @@ export class CavernTool {
         const drag = state.drag;
         if (state.stroke && state.press.moved && !state.draft) {
             const last = state.stroke.slice(-2);
-            if (Math.hypot(x - last[0], y - last[1]) * CanvasReach.scale(app) >= STROKE_STEP_PX) state.stroke.push(x, y);
+            if (ExactMath.hypot(x - last[0], y - last[1]) * CanvasReach.scale(app) >= STROKE_STEP_PX) state.stroke.push(x, y);
             CavernTool.refresh(app);
             return;
         }
@@ -395,7 +396,7 @@ export class CavernTool {
             drag.dy = y - drag.start[1];
             drag.points = PolygonNodes.translate(drag.from, drag.dx, drag.dy);
         } else if (drag.kind === "resize") {
-            drag.factor = Math.max(0.05, Math.hypot(x - drag.heart[0], y - drag.heart[1]) / drag.start);
+            drag.factor = Math.max(0.05, ExactMath.hypot(x - drag.heart[0], y - drag.heart[1]) / drag.start);
             drag.points = PolygonNodes.scale(drag.from, drag.heart[0], drag.heart[1], drag.factor);
         }
         CavernTool.refresh(app);

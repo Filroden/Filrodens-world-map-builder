@@ -23,6 +23,7 @@ import { Regeneration, isKept } from "./Regeneration.js";
 import { AERIAL_INPUTS, RunInputs, UNDERGROUND_INPUTS } from "./RunInputs.js";
 import { WorldLinks } from "./WorldLinks.js";
 import { WorldTables } from "./WorldTables.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /** Why a run could not build on a settlement pin as its style asked (see Pipeline.markSeatPlaces), in the order the notices list them. */
 const SEAT_REASONS = Object.freeze(["water", "islet", "dry", "notCapital", "noPlace", "noRock"]);
@@ -351,7 +352,7 @@ export class GeneratePanel {
     static estimateSeconds(mesh) {
         if (!mesh?.modelCount) return null;
         const { PER_PIXEL, CELL_FACTOR, CELL_POWER, PER_DISPLAY_CELL } = FILRODENSWMB.GENERATOR.ESTIMATE;
-        return mesh.width * mesh.height * PER_PIXEL + CELL_FACTOR * mesh.modelCount ** CELL_POWER + mesh.cellCount * PER_DISPLAY_CELL;
+        return mesh.width * mesh.height * PER_PIXEL + CELL_FACTOR * ExactMath.pow(mesh.modelCount, CELL_POWER) + mesh.cellCount * PER_DISPLAY_CELL;
     }
 
     /**

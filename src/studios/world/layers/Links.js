@@ -1,5 +1,6 @@
 import { FILRODENSWMB } from "../../../config.js";
 import { LINK_KINDS } from "../../../kernel/worlds/WorldRecord.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /** Degrees in a half turn, for bearings. */
 const HALF_TURN_DEG = 180;
@@ -45,7 +46,7 @@ export function insetPoint(points, from, dx, dy) {
         for (const turn of INSET_TURNS) {
             const a = (turn * Math.PI) / HALF_TURN_DEG;
             // No turn: the step as given, to the last digit
-            const [ux, uy] = turn ? [dx * Math.cos(a) - dy * Math.sin(a), dx * Math.sin(a) + dy * Math.cos(a)] : [dx, dy];
+            const [ux, uy] = turn ? [dx * ExactMath.cos(a) - dy * ExactMath.sin(a), dx * ExactMath.sin(a) + dy * ExactMath.cos(a)] : [dx, dy];
             const point = { x: from.x + ux * share, y: from.y + uy * share };
             if (insidePolygon(points, point.x, point.y)) return point;
         }
@@ -67,7 +68,7 @@ function boundsOf(points) {
 
 /** The bearing from one point to another, in degrees clockwise from north (map up), 0 to 360. */
 export function bearingOf(fromX, fromY, toX, toY) {
-    const deg = (Math.atan2(toX - fromX, -(toY - fromY)) * HALF_TURN_DEG) / Math.PI;
+    const deg = (ExactMath.atan2(toX - fromX, -(toY - fromY)) * HALF_TURN_DEG) / Math.PI;
     return Math.round((deg + TURN_DEG) % TURN_DEG);
 }
 
@@ -116,7 +117,7 @@ export const Links = Object.freeze({
             if (!best || best.slope < STEEP_DEG) continue;
             const [hx, hy] = cavern.heart ?? [best.x, best.y];
             const { x, y } = insetPoint(cavern.points, best, (hx - best.x) * INSET, (hy - best.y) * INSET);
-            if (settlements.some((place) => Math.hypot(place.x - x, place.y - y) < clearPx)) continue;
+            if (settlements.some((place) => ExactMath.hypot(place.x - x, place.y - y) < clearPx)) continue;
             found.push({ cavern: cavern.id, x, y, slope: best.slope });
         }
         const wanted = Math.round(generated.length * ENTRANCE_SHARE);
@@ -215,7 +216,7 @@ export const Links = Object.freeze({
         let road = null;
         for (const each of roads) {
             for (let k = 0; k < each.points.length; k += 2) {
-                const distance = Math.hypot(each.points[k] - point.x, each.points[k + 1] - point.y);
+                const distance = ExactMath.hypot(each.points[k] - point.x, each.points[k + 1] - point.y);
                 if (distance <= reachPx && (!road || distance < road.distance)) road = { name: each.name ?? null, x: each.points[k], y: each.points[k + 1], distance };
             }
         }
@@ -227,14 +228,14 @@ export const Links = Object.freeze({
             let low = null;
             for (let k = 0; k < 8; k++) {
                 const angle = (k * Math.PI) / 4;
-                const [x, y] = [point.x + Math.sin(angle) * step, point.y - Math.cos(angle) * step];
+                const [x, y] = [point.x + ExactMath.sin(angle) * step, point.y - ExactMath.cos(angle) * step];
                 const there = digestAt(x, y);
                 if (there && (!low || there.heightM < low.height)) low = { x, y, height: there.heightM };
             }
             faces = low && low.height < ground.heightM ? bearingOf(point.x, point.y, low.x, low.y) : null;
         }
         const nearest = places
-            .map((place) => ({ name: place.name, distance: Math.hypot(place.x - point.x, place.y - point.y), x: place.x, y: place.y }))
+            .map((place) => ({ name: place.name, distance: ExactMath.hypot(place.x - point.x, place.y - point.y), x: place.x, y: place.y }))
             .filter((place) => place.name && place.distance <= reachPx)
             .sort((a, b) => a.distance - b.distance)
             .slice(0, NEAREST_PLACES)

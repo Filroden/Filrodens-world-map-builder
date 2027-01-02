@@ -2,6 +2,7 @@ import { buildModelCells } from "../generator/CellValues.js";
 import { CellGraph, portCost, reliefTerm } from "../generator/CellGraph.js";
 import { modelBiomeRaster } from "../generator/ModelBiomes.js";
 import { FILRODENSWMB } from "../../../config.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * The generator's travel network, for the Travel tool: the model cells and their graph built from
@@ -86,7 +87,7 @@ export function climateShape(payload, count) {
         siteX[cell] = payload.modelSites[cell * 2];
         siteY[cell] = payload.modelSites[cell * 2 + 1];
         latitude[cell] = latTop - (siteY[cell] / payload.height) * latRange;
-        windX[cell] = -Math.sign(windDistance) * Math.cos(Math.abs(latitude[cell]) * (Math.PI / 45));
+        windX[cell] = -Math.sign(windDistance) * ExactMath.cos(Math.abs(latitude[cell]) * (Math.PI / 45));
     }
     const sum = new Float64Array(count);
     const pixels = new Uint32Array(count);
@@ -170,7 +171,7 @@ function scaleRelief(cells, scale) {
     for (let cell = 0; cell < cells.reliefM.length; cell++) {
         const relief = cells.reliefM[cell];
         const scaled = relief * scale;
-        cells.landCost[cell] *= (1 + (scaled / costM) ** 1.5) / (1 + (relief / costM) ** 1.5);
+        cells.landCost[cell] *= (1 + ExactMath.pow(scaled / costM, 1.5)) / (1 + ExactMath.pow(relief / costM, 1.5));
         cells.reliefM[cell] = scaled;
     }
 }

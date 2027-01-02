@@ -3,6 +3,7 @@ import { EDGE, politicalCost } from "./CellGraph.js";
 import { closedness } from "./Cultures.js";
 import { borderHostility } from "./Borders.js";
 import { SearchSpace, searchAll } from "./Search.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * Stage 4: realms and the feudal hierarchy, three nested levels built over a political version of
@@ -157,7 +158,7 @@ function unclaimedPocket(graph, countyOfCell, seen, start) {
 function buildDuchies(state, counties) {
     const seats = counties.list.filter((county) => county.seatTown.tier === 0);
     const medianTax = median(seats.map((county) => county.tax));
-    const scale = seats.map((county) => (medianTax / county.tax) ** state.power.duchy);
+    const scale = seats.map((county) => ExactMath.pow(medianTax / county.tax, state.power.duchy));
     const flood = searchAll(state.graph, seats.map((county) => county.seat), state.cost, { scale });
     const duchies = seats.map((county, id) => ({ id, seat: county.seat, seatCounty: county.id, counties: [], tax: 0, pop: 0, landKm2: 0 }));
     const duchyOfCounty = Int32Array.from(counties.list, (county) => flood.owner[county.seat]);
@@ -181,7 +182,7 @@ function buildKingdoms(state, counties, duchies) {
     const list = duchies.list;
     const royal = royalDuchies(state, list);
     const medianTax = median(royal.map((duchy) => list[duchy].tax));
-    const scale = royal.map((duchy) => (medianTax / list[duchy].tax) ** state.power.kingdom);
+    const scale = royal.map((duchy) => ExactMath.pow(medianTax / list[duchy].tax, state.power.kingdom));
     const flood = searchAll(state.graph, royal.map((duchy) => list[duchy].seat), state.cost, { scale, limit: R.KINGDOM_REACH_KM });
     const kingdomOfDuchy = Int32Array.from(list, (duchy) => flood.owner[duchy.seat]);
     royal.forEach((duchy, index) => (kingdomOfDuchy[duchy] = index));

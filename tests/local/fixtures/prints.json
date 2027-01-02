@@ -43,15 +43,15 @@
    "population": 6990,
    "kind": "town",
    "seed": "P0JBVA:fx00000000004708",
-   "town": "22041c9d40cdb927",
+   "town": "15579cdf831d79b1",
    "townView": {
     "rect": [
-     -1034.809,
-     -788.106,
-     1058.809,
-     782.106
+     -1034.645,
+     -791.234,
+     1064.645,
+     783.234
     ],
-    "mPerPx": 0.43617,
+    "mPerPx": 0.437352,
     "widthPx": 4800,
     "heightPx": 3600
    },
@@ -60,11 +60,11 @@
     4500
    ],
    "households": "54e8b3e4ad99051d",
-   "householdsHeads": "c496abc2aa9d8177",
+   "householdsHeads": "20d4d1b47a140148",
    "headsTotalsUnchanged": true,
    "womenHeadShare": 0.167,
    "houses": 1271,
-   "buildings": 3089,
+   "buildings": 3134,
    "inputBytes": 1611,
    "inputBytesGz": 816,
    "buildMs": 3414
@@ -252,9 +252,9 @@
   "name": "Quickward",
   "id": "fx00000000004208",
   "population": 249025,
-  "town": "91115c2d9785de7e",
-  "buildings": 43365,
+  "town": "533520f88678daf4",
+  "buildings": 43754,
   "note": "the second largest place: built in a worker with a 0.5 MB stack (a browser worker's), which the prototype's code fails"
  },
- "note": "Recorded 2026-11-23 in the towns prototype against a v4.3.0 checkout (7fb90e1), on the module's P0JBVA fixture run at generator revision 2 (claude/v5-l-surface-step1-plan.md section 1). households: every field but names (numbers to nine significant figures), before N2b; householdsHeads: after N2b, heads on Automatic, no namer."
-}
+ "note": "Recorded 2026-11-23 in the towns prototype against a v4.3.0 checkout (7fb90e1), on the module's P0JBVA fixture run at generator revision 2 (claude/v5-l-surface-step1-plan.md section 1). households: every field but names (numbers to nine significant figures), before N2b; householdsHeads: after N2b, heads on Automatic, no namer. Sprinbell and Quickward made again 2027-01-02, when the engine took its maths from ExactMath: the record before was of Node's older maths, and this one is what Chromium (since Chrome 150), Firefox and WebKit all make."
+}

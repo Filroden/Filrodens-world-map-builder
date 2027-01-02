@@ -49,8 +49,8 @@ function touchesNoPlatform(file) {
     }
 }
 
-test("the engine imports only itself, the kernel's stream and priority queue and d3-delaunay, and touches no platform", () => {
-    const allowed = new Set(["src/kernel/random/Random.js", "src/kernel/util/MinHeap.js", "vendor/d3-delaunay/d3-delaunay.js"]);
+test("the engine imports only itself, the kernel's stream, priority queue and exact maths, and d3-delaunay, and touches no platform", () => {
+    const allowed = new Set(["src/kernel/random/Random.js", "src/kernel/util/MinHeap.js", "src/kernel/util/ExactMath.js", "vendor/d3-delaunay/d3-delaunay.js"]);
     for (const file of files(join(local, "engine"))) {
         for (const target of importsOf(file)) assert.ok(target.startsWith("src/studios/local/engine/") || allowed.has(target), `${relative(repo, file)}: imports ${target}`);
         touchesNoPlatform(file);

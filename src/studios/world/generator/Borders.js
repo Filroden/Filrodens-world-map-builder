@@ -1,6 +1,7 @@
 import { FILRODENSWMB } from "../../../config.js";
 import { politicalCost } from "./CellGraph.js";
 import { closedness } from "./Cultures.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * Border danger by neighbour: for every pair of neighbouring land cells in different realms, the
@@ -50,7 +51,7 @@ function sideHostility({ power, realmOfCell, cultures, typical, ratio }, own, ot
     const B = FILRODENSWMB.GENERATOR.BORDERS;
     const ownPower = power[realmOfCell[own]];
     const otherPower = power[realmOfCell[other]];
-    const mismatch = Math.max(B.POWER_FLOOR, ((2 * otherPower) / (ownPower + otherPower)) ** B.POWER_EXP);
+    const mismatch = Math.max(B.POWER_FLOOR, ExactMath.pow((2 * otherPower) / (ownPower + otherPower), B.POWER_EXP));
     const permeability = Math.max(B.PERMEABILITY_FLOOR, Math.min(B.PERMEABILITY_MAX, typical / ratio));
     const culture = 1 + FILRODENSWMB.GENERATOR.CULTURES.HOSTILITY * closedness(cultures.cultures, cultures.dominant[own], cultures.dominant[other]);
     return Math.min(B.HOSTILITY_MAX, mismatch * permeability * culture);

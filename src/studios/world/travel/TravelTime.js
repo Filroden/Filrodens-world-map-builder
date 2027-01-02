@@ -1,6 +1,7 @@
 import { FILRODENSWMB } from "../../../config.js";
 import { EDGE } from "../generator/CellGraph.js";
 import { MinHeap } from "../../../kernel/util/MinHeap.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * Travel times over the generator's travel network (see TravelGraph), for the Travel tool. The
@@ -113,7 +114,7 @@ export function groundPace(graph, { speeds, mode, cleared = null }, cell) {
     const { OFF_ROAD, TERRAIN } = FILRODENSWMB.TRAVEL_TIME;
     const share = OFF_ROAD[mode] ?? OFF_ROAD.foot;
     const farmed = Math.min(1, Math.max(0, cleared?.[cell] ?? 0));
-    return (speeds[mode] * (share.wild + (share.cleared - share.wild) * farmed)) / Math.max(1, graph.landCost[cell]) ** TERRAIN;
+    return (speeds[mode] * (share.wild + (share.cleared - share.wild) * farmed)) / ExactMath.pow(Math.max(1, graph.landCost[cell]), TERRAIN);
 }
 
 /**
@@ -196,7 +197,7 @@ export function edgeDays(graph, options) {
     const boat = speeds.boat ?? speeds.sea;
     const pace = new Float64Array(graph.count);
     for (let cell = 0; cell < graph.count; cell++) pace[cell] = water[cell] ? 0 : groundPace(graph, options, cell);
-    const slow = (cost) => Math.max(1, cost) ** TERRAIN;
+    const slow = (cost) => ExactMath.pow(Math.max(1, cost), TERRAIN);
     // Each cell's time multiplier over land and afloat (1 without conditions)
     const onLand = conditions ? (cell) => conditions.land[cell] : () => 1;
     const afloat = conditions ? (cell) => conditions.water[cell] : () => 1;
@@ -209,7 +210,7 @@ export function edgeDays(graph, options) {
     const windFactor = (a, b, ship) => {
         if (!windy) return 1;
         const dx = graph.siteX[b] - graph.siteX[a];
-        const length = Math.hypot(dx, graph.siteY[b] - graph.siteY[a]);
+        const length = ExactMath.hypot(dx, graph.siteY[b] - graph.siteY[a]);
         if (!(length > 0)) return 1;
         const along = (0.5 * (graph.windX[a] + graph.windX[b]) * dx) / length;
         const gain = along >= 0 ? T.WIND.WITH * along : T.WIND.AGAINST * along;

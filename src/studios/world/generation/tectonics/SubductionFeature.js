@@ -4,6 +4,7 @@ import { FeatureDelta } from "./FeatureDelta.js";
 import { AlongTable, LineField } from "./LineField.js";
 import { Volcanoes } from "./Volcanoes.js";
 import { DetailedField } from "./FeatureNoise.js";
+import * as ExactMath from "../../../../kernel/util/ExactMath.js";
 
 const { smoothstep, bump } = FeatureMath;
 
@@ -103,7 +104,7 @@ export class SubductionFeature {
         const noise = context.noise;
         const radius = shape.width * settings.VOLCANO_RADIUS;
         const curve = field.offsetCurve((along) => shape.arcAt * shape.width * shape.widthFactor.at(along) + shape.wander.at(along));
-        const length = curve.reduce((sum, point, i) => (i === 0 ? 0 : sum + Math.hypot(point.x - curve[i - 1].x, point.y - curve[i - 1].y)), 0);
+        const length = curve.reduce((sum, point, i) => (i === 0 ? 0 : sum + ExactMath.hypot(point.x - curve[i - 1].x, point.y - curve[i - 1].y)), 0);
         const stations = Volcanoes.walkStations(
             curve,
             length,
@@ -126,7 +127,7 @@ export class SubductionFeature {
             const by = noise.by(station.y);
             // A little either side of the arc's line (its left normal is (dy, -dx))
             const offset = noise.fbm(bx / VOLCANO_NOISE.OFFSET_LENGTH, by / VOLCANO_NOISE.OFFSET_LENGTH, 2) * radius * VOLCANO_NOISE.OFFSET;
-            const size = Math.max(VOLCANO_NOISE.MIN_SIZE, Math.exp(VOLCANO_NOISE.SIZE_SPREAD * noise.fbm(bx / VOLCANO_NOISE.SIZE_LENGTH + VOLCANO_NOISE.SIZE_X, by / VOLCANO_NOISE.SIZE_LENGTH, 2)) * (VOLCANO_NOISE.QUIET_SIZE + VOLCANO_NOISE.BUSY_SIZE * station.activity));
+            const size = Math.max(VOLCANO_NOISE.MIN_SIZE, ExactMath.exp(VOLCANO_NOISE.SIZE_SPREAD * noise.fbm(bx / VOLCANO_NOISE.SIZE_LENGTH + VOLCANO_NOISE.SIZE_X, by / VOLCANO_NOISE.SIZE_LENGTH, 2)) * (VOLCANO_NOISE.QUIET_SIZE + VOLCANO_NOISE.BUSY_SIZE * station.activity));
             volcanoes.push({
                 x: station.x + station.dy * offset,
                 y: station.y - station.dx * offset,

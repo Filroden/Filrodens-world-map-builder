@@ -1,6 +1,7 @@
 import { FILRODENSWMB } from "../../../config.js";
 import { clipSegment } from "./Geometry.js";
 import { UNCLAIMED } from "./Schema.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * Borders derived from a level's owner array. Nothing about a border is stored: it is the set of
@@ -384,7 +385,7 @@ function cellStep(mesh, cell) {
     const neighbours = mesh.neighbours(cell);
     if (!neighbours.length) return 1;
     let total = 0;
-    for (const next of neighbours) total += Math.hypot(mesh.siteX(next) - mesh.siteX(cell), mesh.siteY(next) - mesh.siteY(cell));
+    for (const next of neighbours) total += ExactMath.hypot(mesh.siteX(next) - mesh.siteX(cell), mesh.siteY(next) - mesh.siteY(cell));
     return total / neighbours.length;
 }
 

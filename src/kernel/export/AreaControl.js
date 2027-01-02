@@ -1,4 +1,5 @@
 import { ExportArea } from "./ExportScale.js";
+import * as ExactMath from "../util/ExactMath.js";
 
 /**
  * The export dialogue's Area (S0 step 7; board X1a): the part of the map an export draws, over the
@@ -175,7 +176,7 @@ export class AreaControl {
             this.#area = this.#fromEdge(drag, point);
         } else {
             // A fresh drawing starts only once the pointer has moved: a click leaves the area alone
-            if (drag.fresh && Math.hypot(point.x - drag.anchor.x, point.y - drag.anchor.y) < this.#min() / 2) return;
+            if (drag.fresh && ExactMath.hypot(point.x - drag.anchor.x, point.y - drag.anchor.y) < this.#min() / 2) return;
             drag.fresh = false;
             this.#area = this.#fromCorners(drag.anchor, point);
         }

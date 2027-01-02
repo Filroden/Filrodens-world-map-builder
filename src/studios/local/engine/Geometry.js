@@ -1,5 +1,6 @@
 // Geometry and seeded randomness for the local map engine: noise, polylines, polygons, sampling.
 import { hashString, stageRandom as kernelStageRandom } from "../../../kernel/random/Random.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * A seeded random source for one stage: next(), range(a, b), pick(list), chance(p). The numbers are
@@ -43,7 +44,7 @@ export function makeNoise(seed) {
 }
 
 export const deg = (degrees) => (degrees * Math.PI) / 180;
-export const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+export const dist = (a, b) => ExactMath.hypot(a[0] - b[0], a[1] - b[1]);
 export const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 
 /** Chaikin corner cutting on an open polyline (ends kept). */
@@ -84,7 +85,7 @@ export function simplify(points, tolerance) {
     while (stack.length) {
         const [i, j] = stack.pop();
         const [ax, ay] = points[i], [bx, by] = points[j];
-        const vx = bx - ax, vy = by - ay, L = Math.hypot(vx, vy) || 1;
+        const vx = bx - ax, vy = by - ay, L = ExactMath.hypot(vx, vy) || 1;
         let best = -1, bestD = tolerance;
         for (let k = i + 1; k < j; k++) {
             const d = Math.abs(vx * (points[k][1] - ay) - vy * (points[k][0] - ax)) / L;
@@ -215,7 +216,7 @@ export function poisson(w, h, r, random, accept = () => true) {
         let found = false;
         for (let tries = 0; tries < 20; tries++) {
             const a = random() * Math.PI * 2, rr = r * (1 + random());
-            const p = [base[0] + Math.cos(a) * rr, base[1] + Math.sin(a) * rr];
+            const p = [base[0] + ExactMath.cos(a) * rr, base[1] + ExactMath.sin(a) * rr];
             if (ok(p)) { put(p); found = true; break; }
         }
         if (!found) active.splice(k, 1);
@@ -226,12 +227,12 @@ export function poisson(w, h, r, random, accept = () => true) {
 /** A unit vector for a compass bearing (0 north, clockwise) in map axes (x east, y south). */
 export function compass(bearing) {
     const a = deg(bearing);
-    return [Math.sin(a), -Math.cos(a)];
+    return [ExactMath.sin(a), -ExactMath.cos(a)];
 }
 
 /** The compass bearing (0 north, clockwise) of a vector in map axes. */
 export function bearingOfVector(v) {
-    return ((Math.round((Math.atan2(v[0], -v[1]) * 180) / Math.PI) % 360) + 360) % 360;
+    return ((Math.round((ExactMath.atan2(v[0], -v[1]) * 180) / Math.PI) % 360) + 360) % 360;
 }
 
 /** The smallest angle between two bearings, in degrees. */
@@ -257,7 +258,7 @@ export function exitPoint(from, t, half, inset = 0) {
 export function segmentDistance(p, a, b) {
     const vx = b[0] - a[0], vy = b[1] - a[1], LL = vx * vx + vy * vy || 1;
     const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / LL));
-    return Math.hypot(p[0] - a[0] - t * vx, p[1] - a[1] - t * vy);
+    return ExactMath.hypot(p[0] - a[0] - t * vx, p[1] - a[1] - t * vy);
 }
 
 /**

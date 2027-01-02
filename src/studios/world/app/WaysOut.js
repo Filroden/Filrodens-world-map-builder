@@ -3,6 +3,7 @@ import { platform } from "../../../platform/index.js";
 import { DetailLevel } from "./DetailLevel.js";
 import { LinkStyles } from "./LinkStyles.js";
 import { WorldLinks } from "./WorldLinks.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * A settlement's ways out (B3c; the carried item "Links and settlements underground"): the world's
@@ -64,7 +65,7 @@ function cavernAt(app, x, y) {
 
 /** Whether two icons of these sizes, at these points, overlap. */
 function overlap(a, b, sizeA, sizeB) {
-    return Math.hypot(a.x - b.x, a.y - b.y) < (sizeA + sizeB) / 2;
+    return ExactMath.hypot(a.x - b.x, a.y - b.y) < (sizeA + sizeB) / 2;
 }
 
 export const WaysOut = Object.freeze({
@@ -93,7 +94,7 @@ export const WaysOut = Object.freeze({
         return WorldLinks.on(app, here)
             .map((link) => ({ link, at: WorldLinks.toMap(app, link, frame) }))
             .filter(({ link, at }) => WaysOut.belongs(app, pin, link, at))
-            .sort((a, b) => Math.hypot(a.at.x - pin.x, a.at.y - pin.y) - Math.hypot(b.at.x - pin.x, b.at.y - pin.y))
+            .sort((a, b) => ExactMath.hypot(a.at.x - pin.x, a.at.y - pin.y) - ExactMath.hypot(b.at.x - pin.x, b.at.y - pin.y))
             .map(({ link }) => link);
     },
 
@@ -139,7 +140,7 @@ export const WaysOut = Object.freeze({
             const mine = settlements.filter((pin) => WaysOut.belongs(app, pin, entry.link, entry));
             if (!mine.length && !levelShows) continue;
             // Its badge on the settlement whose icon it overlaps: its own place's (a gate's), else the nearest
-            const near = (pin) => (pin.id === entry.link.place ? -1 : Math.hypot(pin.x - entry.x, pin.y - entry.y));
+            const near = (pin) => (pin.id === entry.link.place ? -1 : ExactMath.hypot(pin.x - entry.x, pin.y - entry.y));
             const over = badges ? mine.filter((pin) => overlap(pin, entry, pinSize(app, pin), size)).sort((a, b) => near(a) - near(b))[0] : null;
             if (!over) {
                 out.set(entry.id, null);
@@ -150,7 +151,7 @@ export const WaysOut = Object.freeze({
             onPin.set(over.id, count + 1);
             const radius = pinSize(app, over) / 2 + (size * BADGE.SCALE * BADGE.OUT) / 2;
             const angle = BADGE.FIRST_ANGLE + count * BADGE.STEP_ANGLE;
-            out.set(entry.id, { x: over.x + radius * Math.cos(angle), y: over.y - radius * Math.sin(angle), scale: LOOK.SCALE * BADGE.SCALE, pin: over });
+            out.set(entry.id, { x: over.x + radius * ExactMath.cos(angle), y: over.y - radius * ExactMath.sin(angle), scale: LOOK.SCALE * BADGE.SCALE, pin: over });
         }
         return out;
     },

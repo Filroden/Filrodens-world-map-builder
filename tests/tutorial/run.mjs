@@ -13,7 +13,7 @@
 //
 // The wiki folder is the wiki's own repository inside the working copy (git-ignored here); the
 // checkpoints are tracked, since each page's check starts from the one before.
-import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -63,8 +63,20 @@ function openStart(host, page) {
  */
 export async function openMap(host, { start = null, file = start && join(PATHS.checkpoints, `${start}.json`), seed }) {
     const { context, page: browserPage } = await openStudio(host, { seed });
-    if (file) await runActions(browserPage, { id: "start", action: [{ do: "importMap", file }, { do: "openWorld" }] });
+    if (!file) return { context, browserPage };
+    if (host.name === "chromium") await runActions(browserPage, { id: "start", action: { do: "importMap", file } });
+    else await handIn(browserPage, file);
+    await runActions(browserPage, { id: "start", action: { do: "openWorld" } });
     return { context, browserPage };
+}
+
+/** Imports a world's file without the system's file dialogue: Playwright can't give a file to the field Import world… makes in Firefox, as it isn't on the page. */
+async function handIn(browserPage, file) {
+    await browserPage.evaluate(async (text) => {
+        const { MapTransfer } = await import("/src/studios/world/app/MapTransfer.js");
+        await MapTransfer.importMap(new File([text], "world.json", { type: "application/json" }));
+        await globalThis.fwmbStudio.view.render(["context"]);
+    }, readFileSync(file, "utf8"));
 }
 
 /** Exports the saved world from its name's menu, and writes the file as the page's checkpoint. */
@@ -86,9 +98,10 @@ async function writeCheckpoint(browserPage, page) {
  *
  * @param {object} host - From startStudioHost.
  * @param {object} page - The step file's page.
- * @param {{build?: boolean, log?: (text: string) => void}} [options] - build writes the screenshots and checkpoint.
+ * @param {{build?: boolean, log?: (text: string) => void, atEnd?: ((browserPage: object) => Promise<void>)|null}} [options] -
+ *     build writes the screenshots and checkpoint; atEnd reads the studio as the page leaves it.
  */
-export async function runPage(host, page, { build = false, log = () => {} } = {}) {
+export async function runPage(host, page, { build = false, log = () => {}, atEnd = null } = {}) {
     const { context, browserPage } = await openStart(host, page);
     try {
         for (const step of page.steps) {
@@ -109,6 +122,7 @@ export async function runPage(host, page, { build = false, log = () => {} } = {}
             }
             log(`  ${step.id} (${((performance.now() - started) / 1000).toFixed(1)} s)`);
         }
+        await atEnd?.(browserPage);
         if (build && page.checkpoint !== false) {
             const checkpoint = await writeCheckpoint(browserPage, page);
             log(`  checkpoint ${relative(ROOT, checkpoint)}`);

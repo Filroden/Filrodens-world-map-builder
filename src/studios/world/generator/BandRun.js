@@ -1,6 +1,7 @@
 import { FILRODENSWMB } from "../../../config.js";
 import { assignMines } from "../layers/Mines.js";
 import { BandCells } from "./BandCells.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * An Underground map's run (B3b, case A), in the generation worker: the module's own run
@@ -120,7 +121,7 @@ function nearestNode(cells, place, take) {
     let d = Infinity;
     for (let n = 0; n < cells.count; n++) {
         if (cells.water[n] || !take(n)) continue;
-        const dn = Math.hypot(cells.x[n] - place.x, cells.y[n] - place.y);
+        const dn = ExactMath.hypot(cells.x[n] - place.x, cells.y[n] - place.y);
         if (dn < d) [node, d] = [n, dn];
     }
     return { node, d };
@@ -322,6 +323,6 @@ function floorRoads(routes, band) {
 }
 
 function round(value, places = 1) {
-    const f = 10 ** places;
+    const f = ExactMath.pow(10, places);
     return Math.round(value * f) / f;
 }

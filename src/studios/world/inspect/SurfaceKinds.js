@@ -17,6 +17,7 @@ import { LINKS_INSPECT } from "./LinkKinds.js";
 import { InspectEdits } from "./InspectEdits.js";
 import { InspectReads } from "./InspectReads.js";
 import { CanvasReach } from "../tools/CanvasReach.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * What Inspect reads on the Surface map (EX1), registered with the shell in the World studio's
@@ -104,7 +105,7 @@ const PINS = Object.freeze({
     at(app, x, y) {
         const found = [];
         for (const pin of drawnPins(app)) {
-            const distance = Math.hypot(pin.x - x, pin.y - y);
+            const distance = ExactMath.hypot(pin.x - x, pin.y - y);
             if (distance <= Math.max(pinRadius(app, pin), lineReach(app))) found.push({ key: `pin:${pin.id}`, pin, distance });
         }
         return found.sort((a, b) => a.distance - b.distance);
@@ -176,14 +177,14 @@ export function nextSettlements(app, route, x, y, settlements) {
     let start = 0;
     let best = Infinity;
     points.forEach((point, index) => {
-        const distance = Math.hypot(point.x - x, point.y - y);
+        const distance = ExactMath.hypot(point.x - x, point.y - y);
         if (distance < best) {
             best = distance;
             start = index;
         }
     });
     // The pins at the point itself (the held town) are where the walk starts, not where it ends
-    const here = new Set(settlements.filter((pin) => Math.hypot(pin.x - x, pin.y - y) <= Math.max(reach, pinRadius(app, pin))).map((pin) => pin.id));
+    const here = new Set(settlements.filter((pin) => ExactMath.hypot(pin.x - x, pin.y - y) <= Math.max(reach, pinRadius(app, pin))).map((pin) => pin.id));
     const grid = pinGrid(settlements);
     const walk = (step) => {
         for (let i = start + step; i >= 0 && i < points.length; i += step) {
@@ -212,7 +213,7 @@ function pinGrid(pins, cell = 64) {
             for (let gx = cx - span; gx <= cx + span; gx++) {
                 for (let gy = cy - span; gy <= cy + span; gy++) {
                     for (const pin of cells.get(`${gx},${gy}`) ?? []) {
-                        const distance = Math.hypot(pin.x - x, pin.y - y);
+                        const distance = ExactMath.hypot(pin.x - x, pin.y - y);
                         if (distance <= reachOf(pin)) found.push({ pin, distance });
                     }
                 }

@@ -1,5 +1,6 @@
 import { platform } from "../../platform/index.js";
 import { placesFor } from "./MapUnit.js";
+import * as ExactMath from "../util/ExactMath.js";
 
 /**
  * Every measure the studio shows, written one way (the Units track): distances, areas, heights,
@@ -30,7 +31,7 @@ function written(value, places) {
 /** Whether a value written with the rule's precision reads as nothing. */
 function readsAsNothing(value) {
     const places = placesFor(value);
-    return Math.round(Math.abs(value) * 10 ** places) === 0;
+    return Math.round(Math.abs(value) * ExactMath.pow(10, places)) === 0;
 }
 
 export const Measure = Object.freeze({

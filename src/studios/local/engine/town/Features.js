@@ -5,6 +5,7 @@
 import { centroid, chaikin, chaikinClosed, dist, lerp, pointInPolygon, polygonArea, segmentCross, segmentDistance } from "../Geometry.js";
 import { FREE, RESERVED, STREET } from "./Occupancy.js";
 import { rect } from "./Walls.js";
+import * as ExactMath from "../../../../kernel/util/ExactMath.js";
 
 export const FEATURES = Object.freeze({
     /** A street within this distance (m) of a feature's door already serves it. */
@@ -157,7 +158,7 @@ export function connectFeatures(T) {
     if (T.castle) {
         const c = T.castle;
         const { door, out } = edgeFacing(c.polygon, T.centre);
-        c.gate = { p: door, dir: Math.atan2(out[1], out[0]), house: rect(door, Math.atan2(out[1], out[0]), 14, 20) };
+        c.gate = { p: door, dir: ExactMath.atan2(out[1], out[0]), house: rect(door, ExactMath.atan2(out[1], out[0]), 14, 20) };
         const line = approach(T, door, out, c.polygon, 3.5);
         if (line) add(line, 3.5, "castle");
     }
@@ -380,7 +381,7 @@ export function endLanesAtWalls(T) {
 // --------------------------------------------------------------- parks inside the walls
 
 function ringOf(c, r) {
-    return Array.from({ length: 20 }, (_, k) => [c[0] + Math.cos((k / 20) * Math.PI * 2) * r, c[1] + Math.sin((k / 20) * Math.PI * 2) * r]);
+    return Array.from({ length: 20 }, (_, k) => [c[0] + ExactMath.cos((k / 20) * Math.PI * 2) * r, c[1] + ExactMath.sin((k / 20) * Math.PI * 2) * r]);
 }
 
 function parkShape(T, c, r, random) {
@@ -389,7 +390,7 @@ function parkShape(T, c, r, random) {
     for (let k = 0; k < n; k++) {
         const a = (k / n) * Math.PI * 2;
         const rr = r * (0.86 + random.range(0, 0.14));
-        ring.push([c[0] + Math.cos(a) * rr, c[1] + Math.sin(a) * rr]);
+        ring.push([c[0] + ExactMath.cos(a) * rr, c[1] + ExactMath.sin(a) * rr]);
     }
     const poly = chaikinClosed(ring, 2);
     // Trees round its edge and a few in the middle; two paths across it
@@ -398,11 +399,11 @@ function parkShape(T, c, r, random) {
     for (let k = 0; k < Math.round(r / 8); k++) {
         const a = random.range(0, Math.PI * 2);
         const d = random.range(0.15, 0.55) * r;
-        trees.push([c[0] + Math.cos(a) * d, c[1] + Math.sin(a) * d, random.range(3, 5)]);
+        trees.push([c[0] + ExactMath.cos(a) * d, c[1] + ExactMath.sin(a) * d, random.range(3, 5)]);
     }
     const a0 = random.range(0, Math.PI);
     const paths = [0, Math.PI / 2 + random.range(-0.4, 0.4)].map((da) => {
-        const t = [Math.cos(a0 + da), Math.sin(a0 + da)];
+        const t = [ExactMath.cos(a0 + da), ExactMath.sin(a0 + da)];
         return [[c[0] - t[0] * r * 0.85, c[1] - t[1] * r * 0.85], c, [c[0] + t[0] * r * 0.85, c[1] + t[1] * r * 0.85]];
     });
     return { poly, centre: c, radius: r, trees, paths };
@@ -415,7 +416,7 @@ function clearance(T, c, max) {
     for (let rr = 6; rr <= max; rr += 4) {
         for (let k = 0; k < 16; k++) {
             const a = (k / 16) * Math.PI * 2;
-            if (occupancy.at([c[0] + Math.cos(a) * rr, c[1] + Math.sin(a) * rr]) !== FREE) return r;
+            if (occupancy.at([c[0] + ExactMath.cos(a) * rr, c[1] + ExactMath.sin(a) * rr]) !== FREE) return r;
         }
         r = rr;
     }
@@ -528,8 +529,8 @@ export function fillParks(T) {
  * its middle, none where away(p) says so.
  */
 function graveRows(c, angle, long, deep, random, away = () => false) {
-    const ca = Math.cos(angle);
-    const sa = Math.sin(angle);
+    const ca = ExactMath.cos(angle);
+    const sa = ExactMath.sin(angle);
     const graves = [];
     for (let u = -long / 2 + 6; u <= long / 2 - 6; u += 4.5) {
         if (Math.abs(u) < 4) continue;
@@ -555,7 +556,7 @@ function churchyardGraves(T, random) {
         const e1 = dist(y[0], y[1]);
         const e2 = dist(y[1], y[2]);
         const along = e1 >= e2 ? [y[0], y[1]] : [y[1], y[2]];
-        const angle = Math.atan2(along[1][1] - along[0][1], along[1][0] - along[0][0]);
+        const angle = ExactMath.atan2(along[1][1] - along[0][1], along[1][0] - along[0][0]);
         const bc = centroid(w.body[0]);
         // The door faces the nearest street
         let door = null;
@@ -619,12 +620,12 @@ export function buildCemeteries(T) {
                     const c = [pts[k][0] + n[0] * side * off, pts[k][1] + n[1] * side * off];
                     const d = nearestHouse(c, far + 80);
                     if (d < near * nearBy + deep / 2 || d > far + deep / 2) continue;
-                    candidates.push({ c, angle: Math.atan2(t[1], t[0]), long, deep, d, road: pts[k], side });
+                    candidates.push({ c, angle: ExactMath.atan2(t[1], t[0]), long, deep, d, road: pts[k], side });
                 }
             }
         }
         // Nearest the town first, with a little chance in the order
-        const order = (c) => dist(c.c, T.centre) * (1 + 0.1 * Math.sin(c.c[0] * 0.13 + c.c[1] * 0.07));
+        const order = (c) => dist(c.c, T.centre) * (1 + 0.1 * ExactMath.sin(c.c[0] * 0.13 + c.c[1] * 0.07));
         candidates.sort((x, y) => order(x) - order(y));
         placeAll(candidates);
     }
@@ -640,7 +641,7 @@ export function buildCemeteries(T) {
         for (let r = r0 + 80; r < r0 + 3000 && spots.length < 400; r += 70) {
             for (let k = 0; k < 40; k++) {
                 const a = ((k + random.range(-0.3, 0.3)) / 40) * 2 * Math.PI;
-                const c = [T.centre[0] + Math.cos(a) * r, T.centre[1] + Math.sin(a) * r];
+                const c = [T.centre[0] + ExactMath.cos(a) * r, T.centre[1] + ExactMath.sin(a) * r];
                 if (!T.inFrame(c) || nearestHouse(c, 120) < deep / 2 + 14) continue;
                 let best = null;
                 for (const q of streetPts) {
@@ -654,7 +655,7 @@ export function buildCemeteries(T) {
         for (const sp of spots) {
             if (T.cemeteries.length) break;
             const toward = [(sp.q[0] - sp.c[0]) / sp.d, (sp.q[1] - sp.c[1]) / sp.d];
-            const angle = Math.atan2(toward[0], -toward[1]);
+            const angle = ExactMath.atan2(toward[0], -toward[1]);
             const poly = rect(sp.c, angle, long, deep);
             if (!poly.every((p) => T.inFrame(p) && !T.seaAt(p) && T.wdAt(p) > 8 && rings.every((ring) => !pointInPolygon(p, ring))) || !occupancy.free(poly)) continue;
             const gate = [sp.c[0] + toward[0] * (deep / 2), sp.c[1] + toward[1] * (deep / 2)];
@@ -665,7 +666,7 @@ export function buildCemeteries(T) {
             occupancy.stampPolyline([gate, sp.q], 1.5, STREET);
             T.streets.push({ points: [sp.q, gate], half: 1.5, rank: 2, lane: true, path: true });
             const back = [sp.c[0] - toward[0] * (deep / 2 - 8), sp.c[1] - toward[1] * (deep / 2 - 8)];
-            const chapel = rect(lerp(back, sp.c, 0.15), Math.atan2(toward[1], toward[0]), 12, 7);
+            const chapel = rect(lerp(back, sp.c, 0.15), ExactMath.atan2(toward[1], toward[0]), 12, 7);
             const inner = rect(sp.c, angle, long - 6, deep - 6);
             const chapelAt = lerp(back, sp.c, 0.15);
             const graves = graveRows(sp.c, angle, long, deep, T.R("cemetery-fallback"), (p) => dist(p, chapelAt) < 10);
@@ -682,13 +683,13 @@ export function buildCemeteries(T) {
             if (poly.some((p) => nearestHouse(p, 40) < 12)) continue;
             occupancy.stampPolygon(poly, RESERVED);
             // Graves in rows across it, a path down the middle from the gate on the road, and a chapel
-            const ca = Math.cos(cand.angle);
-            const sa = Math.sin(cand.angle);
+            const ca = ExactMath.cos(cand.angle);
+            const sa = ExactMath.sin(cand.angle);
             const toRoad = [sa * cand.side, -ca * cand.side];
             const gate = [cand.c[0] + toRoad[0] * (cand.deep / 2), cand.c[1] + toRoad[1] * (cand.deep / 2)];
             const back = [cand.c[0] - toRoad[0] * (cand.deep / 2 - 8), cand.c[1] - toRoad[1] * (cand.deep / 2 - 8)];
             const chapelAt = lerp(back, cand.c, 0.15);
-            const chapel = rect(chapelAt, Math.atan2(toRoad[1], toRoad[0]), 12, 7);
+            const chapel = rect(chapelAt, ExactMath.atan2(toRoad[1], toRoad[0]), 12, 7);
             const graves = [];
             for (let u = -cand.long / 2 + 6; u <= cand.long / 2 - 6; u += 4.5) {
                 if (Math.abs(u) < 4) continue;

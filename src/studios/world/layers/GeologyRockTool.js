@@ -12,6 +12,7 @@ import { PaintPointer } from "../tools/PaintPointer.js";
 import { PaintStrokes } from "../tools/PaintStrokes.js";
 import { PaintedAreas } from "../app/PaintedAreas.js";
 import { DeleteWords } from "../app/DeleteWords.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * Rock and deposits, the Geology map's tool (Shape, after Map setup): its bar, its panel, its
@@ -233,7 +234,7 @@ export class GeologyRockTool {
         for (const deposit of drawn) {
             // Within the symbol as drawn (a placed one's larger), and a margin round it
             const reach = (depositSymbolPx(deposit) + PICK_MARGIN_PX) / scale;
-            const distance = Math.hypot(deposit.x - x, deposit.y - y);
+            const distance = ExactMath.hypot(deposit.x - x, deposit.y - y);
             if (distance <= reach && distance <= bestDistance) {
                 best = deposit;
                 bestDistance = distance;

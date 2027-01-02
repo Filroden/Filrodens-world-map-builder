@@ -1,6 +1,13 @@
 import js from "@eslint/js";
 import globals from "globals";
 
+/**
+ * The Math functions JavaScript lets each browser approximate in its own way, so that what is worked
+ * out with them can differ from one browser to another (see src/kernel/util/ExactMath.js).
+ */
+const APPROXIMATE = "/^(a?(sin|cos|tan)h?|atan2|exp|expm1|log|log2|log10|log1p|pow|cbrt|hypot)$/";
+const USE_EXACT = "Each browser works this out in its own way, so a map would differ between them: take it from src/kernel/util/ExactMath.js.";
+
 export default [
     js.configs.recommended,
     {
@@ -101,6 +108,31 @@ export default [
                     message: `Foundry's ${name} is only reachable through src/platform (see src/platform/index.js).`,
                 })),
                 { name: "PIXI", message: "The kernel is handed PIXI (see DrawnDecoration.build and LabelWidth.usePixi)." },
+            ],
+        },
+    },
+    // --- The same map in every browser ---
+    // Anything that makes or keeps something takes these functions from ExactMath. What is left out
+    // here only draws, or reads where the pointer is: nothing it works out is saved or made into a map.
+    {
+        files: ["src/**/*.js"],
+        ignores: [
+            "src/studios/world/canvas/!(TouchGestures).js",
+            "src/studios/local/render/**",
+            "src/studios/local/app/SettlementCanvas.js",
+            "src/studios/world/tools/TerrainShading.js",
+            "src/kernel/decorations/**",
+            "src/shell/MapReader.js",
+        ],
+        rules: {
+            "no-restricted-syntax": [
+                "error",
+                { selector: `MemberExpression[object.name='Math'][property.name=${APPROXIMATE}]`, message: USE_EXACT },
+                { selector: `VariableDeclarator[init.name='Math'] Property[key.name=${APPROXIMATE}]`, message: USE_EXACT },
+                { selector: "MemberExpression[object.name='Math'][computed=true]", message: "Name the function, so the rule for ExactMath can see it." },
+                { selector: "VariableDeclarator[init.name='Math'][id.type='Identifier']", message: "Call Math by its name, so the rule for ExactMath can see what is taken from it." },
+                { selector: "BinaryExpression[operator='**']:not([right.value=2])", message: `${USE_EXACT} Only \`x ** 2\` is the same everywhere.` },
+                { selector: "AssignmentExpression[operator='**=']", message: `${USE_EXACT} Only \`x ** 2\` is the same everywhere.` },
             ],
         },
     },

@@ -1,6 +1,7 @@
 import { FILRODENSWMB } from "../../../config.js";
 import { RiverNetwork } from "./RiverNetwork.js";
 import { CatmullRom } from "../../../kernel/util/CatmullRom.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * Custom rivers from terrain revision 3 on (see TerrainVersion.usesGuidedRivers): a river that
@@ -83,7 +84,7 @@ export class RiverCorridor {
         // since the lowering is smooth along the line
         let travelled = Infinity;
         for (let i = 0; i < line.length; i++) {
-            if (i > 0) travelled += Math.hypot(line[i].x - line[i - 1].x, line[i].y - line[i - 1].y);
+            if (i > 0) travelled += ExactMath.hypot(line[i].x - line[i - 1].x, line[i].y - line[i - 1].y);
             const cut = gorge?.cut[i] === 1;
             const spacing = Math.max(SHAPE.MIN_SPACING, (cut ? gorgeWidth : halfWidths[i]) * SHAPE.STAMP_SPACING);
             if (travelled < spacing && i < line.length - 1) continue;
@@ -226,7 +227,7 @@ export class RiverCorridor {
         if (spline.length < 2) return null;
         const halfWidth = RiverCorridor.halfWidth(river, scale);
         const along = new Float32Array(spline.length);
-        for (let i = 1; i < spline.length; i++) along[i] = along[i - 1] + Math.hypot(spline[i].x - spline[i - 1].x, spline[i].y - spline[i - 1].y) / scale;
+        for (let i = 1; i < spline.length; i++) along[i] = along[i - 1] + ExactMath.hypot(spline[i].x - spline[i - 1].x, spline[i].y - spline[i - 1].y) / scale;
         const total = along.at(-1);
         if (!(total > 0)) return null;
         const waves = RiverCorridor.#waves(river.id ?? "river");
@@ -235,7 +236,7 @@ export class RiverCorridor {
         const line = spline.map((point, i) => {
             const a = Math.max(0, i - 2);
             const b = Math.min(spline.length - 1, i + 2);
-            const length = Math.hypot(spline[b].x - spline[a].x, spline[b].y - spline[a].y) || 1;
+            const length = ExactMath.hypot(spline[b].x - spline[a].x, spline[b].y - spline[a].y) || 1;
             const nx = -(spline[b].y - spline[a].y) / length;
             const ny = (spline[b].x - spline[a].x) / length;
             const s = along[i];
@@ -430,7 +431,7 @@ export class RiverCorridor {
 
     static #wave(waves, s) {
         let sum = 0;
-        for (const wave of waves) sum += wave.amount * Math.sin((s / wave.length) * TURN + wave.phase);
+        for (const wave of waves) sum += wave.amount * ExactMath.sin((s / wave.length) * TURN + wave.phase);
         return sum;
     }
 }
@@ -506,5 +507,5 @@ const SHAPE = Object.freeze({
 const CUT_STEPS = 512;
 const CUT_SHARE = Float32Array.from({ length: CUT_STEPS }, (_, step) => {
     const d = Math.max(0, (step / (CUT_STEPS - 1) - SHAPE.FLOOR) / (1 - SHAPE.FLOOR));
-    return 1 - (SHAPE.FLOOR_KEEP + (1 - SHAPE.FLOOR_KEEP) * Math.min(1, Math.pow(d, SHAPE.TROUGH_EXPONENT) * (3 - 2 * d)));
+    return 1 - (SHAPE.FLOOR_KEEP + (1 - SHAPE.FLOOR_KEEP) * Math.min(1, ExactMath.pow(d, SHAPE.TROUGH_EXPONENT) * (3 - 2 * d)));
 });

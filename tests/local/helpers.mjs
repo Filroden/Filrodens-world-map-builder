@@ -37,8 +37,8 @@ const NAME_KEYS = new Set(["family", "given", "name", "full", "own"]);
 
 /**
  * Households' fingerprint: every field of every household and the totals but their names, numbers
- * to nine significant figures. Some fields come through Math.pow and Math.log, whose last bit can
- * differ between Node versions, as the town's print rounds its points to a tenth of a metre.
+ * to nine significant figures, as the town's print rounds its points to a tenth of a metre (from
+ * before ExactMath, when the last digit could differ between Node versions).
  */
 export function householdPrint(people) {
     const h = createHash("sha256");

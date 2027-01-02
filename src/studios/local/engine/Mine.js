@@ -9,6 +9,7 @@
 import { compass, dist, exitPoint, lerp, makeNoise, pointInPolygon, polygonArea, stageRandom } from "./Geometry.js";
 import { chamber, corridor, wayIndex } from "./town/Cave.js";
 import { rect } from "./town/Walls.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 export const MINE = Object.freeze({
     /** The seam's width across (m), and how far its line wanders (m). */
@@ -76,7 +77,7 @@ export function buildMine(input) {
         return [u[0] * t + n[0] * off, u[1] * t + n[1] * off];
     };
     const along = (p) => p[0] * u[0] + p[1] * u[1];
-    const reachT = Math.hypot(W, H) / 2;
+    const reachT = ExactMath.hypot(W, H) / 2;
     const seamLine = [];
     for (let t = -reachT; t <= reachT; t += 20) seamLine.push(seamAt(t));
 
@@ -116,7 +117,7 @@ export function buildMine(input) {
         for (let s = 0; s <= steps; s++) {
             const t = s / steps;
             const p = lerp(c, target, t);
-            const off = 18 * (noise.fbm(t * 2 + k * 5.1, 7.7, 2) - 0.5) * 2 * Math.sin(Math.PI * t);
+            const off = 18 * (noise.fbm(t * 2 + k * 5.1, 7.7, 2) - 0.5) * 2 * ExactMath.sin(Math.PI * t);
             points.push([p[0] + m[0] * off, p[1] + m[1] * off]);
         }
         ways.push({ points, half: MINE.DRIFT_HALF, kind: "haulage" });
@@ -147,7 +148,7 @@ export function buildMine(input) {
         if (random.chance(MINE.CROSSCUT_ON[0])) {
             const on = random.range(MINE.CROSSCUT_ON[1], MINE.CROSSCUT_ON[2]);
             const d = [b[0] - a[0], b[1] - a[1]];
-            const l = Math.hypot(d[0], d[1]) || 1;
+            const l = ExactMath.hypot(d[0], d[1]) || 1;
             if (random.chance(0.5)) b = [b[0] + (d[0] / l) * on, b[1] + (d[1] / l) * on];
             else a = [a[0] - (d[0] / l) * on, a[1] - (d[1] / l) * on];
         }
@@ -161,7 +162,7 @@ export function buildMine(input) {
         const length = (cuts[k] - cuts[k - 1]) * MINE.STOPE_SHARE;
         const across = 2 * width * MINE.DRIFT_SPREAD;
         const c = seamAt(t);
-        const poly = rect(c, Math.atan2(u[1], u[0]), length, across);
+        const poly = rect(c, ExactMath.atan2(u[1], u[0]), length, across);
         if (!poly.every((q) => inFrame(q, 20)) || pits.some((pit) => pit.contains(c))) continue;
         stopes.push({ c, poly, contains: (q) => pointInPolygon(q, poly) });
     }
@@ -180,12 +181,12 @@ export function buildMine(input) {
         const k = Math.floor(random.range(2, span.length - 2));
         const side = random.chance(0.5) ? 1 : -1;
         let p = side > 0 ? hanging[k] : foot[k];
-        let heading = Math.atan2(n[1] * side, n[0] * side) + random.range(-0.7, 0.7);
+        let heading = ExactMath.atan2(n[1] * side, n[0] * side) + random.range(-0.7, 0.7);
         const points = [p];
         const length = random.range(MINE.DRIVE_LENGTH[0], MINE.DRIVE_LENGTH[1]);
         for (let s = 0; s < length; s += 15) {
             heading += 0.12 * (noise.fbm(s / 60 + d * 4.4, 2.2, 2) - 0.5) * 2;
-            const q = [p[0] + Math.cos(heading) * 15, p[1] + Math.sin(heading) * 15];
+            const q = [p[0] + ExactMath.cos(heading) * 15, p[1] + ExactMath.sin(heading) * 15];
             if (!inFrame(q, 40)) break;
             points.push(q);
             p = q;

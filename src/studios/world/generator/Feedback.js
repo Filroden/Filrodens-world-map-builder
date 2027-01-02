@@ -4,6 +4,7 @@ import { townMix } from "./Cultures.js";
 import { cellHostility } from "./Borders.js";
 import { cultureBarrier, roadsFrom } from "./Realms.js";
 import { SearchSpace, searchAll } from "./Search.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * Stage 5, the feedback pass: security and clearing from the first realms and roads, then
@@ -68,11 +69,11 @@ function securityField(state) {
     for (let cell = 0; cell < cells.count; cell++) {
         if (cells.water[cell]) continue;
         const source = fromBorder.owner[cell];
-        const borderThreat = Math.min(1, Math.exp(-fromBorder.best[cell] / F.BORDER_KM) * (source >= 0 ? hostility.get(border[source]) ?? 1 : 1));
-        const wildThreat = Math.exp(-fromWild[cell] / F.WILD_KM);
+        const borderThreat = Math.min(1, ExactMath.exp(-fromBorder.best[cell] / F.BORDER_KM) * (source >= 0 ? hostility.get(border[source]) ?? 1 : 1));
+        const wildThreat = ExactMath.exp(-fromWild[cell] / F.WILD_KM);
         const raid = cells.coastal[cell] ? F.SEA_RAID * (1 - Math.min(1, cells.shelter[cell] / F.RAID_SHELTER)) : 0;
         const threat = Math.max(borderThreat, wildThreat, raid, painted ? painted[cell] : 0);
-        const protection = Math.max(F.ROYAL_PROTECTION * Math.exp(-fromRoyal[cell] / F.SEAT_KM), F.DUCAL_PROTECTION * Math.exp(-fromDucal[cell] / F.SEAT_KM));
+        const protection = Math.max(F.ROYAL_PROTECTION * ExactMath.exp(-fromRoyal[cell] / F.SEAT_KM), F.DUCAL_PROTECTION * ExactMath.exp(-fromDucal[cell] / F.SEAT_KM));
         security[cell] = 1 - strifeFelt(cells, context, cell) * threat * (1 - protection);
     }
     return { security, fromBorder: fromBorder.best };
@@ -101,7 +102,7 @@ function paintedThreat(state) {
     const reach = searchAll(graph, sources, cost, { limit: F.THREAT_REACH * F.WILD_KM });
     for (let cell = 0; cell < cells.count; cell++) {
         const source = reach.owner[cell];
-        if (source >= 0) threat[cell] = Math.min(1, strength * cells.dangerThreat[sources[source]] * Math.exp(-reach.best[cell] / F.WILD_KM));
+        if (source >= 0) threat[cell] = Math.min(1, strength * cells.dangerThreat[sources[source]] * ExactMath.exp(-reach.best[cell] / F.WILD_KM));
     }
     return threat;
 }
@@ -147,7 +148,7 @@ function clearing(state) {
     for (const town of state.context.towns) {
         const reach = F.CLEAR_KM_PER_SQRT_POP * Math.sqrt(town.population);
         if (!(reach > 0)) continue;
-        space.run([town.cell], cost, { limit: F.CLEAR_REACH * reach, visit: (cell, reached) => (cleared[cell] = Math.max(cleared[cell], Math.exp(-reached / reach))) });
+        space.run([town.cell], cost, { limit: F.CLEAR_REACH * reach, visit: (cell, reached) => (cleared[cell] = Math.max(cleared[cell], ExactMath.exp(-reached / reach))) });
     }
     return cleared;
 }

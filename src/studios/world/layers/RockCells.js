@@ -1,6 +1,7 @@
 import { FILRODENSWMB } from "../../../config.js";
 import { ROCK } from "./Geology.js";
 import { PointBuckets } from "./PointBuckets.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * Underground settlements on the Surface map (U-surface's case B): the Surface map's own model cells
@@ -153,7 +154,7 @@ export function gatePoints(input, rock, places, surface) {
     const boxes = cellBoxes(input, new Set(places.map((place) => place.model)));
     const nearest = (x, y, towns = surface) => {
         let best = Infinity;
-        for (const p of towns) best = Math.min(best, Math.hypot(p.x - x, p.y - y));
+        for (const p of towns) best = Math.min(best, ExactMath.hypot(p.x - x, p.y - y));
         return best;
     };
     return places.map(({ model, x: sx, y: sy }) => {
@@ -187,8 +188,8 @@ function townsNear(surface, [x0, y0, x1, y1]) {
     const closest = surface.map((p) => {
         const dx = Math.max(x0 - p.x, 0, p.x - x1);
         const dy = Math.max(y0 - p.y, 0, p.y - y1);
-        furthest = Math.min(furthest, Math.hypot(Math.max(Math.abs(p.x - x0), Math.abs(p.x - x1)), Math.max(Math.abs(p.y - y0), Math.abs(p.y - y1))));
-        return Math.hypot(dx, dy);
+        furthest = Math.min(furthest, ExactMath.hypot(Math.max(Math.abs(p.x - x0), Math.abs(p.x - x1)), Math.max(Math.abs(p.y - y0), Math.abs(p.y - y1))));
+        return ExactMath.hypot(dx, dy);
     });
     return surface.filter((_, index) => closest[index] <= furthest);
 }

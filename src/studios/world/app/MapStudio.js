@@ -168,6 +168,7 @@ import { SettlementMaps } from "./SettlementMaps.js";
 import { RouteStandIn } from "./RouteStandIn.js";
 import { PaintedAreas } from "./PaintedAreas.js";
 import { DeleteWords } from "./DeleteWords.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 // Turns a fraction into a percentage for the timing summary
 const PERCENT = 100;
@@ -4445,7 +4446,7 @@ export class MapStudio {
     }
 
     #isNearExistingNode(x, y) {
-        const isNear = (pt) => Math.hypot(pt.x - x, pt.y - y) < this.currentSnapThreshold;
+        const isNear = (pt) => ExactMath.hypot(pt.x - x, pt.y - y) < this.currentSnapThreshold;
         return this.mapPins.some((pin) => pin.visibility !== "none" && pin.icon && isNear(pin));
     }
 

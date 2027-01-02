@@ -1,3 +1,5 @@
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
+
 /**
  * Finding drawn lines (custom rivers, faults, land mask outlines, a named river's course) near a
  * map point, within a reach measured on the screen, so a line is as easy to point at whatever the
@@ -13,7 +15,7 @@ export function segmentDistance(x, y, a, b) {
     const dy = b.y - a.y;
     const length = dx * dx + dy * dy;
     const t = length ? Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / length)) : 0;
-    return Math.hypot(x - (a.x + t * dx), y - (a.y + t * dy));
+    return ExactMath.hypot(x - (a.x + t * dx), y - (a.y + t * dy));
 }
 
 /** How far a map point lies from a line of points (Infinity for a line of fewer than two). */

@@ -1,5 +1,6 @@
 import { Caverns } from "./Caverns.js";
 import { Noise } from "./Noise.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * An Underground map's water by height, not by the surface (Sub B2b1b, from P-layers Y7; Ken,
@@ -225,7 +226,7 @@ export class Water {
     static tiltOf(record, seed) {
         const [hx, hy] = Caverns.heartOf(record);
         const angle = 2 * Math.PI * Noise.hash01(Math.round(hx * WATER.HEART_STEPS), Math.round(hy * WATER.HEART_STEPS), seed, DRAW.TILT);
-        return { hx, hy, dx: Math.cos(angle), dy: Math.sin(angle) };
+        return { hx, hy, dx: ExactMath.cos(angle), dy: ExactMath.sin(angle) };
     }
 
     /**
@@ -240,7 +241,7 @@ export class Water {
      * @returns {number}
      */
     static relief(rootX, rootY, inward, radiusPx, seed) {
-        const bowl = (1 - Math.min(1, inward)) ** WATER.BOWL_POWER;
+        const bowl = ExactMath.pow(1 - Math.min(1, inward), WATER.BOWL_POWER);
         const noise = 0.5 + Noise.fbm(rootX, rootY, WATER.RELIEF_CELL_RADII * radiusPx, WATER.RELIEF_OCTAVES, seed + DRAW.RELIEF);
         return (1 - WATER.RELIEF_NOISE) * bowl + WATER.RELIEF_NOISE * noise;
     }

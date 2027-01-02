@@ -29,6 +29,7 @@ import { buildYards } from "./town/Yards.js";
 import { chooseRoofs } from "./town/Roofs.js";
 import { buildBuiltUp } from "./town/BuiltUp.js";
 import { buildCemeteries, connectFeatures, endLanesAtWalls, fillParks, layOutPark, reachDoors } from "./town/Features.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * Plans by kind. frame and grid: a square frame's side (m) and its terrain cells across, used
@@ -64,7 +65,7 @@ const OUTSIDE_VERGE = 40;
 
 /** The ground kept clear about a stair's or shaft's landing (m). */
 const LANDING_CLEAR = 12;
-const circleOf = (c, r) => Array.from({ length: 16 }, (_, k) => [c[0] + Math.cos((k / 16) * 2 * Math.PI) * r, c[1] + Math.sin((k / 16) * 2 * Math.PI) * r]);
+const circleOf = (c, r) => Array.from({ length: 16 }, (_, k) => [c[0] + ExactMath.cos((k / 16) * 2 * Math.PI) * r, c[1] + ExactMath.sin((k / 16) * 2 * Math.PI) * r]);
 
 /** A house's depth underground (m). */
 const CAVE_HOUSE_DEPTH = [7, 10];

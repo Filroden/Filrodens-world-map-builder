@@ -1,4 +1,4 @@
-// The web studio in headless Chromium, for the tutorial runner: the site served from the working
+// The web studio in a headless browser (Chromium, unless asked for another), for the tutorial runner: the site served from the working
 // copy, a browser at the tutorial's fixed studio size and theme, and the waits and coordinates the
 // actions need. Nothing here knows about tutorial pages; see run.mjs.
 import { existsSync } from "node:fs";
@@ -31,22 +31,43 @@ export const REGIONS = Object.freeze({
 });
 
 /**
- * Playwright and a Chromium for it: the repository's own Playwright, with its browser, or the
- * executable named by FWMB_CHROMIUM (as the SVG cleaning test does).
+ * The browsers the checks can play in: the variable that names each one's executable, and what each
+ * is started with.
  *
- * @returns {Promise<{chromium: object, executablePath: string}|{reason: string}>}
+ * - **Firefox:** it puts an "open or save?" question before a download of the picture kinds it can
+ *   show itself (WebP, as Export saves), even where it draws no window, so nothing can answer it and
+ *   the download and the click that asked for it wait for good. Emptying its list of those kinds makes it
+ *   save them, as it does every other file. Only Playwright's Firefox does this: a reader's saves them.
+ * - **wholePixels:** the pointer stands on whole pixels there (see aimPointer).
  */
-export async function findChromium() {
-    let chromium;
+const BROWSERS = Object.freeze({
+    chromium: { variable: "FWMB_CHROMIUM", launch: { args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] }, wholePixels: false },
+    firefox: { variable: "FWMB_FIREFOX", launch: { firefoxUserPrefs: { "browser.download.viewableInternally.enabledTypes": "" } }, wholePixels: true },
+    webkit: { variable: "FWMB_WEBKIT", launch: {}, wholePixels: true },
+});
+
+/**
+ * Playwright and one of its browsers: the repository's own Playwright, with its browser, or the
+ * executable named by the browser's variable (FWMB_CHROMIUM, FWMB_FIREFOX, FWMB_WEBKIT).
+ *
+ * @param {"chromium"|"firefox"|"webkit"} name
+ * @returns {Promise<{name: string, type: object, executablePath: string}|{reason: string}>}
+ */
+export async function findBrowser(name) {
+    let type;
     try {
-        ({ chromium } = await import("playwright"));
+        ({ [name]: type } = await import("playwright"));
     } catch {
         return { reason: "Playwright is not installed" };
     }
-    const executablePath = process.env.FWMB_CHROMIUM || chromium.executablePath();
-    if (!executablePath || !existsSync(executablePath)) return { reason: "no Chromium for Playwright here (run npx playwright install chromium, or set FWMB_CHROMIUM)" };
-    return { chromium, executablePath };
+    const { variable } = BROWSERS[name];
+    const executablePath = process.env[variable] || type.executablePath();
+    if (!executablePath || !existsSync(executablePath)) return { reason: `no ${name} for Playwright here (run npx playwright install ${name}, or set ${variable})` };
+    return { name, type, executablePath };
 }
+
+/** Playwright's Chromium, which the tutorial and its pictures are played in (see findBrowser). */
+export const findChromium = () => findBrowser("chromium");
 
 /**
  * A seeded stand-in for the page's random numbers, installed before the studio's own scripts.
@@ -76,14 +97,15 @@ function seededRandomScript(seed) {
 /**
  * Starts the site and a browser.
  *
- * @param {{chromium: object, executablePath: string}} found - From findChromium.
- * @returns {Promise<{url: string, browser: object, close: () => Promise<void>}>}
+ * @param {{name: string, type: object, executablePath: string}} found - From findBrowser.
+ * @returns {Promise<{url: string, name: string, browser: object, close: () => Promise<void>}>}
  */
-export async function startStudioHost({ chromium, executablePath }) {
+export async function startStudioHost({ name, type, executablePath }) {
     const { server, url } = await serveWeb(0);
-    const browser = await chromium.launch({ executablePath, args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
+    const browser = await type.launch({ executablePath, ...BROWSERS[name].launch });
     return {
         url,
+        name,
         browser,
         close: async () => {
             await browser.close();
@@ -93,11 +115,40 @@ export async function startStudioHost({ chromium, executablePath }) {
 }
 
 /**
+ * Gives the studio the exact point a click was aimed at, in the browsers whose pointer stands on
+ * whole pixels (up to half a pixel off, which on a large map is a map pixel or more): the point is
+ * told to the page before each move, and an event within two pixels of it reads as being there.
+ */
+async function aimPointer(context, page) {
+    await context.addInitScript(() => {
+        for (const [field, axis] of [["clientX", 0], ["clientY", 1], ["pageX", 0], ["pageY", 1], ["x", 0], ["y", 1]]) {
+            const own = Object.getOwnPropertyDescriptor(MouseEvent.prototype, field) ?? Object.getOwnPropertyDescriptor(UIEvent.prototype, field);
+            if (!own?.get) continue;
+            Object.defineProperty(MouseEvent.prototype, field, {
+                ...own,
+                get() {
+                    const at = own.get.call(this);
+                    const aimed = globalThis.__aimed?.[axis];
+                    return aimed !== undefined && Math.abs(at - aimed) < 2 ? aimed : at;
+                },
+            });
+        }
+    });
+    for (const kind of ["move", "click", "dblclick"]) {
+        const act = page.mouse[kind].bind(page.mouse);
+        page.mouse[kind] = async (x, y, options) => {
+            await page.evaluate((point) => void (globalThis.__aimed = point), [x, y]);
+            return act(x, y, options);
+        };
+    }
+}
+
+/**
  * A fresh page on the studio (its own storage, so no map saved by another page is listed), in
  * the tutorial's theme, with seeded random numbers, and waits until Worlds, which the studio opens
  * on, is ready.
  *
- * @param {{url: string, browser: object}} host
+ * @param {{url: string, name: string, browser: object}} host - From startStudioHost.
  * @param {{seed?: number, timeout?: number, initScript?: string}} [options] - initScript runs
  *     before the studio's own scripts (an investigation's stand-in for a browser setting).
  * @returns {Promise<{context: object, page: object}>}
@@ -110,6 +161,7 @@ export async function openStudio(host, { seed = 1, timeout = 180000, initScript 
     await context.addInitScript(seededRandomScript(seed));
     if (initScript) await context.addInitScript(initScript);
     const page = await context.newPage();
+    if (BROWSERS[host.name].wholePixels) await aimPointer(context, page);
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     page.fwmbErrors = errors;

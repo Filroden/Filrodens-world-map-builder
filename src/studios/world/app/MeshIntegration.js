@@ -13,6 +13,7 @@ import { ContentRows } from "./ContentRows.js";
 import { VectorHistory } from "./VectorHistory.js";
 import { platform } from "../../../platform/index.js";
 import { resampleModelRun } from "../generator/ModelRun.js";
+import * as ExactMath from "../../../kernel/util/ExactMath.js";
 
 /**
  * Connects the Map Studio to the display mesh (src/studios/world/mesh/): opening a map's mesh session when the
@@ -540,7 +541,7 @@ function boxCorners(box) {
  * `radius`) does not hold the point, so most of a long route costs a comparison or two.
  */
 function distanceToLine(line, x, y, radius) {
-    if (line.length === 2) return Math.hypot(line[0] - x, line[1] - y);
+    if (line.length === 2) return ExactMath.hypot(line[0] - x, line[1] - y);
     let best = Infinity;
     for (let i = 0; i + 3 < line.length; i += 2) {
         const [ax, ay, bx, by] = [line[i], line[i + 1], line[i + 2], line[i + 3]];

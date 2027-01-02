@@ -4,6 +4,7 @@
 // the houses round it as yards and gardens. Whether a ground is drawn as a yard or a garden is the
 // drawing's choice, from the house's wealth and trade.
 import { RESERVED } from "./Occupancy.js";
+import * as ExactMath from "../../../../kernel/util/ExactMath.js";
 
 export const YARDS = Object.freeze({
     /** The deepest ground behind a house (m), by tier. */
@@ -63,7 +64,7 @@ export function buildYards(T) {
             return !(houseBuckets.get(key) ?? []).some((h) => h !== index && inside(q, buildings[h].poly)) && !inside(q, b.poly);
         };
         const [p0, , p2, p3] = b.poly;
-        const L = Math.hypot(p3[0] - p0[0], p3[1] - p0[1]) || 1;
+        const L = ExactMath.hypot(p3[0] - p0[0], p3[1] - p0[1]) || 1;
         const n = [(p3[0] - p0[0]) / L, (p3[1] - p0[1]) / L];
         const most = YARDS.DEPTH[b.tier ?? "none"] ?? YARDS.DEPTH.none;
         let depth = 0;

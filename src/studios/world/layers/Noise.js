@@ -123,7 +123,8 @@ export class Noise {
         let total = 0;
         let amplitude = 1;
         for (let octave = 0; octave < octaves; octave++) {
-            total += amplitude * Noise.value(x, y, cell / 2 ** octave, (seed * OCTAVE_SEED_STEP + octave) | 0);
+            // A shift gives the powers of 2 exactly, here where they are asked for millions of times
+            total += amplitude * Noise.value(x, y, cell / (1 << octave), (seed * OCTAVE_SEED_STEP + octave) | 0);
             amplitude *= 0.5;
         }
         return total / 2;
